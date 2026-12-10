@@ -95,6 +95,8 @@ public partial class MainViewModel
     /// and the U-turn button is hidden in that case (#421).
     /// </summary>
     public bool IsActiveTrackClosed => SelectedTrack?.IsClosed == true;
+    public bool IsActiveTrackRow => SelectedTrack?.IsRow == true;
+    public bool IsYouTurnDisallowed => IsActiveTrackClosed || IsActiveTrackRow;
 
     private int _uTurnSkipRows;
     /// <summary>The row count the operator picked (skip cycle); the skip modes raise it to 1 while on.</summary>
@@ -293,6 +295,7 @@ public partial class MainViewModel
     public void TriggerManualYouTurnLeft()
     {
         if (IsActiveTrackClosed) { ReportFailure("U-turns aren't available on a closed (polygon) track"); return; }
+        if (IsActiveTrackRow) { ReportFailure("U-turns aren't available on individual row paths"); return; }
         if (ManualTurnTooFast()) return;
         _intents.RequestManualYouTurn(turnLeft: true);
     }
@@ -300,6 +303,7 @@ public partial class MainViewModel
     public void TriggerManualYouTurnRight()
     {
         if (IsActiveTrackClosed) { ReportFailure("U-turns aren't available on a closed (polygon) track"); return; }
+        if (IsActiveTrackRow) { ReportFailure("U-turns aren't available on individual row paths"); return; }
         if (ManualTurnTooFast()) return;
         _intents.RequestManualYouTurn(turnLeft: false);
     }

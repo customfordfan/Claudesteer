@@ -127,7 +127,7 @@ window.RemoteTransport = {
             : null;
           const tlc = i32(); const trackList = new Array(tlc);
           for (let k = 0; k < tlc; k++)
-            trackList[k] = { index: i32(), name: str(), type: str(), active: !!u8(), visible: !!u8() };
+            trackList[k] = { index: i32(), name: str(), type: str(), active: !!u8(), visible: !!u8(), rowSetId: '', rowSetName: '' };
           const hsc = i32(); const headlandSegs = new Array(hsc);
           for (let k = 0; k < hsc; k++)
             headlandSegs[k] = { index: i32(), name: str(), type: str(), offset: f64(), effective: !!u8(), editLine: pts(), endA: { e: f32(), n: f32() }, endB: { e: f32(), n: f32() }, sides: f64() };
@@ -157,11 +157,26 @@ window.RemoteTransport = {
             for (let k = 0; k < tpc; k++) tramPasses[k] = pts();
             onTramPass = !!u8(); tramEvery = i32();
           }
+          // AutoPath rows (from GeminiSteer), read only when the frame has them: the visible finite row paths and
+          // whether an AutoPath source pass is being recorded.
+          let rowPaths = [], isAutoPathRecording = false;
+          if (o + 5 <= dv.byteLength) {
+            const rwc = i32(); rowPaths = new Array(rwc);
+            for (let k = 0; k < rwc; k++) rowPaths[k] = pts();
+            isAutoPathRecording = !!u8();
+            if (o + 4 <= dv.byteLength) {
+              const rsc = i32();
+              for (let k = 0; k < rsc; k++) {
+                const id = str(), name = str();
+                if (trackList[k]) { trackList[k].rowSetId = id; trackList[k].rowSetName = name; }
+              }
+            }
+          }
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, boundaryKind, boundaryLow, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery,
+            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery, rowPaths, isAutoPathRecording,
           });
           break;
         }
@@ -725,13 +740,10 @@ window.RemoteTransport = {
             manualTurnsEnabled: !!u8(), manualTurnsSpeed: f64(), minSteerSpeed: f64(), maxSteerSpeed: f64(),
             lineWidth: i32(), nudgeDistance: i32(), nextGuidanceTime: f64(), cmPerPixel: i32(),
             lightbarEnabled: !!u8(), steerBarEnabled: !!u8(), guidanceBarOn: !!u8(), refNudgeDistance: i32(),
-            // fork: the left / right balance (PGN 251 bytes 10, 11)
-            sideBalance: i32(), sideMinExtra: i32(),
-            // fork: how fast the steering turns the wheels, °/s (0 = not measured; the U-turn slow-down warning)
-            wheelSpeed: f64(),
-            // fork: the XTE display filter, cm and s, from the frame's tail (below); as by default from a host before it
-            xteFilterMinCm: 1.5,
-            xteFilterSeconds: 2,
+            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery,
+            // AutoPath rows (from GeminiSteer): defaults until the frame's tail says otherwise (below)
+            isAutoSelectRowEnabled: false, rowCaptureDistance: 1.5, rowCaptureHeadingDegrees: 30,
+            autoPathRowCount: 12, autoPathRowSpacing: 0.762, autoPathRowLateralOffset: 0, autoPathRowLongitudinalOffset: 0,
           };
           // fork: the extras switched off on the Fork Extras page (ForkExtra bits), then the buttons hidden on the Bar
           // Buttons page (BarButton bits), the last bytes before the frame's tail
@@ -764,6 +776,12 @@ window.RemoteTransport = {
           if (o + 5 <= dv.byteLength) { tram.highlight = !!u8(); tram.highlightFirst = i32(); }
           // The quick buttons on the bottom bar (QuickButton bits; none from a host from before them).
           const quickButtons = o + 4 <= dv.byteLength ? i32() >>> 0 : 0;
+          // AutoPath rows (from GeminiSteer): nearest-row capture, then the row units' count, spacing and offsets.
+          if (o + 45 <= dv.byteLength) {
+            autosteer.isAutoSelectRowEnabled = !!u8(); autosteer.rowCaptureDistance = f64(); autosteer.rowCaptureHeadingDegrees = f64();
+            autosteer.autoPathRowCount = i32(); autosteer.autoPathRowSpacing = f64();
+            autosteer.autoPathRowLateralOffset = f64(); autosteer.autoPathRowLongitudinalOffset = f64();
+          }
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures, quickButtons });
           break;
         }
