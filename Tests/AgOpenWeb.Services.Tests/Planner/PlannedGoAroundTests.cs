@@ -489,6 +489,47 @@ public class PlannedGoAroundTests
     }
 
     [Test]
+    public void Autosteer_switched_off_and_on_again_by_a_screen_during_the_cycle_is_not_undone_and_the_next_fix_stops_it()
+    {
+        // The cycle began with the operator's first time on; a screen switched AutoSteer off and on again while it ran.
+        // The new time on is not undone by that cycle (Sourcery on fork #696); the next cycle finds the tractor in the
+        // obstacle and takes it off.
+        double toggledAt = double.NaN;
+        var drive = DriveBackAcrossTree(-11.0, 2.0, 0.3, ObstacleAction.GoRound, rig =>
+            rig.Pipeline.BeforeTractorInObstacleStop = () =>
+            {
+                toggledAt = Math.Max(0, -rig.ObstacleDistance);
+                rig.Pipeline.SetAutoSteerEngaged(false);
+                rig.Pipeline.SetAutoSteerEngaged(true);
+                rig.Pipeline.BeforeTractorInObstacleStop = null;
+            });
+        Assert.Multiple(() =>
+        {
+            Assert.That(toggledAt, Is.GreaterThan(HardFenceGuard.ObstacleMargin), "the cycle that found it in the obstacle");
+            Assert.That(drive.DeepestBefore, Is.EqualTo(toggledAt), "that cycle left the new time on");
+            Assert.That(drive.AtStop, Is.GreaterThan(toggledAt), "the next fix took it off");
+            Assert.That(drive.Why, Is.EqualTo(GpsPipelineService.TractorInObstacleReason(0)));
+        });
+    }
+
+    [Test]
+    public void Autosteer_switched_off_by_a_screen_during_the_cycle_is_the_operators_stop_told_nothing()
+    {
+        int alarms = 0;
+        var drive = DriveBackAcrossTree(-11.0, 2.0, 0.3, ObstacleAction.GoRound, rig =>
+        {
+            rig.Audio.When(a => a.Play(SoundEffect.UTurnTooClose)).Do(_ => alarms++);
+            rig.Pipeline.BeforeTractorInObstacleStop = () => rig.Pipeline.SetAutoSteerEngaged(false);
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(drive.AtStop, Is.GreaterThan(HardFenceGuard.ObstacleMargin), "off at the cycle that found it in the obstacle");
+            Assert.That(drive.Why, Is.Null, "no reason told for the operator's own stop");
+            Assert.That(alarms, Is.Zero, "no alarm");
+        });
+    }
+
+    [Test]
     public void A_drive_through_tree_is_driven_across_with_autosteer_left_on()
     {
         var drive = DriveBackAcrossTree(-11.0, 4.0, 0.5, ObstacleAction.DriveThrough);

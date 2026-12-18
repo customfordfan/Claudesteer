@@ -40,6 +40,8 @@ public class TractorInObstacleTests
         return b;
     }
 
+    private static int In(Boundary boundary, double e, double n) => GpsPipelineService.TractorInObstacle(boundary, e, n, out _);
+
     [TestCase(0.29, -1)]
     [TestCase(0.31, 0)]
     [TestCase(5.0, 0)]
@@ -47,7 +49,7 @@ public class TractorInObstacleTests
     public void The_pivot_counts_only_more_than_the_margin_in(double inBy, int expected)
     {
         // The square's south edge on N 0: a point inBy north of it, in the middle of the edge.
-        Assert.That(GpsPipelineService.TractorInObstacle(With(Square(0, 0)), 5, inBy), Is.EqualTo(expected));
+        Assert.That(In(With(Square(0, 0)), 5, inBy), Is.EqualTo(expected));
     }
 
     [TestCase(ObstacleLevel.Soft, ObstacleAction.GoRound, 0)]
@@ -59,7 +61,7 @@ public class TractorInObstacleTests
     [TestCase(ObstacleLevel.Hard, ObstacleAction.DriveThrough, -1)]
     public void Every_obstacle_counts_but_one_driven_through(ObstacleLevel level, ObstacleAction at, int expected)
     {
-        Assert.That(GpsPipelineService.TractorInObstacle(With(Square(0, 0, level, at)), 5, 5), Is.EqualTo(expected));
+        Assert.That(In(With(Square(0, 0, level, at)), 5, 5), Is.EqualTo(expected));
     }
 
     [Test]
@@ -68,19 +70,52 @@ public class TractorInObstacleTests
         var boundary = With(Square(-50, -50), Square(20, 20), Square(0, 0));
         Assert.Multiple(() =>
         {
-            Assert.That(GpsPipelineService.TractorInObstacle(boundary, 5, 5), Is.EqualTo(2));
+            Assert.That(GpsPipelineService.TractorInObstacle(boundary, 5, 5, out bool unread), Is.EqualTo(2));
+            Assert.That(unread, Is.False);
             Assert.That(GpsPipelineService.TractorInObstacleReason(2), Is.EqualTo("AutoSteer off: the tractor is in Inner 3. Steer by hand."));
         });
     }
 
     [Test]
-    public void An_outline_of_fewer_than_three_corners_and_a_point_that_is_no_number_are_in_none()
+    public void An_outline_of_fewer_than_three_corners_is_in_none()
     {
         var line = new BoundaryPolygon { Points = { new BoundaryPoint(0, 0, 0), new BoundaryPoint(10, 10, 0) } };
+        Assert.That(In(With(line), 5, 5), Is.EqualTo(-1));
+    }
+
+    // A place that is no number can't be judged against an obstacle: it is counted as in the first obstacle that counts,
+    // never as clear (Sourcery on fork #696), as the planner's obstacle guard counts a place that is no number.
+    [TestCase(double.NaN, 5.0)]
+    [TestCase(5.0, double.NaN)]
+    [TestCase(double.PositiveInfinity, 5.0)]
+    public void A_place_that_is_no_number_is_counted_as_in_the_first_obstacle_that_counts(double e, double n)
+    {
+        var boundary = With(Square(0, 0, at: ObstacleAction.DriveThrough), Square(-50, -50));
         Assert.Multiple(() =>
         {
-            Assert.That(GpsPipelineService.TractorInObstacle(With(line), 5, 5), Is.EqualTo(-1));
-            Assert.That(GpsPipelineService.TractorInObstacle(With(Square(0, 0)), double.NaN, 5), Is.EqualTo(-1));
+            Assert.That(GpsPipelineService.TractorInObstacle(boundary, e, n, out bool unread), Is.EqualTo(1));
+            Assert.That(unread, Is.True);
+        });
+    }
+
+    // An outline with a corner that is no number has no box or inside to judge by (BoundaryPolygon.IsFinite): it is
+    // counted as met wherever the tractor is, never as clear (Sourcery on fork #696: its box was no number, every test
+    // against it false, and the tractor in it was in none). The app's own inputs never give one; a file written elsewhere.
+    [TestCase(double.NaN)]
+    [TestCase(double.PositiveInfinity)]
+    public void An_outline_with_a_corner_that_is_no_number_is_counted_as_met(double corner)
+    {
+        var broken = Square(20, 20);
+        broken.Points[2] = new BoundaryPoint(corner, 30, 0);
+        var boundary = With(Square(-50, -50), broken);
+        Assert.Multiple(() =>
+        {
+            Assert.That(GpsPipelineService.TractorInObstacle(boundary, 5, 5, out bool unread), Is.EqualTo(1));
+            Assert.That(unread, Is.True);
+            Assert.That(GpsPipelineService.TractorInObstacleUnreadReason(1),
+                Is.EqualTo("AutoSteer off: the tractor's place against Inner 2 can't be read (a place or a corner that is not a number). Steer by hand."));
+            broken.AtObstacle = ObstacleAction.DriveThrough;
+            Assert.That(In(boundary, 5, 5), Is.EqualTo(-1), "driven through, it is not looked at");
         });
     }
 }

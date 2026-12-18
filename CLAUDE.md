@@ -2894,8 +2894,13 @@ any level, takes AutoSteer off with the alarm: "AutoSteer off: the tractor is in
 (`GpsPipelineService.TractorInObstacle`, `HardFenceGuard.PointIn`, after the hard obstacle guard). The pivot, not the
 wheels: every turn and bend keeps at least the pivot out (the planner with a distance from boundary of 0 too). A state,
 not a look ahead, so it stops at the first fix past the margin (0.30 to 0.40 m in on the rig, 3.22 m without it).
-Official develop has no obstacle guard. Tests: `TractorInObstacleTests`, `PlannedGoAroundTests`
-(`A_tractor_steered_back_onto_its_pass_across_a_soft_tree_...`, `A_drive_through_tree_...`).
+Official develop has no obstacle guard. After Sourcery's review of fork #696 (18 Dec 2026): a place, or a corner of an
+obstacle, that is not a number is counted as in, never as clear ("AutoSteer off: the tractor's place against Inner N
+can't be read ..."); the box and the inside are read from the obstacle's own index (`BoundaryPolygon.BoxOverlaps`,
+`IsFinite`), so a point outside walks no corners; and AutoSteer is taken off only for the time it was on when the cycle
+began (switched off and on again by a screen during the cycle, the next cycle stops it; switched off, it is the
+operator's stop, told nothing), the alarm best-effort. Tests: `TractorInObstacleTests`, `PlannedGoAroundTests`
+(`A_tractor_steered_back_onto_its_pass_across_a_soft_tree_...`, `A_drive_through_tree_...`, `Autosteer_switched_off_...`).
 
 **Round obstacles in the boundary menu** (*+ Circles*, *Move*, *Round*, the diameter box; `js/hud-tools.js`,
 `MainViewModel.ObstacleCircles.Remote.cs`, `ObstacleCircle`; fork only). A command names its obstacle by its row in the
