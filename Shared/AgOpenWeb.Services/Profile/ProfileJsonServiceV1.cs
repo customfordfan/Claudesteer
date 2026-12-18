@@ -218,6 +218,7 @@ public static class ProfileJsonServiceV1
 
     private static void ApplyDtoToStore(ProfileDto dto, string profileName, string filePath, ConfigurationStore store)
     {
+        using var source = SettingSource.File(store, $"Profile '{profileName}'");
         // Vehicle config
         store.Vehicle.Name = profileName;
         store.Vehicle.AntennaHeight = dto.Vehicle?.AntennaHeight ?? 3.0;
@@ -256,13 +257,13 @@ public static class ProfileJsonServiceV1
         store.Guidance.TramLine = dto.Guidance?.TramLine ?? 1;
 
         // U-Turn settings
-        store.Guidance.UTurnRadius = VehicleToolLimits.Hold("uturn.radius", dto.YouTurn?.TurnRadius ?? 8.0, 8.0);
-        store.Guidance.UTurnExtension = VehicleToolLimits.Hold("uturn.extension", dto.YouTurn?.ExtensionLength ?? 20.0, 20.0);
+        store.Guidance.UTurnRadius = dto.YouTurn?.TurnRadius ?? 8.0;
+        store.Guidance.UTurnExtension = dto.YouTurn?.ExtensionLength ?? 20.0;
         store.Guidance.UTurnDistanceFromBoundary = dto.YouTurn?.DistanceFromBoundary ?? 2.0;
         store.Guidance.UTurnCrossGap = dto.YouTurn?.CrossGap ?? 0.0;
         store.Guidance.LineEntryMode = dto.YouTurn?.EntryMode is int em && Enum.IsDefined(typeof(LineEntryMode), em)
             ? (LineEntryMode)em : LineEntryMode.Nearest;
-        store.Guidance.LineEntryStraight = GuidanceConfig.InRange(dto.YouTurn?.EntryStraight ?? GuidanceConfig.DefaultLineEntryStraight, GuidanceConfig.DefaultLineEntryStraight, 0.0, GuidanceConfig.MaxLineEntryStraight);
+        store.Guidance.LineEntryStraight = dto.YouTurn?.EntryStraight ?? GuidanceConfig.DefaultLineEntryStraight;
         store.Guidance.UTurnForFrontTool = dto.YouTurn?.ForFrontTool ?? false;
         store.Guidance.SetUTurnForTrailedTool(dto.YouTurn?.ForTrailedTool ?? false, dto.YouTurn?.TrailedOpen ?? false);
         store.Guidance.DeadEndWay = dto.YouTurn?.DeadEndWay is int dw && Enum.IsDefined(typeof(DeadEndWayMode), dw)
@@ -272,14 +273,14 @@ public static class ProfileJsonServiceV1
         store.Guidance.UTurnStyle = dto.YouTurn?.Style ?? (int)Models.YouTurn.YouTurnType.SagittaStyle;
         store.Guidance.UTurnSmoothing = dto.YouTurn?.Smoothing ?? 14;
         var dgo = new GuidanceConfig();
-        store.Guidance.GoAroundRadius = GuidanceConfig.InRange(dto.YouTurn?.GoAroundRadius ?? dgo.GoAroundRadius, dgo.GoAroundRadius, GuidanceConfig.MinGoAroundRadius, GuidanceConfig.MaxGoAroundRadius);
-        store.Guidance.GoAroundMargin = GuidanceConfig.InRange(dto.YouTurn?.GoAroundMargin ?? dgo.GoAroundMargin, dgo.GoAroundMargin, GuidanceConfig.MinGoAroundMargin, GuidanceConfig.MaxGoAroundMargin);
+        store.Guidance.GoAroundRadius = dto.YouTurn?.GoAroundRadius ?? dgo.GoAroundRadius;
+        store.Guidance.GoAroundMargin = dto.YouTurn?.GoAroundMargin ?? dgo.GoAroundMargin;
 
         // Tool config
         store.Tool.Width = dto.Tool?.Width ?? 6.0;
         store.Tool.Overlap = dto.Tool?.Overlap ?? 0.0;
         // Held to the settings page's range; a value that is no number is 0 (a file edited by hand: fork only).
-        store.Tool.Offset = VehicleToolLimits.Hold("tool.offset", dto.Tool?.Offset ?? 0.0, 0.0);
+        store.Tool.Offset = dto.Tool?.Offset ?? 0.0;
         store.Tool.TrailingMaxAngle = 0; // v1 had no largest angle to the tractor: no limit (fork only)
         store.Tool.SteerTrimInWork = 0; // v1 had no steer angle in work: nothing added (fork only)
         store.Tool.PassesOverLowObstacles = false; // v1 had no low obstacles: the implement keeps out of them (fork only)
