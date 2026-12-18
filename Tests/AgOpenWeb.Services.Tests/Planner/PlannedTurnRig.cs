@@ -82,6 +82,8 @@ public sealed class PlannedTurnRig : IDisposable
 
     /// <summary>Every cycle that failed (the pipeline logs the exception and goes on).</summary>
     public IReadOnlyList<Exception> CycleErrors => _errors.Errors;
+    /// <summary>The pipeline's audio service, a substitute a test may make throw.</summary>
+    public IAudioService Audio { get; } = Substitute.For<IAudioService>();
     private readonly ErrorLog _errors = new();
 
     private sealed class ErrorLog : ILogger<GpsPipelineService>
@@ -148,7 +150,7 @@ public sealed class PlannedTurnRig : IDisposable
             new YouTurnStateMachine(new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance, offset, cfg),
                 new YouTurnPathingService(NullLogger<YouTurnPathingService>.Instance, cfg),
                 NullLogger<YouTurnStateMachine>.Instance, cfg),
-            Substitute.For<IAudioService>(), _intents, new GpsHeadingFusionService(cfg),
+            Audio, _intents, new GpsHeadingFusionService(cfg),
             _errors, cfg, new PositionEstimator(), _service);
         _pipeline.SetLocalPlane(_plane);
         _pipeline.SynchronousMode = true;

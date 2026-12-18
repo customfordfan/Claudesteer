@@ -2631,6 +2631,44 @@ public sealed class GpsPipelineService : IGpsPipelineService
             }
         }
 
+        // (5b'''') The tractor itself in an obstacle that is not driven through, soft, hard or low, whatever was chosen
+        // at it (fork only). Every way the app steers keeps the tractor out of such an obstacle: a turn's lines, a Go
+        // around bend, the planner's turns (the U-turn distance from it), the way through the headland. A tractor more
+        // than HardFenceGuard.ObstacleMargin inside one has left them all, and nothing else looked at a soft one: the
+        // hard obstacle guard above is the implement's, and only for a hard obstacle. With the search planner a turn
+        // lost far off its path is ended by the official off-path net (more than 4 m off it), the line takes over 40 to
+        // 90 degrees off, and with a turn laid out ahead nothing looks at the way back onto the pass: the beta robot
+        // (Couto da Ribeira, 17 Dec 2026, 15 km/h with the wheels at 15 deg/s) drove the tractor 1.7 m into a soft Go
+        // around obstacle twice with AutoSteer on, until the fence guard stopped it. The pivot is looked at, not the
+        // wheels: with a U-turn distance of 0 the planner keeps only the pivot clear. A state, not a look ahead, so
+        // in any state AutoSteer is on, reversing too. A place or a corner that is no number is counted as in, never as
+        // clear (the planner's obstacle guard counts such an outline as met). Asked and switched off in one step, only for
+        // the time AutoSteer was on when the cycle began (engagement): switched off and on again by a screen while the
+        // cycle ran, the operator's new engagement is not undone here, and the next cycle finds the tractor in it again;
+        // switched off and not on again, it is the operator's own stop, told nothing (as the fence in a turn, #686;
+        // Sourcery on fork #696).
+        if (autoSteerEngaged && boundary is { InnerBoundaries.Count: > 0 })
+        {
+            int tractorIn = TractorInObstacle(boundary, driftedEasting, driftedNorthing, out bool tractorUnread);
+            if (tractorIn >= 0)
+            {
+                BeforeTractorInObstacleStop?.Invoke();
+                bool stop;
+                lock (_stateLock)
+                {
+                    stop = _autoSteerEngaged && _engagements == engagement;
+                    if (stop) _autoSteerEngaged = false;
+                }
+                if (stop)
+                {
+                    autoSteerEngaged = false;
+                    autoSteerDisengaged = true;
+                    disengageReason = tractorUnread ? TractorInObstacleUnreadReason(tractorIn) : TractorInObstacleReason(tractorIn);
+                    PlayStopAlarm(SoundEffect.UTurnTooClose);
+                }
+            }
+        }
+
         // (5b'''') AutoSteer on with the tractor and its implement outside a hard outer boundary
         // (engaged there, or after rolling out of the field): every guard above works inside the
         // fence, so the line steered it on along a pass lying outside the field (the beta robot on
@@ -3270,6 +3308,37 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// was chosen at it and wherever the tractor is from the line.</summary>
     public static string HardObstacleInReason(int inner) =>
         $"AutoSteer off: the implement is in Inner {inner + 1}. Steer by hand.";
+
+    /// <summary>The first obstacle not driven through (any level, any choice) with the point (e, n) more than
+    /// <see cref="HardFenceGuard.ObstacleMargin"/> inside it, or whose place against it can't be read (a point or a
+    /// corner that is no number, <see cref="HardFenceGuard.PointIn"/>: <paramref name="unread"/> true; counted as met,
+    /// never as clear, as the planner's obstacle guard counts such an outline), -1 with none. Fork only.</summary>
+    internal static int TractorInObstacle(Boundary boundary, double easting, double northing, out bool unread)
+    {
+        unread = false;
+        for (int i = 0; i < boundary.InnerBoundaries.Count; i++)
+        {
+            var inner = boundary.InnerBoundaries[i];
+            if (inner.IsDriveThrough || !inner.IsValid) continue;
+            double inBy = HardFenceGuard.PointIn(inner, easting, northing);
+            if (double.IsNaN(inBy)) { unread = true; return i; }
+            if (inBy > HardFenceGuard.ObstacleMargin) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>What AutoSteer says when it goes off with the tractor in the obstacle <paramref name="inner"/> (0-based).</summary>
+    public static string TractorInObstacleReason(int inner) =>
+        $"AutoSteer off: the tractor is in Inner {inner + 1}. Steer by hand.";
+
+    /// <summary>What AutoSteer says when it goes off with the tractor's place against the obstacle
+    /// <paramref name="inner"/> (0-based) not read: a place, or a corner of the obstacle, that is not a number.</summary>
+    public static string TractorInObstacleUnreadReason(int inner) =>
+        $"AutoSteer off: the tractor's place against Inner {inner + 1} can't be read (a place or a corner that is not a number). Steer by hand.";
+
+    /// <summary>A test's look between the cycle finding the tractor in an obstacle and AutoSteer going off for it: where a
+    /// screen's off, or off and on again, comes during a cycle (Sourcery on fork #696).</summary>
+    internal Action? BeforeTractorInObstacleStop { get; set; }
 
     // ══════════════════════════════════════════════════════════════════════
     // Joining a new line at the start of the pass (fork only)
