@@ -2651,7 +2651,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 autoSteerDisengaged = true;
                 disengageReason = TractorInObstacleReason(tractorIn);
                 lock (_stateLock) _autoSteerEngaged = false;
-                _audioService.Play(SoundEffect.UTurnTooClose);
+                PlayStopAlarm(SoundEffect.UTurnTooClose);
             }
         }
 

@@ -4,8 +4,10 @@
 
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
+using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Pipeline;
 using AgOpenWeb.Services.YouTurn.Planner;
+using NSubstitute;
 
 namespace AgOpenWeb.Services.Tests.Planner;
 
@@ -458,8 +460,31 @@ public class PlannedGoAroundTests
         Assert.Multiple(() =>
         {
             Assert.That(drive.Why, Is.EqualTo(GpsPipelineService.TractorInObstacleReason(0)));
-            // 0.25 m driven a fix at the rig's 9 km/h: off at the first fix more than 0.3 m in.
-            Assert.That(drive.Deepest, Is.LessThan(HardFenceGuard.ObstacleMargin + 0.3), "the pivot no further in than a fix past the margin");
+            // Off at the first fix more than 0.3 m in: none before it was (the rig drives 0.25 m a fix at 9 km/h, so
+            // the pivot gets in by less than that a fix), and not before the margin.
+            Assert.That(drive.DeepestBefore, Is.LessThanOrEqualTo(HardFenceGuard.ObstacleMargin), "no fix before the stop was past the margin");
+            Assert.That(drive.AtStop, Is.GreaterThan(HardFenceGuard.ObstacleMargin)
+                .And.LessThan(HardFenceGuard.ObstacleMargin + 0.25), "the fix that stopped it, just past the margin");
+        });
+    }
+
+    [Test]
+    public void An_alarm_that_cannot_be_played_does_not_keep_the_tractor_in_an_obstacle_stop_from_the_screens()
+    {
+        // The stop is told whatever the sound does: a sound that threw ended the cycle before its result was published,
+        // so AutoSteer was off in the pipeline and still on on every screen (Sourcery on fork #696, as on #686).
+        int alarms = 0;
+        var drive = DriveBackAcrossTree(-11.0, 2.0, 0.3, ObstacleAction.GoRound, rig =>
+            rig.Audio.When(a => a.Play(SoundEffect.UTurnTooClose)).Do(_ =>
+            {
+                alarms++;
+                throw new InvalidOperationException("no sound");
+            }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(alarms, Is.EqualTo(1), "the alarm tried for the stop");
+            Assert.That(drive.Why, Is.EqualTo(GpsPipelineService.TractorInObstacleReason(0)), "the stop reached the result");
+            Assert.That(drive.Errors, Is.Zero, "no cycle ended by the sound");
         });
     }
 
@@ -470,25 +495,32 @@ public class PlannedGoAroundTests
         Assert.Multiple(() =>
         {
             Assert.That(drive.Why, Is.Null, "AutoSteer left on");
-            Assert.That(drive.Deepest, Is.GreaterThan(1), "the tractor drove across it");
+            Assert.That(drive.DeepestBefore, Is.GreaterThan(1), "the tractor drove across it");
         });
     }
 
-    private sealed record BackAcross(double Deepest, string? Why);
+    /// <param name="DeepestBefore">How far in the pivot was, at most, at the fixes before the one that took AutoSteer
+    /// off (all of them when none did), metres; 0 outside.</param>
+    /// <param name="AtStop">How far in it was at the fix that took AutoSteer off, NaN when none did.</param>
+    private sealed record BackAcross(double DeepestBefore, double AtStop, string? Why, int Errors);
 
-    private static BackAcross DriveBackAcrossTree(double offE, double before, double heading, ObstacleAction at)
+    private static BackAcross DriveBackAcrossTree(double offE, double before, double heading, ObstacleAction at,
+        Action<PlannedTurnRig>? setUp = null)
     {
         using var rig = new PlannedTurnRig(Case("6m-r6", 6.0));
+        setUp?.Invoke(rig);
         Choose(rig, at);
         rig.PutAt(0, new Vec3(PassEasting(rig) + offE, TreeN - before, heading));
-        double deepest = 0;
+        double deepest = 0, atStop = double.NaN;
         string? why = null;
         for (int i = 0; i < 300; i++)
         {
+            // The pose this fix's cycle judges: the rig moves the tractor on after the cycle.
+            double inNow = Math.Max(0, -rig.ObstacleDistance);
             var r = rig.Fix();
-            if (!rig.AutoSteerOn) { why = r.DisengageReason; break; }
-            deepest = Math.Max(deepest, -rig.ObstacleDistance);
+            if (!rig.AutoSteerOn) { why = r.DisengageReason; atStop = inNow; break; }
+            deepest = Math.Max(deepest, inNow);
         }
-        return new BackAcross(deepest, why);
+        return new BackAcross(deepest, atStop, why, rig.CycleErrors.Count);
     }
 }
