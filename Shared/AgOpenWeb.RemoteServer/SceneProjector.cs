@@ -977,7 +977,7 @@ public sealed class SceneProjector : System.IDisposable
             new VehicleConfigDto(v.Name, (int)v.Type, v.HitchType, v.HitchLength, v.ThreePointHitchLength, v.FrontHitchLength, v.Wheelbase,
                 v.TrackWidth, v.AntennaPivot, v.AntennaHeight, v.AntennaOffset,
                 v.ImuPivot, v.ImuHeight, v.ImuOffset, (int)v.Color, v.DualWheels, v.FrontTyre, v.RearTyre,
-                v.CabWidth, v.CabLength, v.CabBack),
+                v.CabWidth, v.CabLength, v.CabBack, v.ImportedPicture),
             new GpsConfigDto(c.IsDualGps, c.DualHeadingOffset, c.DualReverseDistance, c.AutoDualFix,
                 c.DualSwitchSpeed, c.MinGpsStep, c.FixToFixDistance, c.HeadingFusionWeight,
                 c.ReverseDetection, c.RtkLostAlarm, c.RtkLostAction, c.RtkHold),
@@ -990,7 +990,7 @@ public sealed class SceneProjector : System.IDisposable
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
                 t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, (int)t.Picture, t.PictureColor,
-                (int)t.PaintedArea, t.PassesOverLowObstacles, t.TrailingMaxAngle, t.SteerTrimInWork),
+                (int)t.PaintedArea, t.PassesOverLowObstacles, t.TrailingMaxAngle, t.SteerTrimInWork, t.ImportedPicture),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength,
                 g.GoAroundRadius, g.GoAroundMargin, g.UTurnCrossGap, (int)g.LineEntryMode, g.LineEntryStraight,
                 g.UTurnForFrontTool, g.UTurnForTrailedTool, g.UTurnTrailedOpen, (int)g.DeadEndWay, g.UTurnTeardrop,
@@ -1000,7 +1000,28 @@ public sealed class SceneProjector : System.IDisposable
                 _config.Tram.IsOuterInverted),
             new MachineConfigDto(m.HydraulicLiftEnabled, m.RaiseTime, m.LookAhead, m.LowerTime, m.InvertRelay,
                 m.User1Value, m.User2Value, m.User3Value, m.User4Value, pins),
-            BuildDisplay(), BuildAutoSteer(), (uint)_config.ForkExtras.Off, (uint)_config.ForkExtras.HiddenButtons);
+            BuildDisplay(), BuildAutoSteer(), (uint)_config.ForkExtras.Off, (uint)_config.ForkExtras.HiddenButtons,
+            BuildMachinePictures());
+    }
+
+    /// <summary>The machine pictures users imported (fork only), for the Config frame's tail; none on a host without
+    /// them.</summary>
+    public AgOpenWeb.Services.MachinePictures.MachinePictureService? MachinePictures { get; set; }
+
+    private List<MachinePictureDto> BuildMachinePictures()
+    {
+        var list = new List<MachinePictureDto>();
+        if (MachinePictures is not { } pictures) return list;
+        foreach (var p in pictures.Packs)
+        {
+            var i = p.Info;
+            bool vehicle = i.IsVehicle;
+            list.Add(new MachinePictureDto(p.Id, i.Name, i.Author, i.Licence, (int)i.Kind, i.PixelsPerMetre,
+                vehicle ? i.RearAxle.X : i.Hitch.X, vehicle ? i.RearAxle.Y : i.Hitch.Y,
+                vehicle ? i.FrontAxle.X : double.NaN, vehicle ? i.FrontAxle.Y : i.WorkLine,
+                vehicle ? double.NaN : i.WorkWidth, p.Width, p.Height));
+        }
+        return list;
     }
 
     // AutoSteer config tab — projects the full 9-tab AutoSteer panel. The algorithm /
@@ -1104,6 +1125,10 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (t.PassesOverLowObstacles ? 1 : 0); // fork only
         h = h * 31 + t.TrailingMaxAngle.GetHashCode(); // fork only
         h = h * 31 + t.SteerTrimInWork.GetHashCode(); // fork only
+        // The machine pictures imported and the ones chosen (fork only).
+        h = h * 31 + StringComparer.Ordinal.GetHashCode(v.ImportedPicture);
+        h = h * 31 + StringComparer.Ordinal.GetHashCode(t.ImportedPicture);
+        h = h * 31 + (MachinePictures?.Version ?? 0).GetHashCode();
         foreach (var d in new[] { t.WorkingPointFromHitch, t.TrailingHitchLength, t.TankTrailingHitchLength, t.Length,
                                   t.LookAheadOnSetting, t.LookAheadOffSetting, t.TurnOffDelay, t.Offset, t.Overlap,
                                   t.TrailingToolToPivotLength, t.DefaultSectionWidth, t.SlowSpeedCutoff, t.CoverageMargin,

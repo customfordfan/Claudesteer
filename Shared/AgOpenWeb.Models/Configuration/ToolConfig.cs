@@ -491,6 +491,19 @@ public class ToolConfig : ObservableObject
         set => SetProperty(ref _picture, Enum.IsDefined(value) ? value : ToolPicture.None);
     }
 
+    private string _importedPicture = "";
+    /// <summary>
+    /// The machine picture a user drew and imported that the map draws for this implement in place of the app's own
+    /// (Tool › Type › Imported drawing; the pack's id, <c>MachinePictureService</c>), saved with the tool profile. "" (the
+    /// default) draws the app's own picture or the section bars; anything that is not a pack's id is "". Drawing only
+    /// (fork only).
+    /// </summary>
+    public string ImportedPicture
+    {
+        get => _importedPicture;
+        set => SetProperty(ref _importedPicture, MachinePictures.MachinePictureInfo.IsPackId(value) ? value : "");
+    }
+
     /// <summary><see cref="PictureColor"/> of a new tool profile, and of one saved without it: red.</summary>
     public const int DefaultPictureColor = 0xC8322B;
     private int _pictureColor = DefaultPictureColor;

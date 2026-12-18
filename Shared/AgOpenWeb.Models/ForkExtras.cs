@@ -265,6 +265,8 @@ public static class ForkExtras
         "boundary.atObstacle" when ChoiceOf(arg) == ObstacleActionNames.GoRound => ForkExtra.Obstacles,
         "boundary.atObstacleAll" when arg == ObstacleActionNames.GoRound => ForkExtra.Obstacles,
         "boundary.level" when ChoiceOf(arg) == ObstacleLevelNames.Low => ForkExtra.Obstacles,
+        // The machine pictures users import (their import route asks the same of the store).
+        "machinePictures.delete" => ForkExtra.MapDrawings,
         _ => ForkExtra.None,
     };
 

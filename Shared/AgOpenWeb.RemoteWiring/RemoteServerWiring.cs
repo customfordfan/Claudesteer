@@ -107,6 +107,10 @@ public static partial class RemoteServerWiring
                     var handTestSetup = WireHandTests(server, handTests, services, vm, operatorLog);
                     // The Fork Extras page's switches (fork only): their own service, not the view model.
                     var forkExtras = services.GetService<AgOpenWeb.Services.Extras.ForkExtrasService>();
+                    // The machine pictures users imported (fork only): the web host imports and serves them, lists them in
+                    // the Config frame, and the delete command comes here. A rig without the service has none.
+                    var machinePictures = services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>();
+                    server.MachinePictures = machinePictures;
                     // The ground left to paint, the job's pace and the area looked at (fork only).
                     var fieldProgress = services.GetRequiredService<AgOpenWeb.Services.Fields.FieldProgressService>();
                     // A GPS on a trailed implement, UDP 9990 (fork only): Network IO's numbers, the Tick's implement and
@@ -160,6 +164,18 @@ public static partial class RemoteServerWiring
                             // the implement GPS's roll zero by turning round, and the settings it goes by refused while
                             // it is under way (fork only); after the two gates, so a gate given to them holds them
                             // (Sourcery on fork #651)
+                            // a machine picture a user imported, deleted (fork only; after the gates: Fork Extras › Map
+                            // drawings off takes it no more, ForkExtras.OwnerOf)
+                            if (cmd == "machinePictures.delete")
+                            {
+                                if (machinePictures is not null)
+                                {
+                                    machinePictures.Delete(arg, out var said);
+                                    server.ShowToast(said);
+                                    server.ResendConfig();
+                                }
+                                return;
+                            }
                             if (ApplyImplementGpsCommand(implementGps, cmd, arg, out var implementGpsNote))
                             {
                                 if (implementGpsNote != null)

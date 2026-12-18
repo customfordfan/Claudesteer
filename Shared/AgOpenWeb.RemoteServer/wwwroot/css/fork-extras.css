@@ -174,3 +174,12 @@ body:not(.fx-off-barButtons) #bb-off { display: none; }
 .cfg-why.active { background: #f0a868; color: #fff; }
 [data-theme="day"] .cfg-why { border-color: #d9822b; color: #d9822b; }
 [data-theme="day"] .cfg-why.active { background: #d9822b; color: #fff; }
+
+/* Vehicle and Tool › Imported drawing (js/machine-pictures.js): the list, then its buttons in a row that wraps, a
+   finger's height each; Save the pack is a link drawn as the buttons. */
+.mp-block { display: flex; flex-direction: column; gap: 6px; }
+.mp-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-btns .cfg-act { min-height: 40px; flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center;
+  text-decoration: none; }
+.mp-btns .cfg-act[hidden] { display: none; }
+.mp-status { color: var(--text); }

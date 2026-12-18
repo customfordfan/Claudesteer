@@ -266,6 +266,9 @@ public static partial class RemoteServerWiring
             case "vehicle.cabWidth": if (D(out var cw)) veh.CabWidth = cw; return;
             case "vehicle.cabLength": if (D(out var cl)) veh.CabLength = cl; return;
             case "vehicle.cabBack": if (D(out var cb)) veh.CabBack = cb; return;
+            // A machine picture a user imported, drawn in place of the app's own: a pack's id, "" for the app's own
+            // (fork only; anything else is "", VehicleConfig.ImportedPicture).
+            case "vehicle.importedPicture": veh.ImportedPicture = val; return;
             case "vehicle.hitchLength": if (D(out var d1)) veh.HitchLength = d1; return;
             case "vehicle.threePointHitchLength": if (D(out var d1b)) veh.ThreePointHitchLength = d1b; return;
             case "vehicle.frontHitchLength": if (D(out var d1c)) veh.FrontHitchLength = d1c; return;
@@ -307,6 +310,9 @@ public static partial class RemoteServerWiring
             // The implement's picture on the map: 0 none, then one value per picture (ToolPicture; fork only).
             case "tool.picture": if (C(out var pic) && System.Enum.IsDefined(typeof(AgOpenWeb.Models.Configuration.ToolPicture), pic))
                     tool.Picture = (AgOpenWeb.Models.Configuration.ToolPicture)pic; return;
+            // A machine picture a user imported, drawn in place of the app's own: a pack's id, "" for the app's own
+            // (fork only; anything else is "", ToolConfig.ImportedPicture).
+            case "tool.importedPicture": tool.ImportedPicture = val; return;
             // Its colour on the map: 0xRRGGBB as hex (fork only).
             case "tool.pictureColor":
                 if (int.TryParse(val, System.Globalization.NumberStyles.HexNumber, inv, out var pcol) && val.Length <= 6) tool.PictureColor = pcol;
@@ -866,7 +872,8 @@ public static partial class RemoteServerWiring
                         handTestsReport: services.GetService<AgOpenWeb.Services.HandTests.HandTestService>()?.Report(),
                         calibrationsReport: services.GetService<AgOpenWeb.Services.Calibration.CalibrationHistoryService>()?.Report(),
                         implementGpsCsv: services.GetService<AgOpenWeb.Services.Implement.ImplementGpsService>()?.RecentCsv(),
-                        controlLoop: services.GetService<AgOpenWeb.Services.Interfaces.ISteerMachineLoopService>());
+                        controlLoop: services.GetService<AgOpenWeb.Services.Interfaces.ISteerMachineLoopService>(),
+                        machinePicturesReport: services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>()?.Report());
                 }
                 catch (Exception ex) { state.BugReportStatus = "Error: " + ex.Message; return; }
                 var job = ActiveJobForDump(services, state);

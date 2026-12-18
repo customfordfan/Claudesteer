@@ -541,6 +541,22 @@ public static class WireCodec
         w.Write(d.FieldCardOpacity);
         // f64: the implement's own steer angle in work, degrees (ToolConfigDto.SteerTrimInWork).
         w.Write(c.Tool.SteerTrimInWork);
+        // Machine pictures users imported (fork only): the vehicle's and the tool's choice (str each, a pack's id or ""),
+        // then the packs (i32 count; each: str id, name, author, licence; u8 kind; f32 pixels per metre, Ax, Ay, Bx, By,
+        // work width; i32 width, height: MachinePictureDto).
+        WriteStr(w, c.Vehicle.ImportedPicture);
+        WriteStr(w, c.Tool.ImportedPicture);
+        var pictures = c.MachinePictures ?? Array.Empty<MachinePictureDto>();
+        w.Write(pictures.Count);
+        foreach (var p in pictures)
+        {
+            WriteStr(w, p.Id); WriteStr(w, p.Name); WriteStr(w, p.Author); WriteStr(w, p.Licence);
+            w.Write((byte)p.Kind);
+            w.Write((float)p.PixelsPerMetre);
+            w.Write((float)p.Ax); w.Write((float)p.Ay); w.Write((float)p.Bx); w.Write((float)p.By);
+            w.Write((float)p.WorkWidth);
+            w.Write(p.Width); w.Write(p.Height);
+        }
         return ms.ToArray();
     }
 

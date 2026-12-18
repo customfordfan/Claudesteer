@@ -124,10 +124,12 @@ public class FieldCardFrameTests
 
         Assert.Multiple(() =>
         {
-            // After it, the tool's steer angle in work (f64; SteerTrimFrameTests).
-            Assert.That(BitConverter.ToInt32(solid, solid.Length - 12), Is.EqualTo(100));
-            Assert.That(BitConverter.ToInt32(seeThrough, seeThrough.Length - 12), Is.EqualTo(50));
-            Assert.That(Differing(solid, seeThrough), Is.All.InRange(solid.Length - 12, solid.Length - 9),
+            // After it, the tool's steer angle in work (f64; SteerTrimFrameTests) and the machine pictures (two empty
+            // strings and no pack, 12 bytes; MachinePictureFrameTests).
+            const int after = 8 + 12;
+            Assert.That(BitConverter.ToInt32(solid, solid.Length - after - 4), Is.EqualTo(100));
+            Assert.That(BitConverter.ToInt32(seeThrough, seeThrough.Length - after - 4), Is.EqualTo(50));
+            Assert.That(Differing(solid, seeThrough), Is.All.InRange(solid.Length - after - 4, solid.Length - after - 1),
                 "a page from before the setting reads every byte it knows as it was: the Display part, the "
                 + "AutoSteer part after it, the extras switched off and the buttons hidden");
         });
@@ -177,8 +179,11 @@ public class FieldCardFrameTests
         var config = codec[codec.IndexOf("public static byte[] EncodeConfig(", StringComparison.Ordinal)..];
         config = config[..config.IndexOf("return ms.ToArray();", StringComparison.Ordinal)].TrimEnd();
         Assert.That(config, Does.Contain("w.Write(d.FieldCardOpacity);"), "the Config frame's tail: the card's background");
-        Assert.That(config, Does.EndWith("w.Write(c.Tool.SteerTrimInWork);"),
-            "then the tool's steer angle in work, last (SteerTrimFrameTests)");
+        Assert.That(config, Does.Contain("w.Write(c.Tool.SteerTrimInWork);"),
+            "then the tool's steer angle in work (SteerTrimFrameTests)");
+        string afterTrim = config[(config.IndexOf("w.Write(c.Tool.SteerTrimInWork);", StringComparison.Ordinal) + 32)..];
+        Assert.That(afterTrim, Does.StartWith("\n        // Machine pictures").And.Contain("WriteStr(w, c.Vehicle.ImportedPicture);"),
+            "and after it only the machine pictures (MachinePictureFrameTests)");
     }
 
     private static string WwwRoot()

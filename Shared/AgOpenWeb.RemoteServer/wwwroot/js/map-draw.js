@@ -1289,6 +1289,9 @@ function vehicleSk(canvas, p) {
   const veh = config && config.vehicle;
   const type = veh ? Math.max(0, Math.min(2, veh.type | 0)) : 0; // 0 Tractor / 1 Harvester / 2 Articulated
   if (vehRolling()) rollMotion(p); else { rollLast = null; rollMove = ROLL_STILL; } // once a frame, before any wheel is drawn
+  // A drawing the user imported for this vehicle type, in place of the app's own (fork only, js/machine-pictures.js;
+  // the page's own tests run this file without it).
+  if (typeof MachinePictures !== 'undefined' && MachinePictures.drawVehicle(canvas, p)) return;
   if (type !== 0 && veh.trackWidth > 0.01 && veh.wheelbase > 0.01 && vehicleBodySk(canvas, p, veh, type)) return;
   if (type === 0 && tractorReady && veh && veh.trackWidth > 0.01 && veh.wheelbase > 0.01) {
     if (!skTractor) skTractor = CK.MakeImageFromCanvasImageSource(tractorImg);
@@ -1555,6 +1558,14 @@ function implementPictureSk(canvas) {
   try { implWorkLeft(); } catch (e) { } // the way the work goes, followed with no picture shown too; never the map
   const tl = config && config.tool, veh = config && config.vehicle;
   if (!tl || !veh || !extraOn(FX.MAP_DRAWINGS)) return false; // Map drawings off: the section bars, as official
+  // A drawing the user imported for this tool type comes first (fork only, js/machine-pictures.js); one that fails, or
+  // is still loading, leaves the app's own picture.
+  const saves0 = canvas.getSaveCount();
+  let imported = null;
+  try { if (typeof MachinePictures !== 'undefined') imported = MachinePictures.drawTool(canvas, tl, veh); }
+  catch (e) { if (!implPicFailed) { implPicFailed = true; console.warn('imported implement picture:', e); } }
+  finally { canvas.restoreToCount(saves0); }
+  if (imported) { implementStrip = imported; implementPictureOn = true; return true; }
   const pic = IMPLEMENT_PICTURES.find(q => q.id === (tl.picture | 0));
   if (!pic || pic.type !== (tl.type | 0) || !pic.vehicles.includes(veh.type | 0)) return false;
   // A picture drawn from shapes has its rows, discs, guards and snouts made from the tool's width on every frame,

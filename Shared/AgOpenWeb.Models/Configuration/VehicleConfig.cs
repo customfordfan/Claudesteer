@@ -84,6 +84,18 @@ public class VehicleConfig : ObservableObject
         set => SetProperty(ref _rearTyre, TyreSize.Normalise(value) ?? "");
     }
 
+    private string _importedPicture = "";
+    /// <summary>
+    /// The machine picture a user drew and imported that the map draws for this vehicle in place of the app's own
+    /// (Vehicle › Imported drawing; the pack's id, <c>MachinePictureService</c>), saved with the vehicle profile. "" (the
+    /// default) draws the app's own picture; anything that is not a pack's id is "". Drawing only (fork only).
+    /// </summary>
+    public string ImportedPicture
+    {
+        get => _importedPicture;
+        set => SetProperty(ref _importedPicture, MachinePictures.MachinePictureInfo.IsPackId(value) ? value : "");
+    }
+
     private double _cabWidth, _cabLength, _cabBack;
     /// <summary>
     /// A tractor's cab roof, outside edge to outside edge across (Vehicle > Cab roof, metres), saved with the vehicle

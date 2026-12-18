@@ -235,6 +235,7 @@ public static class ProfileJsonServiceV1
         store.Vehicle.CabWidth = 0;
         store.Vehicle.CabLength = 0;
         store.Vehicle.CabBack = 0;
+        store.Vehicle.ImportedPicture = ""; // the app's own picture (fork only)
         store.Vehicle.MaxSteerAngle = dto.Vehicle?.MaxSteerAngle ?? 35.0;
         store.Vehicle.MaxAngularVelocity = dto.Vehicle?.MaxAngularVelocity ?? 35.0;
 
@@ -282,6 +283,7 @@ public static class ProfileJsonServiceV1
         store.Tool.Offset = VehicleToolLimits.Hold("tool.offset", dto.Tool?.Offset ?? 0.0, 0.0);
         store.Tool.TrailingMaxAngle = 0; // v1 had no largest angle to the tractor: no limit (fork only)
         store.Tool.SteerTrimInWork = 0; // v1 had no steer angle in work: nothing added (fork only)
+        store.Tool.ImportedPicture = ""; // the app's own picture (fork only)
         store.Tool.PassesOverLowObstacles = false; // v1 had no low obstacles: the implement keeps out of them (fork only)
         // v1 stored one hitch length under Tool: the tractor's hitch, and a fixed tool's working
         // point at it. It is the vehicle's drawbar and 3-point; the tool's distance is converted

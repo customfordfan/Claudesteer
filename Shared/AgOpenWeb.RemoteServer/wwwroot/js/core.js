@@ -459,6 +459,7 @@ const transport = RemoteTransport.create({
     ForkExtras.onConfig(c); // the extras switched off on the Fork Extras page (fork only, js/fork-extras.js)
     applyFieldCardLook(); // how solid the field card's background is (fork only, js/overlays.js)
     BarButtons.onConfig(c); // the buttons hidden on the Bar Buttons page (fork only, js/bar-buttons.js)
+    MachinePictures.onConfig(c); // the machine pictures users imported (fork only, js/machine-pictures.js)
   },
   onProfiles(p) { profiles = p; profilesDirty = true; },
   onNtripProfiles(p) { ntripProfiles = p; ntripDirty = true; },

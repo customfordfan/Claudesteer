@@ -1459,7 +1459,7 @@ tool.defaultSectionWidth
   routing  RemoteServerWiring.ApplyConfigSet  (via ToolConfig.SetSectionWidth)
   js       defaultSectionWidth: used by no script; shown in index.html
   js       numSections: overlays.js; shown in config-panels.js, index.html
-  js       totalWidth: core.js, map-draw.js; shown in config-panels.js
+  js       totalWidth: core.js, machine-pictures.js, map-draw.js; shown in config-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.hitchType
@@ -1469,6 +1469,13 @@ tool.hitchType
   page     SceneProjector.BuildConfig -> HitchType
   page     SceneProjector.ConfigFingerprint
   js       hitchType: used by no script; shown in config-panels.js, index.html, settings-panels.js
+  save     ToolProfileJsonService
+
+tool.importedPicture
+  writes   ToolConfig.ImportedPicture
+  page     SceneProjector.BuildConfig -> ImportedPicture
+  page     SceneProjector.ConfigFingerprint
+  js       importedPicture: machine-pictures.js
   save     ToolProfileJsonService
 
 tool.isHeadlandSectionControl
@@ -1800,7 +1807,7 @@ tool.numSections
   report   DebugDumpService.BuildConfigSnapshot  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   js       numSections: overlays.js; shown in config-panels.js, index.html
-  js       totalWidth: core.js, map-draw.js; shown in config-panels.js
+  js       totalWidth: core.js, machine-pictures.js, map-draw.js; shown in config-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.offset
@@ -2083,7 +2090,7 @@ tool.pivotSide
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       trailingToolToPivotLength: map-draw.js; shown in cfg-controls.js, index.html
+  js       trailingToolToPivotLength: machine-pictures.js, map-draw.js; shown in cfg-controls.js, index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.sectionColor
@@ -2187,7 +2194,7 @@ tool.sectionWidth
   page     SceneProjector.ConfigFingerprint  (via ToolConfig.GetSectionWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig.SectionWidths)
-  js       totalWidth: core.js, map-draw.js; shown in config-panels.js
+  js       totalWidth: core.js, machine-pictures.js, map-draw.js; shown in config-panels.js
   save     ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.singleCoverageColor
@@ -2258,7 +2265,7 @@ tool.trailingHitchLength
   page     SceneProjector.BuildConfig -> TrailingHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       trailingHitchLength: map-draw.js; shown in index.html
+  js       trailingHitchLength: machine-pictures.js, map-draw.js; shown in index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.trailingMaxAngle
@@ -2285,7 +2292,7 @@ tool.trailingToolToPivotLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       trailingToolToPivotLength: map-draw.js; shown in cfg-controls.js, index.html
+  js       trailingToolToPivotLength: machine-pictures.js, map-draw.js; shown in cfg-controls.js, index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService
 
 tool.turnOffDelay
@@ -2335,7 +2342,7 @@ tool.workingPointFromHitch
   page     SceneProjector.BuildConfig -> WorkingPointFromHitch
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       workingPointFromHitch: map-draw.js; shown in config-panels.js, index.html
+  js       workingPointFromHitch: machine-pictures.js, map-draw.js; shown in config-panels.js, index.html
   save     HitchMigration, ToolProfileJsonService
 
 tool.zoneEnd
@@ -2398,7 +2405,7 @@ tram.width
   app      TramLineService.GenerateParallelTramLines
   page     SceneProjector.BuildConfig -> Width
   page     SceneProjector.ConfigFingerprint
-  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, map-draw.js, map-layers.js, overlays.js, skia-setup.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, index.html
+  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, machine-pictures.js, map-draw.js, map-layers.js, overlays.js, skia-setup.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, index.html
   save     AgOpenGpsSettings, ToolProfileJsonService, ToolProfileService
 
 units
@@ -2787,7 +2794,7 @@ vehicle.frontHitchLength
   page     SceneProjector.BuildConfig -> FrontHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       frontHitchLength: map-draw.js; shown in config-panels.js, index.html, settings-panels.js
+  js       frontHitchLength: machine-pictures.js, map-draw.js; shown in config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, HitchMigration, VehicleProfileJsonService
 
 vehicle.frontTyre
@@ -2816,6 +2823,13 @@ vehicle.hitchType
   page     SceneProjector.BuildConfig -> HitchType
   page     SceneProjector.ConfigFingerprint
   js       hitchType: used by no script; shown in config-panels.js, index.html, settings-panels.js
+  save     VehicleProfileJsonService
+
+vehicle.importedPicture
+  writes   VehicleConfig.ImportedPicture
+  page     SceneProjector.BuildConfig -> ImportedPicture
+  page     SceneProjector.ConfigFingerprint
+  js       importedPicture: machine-pictures.js
   save     VehicleProfileJsonService
 
 vehicle.imuHeight
@@ -2855,7 +2869,7 @@ vehicle.threePointHitchLength
   page     SceneProjector.BuildConfig -> ThreePointHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       threePointHitchLength: map-draw.js; shown in config-panels.js, index.html, settings-panels.js
+  js       threePointHitchLength: machine-pictures.js, map-draw.js; shown in config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, ConfigurationService, HitchMigration, VehicleProfileJsonService
 
 vehicle.trackWidth
@@ -2925,7 +2939,7 @@ vehicle.type
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       type: field-builder.js, fields.js, fps-test.js, frame.js, map-draw.js, map-layers.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
+  js       type: field-builder.js, fields.js, fps-test.js, frame.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, VehicleProfileJsonService
 
 vehicle.wheelbase
@@ -2967,6 +2981,6 @@ vehicle.wheelbase
   page     SceneProjector.BuildConfig -> Wheelbase
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       wheelbase: map-draw.js, wizards.js; shown in index.html
+  js       wheelbase: machine-pictures.js, map-draw.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
