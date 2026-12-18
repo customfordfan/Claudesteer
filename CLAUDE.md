@@ -350,7 +350,7 @@ work time since the app was opened (f64, f64: *The field card's Session row*, be
 (u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below), then the 100 Hz
 control loop's delivered rate (f32, f32, f32, u8: official #1074's fields, the dev line's TICK; official writes them right
 after `DataQuality`). **The Config frame has a tail too**
-(5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64, then the machine pictures: the vehicle's and the tool's chosen pack, two strings, and the packs, i32 count and one entry each): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
+(5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64, then the machine pictures: the vehicle's and the tool's chosen pack, two strings, and the packs, i32 count and one entry each, then the XTE display filter's minimum deviation and deviation duration, f64 each): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
 first wrote those inside the field data block and the Display part, and a page from before it (a tab left open over an
 update of the host) read every field after them from the wrong place (Sourcery on fork #568; `FieldCardFrameTests`).
 
@@ -1987,6 +1987,25 @@ a bug report's `system_info.txt` names them. **AutoSteer, the section buttons (m
 button and File / Application Menu are never in the list**: what starts or stops the machine stays on the screen, and so
 does the way back to the page. Off, every button shows, as official, and the choice is kept. A tester asked for it
 (his tram lines, 1 Dec 2026).
+*XTE display filter* (`xteFilter`, **off by default**, the page only; 18 Dec 2026: an installer's customers read the
+light bar's distance wandering a centimetre or two either side of 0 as steering never still, and DaneR's AgOpenWeb has
+this filter, which he asked for): a dead band with a hold, not an average. A distance under AutoSteer's *Minimum
+deviation* (`AutoSteerConfig.XteFilterMinCm`, `autosteer.xteFilterMinCm`, 0 to 5 cm, 1.5 by definition) shows as 0 until
+it has stayed on one side of the line for *Deviation duration* (`XteFilterSeconds`, `autosteer.xteFilterSeconds`, 0 to 5 s,
+2 by definition); one over the minimum shows at once; once shown it is the real distance until it crosses the line (no
+3, 2, 0, 1 as it comes back); no tick for a second starts it again; 0 in either is no filtering (`XteFilter.step` in
+`js/xte-filter.js`, pure). Kept with the vehicle's AutoSteer settings beside the light bar's own and saved at once
+(`SaveAutoSteerDisplaySettings`), as how much the number wanders is that tractor's steering and receiver; the Config
+frame's tail ends with them (f64, f64). The light bar's number, its arrow and its lit cells, on the map and in the card
+pane's strip, read `XteFilter.shown(tick)` (each tick stepped once, by the first reader of a frame); the yellow average,
+the XTE chart, the plough's side and everything on the host (steering, PGNs, the GPS log, the day's logs, a bug report)
+keep the real distance. Its panel (`#xtefilter`) opens from a tap on the light bar's number (a button only while the
+extra is on, `lb-core.xf-tap`, a finger's size by its `::before`, so the readout keeps its place) and from Screen & Alerts
+› Guidance Bar › *XTE Display Filter…* (`data-fx`), with a live line, real against shown. Off, every reader gets the
+tick's own distance and the number is no button, as official. Before the first Config frame the elements of an extra off
+by definition are hidden too (`fork-extras.js` adds their `fx-off-` classes as it loads). Tests: `XteDisplayFilterTests`
+(RemoteServer: the rule, the page and the frame in node), `XteFilterSettingTests` (Models), `XteFilterConfigSetTests`
+(ViewModels), `AutoSteerDisplaySaveTests` (`DisplaySave_WritesTheXteFilter_...`).
 *U-turns by the search planner* (`uTurnPlanner`, on by default, at the next start): off, the U-turn method before the
 official search planner, with its settings and the U-turn tab's extras (*Features switched off*, above). Its row says when
 the host runs another choice than the page's (`runs`, from the Hello frame), as the virtual terminal's does.

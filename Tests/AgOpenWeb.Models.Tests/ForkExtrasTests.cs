@@ -26,13 +26,13 @@ public class ForkExtrasTests
     }
 
     [Test]
-    public void Every_extra_is_on_by_default_but_the_diagnostics_line()
+    public void Every_extra_is_on_by_default_but_the_diagnostics_line_and_the_XTE_filter()
     {
         var c = new ForkExtrasConfig();
         Assert.Multiple(() =>
         {
-            Assert.That(ForkExtras.OffByDefault, Is.EqualTo(ForkExtra.DiagnosticsLine),
-                "the official app shows the line only with its marker file; its U-turns are the search planner's, as here");
+            Assert.That(ForkExtras.OffByDefault, Is.EqualTo(ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter),
+                "the official app shows the line only with its marker file and the real distance on the light bar; its U-turns are the search planner's, as here");
             Assert.That(c.Off, Is.EqualTo(ForkExtras.OffByDefault));
             foreach (var x in ForkExtras.All) Assert.That(c.IsOn(x.Extra), Is.EqualTo(!x.OffByDefault), x.Key);
             Assert.That(new AppSettings().ForkExtrasOff, Is.Empty);
@@ -45,8 +45,9 @@ public class ForkExtrasTests
     [Test]
     public void A_settings_file_names_only_what_was_switched_away_from_its_default()
     {
-        // Speeds in kph (on by default, switched off) and the diagnostics line shown (off by default, switched on).
-        var off = ForkExtra.KmPerHour;
+        // Speeds in kph (on by default, switched off) and the diagnostics line shown (off by default, switched on); the
+        // XTE filter left off, as by default.
+        var off = ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter;
         Assert.Multiple(() =>
         {
             Assert.That(ForkExtras.ToSavedOff(off), Is.EqualTo(new[] { "kmh" }));
@@ -57,9 +58,12 @@ public class ForkExtrasTests
             // As by default: nothing named either way.
             Assert.That(ForkExtras.ToSavedOff(ForkExtras.OffByDefault), Is.Empty);
             Assert.That(ForkExtras.ToSavedOn(ForkExtras.OffByDefault), Is.Empty);
-            // A settings file from before the diagnostics line had a switch: it is off, as it was.
+            // A settings file from before the diagnostics line and the XTE filter had a switch: they are off, as the
+            // official app is.
             Assert.That(ForkExtras.FromSaved(new[] { "rate" }, null),
-                Is.EqualTo(ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine));
+                Is.EqualTo(ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter));
+            // Both switched on, in the page's order.
+            Assert.That(ForkExtras.ToSavedOn(ForkExtra.None), Is.EqualTo(new[] { "xteFilter", "diagLine" }));
             // One from when the planner was off by default: on now, whether it named the planner on or not (the fork
             // follows the official app, Renato 12 Dec 2026).
             Assert.That(ForkExtras.FromSaved(null, new[] { "uTurnPlanner" }), Is.EqualTo(ForkExtras.OffByDefault));
@@ -104,11 +108,12 @@ public class ForkExtrasTests
         Assert.That(ForkExtras.Describe(ForkExtras.OffByDefault), Is.EqualTo("as by default"));
         Assert.That(ForkExtras.Describe(ForkExtra.GoAroundSlowDownWarning | ForkExtra.FieldCardBesideButtons | ForkExtras.OffByDefault),
             Is.EqualTo("off: Slow down before a Go around bend, Field card beside the buttons"), "in the page's order");
-        Assert.That(ForkExtras.Describe(ForkExtra.KmPerHour),
+        Assert.That(ForkExtras.Describe(ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter),
             Is.EqualTo("off: Speeds in km/h; on: Diagnostics line (FPS, LINK, CTRL)"));
         Assert.That(ForkExtras.Describe(ForkExtra.UTurnPlanner | ForkExtras.OffByDefault),
             Is.EqualTo("off: U-turns by the search planner"));
-        Assert.That(ForkExtras.Describe(ForkExtra.None), Is.EqualTo("on: Diagnostics line (FPS, LINK, CTRL)"));
+        Assert.That(ForkExtras.Describe(ForkExtra.None),
+            Is.EqualTo("on: XTE display filter, Diagnostics line (FPS, LINK, CTRL)"));
     }
 
     [Test]

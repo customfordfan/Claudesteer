@@ -186,6 +186,7 @@ function skFrame(ts) {
   try {
     CardPane.render();
     updateLightbarText();
+    XteFilter.render(); // the light bar's number a button while the XTE display filter is on; its panel's live line
     updateTramLights();
     updatePassHud();
     updateHeadlandHud();

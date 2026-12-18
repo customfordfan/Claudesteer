@@ -507,6 +507,9 @@ public static partial class RemoteServerWiring
             case "autosteer.refNudgeDistance": if (I(out var a29r)) { ast.RefNudgeDistance = a29r; cfg.SaveAutoSteerDisplaySettings(); } return;
             case "autosteer.nextGuidanceTime": if (D(out var a30)) { ast.NextGuidanceTime = a30; cfg.SaveAutoSteerDisplaySettings(); } return;
             case "autosteer.cmPerPixel": if (I(out var a31)) { ast.CmPerPixel = a31; cfg.SaveAutoSteerDisplaySettings(); } return;
+            // Fork: the XTE display filter (the light bar's number only), saved at once with the light bar's settings.
+            case "autosteer.xteFilterMinCm": if (D(out var xfm)) { ast.XteFilterMinCm = xfm; cfg.SaveAutoSteerDisplaySettings(); } return;
+            case "autosteer.xteFilterSeconds": if (D(out var xfs)) { ast.XteFilterSeconds = xfs; cfg.SaveAutoSteerDisplaySettings(); } return;
             // AgOpenGPS: the guidance bar's On/Off (isLightbarOn) and its style, light bar or
             // steer bar (isLightBarNotSteerBar), are separate settings (#479).
             case "autosteer.lightbarEnabled": ast.LightbarEnabled = B(); cfg.SaveAutoSteerDisplaySettings(); return;

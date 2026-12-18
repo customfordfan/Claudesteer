@@ -643,7 +643,9 @@ public record AutoSteerConfigDto(
     // Fork: the left / right balance (PGN 251 bytes 10, 11), -50..50 each.
     int SideBalance = 0, int SideMinExtra = 0,
     // Fork: how fast the steering turns the wheels, °/s, 0 = not measured (the U-turn slow-down warning); the last of the block.
-    double WheelSpeedDegS = 0);
+    double WheelSpeedDegS = 0,
+    // Fork: the XTE display filter, cm and s (the light bar's number only). Written in the Config frame's tail, not here.
+    double XteFilterMinCm = 1.5, double XteFilterSeconds = 2.0);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start

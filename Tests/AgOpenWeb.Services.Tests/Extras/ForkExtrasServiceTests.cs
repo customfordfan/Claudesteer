@@ -293,6 +293,22 @@ public class ForkExtrasServiceTests
     }
 
     [Test]
+    public void The_XTE_display_filter_is_off_until_switched_on_and_can_be_switched_with_AutoSteer_on()
+    {
+        // The page only: the light bar's number. Nothing steered changes, so AutoSteer on does not hold it back.
+        var s = Service();
+        s.Start();
+        _pipeline.IsAutoSteerEngaged.Returns(true);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_config.ForkExtras.IsOn(ForkExtra.XteDisplayFilter), Is.False, "off, as official");
+            Assert.That(s.Set("xteFilter|1", simulator10xOn: false), Is.Null);
+            Assert.That(_config.ForkExtras.IsOn(ForkExtra.XteDisplayFilter), Is.True);
+            Assert.That(_log.Lines, Does.Contain("[Fork extras] XTE display filter: on"));
+        });
+    }
+
+    [Test]
     public void An_extra_that_changes_the_steering_is_switched_only_with_AutoSteer_off()
     {
         var s = Service();

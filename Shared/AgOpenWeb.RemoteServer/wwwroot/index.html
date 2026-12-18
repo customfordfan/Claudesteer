@@ -342,6 +342,7 @@
       <button class="sa-opt" id="sa-baron" data-key="autosteer.lightbarEnabled">On/Off</button>
       <span class="sa-lbl">cm per pixel</span>
       <input id="sa-cmpp" class="cfg-num" type="number" step="1" min="1" max="20" title="cm of cross-track error per light">
+      <button class="sa-opt sa-newrow" id="sa-xtefilter" data-fx="xteFilter">XTE Display Filter…</button>
     </div>
     <div class="cfg-label">UI Size</div>
     <div class="sa-grid sa-uiscale">
@@ -1916,6 +1917,21 @@
     <div class="cfg-label" style="margin-top:10px">Always on</div>
     <div class="sa-hint fx-always">The safety stops (hard fence, hard obstacle, end of a pass with no U-turn, a module heard on two network links), the bug fixes and the log lines have no switch. With every extra off this is still not the official app: for that, install the official one.</div>
   </div>
+  <!-- The XTE display filter (fork only; Fork Extras › XTE display filter, off by definition; js/xte-filter.js), opened by
+       a tap on the light bar's number or from Screen & Alerts › Guidance Bar. Kept with the vehicle, saved at once. -->
+  <div id="xtefilter" class="ln-panel sa-panel">
+    <div class="ln-hdr"><button class="ln-x xf-back" title="Back">←</button><span class="ln-hdr-title">XTE Display Filter</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="sa-hint">The light bar shows a small distance from the line as 0 until it has stayed on one side for the time set; a larger one shows at once. For the screen only: the steering, the logs and a bug report keep the real distance. Kept with the vehicle.</div>
+    <div class="sa-hint xf-off" id="xf-off">Switched off. Turn it on in File / Application Menu › Fork Extras › Map and screen.</div>
+    <div class="sa-grid" data-fx="xteFilter">
+      <span class="sa-lbl sa-newrow">Minimum deviation (<span class="u" data-unit="cm"></span>)</span>
+      <input id="xf-min" class="cfg-num" data-key="autosteer.xteFilterMinCm" data-unit="cm" type="number" step="0.1" min="0" title="A distance from the line under this shows as 0 until it has lasted the time below">
+      <span class="sa-lbl sa-newrow">Deviation duration (s)</span>
+      <input id="xf-sec" class="cfg-num" data-key="autosteer.xteFilterSeconds" type="number" step="0.1" min="0" max="5" title="How long a small distance stays on one side of the line before it is shown">
+    </div>
+    <div class="sa-hint" data-fx="xteFilter">0 in either box: no filtering. The most is 5 cm and 5 s.</div>
+    <div class="xf-live" id="xf-live" data-fx="xteFilter"></div>
+  </div>
   <!-- Bar Buttons (fork only, js/bar-buttons.js): the buttons of the map's bars the operator never uses, hidden on
        this computer. AutoSteer, the section buttons, the U-turn button and this menu always show. -->
   <div id="barbuttons" class="ln-panel sa-panel">
@@ -2563,6 +2579,7 @@
   <script src="/js/control.js"></script>
   <script src="/js/projection.js"></script>
   <script src="/js/overlays.js"></script>
+  <script src="/js/xte-filter.js"></script>
   <script src="/js/hud-tools.js"></script>
   <script src="/js/card-pane.js"></script>
   <script src="/js/vt.js"></script>

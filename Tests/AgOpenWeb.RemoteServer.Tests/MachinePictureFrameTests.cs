@@ -258,8 +258,10 @@ public class MachinePictureFrameTests
         var service = Service();
         var config = new ConfigurationStore();
         var p = Projector(config, service);
+        // After them, only the XTE display filter's two f64 (XteDisplayFilterTests).
+        const int after = XteDisplayFilterTests.ConfigTail, mine = EmptyTail + after;
         byte[] empty = WireCodec.EncodeConfig(p.BuildConfig());
-        Assert.That(empty[^EmptyTail..], Is.EqualTo(new byte[EmptyTail]), "no pack, none chosen");
+        Assert.That(empty[^mine..^after], Is.EqualTo(new byte[EmptyTail]), "no pack, none chosen");
 
         long before = p.ConfigFingerprint();
         var tractor = service.Import(Zip(TractorJson, Png(200, 320))).Pack!;
@@ -270,7 +272,8 @@ public class MachinePictureFrameTests
         config.Tool.ImportedPicture = drill.Id;
         Assert.That(p.ConfigFingerprint(), Is.Not.EqualTo(before), "a choice sends the frame again");
         byte[] frame = WireCodec.EncodeConfig(p.BuildConfig());
-        Assert.That(frame[..(empty.Length - EmptyTail)], Is.EqualTo(empty[..^EmptyTail]), "every byte before it as before");
+        Assert.That(frame[..(empty.Length - mine)], Is.EqualTo(empty[..^mine]), "every byte before it as before");
+        Assert.That(frame[^after..], Is.EqualTo(empty[^after..]), "and the XTE display filter's after it");
 
         string read = RunTransport(frame);
         using var doc = JsonDocument.Parse(read);
@@ -299,7 +302,7 @@ public class MachinePictureFrameTests
             Assert.That(packs[0].GetProperty("id").GetString(), Is.EqualTo(tractor.Id), "listed by name");
         });
 
-        using var before2 = JsonDocument.Parse(RunTransport(empty[..^EmptyTail]));
+        using var before2 = JsonDocument.Parse(RunTransport(empty[..^mine]));
         Assert.That(before2.RootElement.GetProperty("vehicle").GetString(), Is.EqualTo(""), "a host from before them: none chosen");
         Assert.That(before2.RootElement.GetProperty("packs").GetArrayLength(), Is.Zero);
     }

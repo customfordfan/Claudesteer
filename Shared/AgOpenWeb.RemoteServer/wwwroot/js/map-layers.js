@@ -847,7 +847,7 @@ function lightbarSk(canvas) {
   const SIDE = 7, W = 18, H = 16, GAP = 4;
   // AutoSteer › cm per pixel (AgOpenGPS lightbarCmPerPixel): cm of XTE per lit cell (#110).
   const cpp = Math.max(1, (cfg.cmPerPixel | 0) || 5);
-  const val = tick.crossTrackError || 0, PER = cpp / 100; // + = right of line
+  const val = XteFilter.shown(tick), PER = cpp / 100; // + = right of line (the XTE display filter's, as the readout)
   const lit = Math.min(Math.round(Math.abs(val) / PER), SIDE);
   const steerLeft = val > 0; // lights point the way to STEER
   const litCol = steerLeft ? '#ff7a3d' : '#39FF6A';

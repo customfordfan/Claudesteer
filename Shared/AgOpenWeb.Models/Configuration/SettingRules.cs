@@ -267,6 +267,9 @@ public static class SettingRules
         R<AutoSteerConfig>(nameof(AutoSteerConfig.SideBalance), "autosteer.sideBalance", "Left / right balance", -AutoSteerConfig.SideLimit, AutoSteerConfig.SideLimit, whole: true),
         R<AutoSteerConfig>(nameof(AutoSteerConfig.SideMinExtra), null, "Minimum To Move of one side above the other", -AutoSteerConfig.SideLimit, AutoSteerConfig.SideLimit, whole: true),
         R<AutoSteerConfig>(nameof(AutoSteerConfig.WheelSpeedDegS), "autosteer.wheelSpeed", "Wheel speed", 0, AutoSteerConfig.MaxWheelSpeedDegS, SettingUnit.DegreePerSecond),
+        // The XTE display filter (the light bar's number only; Fork Extras › XTE display filter). 0 = no filtering.
+        R<AutoSteerConfig>(nameof(AutoSteerConfig.XteFilterMinCm), "autosteer.xteFilterMinCm", "XTE filter minimum deviation", 0, AutoSteerConfig.MaxXteFilterMinCm, SettingUnit.Centimetre),
+        R<AutoSteerConfig>(nameof(AutoSteerConfig.XteFilterSeconds), "autosteer.xteFilterSeconds", "XTE filter deviation duration", 0, AutoSteerConfig.MaxXteFilterSeconds, SettingUnit.Second),
         // Fork Extras: bit sets, each held to the bits this build has.
         R<ForkExtrasConfig>(nameof(ForkExtrasConfig.Off), null, "Fork extras switched off", 0, Bits<ForkExtra>(), whole: true),
         R<ForkExtrasConfig>(nameof(ForkExtrasConfig.HiddenButtons), null, "Bar buttons hidden", 0, Bits<BarButton>(), whole: true),

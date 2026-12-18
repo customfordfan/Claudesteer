@@ -557,6 +557,10 @@ public static class WireCodec
             w.Write((float)p.WorkWidth);
             w.Write(p.Width); w.Write(p.Height);
         }
+        // The XTE display filter (fork only; the light bar's number only): its minimum deviation, cm, and its deviation
+        // duration, s (f64 each, AutoSteerConfigDto.XteFilterMinCm / XteFilterSeconds).
+        w.Write(a.XteFilterMinCm);
+        w.Write(a.XteFilterSeconds);
         return ms.ToArray();
     }
 

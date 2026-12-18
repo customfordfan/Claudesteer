@@ -140,7 +140,9 @@ function updateLightbarText() {
   const steerH = shown && cfg.steerBarEnabled ? Math.round(24 * hudScale) : 0;
   if (steerH !== lbSteerH) { lbSteerH = steerH; lbSteer.style.height = steerH + 'px'; }
   if (!shown) { lbEl.style.display = 'none'; lbAvgTick = null; lbAvgM = 0.15; return; }
-  const xte = tick.crossTrackError || 0;
+  // The distance shown: the tick's, or the XTE display filter's 0 for a small one that has not lasted (js/xte-filter.js).
+  // The yellow average below keeps the real distance.
+  const real = tick.crossTrackError || 0, xte = XteFilter.shown(tick);
   const onLine = Math.abs(xte) < 0.05;
   lbArrow.textContent = (onLine ? '●' : xte > 0 ? '◀' : '▶') + ' '; // arrow = steer direction
   lbArrow.style.color = !onLine && xte > 0 ? LB_LEFT : LB_RIGHT;
@@ -148,7 +150,7 @@ function updateLightbarText() {
   if (cfg.steerBarEnabled) lbAvg.style.display = 'none';
   else {
     // Once per tick (AgOpenGPS: once per GPS fix), not per frame.
-    if (tick !== lbAvgTick) { lbAvgTick = tick; lbAvgM = Math.min(lbAvgM * 0.98 + Math.abs(xte) * 0.02, 0.15); }
+    if (tick !== lbAvgTick) { lbAvgTick = tick; lbAvgM = Math.min(lbAvgM * 0.98 + Math.abs(real) * 0.02, 0.15); }
     lbAvg.textContent = fmtUnit(lbAvgM * 100, 'cm', 1);
     lbAvg.style.display = lbAvgM < 0.15 ? 'inline' : 'none';
   }
