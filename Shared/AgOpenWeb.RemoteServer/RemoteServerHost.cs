@@ -332,6 +332,15 @@ public sealed class RemoteServerHost
     }
     private Func<(int Work, double AppliedDeg)>? _steerTrimProvider;
 
+    /// <summary>The machine pictures users imported (fork only): listed in the Config frame, imported, served and saved
+    /// by the routes under <c>/machine-pictures/</c>. Null on a host without them (a rig's own).</summary>
+    public AgOpenWeb.Services.MachinePictures.MachinePictureService? MachinePictures
+    {
+        get => _machinePictures;
+        set { _machinePictures = value; if (_broadcaster is not null) _broadcaster.Projector.MachinePictures = value; }
+    }
+    private volatile AgOpenWeb.Services.MachinePictures.MachinePictureService? _machinePictures;
+
     /// <summary>The tractor's roll zero by turning round, for the Tractor Roll Zero card (fork only), in every Status
     /// frame.</summary>
     public Func<TractorRollTurnDto?>? TractorRollTurnProvider
@@ -467,6 +476,7 @@ public sealed class RemoteServerHost
         _broadcaster.Projector.ImplementPoseProvider = _implementPoseProvider;
         _broadcaster.Projector.ImplementRollProvider = _implementRollProvider;
         _broadcaster.Projector.SteerTrimProvider = _steerTrimProvider;
+        _broadcaster.Projector.MachinePictures = _machinePictures;
         _broadcaster.Projector.TractorRollTurnProvider = _tractorRollTurnProvider;
         _broadcaster.Projector.ControlLoopProvider = _controlLoopProvider;
         _broadcaster.Projector.TramLinesProvider = _tramLinesProvider;
@@ -608,9 +618,70 @@ public sealed class RemoteServerHost
         server.MapPost("/bugreports/notes", AgOpenWeb.Services.BugReport.BugReportNotes.MaxBytes,
             req => Task.FromResult(SetReportNotes(req, authority)));
 
+        // Machine pictures users draw themselves (fork only, MachinePictureService): a pack's .zip imported from the
+        // screen holding control (the body is the file; observers change nothing, #397), and a pack's picture and .zip
+        // served to every screen by the id the app gave it.
+        server.MapPost("/machine-pictures/import", AgOpenWeb.Services.MachinePictures.MachinePictureService.MaxZipBytes,
+            req => Task.Run(() => ImportMachinePicture(req, authority, config)));
+        server.MapGetPrefix("/machine-pictures/", MachinePictureFile);
+
         await server.StartAsync().ConfigureAwait(false);
         _broadcaster.Start(BroadcastLoop);
         _server = server;
+    }
+
+    // POST /machine-pictures/import?client=, the .zip as the body: the screen holding control only. Replies
+    // {ok, already, message, id, name}; the Config frame lists the pack once it is in (its version is in the frame's
+    // fingerprint).
+    internal SimpleWebServer.Response ImportMachinePicture(SimpleWebServer.PostRequest req, ControlAuthority authority,
+        AgOpenWeb.Models.Configuration.ConfigurationStore config)
+    {
+        string client = req.Query.TryGetValue("client", out var c) ? c : "";
+        if (!Guid.TryParse(client, out var id) || !authority.HoldsFresh(id))
+            return new SimpleWebServer.Response(403, "text/plain", "view only"u8.ToArray());
+        // Fork Extras › Map drawings off: the app's map is the official one, and its pictures are not taken either.
+        if (!config.ForkExtras.IsOn(AgOpenWeb.Models.ForkExtra.MapDrawings))
+            return new SimpleWebServer.Response(403, "text/plain", "switched off"u8.ToArray());
+        var pictures = _machinePictures;
+        if (pictures is null) return SimpleWebServer.Response.NotFound;
+        var result = pictures.Import(req.Body);
+        if (result.Ok) ResendConfig();
+        var reply = new
+        {
+            ok = result.Ok,
+            already = result.AlreadyThere,
+            message = result.Message,
+            id = result.Pack?.Id ?? "",
+            name = result.Pack?.Info.Name ?? "",
+            kind = result.Pack is null ? -1 : (int)result.Pack.Info.Kind,
+        };
+        return SimpleWebServer.Response.Text(System.Text.Json.JsonSerializer.Serialize(reply), "application/json",
+            new[] { ("Cache-Control", "no-store") });
+    }
+
+    // GET /machine-pictures/<id>.png and <id>.zip: only a pack the app kept, by the id it gave it (16 hex digits, no
+    // path). The picture is the pack's for good (its id is made from it), the .zip is a download.
+    internal SimpleWebServer.Response MachinePictureFile(string file)
+    {
+        var pictures = _machinePictures;
+        if (pictures is null || file.Length != 20) return SimpleWebServer.Response.NotFound;
+        string id = file[..16], ext = file[16..];
+        var pack = pictures.Find(id);
+        if (pack is null) return SimpleWebServer.Response.NotFound;
+        if (ext == ".png")
+        {
+            var png = pictures.ReadPicture(id);
+            return png is null ? SimpleWebServer.Response.NotFound : SimpleWebServer.Response.Bytes(png, "image/png",
+                new[] { ("Cache-Control", "public, max-age=31536000, immutable") });
+        }
+        if (ext == ".zip")
+        {
+            var zip = pictures.BuildZip(id);
+            return zip is null ? SimpleWebServer.Response.NotFound : SimpleWebServer.Response.Bytes(zip, "application/zip",
+                new[] { ("Content-Disposition", $"attachment; filename=\"{AgOpenWeb.Services.MachinePictures.MachinePictureService.ZipFileName(pack)}\""),
+                        ("Cache-Control", "no-store") });
+        }
+        return SimpleWebServer.Response.NotFound;
     }
 
     // A bug report the app wrote: filename only (no path traversal), bugreport_*.zip, present.

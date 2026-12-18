@@ -111,6 +111,7 @@ public class ToolProfileService : IToolProfileService
         store.Tool.Offset = 0.0;
         store.Tool.Picture = Models.Configuration.ToolPicture.None;
         store.Tool.PictureColor = Models.Configuration.ToolConfig.DefaultPictureColor;
+        store.Tool.ImportedPicture = ""; // the app's own picture (fork only)
         store.Tool.PaintedArea = Models.Configuration.PaintedAreaLook.WorkTexture;
         store.Tool.PassesOverLowObstacles = false; // a new implement keeps out of a ditch (fork only)
         store.Tool.TrailingMaxAngle = 0; // no limit until it is measured (fork only)

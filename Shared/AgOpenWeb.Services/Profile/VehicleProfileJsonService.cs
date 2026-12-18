@@ -131,6 +131,7 @@ public static class VehicleProfileJsonService
             CabWidth = store.Vehicle.CabWidth,
             CabLength = store.Vehicle.CabLength,
             CabBack = store.Vehicle.CabBack,
+            ImportedPicture = store.Vehicle.ImportedPicture,
         },
         Guidance = new GuidanceDto
         {
@@ -208,6 +209,7 @@ public static class VehicleProfileJsonService
         store.Vehicle.CabWidth = dto.Vehicle?.CabWidth ?? 0; // missing = the picture's roof
         store.Vehicle.CabLength = dto.Vehicle?.CabLength ?? 0;
         store.Vehicle.CabBack = dto.Vehicle?.CabBack ?? 0;
+        store.Vehicle.ImportedPicture = dto.Vehicle?.ImportedPicture ?? ""; // a pack the user imported, drawn in place of the app's own (fork only)
 
         // Guidance
         store.Guidance.IsPurePursuit = dto.Guidance?.IsPurePursuit ?? true;
@@ -307,6 +309,7 @@ public static class VehicleProfileJsonService
         public double? CabWidth { get; set; }
         public double? CabLength { get; set; }
         public double? CabBack { get; set; }
+        public string? ImportedPicture { get; set; }
     }
 
     internal class GuidanceDto
