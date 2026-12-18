@@ -34,7 +34,12 @@ public class SteerSliderRangesTests
         int most = AgOpenWeb.Models.Configuration.AutoSteerConfig.MaxLowerSideMinPwm + AgOpenWeb.Models.Configuration.AutoSteerConfig.SideLimit;
         Assert.That(SliderRange(key).Max, Is.EqualTo(most));
         Assert.That(AgOpenWeb.Models.Configuration.AutoSteerConfig.SideMinPwmRange(AgOpenWeb.Models.Configuration.AutoSteerConfig.MaxLowerSideMinPwm).Max, Is.EqualTo(most));
-        Assert.That(AgOpenWeb.Models.Configuration.VehicleToolLimits.Check(key, most.ToString(System.Globalization.CultureInfo.InvariantCulture), new AgOpenWeb.Models.Configuration.ConfigurationStore()), Is.Null);
+        // The host takes it beside the other side at the most the lower one can be (official #1099: a value outside
+        // the other side's range is refused, not held, so the page's narrowed slider is the only way to send it).
+        var store = new AgOpenWeb.Models.Configuration.ConfigurationStore();
+        store.AutoSteer.MinPwm = AgOpenWeb.Models.Configuration.AutoSteerConfig.MaxLowerSideMinPwm;
+        Assert.That(AgOpenWeb.Models.Configuration.VehicleToolLimits.Check(key, most.ToString(System.Globalization.CultureInfo.InvariantCulture), store), Is.Null);
+        Assert.That(AgOpenWeb.Models.Configuration.VehicleToolLimits.Check(key, (most + 1).ToString(System.Globalization.CultureInfo.InvariantCulture), store), Is.Not.Null);
     }
 
     internal static (double Min, double Max) SliderRange(string key)

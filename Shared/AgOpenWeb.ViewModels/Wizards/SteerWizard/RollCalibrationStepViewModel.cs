@@ -17,6 +17,7 @@ using AgOpenWeb.Services.Interfaces;
 
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using AgOpenWeb.Models.Configuration;
 
 namespace AgOpenWeb.ViewModels.Wizards.SteerWizard;
 
@@ -64,6 +65,7 @@ public class RollCalibrationStepViewModel : WizardStepViewModel
     }
 
     private double _rollZero;
+    [SettingOf(typeof(AhrsConfig), nameof(AhrsConfig.RollZero))]
     public double RollZero
     {
         get => _rollZero;
@@ -286,8 +288,16 @@ public class RollCalibrationStepViewModel : WizardStepViewModel
         // invert sign is already baked in upstream, so the Zero
         // formula here is plain addition.
         double before = _configService.Store.Ahrs.RollZero;
-        RollZero = RollTurn != null ? TractorRollTurnZeroService.LevelZero(sent, _configService.Store.Ahrs.IsRollInvert)
+        double zero = RollTurn != null ? TractorRollTurnZeroService.LevelZero(sent, _configService.Store.Ahrs.IsRollInvert)
             : before + roll;
+        // A zero no setting takes (an IMU mounted on its side) is refused by the store (#1098): say so here.
+        if (SettingRules.For(typeof(AhrsConfig), nameof(AhrsConfig.RollZero)) is { } rule
+            && SettingRules.Why(rule, zero) is { } why)
+        {
+            TestResult = why + ". Check that the IMU is mounted level.";
+            return;
+        }
+        RollZero = zero;
         var record = new CalibrationRecord(CalibrationKinds.RollZero, CalibrationOutcomes.Set,
                 string.Create(CultureInfo.InvariantCulture, $"Level set: the roll read {roll:F2}°, Roll zero {before:F2} -> {RollZero:F2}."))
             .Value("rollReadDeg", roll)

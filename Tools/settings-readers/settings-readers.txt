@@ -326,7 +326,9 @@ autosteer.minPwm
   writes   AutoSteerConfig.MinPwm
   app      AutoMotorCalibrationStepViewModel.OnEntering
   app      AutoMotorCalibrationStepViewModel.RunKpRampAsync
+  app      MainViewModel.TramValueRefused  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel.ApplyAsync
   app      TuneSteeringStepViewModel.Discard
@@ -343,9 +345,11 @@ autosteer.minPwmLeft
   writes   AutoSteerConfig.MinPwm, AutoSteerConfig.SideMinExtra
   app      AutoMotorCalibrationStepViewModel.OnEntering
   app      AutoMotorCalibrationStepViewModel.RunKpRampAsync
+  app      MainViewModel.TramValueRefused  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      PgnBuilder (initializer)
   app      PgnBuilder.BuildSteerConfigPgn
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel (initializer)
   app      TuneSteeringStepViewModel.ApplyAsync
@@ -365,9 +369,11 @@ autosteer.minPwmRight
   writes   AutoSteerConfig.MinPwm, AutoSteerConfig.SideMinExtra
   app      AutoMotorCalibrationStepViewModel.OnEntering
   app      AutoMotorCalibrationStepViewModel.RunKpRampAsync
+  app      MainViewModel.TramValueRefused  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      PgnBuilder (initializer)
   app      PgnBuilder.BuildSteerConfigPgn
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel (initializer)
   app      TuneSteeringStepViewModel.ApplyAsync
@@ -1437,7 +1443,6 @@ tool.defaultSectionWidth
   app      YouTurnStateMachine.PassBesideInstead  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnStateMachine.RunAfterLanding  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      YouTurnStateMachine.RunAfterLanding  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      YouTurnWarmUp.Rig  (via ToolConfig.SetSectionWidth)
   page     SceneProjector.BuildConfig  (via ToolConfig.GetSectionWidth)
   page     SceneProjector.BuildConfig  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   page     SceneProjector.BuildConfig -> DefaultSectionWidth
@@ -1455,8 +1460,6 @@ tool.defaultSectionWidth
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   report   DebugDumpService.BuildConfigSnapshot  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   routing  RemoteServerWiring.ApplyConfigSet  (via ConfigurationStore.ApplySectionCount)
-  routing  RemoteServerWiring.ApplyConfigSet  (via ToolConfig.SetAllSectionWidths > ConfigurationStore.ApplyDefaultSectionWidth)
-  routing  RemoteServerWiring.ApplyConfigSet  (via ToolConfig.SetSectionWidth)
   js       defaultSectionWidth: used by no script; shown in index.html
   js       numSections: overlays.js; shown in config-panels.js, index.html
   js       totalWidth: core.js, machine-pictures.js, map-draw.js; shown in config-panels.js
@@ -1828,7 +1831,6 @@ tool.offset
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.RefSideOffset
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
@@ -1872,7 +1874,6 @@ tool.offsetSide
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.RefSideOffset
   app      MainViewModel.SteeringGeometry
   app      PassEnds.RigSides
@@ -2425,6 +2426,7 @@ units
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
   app      MainViewModel.WorkRateDisplay
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
+  app      RemoteServerWiring.SetWizardProp
   page     SceneProjector.BuildStatus -> IsMetric
   page     SceneProjector.ProfilesFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -2689,7 +2691,6 @@ vehicle.antennaHeight
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      MainViewModel.HandleGpsUiUpdates
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      TractorRollTurnZeroService.Current
@@ -2705,7 +2706,6 @@ vehicle.antennaOffset
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      TractorRollTurnZeroService.Current
@@ -2723,7 +2723,6 @@ vehicle.antennaPivot
   app      AntennaToPivotTransform.Apply
   app      GpsPipelineService.SendPgns
   app      GpsSimulationService.Tick
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      TractorRollTurnZeroService.Current
@@ -2739,7 +2738,6 @@ vehicle.antennaSide
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      TractorRollTurnZeroService.Current
@@ -2870,7 +2868,7 @@ vehicle.threePointHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   js       threePointHitchLength: machine-pictures.js, map-draw.js; shown in config-panels.js, index.html, settings-panels.js
-  save     AgOpenGpsSettings, ConfigurationService, HitchMigration, VehicleProfileJsonService
+  save     AgOpenGpsSettings, HitchMigration, VehicleProfileJsonService
 
 vehicle.trackWidth
   writes   VehicleConfig.TrackWidth
@@ -2962,7 +2960,6 @@ vehicle.wheelbase
   app      GuidanceStep.CalculateYouTurnGuidance
   app      GuidanceStep.FrontToolSteered  (via VehicleConfig.MinTurningRadius)
   app      GuidanceStep.Run
-  app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.LoadDefaultVehicleProfile
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn

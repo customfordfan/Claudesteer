@@ -2,8 +2,6 @@
 // Copyright (C) 2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
-using CommunityToolkit.Mvvm.ComponentModel;
-
 namespace AgOpenWeb.Models.Configuration;
 
 /// <summary>
@@ -12,7 +10,7 @@ namespace AgOpenWeb.Models.Configuration;
 /// a vehicle or tool profile: it is how this app works, not a fact about a machine. Written on the host loop by
 /// <c>ForkExtrasService</c>; read anywhere, the GPS cycle's worker too (one 32-bit value, read whole).
 /// </summary>
-public class ForkExtrasConfig : ObservableObject
+public class ForkExtrasConfig : SettingsObject
 {
     private ForkExtra _off = ForkExtras.OffByDefault;
 
@@ -20,7 +18,7 @@ public class ForkExtrasConfig : ObservableObject
     public ForkExtra Off
     {
         get => _off;
-        set => SetProperty(ref _off, value);
+        set => Set(ref _off, value);
     }
 
     /// <summary>Is <paramref name="extra"/> on (not switched off)?</summary>
@@ -35,6 +33,6 @@ public class ForkExtrasConfig : ObservableObject
     public BarButton HiddenButtons
     {
         get => _hiddenButtons;
-        set => SetProperty(ref _hiddenButtons, value);
+        set => Set(ref _hiddenButtons, value);
     }
 }

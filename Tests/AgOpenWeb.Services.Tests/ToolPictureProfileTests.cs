@@ -66,11 +66,14 @@ public class ToolPictureProfileTests
     }
 
     [Test]
-    public void An_unknown_value_set_in_code_is_none()
+    public void An_unknown_value_is_refused_and_the_picture_kept()
     {
-        var t = new ToolConfig { Picture = ToolPicture.FrontSprayer };
-        t.Picture = (ToolPicture)99;
-        Assert.That(t.Picture, Is.EqualTo(ToolPicture.None));
+        var store = new ConfigurationStore();
+        store.Tool.Picture = ToolPicture.FrontSprayer;
+        using var sent = SettingSource.Command(store, "test");
+        store.Tool.Picture = (ToolPicture)99;
+        Assert.That(store.Tool.Picture, Is.EqualTo(ToolPicture.FrontSprayer));
+        Assert.That(sent.Refused, Has.Count.EqualTo(1));
     }
 
     [Test]
@@ -100,9 +103,7 @@ public class ToolPictureProfileTests
     }
 
     [TestCase(null, Description = "saved before the setting")]
-    [TestCase(0x1000000, Description = "not a colour")]
     [TestCase(-1, Description = "the old own colours")]
-    [TestCase(-7)]
     public void A_profile_without_a_colour_is_red(int? stored)
     {
         ToolProfileJsonService.Save(_dir, "Old", new ConfigurationStore());
@@ -118,6 +119,26 @@ public class ToolPictureProfileTests
         dst.Tool.PictureColor = 0x3B8A3A; // the tool that was active before
         Assert.That(ToolProfileJsonService.Load(_dir, "Old", dst), Is.True);
         Assert.That(dst.Tool.PictureColor, Is.EqualTo(ToolConfig.DefaultPictureColor));
+    }
+
+    // A value that is no colour, in a file edited by hand, is refused and the tool before keeps its colour (official #1099).
+    [TestCase(0x1000000)]
+    [TestCase(-7)]
+    public void A_profile_whose_colour_is_not_one_is_refused_and_the_colour_before_kept(int stored)
+    {
+        ToolProfileJsonService.Save(_dir, "Old", new ConfigurationStore());
+        var path = Path.Combine(_dir, "Old.json");
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        node["tool"]!.AsObject()["pictureColor"] = stored;
+        File.WriteAllText(path, node.ToJsonString());
+
+        var dst = new ConfigurationStore();
+        dst.Tool.PictureColor = 0x3B8A3A; // the tool that was active before
+        int refused = 0;
+        dst.FileSettingsRefused += (_, list) => refused += list.Count;
+        Assert.That(ToolProfileJsonService.Load(_dir, "Old", dst), Is.True);
+        Assert.That(dst.Tool.PictureColor, Is.EqualTo(0x3B8A3A));
+        Assert.That(refused, Is.EqualTo(1));
     }
 
     [Test]

@@ -45,8 +45,6 @@ public class VehicleWheelsProfileTests
     }
 
     [TestCase(null, Description = "saved before the setting")]
-    [TestCase(3, Description = "not a choice")]
-    [TestCase(-1)]
     public void A_profile_without_a_choice_has_single_wheels(int? stored)
     {
         VehicleProfileJsonService.Save(_dir, "Old", new ConfigurationStore());
@@ -62,6 +60,27 @@ public class VehicleWheelsProfileTests
         dst.Vehicle.DualWheels = 2; // the vehicle that was active before
         Assert.That(VehicleProfileJsonService.Load(_dir, "Old", dst), Is.True);
         Assert.That(dst.Vehicle.DualWheels, Is.EqualTo(0));
+    }
+
+    // A value that is not a choice, in a file edited by hand, is refused and the vehicle before keeps its wheels
+    // (official #1099).
+    [TestCase(3)]
+    [TestCase(-1)]
+    public void A_profile_whose_wheels_are_not_a_choice_is_refused_and_the_wheels_before_kept(int stored)
+    {
+        VehicleProfileJsonService.Save(_dir, "Old", new ConfigurationStore());
+        var path = Path.Combine(_dir, "Old.json");
+        var node = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        node["vehicle"]!.AsObject()["dualWheels"] = stored;
+        File.WriteAllText(path, node.ToJsonString());
+
+        var dst = new ConfigurationStore();
+        dst.Vehicle.DualWheels = 2; // the vehicle that was active before
+        int refused = 0;
+        dst.FileSettingsRefused += (_, list) => refused += list.Count;
+        Assert.That(VehicleProfileJsonService.Load(_dir, "Old", dst), Is.True);
+        Assert.That(dst.Vehicle.DualWheels, Is.EqualTo(2));
+        Assert.That(refused, Is.EqualTo(1));
     }
 
     [Test]
@@ -218,14 +237,28 @@ public class VehicleWheelsProfileTests
         Assert.That(Roof(), Is.EqualTo((0.0, 0.0, 0.0)), "AgOpenGPS");
     }
 
-    [TestCase(-1.0, 0.0)]
-    [TestCase(double.NaN, 0.0)]
-    [TestCase(9.0, VehicleConfig.MaxCabSize)]
-    [TestCase(1.75, 1.75)]
-    public void A_cab_roof_size_that_is_not_one_is_the_pictures(double typed, double kept)
+    [TestCase(-1.0)]
+    [TestCase(double.NaN)]
+    [TestCase(VehicleConfig.MaxCabSize + 0.5)]
+    public void A_cab_roof_size_that_is_not_one_is_refused_and_the_size_kept(double typed)
+    {
+        var store = new ConfigurationStore();
+        store.Vehicle.CabWidth = 1.75;
+        store.Vehicle.CabLength = 1.5;
+        using var sent = SettingSource.Command(store, "test");
+        store.Vehicle.CabWidth = typed;
+        store.Vehicle.CabLength = typed;
+        Assert.That((store.Vehicle.CabWidth, store.Vehicle.CabLength), Is.EqualTo((1.75, 1.5)));
+        Assert.That(sent.Refused, Has.Count.EqualTo(2));
+    }
+
+    [TestCase(0.0)]
+    [TestCase(1.75)]
+    [TestCase(VehicleConfig.MaxCabSize)]
+    public void A_cab_roof_size_from_0_to_the_most_is_taken(double typed)
     {
         var v = new VehicleConfig { CabWidth = typed, CabLength = typed };
-        Assert.That((v.CabWidth, v.CabLength), Is.EqualTo((kept, kept)));
+        Assert.That((v.CabWidth, v.CabLength), Is.EqualTo((typed, typed)));
     }
 
     private sealed class TestVehicleProfileService : VehicleProfileService

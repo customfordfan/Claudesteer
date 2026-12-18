@@ -156,10 +156,11 @@ public class ConfigurationServiceMappingTests
     }
 
     [Test]
-    public void FieldCardOpacity_SolidByDefault_LoadAndSave_HeldToItsRange()
+    public void FieldCardOpacity_SolidByDefault_LoadAndSave_RefusedOutOfItsRange()
     {
         // Screen & Alerts › Field Card Background (fork): 100 % (solid, as before) for a new install and for an
-        // AppSettings file written before it; a value out of range is held to 10-100.
+        // AppSettings file written before it; a value out of 10-100 is refused and the one before kept (official
+        // #1099; it was held to the range before).
         var old = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"ImageryVisible\":true}");
         Assert.Multiple(() =>
         {
@@ -175,10 +176,12 @@ public class ConfigurationServiceMappingTests
         _service.SaveAppSettings();
         Assert.That(_settings.FieldCardOpacity, Is.EqualTo(50), "save");
 
-        var d = new DisplayConfig { FieldCardOpacity = 0 };
-        Assert.That(d.FieldCardOpacity, Is.EqualTo(DisplayConfig.FieldCardOpacityMin), "never invisible");
-        d.FieldCardOpacity = 250;
-        Assert.That(d.FieldCardOpacity, Is.EqualTo(100));
+        _settings.FieldCardOpacity = 0;
+        _service.LoadAppSettings();
+        Assert.That(_service.Store.Display.FieldCardOpacity, Is.EqualTo(50), "never invisible: refused, 50 kept");
+        _settings.FieldCardOpacity = 250;
+        _service.LoadAppSettings();
+        Assert.That(_service.Store.Display.FieldCardOpacity, Is.EqualTo(50), "refused, 50 kept");
     }
 
     [Test]

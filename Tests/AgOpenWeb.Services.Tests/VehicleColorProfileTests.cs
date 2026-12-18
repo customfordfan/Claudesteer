@@ -61,10 +61,14 @@ public class VehicleColorProfileTests
     }
 
     [Test]
-    public void Only_the_colour_is_kept_not_an_alpha()
+    public void A_colour_with_an_alpha_is_refused_and_the_colour_kept()
     {
-        var v = new VehicleConfig { Color = 0x80E82029 };
-        Assert.That(v.Color, Is.EqualTo(0xE82029u));
+        var store = new ConfigurationStore();
+        store.Vehicle.Color = 0xE82029;
+        using var sent = SettingSource.Command(store, "test");
+        store.Vehicle.Color = 0x80E82029;
+        Assert.That(store.Vehicle.Color, Is.EqualTo(0xE82029u));
+        Assert.That(sent.Refused, Has.Count.EqualTo(1));
     }
 
     [Test]

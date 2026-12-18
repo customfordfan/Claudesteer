@@ -220,13 +220,14 @@ public static class ToolProfileJsonService
 
     internal static void ApplyDtoToStore(ToolProfileDto dto, string profileName, string filePath, ConfigurationStore store)
     {
+        using var source = SettingSource.File(store, $"Tool profile '{profileName}'");
         // Tool config — defaults match ToolConfig in-memory initializers so a
         // partial file (older v2 profile, missing field) yields the same
         // behavior as an unmodified store.
         store.Tool.Width = dto.Tool?.Width ?? 6.0;
         store.Tool.Overlap = dto.Tool?.Overlap ?? 0.0;
         // Held to the settings page's range; a value that is no number is 0 (a file edited by hand: fork only).
-        store.Tool.Offset = VehicleToolLimits.Hold("tool.offset", dto.Tool?.Offset ?? 0.0, 0.0);
+        store.Tool.Offset = dto.Tool?.Offset ?? 0.0;
         store.Tool.Length = dto.Tool?.Length ?? 0.0;
         // Legacy AOG sign convention used negative TrailingHitchLength; canonicalize.
         store.Tool.TrailingHitchLength = Math.Abs(dto.Tool?.TrailingHitchLength ?? 2.5);
@@ -270,7 +271,8 @@ public static class ToolProfileJsonService
         store.Tool.Picture = dto.Tool?.Picture is int pic && Enum.IsDefined(typeof(ToolPicture), pic)
             ? (ToolPicture)pic : ToolPicture.None;
         // Its colour (fork only); missing or not a colour = the default, red.
-        store.Tool.PictureColor = dto.Tool?.PictureColor ?? ToolConfig.DefaultPictureColor;
+        // No colour, or the old "own colours" (-1), is the red a new profile has (fork only).
+        store.Tool.PictureColor = dto.Tool?.PictureColor is int colour and not -1 ? colour : ToolConfig.DefaultPictureColor;
         store.Tool.ImportedPicture = dto.Tool?.ImportedPicture ?? ""; // a pack the user imported, drawn in place of the app's own (fork only)
         // How the painted area looks with a picture (fork only); missing or unknown = the work's texture.
         store.Tool.PaintedArea = dto.Tool?.PaintedArea is int look && Enum.IsDefined(typeof(PaintedAreaLook), look)
@@ -278,9 +280,9 @@ public static class ToolProfileJsonService
         // Passes over low obstacles, a ditch (fork only); missing = off, as every implement before it.
         store.Tool.PassesOverLowObstacles = dto.Tool?.PassesOverLowObstacles ?? false;
         // A trailed implement's largest angle to the tractor (fork only); missing = 0, no limit, as before it.
-        store.Tool.TrailingMaxAngle = VehicleToolLimits.Hold("tool.trailingMaxAngle", dto.Tool?.TrailingMaxAngle ?? 0, 0);
+        store.Tool.TrailingMaxAngle = dto.Tool?.TrailingMaxAngle ?? 0;
         // The steer angle it needs in work beside the tractor's zero (fork only); missing = 0, nothing added, as before it.
-        store.Tool.SteerTrimInWork = VehicleToolLimits.Hold("tool.steerTrimInWork", dto.Tool?.SteerTrimInWork ?? 0, 0);
+        store.Tool.SteerTrimInWork = dto.Tool?.SteerTrimInWork ?? 0;
         // Overlay saved colors onto the full MaxSections-length array so older
         // 16-color profiles keep palette defaults for sections 17–64.
         if (dto.Tool?.SectionColors != null && dto.Tool.SectionColors.Length > 0)
@@ -340,13 +342,13 @@ public static class ToolProfileJsonService
         // and its tram spacing follow the implement, not the tractor. As with Machine, a
         // file without the section gets the defaults, not the previous tool's values.
         var dg = new GuidanceConfig();
-        store.Guidance.UTurnRadius = VehicleToolLimits.Hold("uturn.radius", dto.YouTurn?.TurnRadius ?? dg.UTurnRadius, dg.UTurnRadius);
-        store.Guidance.UTurnExtension = VehicleToolLimits.Hold("uturn.extension", dto.YouTurn?.ExtensionLength ?? dg.UTurnExtension, dg.UTurnExtension);
+        store.Guidance.UTurnRadius = dto.YouTurn?.TurnRadius ?? dg.UTurnRadius;
+        store.Guidance.UTurnExtension = dto.YouTurn?.ExtensionLength ?? dg.UTurnExtension;
         store.Guidance.UTurnDistanceFromBoundary = dto.YouTurn?.DistanceFromBoundary ?? dg.UTurnDistanceFromBoundary;
         store.Guidance.UTurnCrossGap = dto.YouTurn?.CrossGap ?? dg.UTurnCrossGap;
         store.Guidance.LineEntryMode = dto.YouTurn?.EntryMode is int em && Enum.IsDefined(typeof(LineEntryMode), em)
             ? (LineEntryMode)em : dg.LineEntryMode;
-        store.Guidance.LineEntryStraight = GuidanceConfig.InRange(dto.YouTurn?.EntryStraight ?? dg.LineEntryStraight, dg.LineEntryStraight, 0.0, GuidanceConfig.MaxLineEntryStraight);
+        store.Guidance.LineEntryStraight = dto.YouTurn?.EntryStraight ?? dg.LineEntryStraight;
         store.Guidance.UTurnForFrontTool = dto.YouTurn?.ForFrontTool ?? dg.UTurnForFrontTool;
         store.Guidance.SetUTurnForTrailedTool(dto.YouTurn?.ForTrailedTool ?? dg.UTurnForTrailedTool, dto.YouTurn?.TrailedOpen ?? dg.UTurnTrailedOpen);
         store.Guidance.DeadEndWay = dto.YouTurn?.DeadEndWay is int dw && Enum.IsDefined(typeof(DeadEndWayMode), dw)
@@ -355,9 +357,9 @@ public static class ToolProfileJsonService
         store.Guidance.UTurnNearCrop = dto.YouTurn?.NearCrop ?? dg.UTurnNearCrop;
         store.Guidance.UTurnStyle = dto.YouTurn?.Style ?? dg.UTurnStyle;
         store.Guidance.UTurnSmoothing = dto.YouTurn?.Smoothing ?? dg.UTurnSmoothing;
-        store.Guidance.GoAroundRadius = GuidanceConfig.InRange(dto.YouTurn?.GoAroundRadius ?? dg.GoAroundRadius, dg.GoAroundRadius, GuidanceConfig.MinGoAroundRadius, GuidanceConfig.MaxGoAroundRadius);
-        store.Guidance.GoAroundMargin = GuidanceConfig.InRange(dto.YouTurn?.GoAroundMargin ?? dg.GoAroundMargin, dg.GoAroundMargin, GuidanceConfig.MinGoAroundMargin, GuidanceConfig.MaxGoAroundMargin);
-        store.Guidance.MaxTurnLength = VehicleToolLimits.Hold("uturn.maxTurnLength", dto.YouTurn?.MaxTurnLength ?? dg.MaxTurnLength, dg.MaxTurnLength);
+        store.Guidance.GoAroundRadius = dto.YouTurn?.GoAroundRadius ?? dg.GoAroundRadius;
+        store.Guidance.GoAroundMargin = dto.YouTurn?.GoAroundMargin ?? dg.GoAroundMargin;
+        store.Guidance.MaxTurnLength = dto.YouTurn?.MaxTurnLength ?? dg.MaxTurnLength;
 
         store.Tram.TramWidth = dto.Tram?.Width ?? new TramConfig().TramWidth;
         store.Guidance.TramPasses = dto.Tram?.Passes ?? dg.TramPasses;

@@ -22,15 +22,27 @@ public class WheelSpeedSettingTests
         Assert.That(a.WheelSpeedDegS, Is.EqualTo(0));
     }
 
-    [TestCase(24.0, 24.0)]
-    [TestCase(25.04, 25.0)]
-    [TestCase(-3.0, 0.0)]
-    [TestCase(400.0, AutoSteerConfig.MaxWheelSpeedDegS)]
-    [TestCase(double.NaN, 0.0)]
-    [TestCase(double.PositiveInfinity, 0.0)]
-    public void It_is_kept_between_0_and_90_to_a_tenth(double set, double expected)
+    [TestCase(24.0)]
+    [TestCase(0.0)]
+    [TestCase(AutoSteerConfig.MaxWheelSpeedDegS)]
+    public void A_speed_from_0_to_90_is_taken(double set)
     {
-        Assert.That(new AutoSteerConfig { WheelSpeedDegS = set }.WheelSpeedDegS, Is.EqualTo(expected));
+        Assert.That(new AutoSteerConfig { WheelSpeedDegS = set }.WheelSpeedDegS, Is.EqualTo(set));
+    }
+
+    // Outside 0 to 90, or no number, the setting keeps what it had (#1099's rule; it was held there before).
+    [TestCase(-3.0)]
+    [TestCase(400.0)]
+    [TestCase(double.NaN)]
+    [TestCase(double.PositiveInfinity)]
+    public void Any_other_is_refused_and_the_speed_kept(double set)
+    {
+        var store = new ConfigurationStore();
+        store.AutoSteer.WheelSpeedDegS = 24;
+        using var sent = SettingSource.Command(store, "test");
+        store.AutoSteer.WheelSpeedDegS = set;
+        Assert.That(store.AutoSteer.WheelSpeedDegS, Is.EqualTo(24));
+        Assert.That(sent.Refused, Has.Count.EqualTo(1));
     }
 
     [Test]
