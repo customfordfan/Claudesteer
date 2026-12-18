@@ -443,4 +443,52 @@ public class PlannedGoAroundTests
         rig.Fix();
         Assert.That(rig.Pipeline.GoAround.ByThePlanner, Is.True, "the planner made, it goes round the tree again");
     }
+    // The tractor beside the tree, west of pass 0, steered back onto the pass across the tree's side, as after a turn
+    // lost far off its path (the beta robot on Couto da Ribeira, 17 Dec 2026: the official off-path net ended the turn
+    // and the line took the tractor 1.7 m into a soft Go around obstacle). The planner's look watches the pass ahead and
+    // stands aside once a turn is laid out at the end of the stretch; the hard obstacle guard watches hard obstacles
+    // only. Without this guard the pivot went 3.22, 1.03 and 0.89 m in with AutoSteer on.
+    [TestCase(-11.0, 4.0, 0.5)]
+    [TestCase(-10.0, 0.0, 0.6)]
+    [TestCase(-11.0, 2.0, 0.3)]
+    public void A_tractor_steered_back_onto_its_pass_across_a_soft_tree_has_autosteer_taken_off_as_it_gets_in(
+        double offE, double before, double heading)
+    {
+        var drive = DriveBackAcrossTree(offE, before, heading, ObstacleAction.GoRound);
+        Assert.Multiple(() =>
+        {
+            Assert.That(drive.Why, Is.EqualTo(GpsPipelineService.TractorInObstacleReason(0)));
+            // 0.25 m driven a fix at the rig's 9 km/h: off at the first fix more than 0.3 m in.
+            Assert.That(drive.Deepest, Is.LessThan(HardFenceGuard.ObstacleMargin + 0.3), "the pivot no further in than a fix past the margin");
+        });
+    }
+
+    [Test]
+    public void A_drive_through_tree_is_driven_across_with_autosteer_left_on()
+    {
+        var drive = DriveBackAcrossTree(-11.0, 4.0, 0.5, ObstacleAction.DriveThrough);
+        Assert.Multiple(() =>
+        {
+            Assert.That(drive.Why, Is.Null, "AutoSteer left on");
+            Assert.That(drive.Deepest, Is.GreaterThan(1), "the tractor drove across it");
+        });
+    }
+
+    private sealed record BackAcross(double Deepest, string? Why);
+
+    private static BackAcross DriveBackAcrossTree(double offE, double before, double heading, ObstacleAction at)
+    {
+        using var rig = new PlannedTurnRig(Case("6m-r6", 6.0));
+        Choose(rig, at);
+        rig.PutAt(0, new Vec3(PassEasting(rig) + offE, TreeN - before, heading));
+        double deepest = 0;
+        string? why = null;
+        for (int i = 0; i < 300; i++)
+        {
+            var r = rig.Fix();
+            if (!rig.AutoSteerOn) { why = r.DisengageReason; break; }
+            deepest = Math.Max(deepest, -rig.ObstacleDistance);
+        }
+        return new BackAcross(deepest, why);
+    }
 }
