@@ -28,7 +28,7 @@ public class SessionCountFrameTests
     /// <summary>The Status frame's tail bytes this adds.</summary>
     public const int TailBytes = 8 + 8;
     /// <summary>From where they start to the frame's end: they and every field written after them.</summary>
-    public const int ToEnd = TailBytes + TractorRollTurnCardTests.TailBytes;
+    public const int ToEnd = TailBytes + TractorRollTurnCardTests.TailBytes + TractorRollTurnCardTests.ControlLoopBytes;
 
     private static readonly StatusDto Base = Projector().BuildStatus();
 

@@ -168,11 +168,11 @@ public class FieldCardFrameTests
                 "w.Write(fd?.WorkSeconds ?? double.NaN);\n        w.Write(fd?.SectionsOnSeconds ?? double.NaN);"),
             "the two times, one after the other");
         string afterTimes = status[(status.IndexOf("w.Write(fd?.SectionsOnSeconds", StringComparison.Ordinal))..];
-        Assert.That(Regex.Matches(afterTimes, @"w\.Write\(").Count, Is.EqualTo(1 + 3 + 4 + 2 + 3 + 7 + 2 + 8),
+        Assert.That(Regex.Matches(afterTimes, @"w\.Write\(").Count, Is.EqualTo(1 + 3 + 4 + 2 + 3 + 7 + 2 + 8 + 4),
             "after them only the implement's roll zero by turning round and its card (ImplementRollTurnZeroFrameTests), "
             + "where its sections are placed (ImplementSectionsFrameTests), Smart WAS's three (SmartWasFrameTests), the "
-            + "implement's own steer angle in work (SteerTrimFrameTests), the session's count (SessionCountFrameTests) and the "
-            + "tractor's roll zero card (TractorRollTurnCardTests)");
+            + "implement's own steer angle in work (SteerTrimFrameTests), the session's count (SessionCountFrameTests), the "
+            + "tractor's roll zero card and the control loop's rate (TractorRollTurnCardTests)");
 
         var config = codec[codec.IndexOf("public static byte[] EncodeConfig(", StringComparison.Ordinal)..];
         config = config[..config.IndexOf("return ms.ToArray();", StringComparison.Ordinal)].TrimEnd();

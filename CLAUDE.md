@@ -346,7 +346,9 @@ and spot (u8, f32, f32, f32), then where a trailed implement's sections are plac
 section on and its samples left out, not straight and for the GPS fix (f32, i32, i32), then the implement's own steer angle in
 work (u8, i32, f32, f32, i32, u8, f32: *Each implement's own steer angle in work*, below), then the ground painted and the
 work time since the app was opened (f64, f64: *The field card's Session row*, below), then the tractor's roll zero card
-(u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below). **The Config frame has a tail too**
+(u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below), then the 100 Hz
+control loop's delivered rate (f32, f32, f32, u8: official #1074's fields, the dev line's TICK; official writes them right
+after `DataQuality`). **The Config frame has a tail too**
 (5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
 first wrote those inside the field data block and the Display part, and a page from before it (a tab left open over an
 update of the host) read every field after them from the wrong place (Sourcery on fork #568; `FieldCardFrameTests`).

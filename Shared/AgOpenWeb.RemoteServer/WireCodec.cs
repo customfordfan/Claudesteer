@@ -1168,6 +1168,12 @@ public static class WireCodec
         w.Write((float)(tt?.OffRoundDeg ?? double.NaN));
         w.Write((float)(tt?.AcrossM ?? double.NaN));
         w.Write((float)(tt?.AlongM ?? double.NaN));
+        // f32, f32, f32, u8: the control loop's delivered rate (official #1074; the frame's tail, last): measured Hz,
+        // requested Hz, worst tick gap ms (0 = not measured yet), and running but silent.
+        w.Write((float)s.ControlLoopHz);
+        w.Write((float)s.ControlLoopTargetHz);
+        w.Write((float)s.ControlLoopWorstMs);
+        w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
         return ms.ToArray();
     }
 

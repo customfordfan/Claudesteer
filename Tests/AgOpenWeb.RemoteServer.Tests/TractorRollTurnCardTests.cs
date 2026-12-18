@@ -29,6 +29,10 @@ public class TractorRollTurnCardTests
     /// <summary>The Status frame's tail bytes this adds, last.</summary>
     public const int TailBytes = 1 + 1 + 4 + 4 + 1 + 4 + 4 + 4;
 
+    /// <summary>The bytes written after it: the 100 Hz control loop's delivered rate (f32, f32, f32, u8; official #1074),
+    /// the last of the fork's tail.</summary>
+    public const int ControlLoopBytes = 4 + 4 + 4 + 1;
+
     private static readonly StatusDto Base = Projector().BuildStatus();
 
     // on the card, turned round 2.4° left of exactly, the rear axle 12 cm right and 0.5 m back of the first spot, every
@@ -59,7 +63,7 @@ public class TractorRollTurnCardTests
         byte[] none = WireCodec.EncodeStatus(Base with { TractorRollTurn = idle }),
             with = WireCodec.EncodeStatus(Base with { TractorRollTurn = Second }),
             noService = WireCodec.EncodeStatus(Base);
-        int at = with.Length - TailBytes;
+        int at = with.Length - ControlLoopBytes - TailBytes;
         Assert.Multiple(() =>
         {
             Assert.That(with.Length, Is.EqualTo(none.Length), "always written");
@@ -82,6 +86,7 @@ public class TractorRollTurnCardTests
             Assert.That(noService.Length, Is.EqualTo(none.Length));
             Assert.That(noService[at], Is.EqualTo(TractorRollTurnDto.NoService), "said as no service, not as none started");
             Assert.That(noService[(at + 1)..], Is.EqualTo(none[(at + 1)..]), "the rest as with none looked at");
+            Assert.That(with[^ControlLoopBytes..], Is.EqualTo(none[^ControlLoopBytes..]), "the control loop's bytes after it");
         });
     }
 
@@ -92,8 +97,35 @@ public class TractorRollTurnCardTests
         Assert.Multiple(() =>
         {
             Assert.That(RunTransport(frame), Is.EqualTo("place=2 step=3 first=1.23 left=6.5 checks=127 off=-2.40 across=0.12 along=-0.50|"));
-            Assert.That(RunTransport(frame[..^TailBytes]), Is.EqualTo("none|"), "a host from before it");
-            Assert.That(RunTransport(frame[..^5]), Is.EqualTo("none|"), "a frame cut short is not read as one");
+            Assert.That(RunTransport(frame[..^ControlLoopBytes]), Is.EqualTo("place=2 step=3 first=1.23 left=6.5 checks=127 off=-2.40 across=0.12 along=-0.50|"),
+                "a host from before the control loop's bytes");
+            Assert.That(RunTransport(frame[..^(ControlLoopBytes + TailBytes)]), Is.EqualTo("none|"), "a host from before it");
+            Assert.That(RunTransport(frame[..^(ControlLoopBytes + 5)]), Is.EqualTo("none|"), "a frame cut short is not read as one");
+        });
+    }
+
+    [Test]
+    public void The_control_loop_s_rate_ends_the_tail_and_the_page_reads_it_only_when_the_frame_has_it()
+    {
+        // official #1074's fields: the fork writes them last of its tail, official right after DataQuality
+        byte[] frame = WireCodec.EncodeStatus(Base with
+        {
+            TractorRollTurn = Second, ControlLoopHz = 99.5, ControlLoopTargetHz = 100, ControlLoopWorstMs = 23.25,
+            ControlLoopStalled = true,
+        });
+        const string loop = "out('hz=' + s.controlLoopHz + ' target=' + s.controlLoopTargetHz + ' worst=' + s.controlLoopWorstMs"
+            + " + ' stalled=' + s.controlLoopStalled + ' card=' + (t ? t.step : 'none') + '|');";
+        Assert.Multiple(() =>
+        {
+            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(frame.AsSpan(frame.Length - 13)), Is.EqualTo(99.5f));
+            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(frame.AsSpan(frame.Length - 9)), Is.EqualTo(100f));
+            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(frame.AsSpan(frame.Length - 5)), Is.EqualTo(23.25f));
+            Assert.That(frame[^1], Is.EqualTo(1), "stalled");
+            Assert.That(RunTransport(frame, loop), Is.EqualTo("hz=99.5 target=100 worst=23.25 stalled=true card=3|"));
+            Assert.That(RunTransport(frame[..^ControlLoopBytes], loop), Is.EqualTo("hz=0 target=0 worst=0 stalled=false card=3|"),
+                "a host from before them");
+            Assert.That(RunTransport(frame[..^5], loop), Is.EqualTo("hz=0 target=0 worst=0 stalled=false card=3|"),
+                "a frame cut short in them is not read as them");
         });
     }
 
@@ -250,7 +282,7 @@ public class TractorRollTurnCardTests
     }
 
     // transport.js in node: a Hello, then the Status frame; prints the card's tail.
-    private static string RunTransport(byte[] status)
+    private static string RunTransport(byte[] status, string? show = null)
     {
         string hello = Convert.ToBase64String(WireCodec.EncodeHello("c1", SwitchedFeature.WebCards));
         var js = File.ReadAllText(Path.Combine(WwwRoot(), "transport.js"));
@@ -276,8 +308,7 @@ public class TractorRollTurnCardTests
             const deliver = (s, b64) => { const b = Buffer.from(b64, 'base64'); s.onmessage({ data: b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }); };
             window.RemoteTransport.create({
               onStatusBar: s => { const t = s.tractorTurn, f = v => Number.isNaN(v) ? 'NaN' : v.toFixed(2);
-                out((t ? 'place=' + t.place + ' step=' + t.step + ' first=' + f(t.first) + ' left=' + t.left + ' checks=' + t.checks
-                  + ' off=' + f(t.off) + ' across=' + f(t.across) + ' along=' + f(t.along) : 'none') + '|'); },
+                {{show ?? "out((t ? 'place=' + t.place + ' step=' + t.step + ' first=' + f(t.first) + ' left=' + t.left + ' checks=' + t.checks + ' off=' + f(t.off) + ' across=' + f(t.across) + ' along=' + f(t.along) : 'none') + '|');"}} },
             }).start();
             sockets[0].readyState = 1; sockets[0].onopen();
             deliver(sockets[0], '{{hello}}');
