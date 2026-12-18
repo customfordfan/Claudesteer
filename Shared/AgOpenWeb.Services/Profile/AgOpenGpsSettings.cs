@@ -67,6 +67,7 @@ public static class AgOpenGpsSettings
         store.Vehicle.CabWidth = 0;
         store.Vehicle.CabLength = 0;
         store.Vehicle.CabBack = 0;
+        store.Vehicle.ImportedPicture = ""; // the app's own picture (fork only)
         store.Vehicle.AntennaHeight = GetDouble(settings, "setVehicle_antennaHeight", 3.0);
         store.Vehicle.AntennaPivot = GetDouble(settings, "setVehicle_antennaPivot", 0.0);
         // AgOpenGPS measures the antenna offset to the left (ConfigVehicle: "Left" is checked when
@@ -110,6 +111,7 @@ public static class AgOpenGpsSettings
         store.Tool.PassesOverLowObstacles = false;
         store.Tool.TrailingMaxAngle = 0; // AgOpenGPS springs a jackknifed implement back instead (fork only)
         store.Tool.SteerTrimInWork = 0; // AgOpenGPS has one WAS zero for every implement (fork only)
+        store.Tool.ImportedPicture = ""; // the app's own picture (fork only)
 
         // Tool config
         store.Tool.Width = GetDouble(settings, "setVehicle_toolWidth", 6.0);

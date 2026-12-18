@@ -587,6 +587,7 @@ window.RemoteTransport = {
             imuPivot: f64(), imuHeight: f64(), imuOffset: f64(), color: i32(), dualWheels: i32(),
             frontTyre: str(), rearTyre: str(), // as written on the tyres, '' the picture's (fork only)
             cabWidth: f64(), cabLength: f64(), cabBack: f64(), // the cab roof (m), width or length 0 the picture's (fork only)
+            importedPicture: '', // fork: a machine picture's pack id, from the frame's tail (below); none from a host before it
           };
           const gps = {
             isDualGps: !!u8(), dualHeadingOffset: f64(), dualReverseDistance: f64(),
@@ -615,6 +616,7 @@ window.RemoteTransport = {
             trailingMaxAngle: f64(), // a trailed implement's largest angle to the tractor, degrees; 0 none (fork only)
             // fork: none until the frame's tail says otherwise (below); a host from before the setting has none
             steerTrimInWork: 0,
+            importedPicture: '',
           };
           const uturn = { style: i32(), extension: f64(), smoothing: i32(), radius: f64(), distanceFromBoundary: f64(), maxTurnLength: f64(),
             goAroundRadius: f64(), goAroundMargin: f64(), crossGap: f64(), entryMode: i32(), entryStraight: f64(),
@@ -669,7 +671,21 @@ window.RemoteTransport = {
           if (o + 4 <= dv.byteLength) display.fieldCardOpacity = i32();
           // The implement's own steer angle in work, degrees (Tool > Switches; 0 from a host from before it).
           if (o + 8 <= dv.byteLength) tool.steerTrimInWork = f64();
-          handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden });
+          // Machine pictures users imported (fork only, MachinePictureDto): the vehicle's and the tool's choice (a pack's
+          // id or ""), then the packs; a vehicle's a and b are its rear and front axles, an implement's a its hitch and
+          // b.y its work line, in the picture's pixels.
+          let machinePictures = [];
+          if (o + 12 <= dv.byteLength) {
+            vehicle.importedPicture = str(); tool.importedPicture = str();
+            const pn = i32(); machinePictures = new Array(pn);
+            for (let k = 0; k < pn; k++) {
+              const id = str(), name = str(), author = str(), licence = str(), kind = u8();
+              const ppm = f32(), ax = f32(), ay = f32(), bx = f32(), by = f32(), workWidth = f32();
+              const width = i32(), height = i32();
+              machinePictures[k] = { id, name, author, licence, kind, ppm, ax, ay, bx, by, workWidth, width, height };
+            }
+          }
+          handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures });
           break;
         }
         case TYPE.WIZARD: {

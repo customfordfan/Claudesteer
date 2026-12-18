@@ -59,7 +59,8 @@ public class DebugDumpService
         string? handTestsReport = null,
         string? calibrationsReport = null,
         string? implementGpsCsv = null,
-        ISteerMachineLoopService? controlLoop = null)
+        ISteerMachineLoopService? controlLoop = null,
+        string? machinePicturesReport = null)
     {
         string? profileName = null;
         try { profileName = configStore.ActiveVehicleProfileName; } catch { }
@@ -77,7 +78,8 @@ public class DebugDumpService
                 + "; bar buttons hidden: " + BarButtons.Describe(configStore.ForkExtras.HiddenButtons);
         }
         catch { }
-        entries.Add(("system_info.txt", BuildSystemInfo(ntripSummary, browsersSummary, quality, secondLinks, dataQualityReport, forkExtras, controlLoop)));
+        entries.Add(("system_info.txt", BuildSystemInfo(ntripSummary, browsersSummary, quality, secondLinks, dataQualityReport, forkExtras, controlLoop,
+            machinePicturesReport)));
 
         // The guided hand tests (fork only): the pack, the test being done and the last results.
         if (handTestsReport is not null)
@@ -485,7 +487,7 @@ public class DebugDumpService
     private static string BuildSystemInfo(string? ntripSummary, string? browsersSummary = null, double? displayQuality = null,
         IReadOnlyList<AgOpenWeb.Models.State.SecondLink>? secondLinks = null,
         string? dataQualityReport = null, string? forkExtras = null,
-        ISteerMachineLoopService? controlLoop = null)
+        ISteerMachineLoopService? controlLoop = null, string? machinePictures = null)
     {
         var sb = new StringBuilder();
 
@@ -531,6 +533,8 @@ public class DebugDumpService
         // No line before the first second has been measured: nothing to report yet, not a fault.
         if (!string.IsNullOrEmpty(ntripSummary)) sb.AppendLine(inv, $"NTRIP: {ntripSummary}");
         if (!string.IsNullOrEmpty(forkExtras)) sb.AppendLine(inv, $"Fork extras: {forkExtras}");
+        // The machine pictures users imported (fork only): name, author, kind and size of each, never the pictures.
+        if (!string.IsNullOrEmpty(machinePictures)) sb.AppendLine(inv, $"Machine pictures: {machinePictures}");
         // A module found on two network links: nothing from it was used while it was.
         foreach (var link in secondLinks ?? Array.Empty<AgOpenWeb.Models.State.SecondLink>())
             sb.AppendLine(inv, $"Two network links: {link}");

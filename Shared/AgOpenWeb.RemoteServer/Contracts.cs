@@ -598,7 +598,18 @@ public record NtripSessionDto(
 /// on the Bar Buttons page (<see cref="AgOpenWeb.Models.BarButton"/> bits), end the frame.</summary>
 public record ConfigDto(VehicleConfigDto Vehicle, GpsConfigDto Gps, RollConfigDto Roll,
     ToolConfigDto Tool, UturnConfigDto Uturn, TramConfigDto Tram, MachineConfigDto Machine,
-    DisplayConfigDto Display, AutoSteerConfigDto AutoSteer, uint ForkExtrasOff = 0, uint BarButtonsHidden = 0);
+    DisplayConfigDto Display, AutoSteerConfigDto AutoSteer, uint ForkExtrasOff = 0, uint BarButtonsHidden = 0,
+    IReadOnlyList<MachinePictureDto>? MachinePictures = null);
+
+/// <summary>
+/// A machine picture a user imported (fork only, <c>MachinePictureService</c>), listed in the Config frame's tail for
+/// the Vehicle and Tool panels and drawn by the map from <c>/machine-pictures/&lt;Id&gt;.png</c>. Kind as
+/// <see cref="AgOpenWeb.Models.MachinePictures.MachinePictureKind"/>. A vehicle's A and B are its rear and front axles;
+/// an implement's A is its hitch, B its work line (Bx NaN, By the line); WorkWidth NaN for a vehicle. Pixels from the
+/// picture's top left corner.
+/// </summary>
+public record MachinePictureDto(string Id, string Name, string Author, string Licence, int Kind, double PixelsPerMetre,
+    double Ax, double Ay, double Bx, double By, double WorkWidth, int Width, int Height);
 
 /// <summary>AutoSteer config panel (ConfigStore.AutoSteer) — the full native 9-tab
 /// surface. Grouped by tab: Pure-Pursuit/Stanley, Steering-Sensor, Deadzone/Timing,
@@ -687,7 +698,10 @@ public record ToolConfigDto(
     double TrailingMaxAngle = 0,
     // The implement's own steer angle in work, degrees (ToolConfig.SteerTrimInWork); fork only. Sent in the Config
     // frame's tail.
-    double SteerTrimInWork = 0);
+    double SteerTrimInWork = 0,
+    // The machine picture a user imported, drawn in place of the app's own (ToolConfig.ImportedPicture, a pack's id;
+    // "" none); fork only. Sent in the Config frame's tail.
+    string ImportedPicture = "");
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
 /// <param name="MaxTurnLength">The longest U-turn the search planner makes, m (official 2.5a).</param>
@@ -794,7 +808,9 @@ public record VehicleConfigDto(
                                    // tractor's front and rear half (fork only)
     double CabWidth = 0,           // a tractor's cab roof on the map: width, length, back edge ahead of the rear
     double CabLength = 0,          // axle (m); width or length 0 = the picture's roof (fork only)
-    double CabBack = 0);
+    double CabBack = 0,
+    string ImportedPicture = "");  // a machine picture a user imported, drawn in place of the app's own (a pack's id,
+                                   // "" none; fork only; sent in the Config frame's tail)
 
 /// <summary>Data Sources → GPS tab (ConfigStore.Connections).</summary>
 public record GpsConfigDto(

@@ -160,6 +160,7 @@ public static class ToolProfileJsonService
                 SectionColors = (uint[])store.Tool.SectionColors.Clone(),
                 Picture = (int)store.Tool.Picture,
                 PictureColor = store.Tool.PictureColor,
+                ImportedPicture = store.Tool.ImportedPicture,
                 PaintedArea = (int)store.Tool.PaintedArea,
                 PassesOverLowObstacles = store.Tool.PassesOverLowObstacles,
                 TrailingMaxAngle = store.Tool.TrailingMaxAngle,
@@ -272,6 +273,7 @@ public static class ToolProfileJsonService
         // Its colour (fork only); missing or not a colour = the default, red.
         // No colour, or the old "own colours" (-1), is the red a new profile has (fork only).
         store.Tool.PictureColor = dto.Tool?.PictureColor is int colour and not -1 ? colour : ToolConfig.DefaultPictureColor;
+        store.Tool.ImportedPicture = dto.Tool?.ImportedPicture ?? ""; // a pack the user imported, drawn in place of the app's own (fork only)
         // How the painted area looks with a picture (fork only); missing or unknown = the work's texture.
         store.Tool.PaintedArea = dto.Tool?.PaintedArea is int look && Enum.IsDefined(typeof(PaintedAreaLook), look)
             ? (PaintedAreaLook)look : PaintedAreaLook.WorkTexture;
@@ -425,6 +427,7 @@ public static class ToolProfileJsonService
         public int? Picture { get; set; }
         /// <summary>The implement's colour on the map, 0xRRGGBB; fork only.</summary>
         public int? PictureColor { get; set; }
+        public string? ImportedPicture { get; set; }
         /// <summary>How the painted area looks with a picture (<see cref="PaintedAreaLook"/>); fork only.</summary>
         public int? PaintedArea { get; set; }
         /// <summary>The implement passes over low obstacles (a ditch); fork only, off when missing.</summary>

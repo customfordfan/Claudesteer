@@ -173,6 +173,9 @@ public sealed class WebBackend
         // at each GPS cycle and hands AutoSteer the angle to add. A rig without it adds none.
         sp.GetService<Services.AutoSteer.SteerTrimService>()?.Start();
         sp.GetService<Services.HandTests.HandTestService>()?.Start(); // reads the hand test pack and results (fork only; a rig without it has none)
+        // The machine pictures users imported (fork only): read from the data folder before the web server lists them in
+        // its first Config frame. A rig without it has none.
+        sp.GetService<Services.MachinePictures.MachinePictureService>()?.Start();
         // The fork extras switched off on this computer (fork only): before the web server starts the virtual terminal
         // and greets a browser with the features it runs. A rig without it runs every extra.
         sp.GetService<Services.Extras.ForkExtrasService>()?.Start();

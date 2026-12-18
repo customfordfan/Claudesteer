@@ -326,6 +326,7 @@ public class CodePathContinuityTests
         "handtest-building.json", // marks a hand test's copy while it is built, so a folder of the operator's of that name is never deleted (fork only, Sourcery on #405)
         "putback.json", // the profiles to put back while a hand test that loaded others runs, kept for an app stopped during it (fork only, Sourcery on #406)
         "renames-not-made.json", // a vehicle's calibration history the disk refused to move at a profile rename, tried again at the next start (fork only, Sourcery on #492)
+        "picture.png", "machine.json", // a machine picture pack's two files, in <data>/MachinePictures/<id>/ and in its .zip (fork only, Docs/MACHINE_PICTURES.md)
         ".AutoSteer.json", ".tool.xml", ".env.xml",
         // Bug report dump
         "gps_data_log.csv", "logs.txt", "system_info.txt", "ntrip_rtcm.txt",

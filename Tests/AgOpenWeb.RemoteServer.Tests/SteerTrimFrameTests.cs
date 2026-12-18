@@ -100,8 +100,11 @@ public class SteerTrimFrameTests
         });
     }
 
+    // After it, the machine pictures (MachinePictureFrameTests): two empty strings and no pack, 12 bytes.
+    private const int PicturesTail = 12;
+
     [Test]
-    public void The_tools_setting_is_the_Config_frame_s_last_eight_bytes()
+    public void The_tools_setting_is_the_eight_bytes_before_the_machine_pictures()
     {
         var config = new ConfigurationStore();
         var p = Projector(config, default);
@@ -113,11 +116,14 @@ public class SteerTrimFrameTests
         byte[] set = WireCodec.EncodeConfig(p.BuildConfig());
         Assert.Multiple(() =>
         {
-            Assert.That(BitConverter.ToDouble(set, set.Length - 8), Is.EqualTo(1.4));
+            Assert.That(BitConverter.ToDouble(set, set.Length - PicturesTail - 8), Is.EqualTo(1.4));
             Assert.That(set.Length, Is.EqualTo(zero.Length));
-            Assert.That(set[..^8], Is.EqualTo(zero[..^8]), "every byte before it as before");
+            Assert.That(set[..^(PicturesTail + 8)], Is.EqualTo(zero[..^(PicturesTail + 8)]), "every byte before it as before");
+            Assert.That(set[^PicturesTail..], Is.EqualTo(zero[^PicturesTail..]), "and after it");
             Assert.That(RunTransport(set, status: false), Is.EqualTo("trim=1.4 opacity=100|"));
-            Assert.That(RunTransport(set[..^8], status: false), Is.EqualTo("trim=0 opacity=100|"),
+            Assert.That(RunTransport(set[..^PicturesTail], status: false), Is.EqualTo("trim=1.4 opacity=100|"),
+                "a host from before the machine pictures");
+            Assert.That(RunTransport(set[..^(PicturesTail + 8)], status: false), Is.EqualTo("trim=0 opacity=100|"),
                 "a host from before it: nothing added shown");
         });
     }

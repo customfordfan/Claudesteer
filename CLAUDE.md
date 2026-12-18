@@ -11,6 +11,7 @@ This file provides guidance to Claude Code when working with this repository.
 - **[Docs/WEB_CLIENT.md](Docs/WEB_CLIENT.md)** - The web client's files (`js/`, `css/`), how the scripts load, adding a panel
 - **[Docs/ADD_ON_CARDS.md](Docs/ADD_ON_CARDS.md)** - For add-on developers: web cards and VT cards, gateways, discovery
 - **[Docs/FIELD_FILE_FORMATS.md](Docs/FIELD_FILE_FORMATS.md)** - `field.geojson`, sidecars and coverage tiles: the spec for tools that read or write fields
+- **[Docs/MACHINE_PICTURES.md](Docs/MACHINE_PICTURES.md)** - Machine pictures the operator imports (fork only): the pack format (`picture.png` + `machine.json`), its limits, how to make one by hand
 
 ## Project Overview
 
@@ -349,7 +350,7 @@ work time since the app was opened (f64, f64: *The field card's Session row*, be
 (u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below), then the 100 Hz
 control loop's delivered rate (f32, f32, f32, u8: official #1074's fields, the dev line's TICK; official writes them right
 after `DataQuality`). **The Config frame has a tail too**
-(5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
+(5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64, then the machine pictures: the vehicle's and the tool's chosen pack, two strings, and the packs, i32 count and one entry each): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
 first wrote those inside the field data block and the Display part, and a page from before it (a tab left open over an
 update of the host) read every field after them from the wrong place (Sourcery on fork #568; `FieldCardFrameTests`).
 
@@ -3656,6 +3657,38 @@ next start, taking the history a new profile of the old name had by then. The fi
 its place whole: one written aside and whole that a stop kept from its place is read at the next start in the file's
 stead (the newer), and both go once every rename is made. Tests: `CalibrationHistoryServiceTests` (the eight under
 *Sourcery on fork #530*).
+
+## Machine pictures imported by the operator
+Vehicle › Vehicle and Tool › Tool › Type › *Imported drawing* (fork only; Renato, 18 Dec 2026, for users who draw
+better pictures of their own machines; `Docs/MACHINE_PICTURES.md`, the format and how to make one by hand): a pack is
+one `.zip` with `picture.png` (a top view, front up, transparent, at most 2048 px and 4 MB) and `machine.json`
+(`MachinePictureInfo`, `Models/MachinePictures`: format `agopenweb-machine-picture` version 1, name, author, licence,
+kind tractor / combine / articulated / front / rear / trailed, `pixelsPerMetre`, the axles of a vehicle or the hitch,
+work line and width of an implement, in the picture's pixels; every field checked, an unknown or repeated one refuses
+the pack). **Drawing only**: guidance, sections, coverage and turns keep the profile's measures; the picture is drawn at
+its own scale, and the profile screen says when its wheelbase, working width or working line is more than 10 cm and a
+tenth off the profile's (`MachinePictures.differs`). `MachinePictureService` (`Services/MachinePictures`, registered in
+`BackendServices`, started by `WebBackend.StartServices`; its class comment states its thread) keeps the packs in
+`<data folder>/MachinePictures/<id>/` (the id: the first 8 bytes of the SHA-256 of `machine.json` and the picture, so a
+pack imported twice is one; a folder of any other name is never read or deleted), 50 packs and 100 MB at most. The zip
+(`ReadZip`): at most 5 MB, the two names at its top and nothing else, each counted as it is inflated (a zip bomb stops at
+the limit), never extracted to the disk; the PNG is decoded and encoded again from its pixels (`IPictureRecoder`,
+`SkiaPictureRecoder` in RemoteServer), so nothing else in the file is kept. `POST /machine-pictures/import?client=`
+(the screen in control only, as `/bugreports/attach`; refused with Fork Extras › *Map drawings* off), `GET
+/machine-pictures/<id>.png` and `.zip` (`RemoteServerHost.ImportMachinePicture`, `MachinePictureFile`),
+`machinePictures.delete|<id>` (`ForkExtras.OwnerOf`: Map drawings). The profile keeps the id (`VehicleConfig.ImportedPicture`,
+`ToolConfig.ImportedPicture`, `vehicle.importedPicture` / `tool.importedPicture`, "" the app's own picture; the setter
+keeps only an id), the Config frame's tail carries both and the packs (`SceneProjector.BuildMachinePictures`, its
+fingerprint holds the service's `Version`). The page: `js/machine-pictures.js` (the choice, import, save, delete, the
+notes; a pack's words always as text), drawn from `vehicleSk` and `implementPictureSk` in `js/map-draw.js` before the
+app's own pictures: a tractor by its rear axle on the pivot, a combine by its front axle, an articulated tractor by the
+middle; a front or rear implement by its hitch on the 3-point hitch, a trailed one on the drawbar pin. A pack missing,
+of another kind, or still loading leaves the app's own picture (with a note on the profile screen). Phase 1 is the whole
+picture still (no wheels turning, no lights); the pack maker in the app, moving parts and a shared folder on GitHub are
+later phases. A bug report's `system_info.txt` lists the packs (name, author, kind, size, id), never their pictures.
+Two example packs (made up, CC BY 4.0) and their generator: `Docs/machine-pictures/`, `Tools/machine-picture-examples.py`.
+Tests: `MachinePictureInfoTests` (Models), `MachinePictureServiceTests`, `MachinePictureFrameTests` (RemoteServer: the
+recoder, the routes, the frame and `transport.js`, the page in node, the example packs).
 
 ## Guided hand tests
 App menu › Simulator › *Hand Tests* (fork only; `Docs/HAND_TESTS.md`): the tester's list of tests still to do by hand,
