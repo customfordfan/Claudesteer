@@ -381,7 +381,18 @@ public record StatusDto(
     SteerTrimDto? SteerTrim = null,
     // The tractor's roll zero by turning round for the Tractor Roll Zero card (fork, 12 Dec 2026). The frame's tail, last;
     // null writes TractorRollTurnDto.NoService (255): a host without it. None under way is a DTO with Place 0.
-    TractorRollTurnDto? TractorRollTurn = null);
+    TractorRollTurnDto? TractorRollTurn = null,
+    // The control loop's delivered rate over its last measured second (Hz), the rate it asks for,
+    // and the worst gap between ticks in that second (ms); 0 = not measured yet (or no timer).
+    // Windows' default 15.6 ms timer granularity runs a requested 100 Hz at ~65 Hz, which
+    // stretches every seconds-based section delay by the same factor — this is that number.
+    // In the fork they are the last of the frame's tail (official #1074).
+    double ControlLoopHz = 0,
+    double ControlLoopTargetHz = 0,
+    double ControlLoopWorstMs = 0,
+    // Running but not ticking (a subscriber blocking or thrown): 0 Hz would otherwise read as
+    // "not measured yet", which is not a fault at all.
+    bool ControlLoopStalled = false);
 
 /// <summary>The tractor's roll zero by turning round, for the Tractor Roll Zero card (fork only; opened from Tools › Roll
 /// Correction and Vehicle › Roll; <c>TractorRollTurnZeroService.View</c>). The Status frame's tail.</summary>

@@ -78,6 +78,10 @@ public sealed class SceneProjector : System.IDisposable
     // The tractor's roll zero by turning round, for the Tractor Roll Zero card (fork only). Host-supplied; none writes
     // none looked at.
     public System.Func<TractorRollTurnDto?>? TractorRollTurnProvider { get; set; }
+    // The control loop's delivered rate, the rate it asks for and its worst gap in the last
+    // second (Hz, Hz, ms) — the dev overlay's TICK readout and the bug report dump. 0 = not
+    // measured. Host-supplied; null when there is no timed loop (tests, a manual one).
+    public System.Func<(double Hz, double TargetHz, double WorstMs, bool Stalled)>? ControlLoopProvider { get; set; }
 
     /// <summary>Host-supplied projector for the generated tram lines (ITramLineService's
     /// ParallelTramLines — pipeline state, but the service isn't injected here). Set by the
@@ -527,6 +531,7 @@ public sealed class SceneProjector : System.IDisposable
         var cfg = _config.Connections;
         var sw = _smartWas.GetSnapshot();
         var gpsSource = GpsSourceProvider?.Invoke() ?? ("", false);
+        var (loopHz, loopTargetHz, loopWorstMs, loopStalled) = ControlLoopProvider?.Invoke() ?? (0, 0, 0, false);
         // With the data lost, the last fix is history: read "No Fix", not a stale "RTK Fixed".
         bool gpsLost = c.IsGpsLost;
         return new StatusDto(
@@ -609,7 +614,9 @@ public sealed class SceneProjector : System.IDisposable
             sw.NotStraight,
             sw.NoFix,
             BuildSteerTrim(sw),
-            TractorRollTurnProvider?.Invoke());
+            TractorRollTurnProvider?.Invoke(),
+            // The control loop's delivered rate (dev overlay TICK, the dump).
+            loopHz, loopTargetHz, loopWorstMs, loopStalled);
     }
 
     // What Smart WAS learned of the implement's angle in work, and what is added now (fork only).

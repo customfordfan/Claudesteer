@@ -438,6 +438,14 @@ window.RemoteTransport = {
             const place = u8(), step = u8(), first = f32(), left = f32(), checks = u8(), off = f32(), across = f32(), along = f32();
             tractorTurn = { place, step, first, left, checks, off, across, along };
           }
+          // The host control loop's delivered rate (official #1074; the frame's tail, last): measured Hz, requested Hz,
+          // the worst gap between ticks in the last second (ms), and whether it is running but silent. 0 Hz means
+          // "not measured yet" unless that last flag says otherwise; 0 from a host from before it.
+          let controlLoopHz = 0, controlLoopTargetHz = 0, controlLoopWorstMs = 0, controlLoopStalled = false;
+          if (o + 13 <= dv.byteLength) {
+            controlLoopHz = f32(); controlLoopTargetHz = f32(); controlLoopWorstMs = f32();
+            controlLoopStalled = !!u8();
+          }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -451,6 +459,7 @@ window.RemoteTransport = {
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
             gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, simDrivesSteering, sprayer,
             lineTune, onTwoLinks, secondLinks, dataQuality, implementGps,
+            controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled,
           });
           break;
         }
