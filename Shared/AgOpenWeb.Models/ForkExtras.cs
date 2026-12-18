@@ -180,6 +180,15 @@ public enum ForkExtra : uint
     /// kept. Switched only with AutoSteer off.
     /// </summary>
     SteerTrim = 134217728,
+    /// <summary>
+    /// The XTE display filter (<c>AutoSteerConfig.XteFilterMinCm</c> and <c>XteFilterSeconds</c>, <c>js/xte-filter.js</c>):
+    /// the light bar shows a small distance from the line as 0 until it has lasted the set time on one side, and a
+    /// larger one at once; the lights, the arrow and the card pane's strip follow the number shown. The page only:
+    /// the steering, the PGNs, the GPS log, the logs and a bug report keep the real distance. A tap on the number opens
+    /// its settings. Off by definition, as official: the light bar shows the real distance and the settings are hidden
+    /// and kept. Asked by an installer for customers who find the number fidgety (DaneR's AgOpenWeb has it, 18 Dec 2026).
+    /// </summary>
+    XteDisplayFilter = 268435456,
 }
 
 /// <summary>One extra on the page: its bit, the key it is saved and sent under, and its name.</summary>
@@ -229,6 +238,7 @@ public static class ForkExtras
         new ForkExtraInfo(ForkExtra.CameraPadFolded, "cameraPad", "Tilt and view buttons folded away until asked for"),
         new ForkExtraInfo(ForkExtra.BarButtonsHidden, "barButtons", "Buttons hidden on the Bar Buttons page"),
         new ForkExtraInfo(ForkExtra.KmPerHour, "kmh", "Speeds in km/h"),
+        new ForkExtraInfo(ForkExtra.XteDisplayFilter, "xteFilter", "XTE display filter", OffByDefault: true),
         // Simulator
         new ForkExtraInfo(ForkExtra.SimulatorTimeLapse, "timeLapse", "The simulator's 10x is a time-lapse",
             OnlyWithSimulator10xOff: true),

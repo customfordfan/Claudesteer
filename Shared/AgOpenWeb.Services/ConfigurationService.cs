@@ -854,6 +854,9 @@ public class ConfigurationService(
                 LightbarEnabled = a.LightbarEnabled,
                 SteerBarEnabled = a.SteerBarEnabled,
                 GuidanceBarOn = a.GuidanceBarOn,
+                // Fork: the XTE display filter, beside the light bar's own.
+                XteFilterMinCm = a.XteFilterMinCm,
+                XteFilterSeconds = a.XteFilterSeconds,
             };
             File.WriteAllText(path, JsonSerializer.Serialize(dto, JsonOptions));
         }

@@ -542,6 +542,36 @@ public class AutoSteerConfig : SettingsObject
         set => SetProperty(ref _guidanceBarOn, value);
     }
 
+    /// <summary>The most the XTE display filter's minimum deviation can be set to, cm.</summary>
+    public const double MaxXteFilterMinCm = 5;
+
+    /// <summary>The most the XTE display filter's deviation duration can be set to, s.</summary>
+    public const double MaxXteFilterSeconds = 5;
+
+    private double _xteFilterMinCm = 1.5;
+    /// <summary>
+    /// The XTE display filter's minimum deviation, cm (fork only, Fork Extras › <i>XTE display filter</i>): a distance
+    /// from the line under this is shown on the light bar as 0 until it has lasted <see cref="XteFilterSeconds"/> on one
+    /// side; one this far or further is shown at once. The page only (<c>js/xte-filter.js</c>): nothing steered, sent
+    /// or recorded changes. 0 = no filtering. Kept with the vehicle, beside the light bar's own settings.
+    /// </summary>
+    public double XteFilterMinCm
+    {
+        get => _xteFilterMinCm;
+        set => Set(ref _xteFilterMinCm, value);
+    }
+
+    private double _xteFilterSeconds = 2.0;
+    /// <summary>
+    /// The XTE display filter's deviation duration, s (fork only): how long a distance under
+    /// <see cref="XteFilterMinCm"/> must stay on one side of the line before the light bar shows it. 0 = no filtering.
+    /// </summary>
+    public double XteFilterSeconds
+    {
+        get => _xteFilterSeconds;
+        set => Set(ref _xteFilterSeconds, value);
+    }
+
     // ============================================
     // PGN 251 Bitfield Helpers
     // ============================================
@@ -661,7 +691,9 @@ public class AutoSteerConfig : SettingsObject
             CmPerPixel = CmPerPixel,
             LightbarEnabled = LightbarEnabled,
             SteerBarEnabled = SteerBarEnabled,
-            GuidanceBarOn = GuidanceBarOn
+            GuidanceBarOn = GuidanceBarOn,
+            XteFilterMinCm = XteFilterMinCm,
+            XteFilterSeconds = XteFilterSeconds
         };
     }
 
@@ -710,6 +742,8 @@ public class AutoSteerConfig : SettingsObject
         LightbarEnabled = dto.LightbarEnabled;
         SteerBarEnabled = dto.SteerBarEnabled;
         GuidanceBarOn = dto.GuidanceBarOn;
+        XteFilterMinCm = dto.XteFilterMinCm;
+        XteFilterSeconds = dto.XteFilterSeconds;
     }
 
     // ============================================
@@ -778,6 +812,8 @@ public class AutoSteerConfig : SettingsObject
         LightbarEnabled = true;
         SteerBarEnabled = false;
         GuidanceBarOn = true;
+        XteFilterMinCm = 1.5;
+        XteFilterSeconds = 2.0;
     }
 }
 
@@ -844,4 +880,8 @@ public record AutoSteerConfigDto
     public bool LightbarEnabled { get; init; } = true;
     public bool SteerBarEnabled { get; init; } = false;
     public bool GuidanceBarOn { get; init; } = true;
+    /// <summary>Fork: the XTE display filter's minimum deviation, cm (<see cref="AutoSteerConfig.XteFilterMinCm"/>); 1.5 in a file saved before it.</summary>
+    public double XteFilterMinCm { get; init; } = 1.5;
+    /// <summary>Fork: the XTE display filter's deviation duration, s (<see cref="AutoSteerConfig.XteFilterSeconds"/>); 2 in a file saved before it.</summary>
+    public double XteFilterSeconds { get; init; } = 2.0;
 }

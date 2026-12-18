@@ -660,6 +660,9 @@ window.RemoteTransport = {
             sideBalance: i32(), sideMinExtra: i32(),
             // fork: how fast the steering turns the wheels, °/s (0 = not measured; the U-turn slow-down warning)
             wheelSpeed: f64(),
+            // fork: the XTE display filter, cm and s, from the frame's tail (below); as by default from a host before it
+            xteFilterMinCm: 1.5,
+            xteFilterSeconds: 2,
           };
           // fork: the extras switched off on the Fork Extras page (ForkExtra bits), then the buttons hidden on the Bar
           // Buttons page (BarButton bits), the last bytes before the frame's tail
@@ -685,6 +688,9 @@ window.RemoteTransport = {
               machinePictures[k] = { id, name, author, licence, kind, ppm, ax, ay, bx, by, workWidth, width, height };
             }
           }
+          // The XTE display filter (fork only; the light bar's number only): minimum deviation, cm, and deviation
+          // duration, s.
+          if (o + 16 <= dv.byteLength) { autosteer.xteFilterMinCm = f64(); autosteer.xteFilterSeconds = f64(); }
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures });
           break;
         }

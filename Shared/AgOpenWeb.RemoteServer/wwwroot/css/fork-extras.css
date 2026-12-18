@@ -97,6 +97,16 @@ body.fx-off-steerTrim [data-fx="steerTrim"] { display: none !important; }
 /* The map drawings, switched off: the picture, colour, painted area, machine brand, wheels and rolling wheels settings. */
 body.fx-off-mapDrawings [data-fx="mapDrawings"] { display: none !important; }
 
+/* The XTE display filter (js/xte-filter.js), switched off (as by definition): its button in Screen & Alerts and its
+   panel's settings hidden. Switched on, the light bar's number is a button (lb-core.xf-tap, set each frame), its place
+   a finger's size (the ::before round it, so the readout and the cells beside it keep their places): the rest of the
+   light bar lets taps through to the map, as before. */
+body.fx-off-xteFilter [data-fx="xteFilter"] { display: none !important; }
+#lb .lb-core.xf-tap { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+#lb .lb-core.xf-tap::before { content: ''; position: absolute; inset: -10px -8px; }
+#xtefilter .xf-live { margin: 8px 0 2px; font: 600 15px system-ui, sans-serif; color: var(--text); }
+#xtefilter .xf-off { color: #f0a868; }
+
 /* The bug report, switched off: Take Screenshot, the background image choice and who the report goes to. */
 body.fx-off-bugReport [data-fx="bugReport"] { display: none !important; }
 

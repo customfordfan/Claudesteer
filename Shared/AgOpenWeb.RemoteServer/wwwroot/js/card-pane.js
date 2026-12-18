@@ -200,7 +200,7 @@ const CardPane = (() => {
     const cfg = config && config.autosteer, guided = !!(tick && tick.guidanceActive);
     if (!guided) { arrow.textContent = ''; dist.textContent = '—'; }
     else {
-      const xte = tick.crossTrackError || 0, onLine = Math.abs(xte) < 0.05;
+      const xte = XteFilter.shown(tick), onLine = Math.abs(xte) < 0.05; // as the light bar shows it (js/xte-filter.js)
       arrow.textContent = onLine ? '●' : xte > 0 ? '◀' : '▶'; // the way to steer
       arrow.style.color = !onLine && xte > 0 ? LB_LEFT : LB_RIGHT;
       dist.textContent = fmtUnit(Math.abs(xte) * 100, 'cm', 0);
@@ -230,7 +230,7 @@ const CardPane = (() => {
       }
     }
     if (kind === 'light') {
-      const cpp = Math.max(1, (cfg.cmPerPixel | 0) || 5), val = tick.crossTrackError || 0;
+      const cpp = Math.max(1, (cfg.cmPerPixel | 0) || 5), val = XteFilter.shown(tick);
       const lit = Math.min(Math.round(Math.abs(val) / (cpp / 100)), LB_SIDE), steerLeft = val > 0;
       const cells = bar.querySelectorAll('i'); // left cells first, lit outwards from the middle
       for (let i = 0; i < LB_SIDE; i++) {

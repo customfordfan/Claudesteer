@@ -13,7 +13,7 @@ const FX = { VT: 1, WEB_CARDS: 2, AGSHARE: 4, FIELD_CARD: 8, RATE: 16, FIELD_LEF
   OBSTACLES: 16384, UTURN_EXTRAS: 32768, FIELD_TOOLS: 65536,
   STEER_TESTS: 131072, MAP_DRAWINGS: 262144, BUG_REPORT: 524288, SIM_BUTTON: 1048576,
   CAMERA_PAD: 2097152, BAR_BUTTONS: 4194304, PER_IMPLEMENT: 8388608, FIELD_CARD_LOOK: 16777216,
-  UTURN_PLANNER: 33554432, DAY_LOGS: 67108864, STEER_TRIM: 134217728 };
+  UTURN_PLANNER: 33554432, DAY_LOGS: 67108864, STEER_TRIM: 134217728, XTE_FILTER: 268435456 };
 // The page's groups, in the page's order, each folded until it is tapped (all folded when the page is opened from the
 // menu). Every extra's row names its group, and the rows of a group come together, in this order: ForkExtras.All
 // lists the extras in the same order (ForkExtrasPageTests). A new extra goes in the group it belongs to.
@@ -89,6 +89,9 @@ const FORK_EXTRAS = [
   { key: 'kmh', bit: FX.KMH, group: 'map', name: tr('Speeds in km/h'),
     on: tr('Speeds read km/h.'),
     off: tr('Speeds read kph.') },
+  { key: 'xteFilter', bit: FX.XTE_FILTER, group: 'map', name: tr('XTE display filter'),
+    on: tr('A small distance from the line shows as 0 on the light bar until it has stayed on one side for the time set; a larger one shows at once. The lights and the arrow follow the number. Tap the number to set it (Screen & Alerts too). The steering, the logs and a bug report keep the real distance.'),
+    off: tr('The light bar shows the real distance from the line.'), offByDefault: true },
   { key: 'timeLapse', bit: FX.TIME_LAPSE, group: 'simulator', name: tr('The simulator\'s 10x is a time-lapse'),
     on: tr('10x runs time ten times faster at the speed shown, so guidance, U-turns and sections work as at 1x.'),
     off: tr('10x drives the simulated tractor at ten times the speed set.'), sim10xOff: true },
@@ -117,6 +120,9 @@ const FORK_EXTRAS = [
 
 // The extras off until they are switched on (the host's ForkExtraInfo.OffByDefault).
 const FX_OFF_BY_DEFAULT = FORK_EXTRAS.reduce((off, x) => x.offByDefault ? off | x.bit : off, 0);
+// Before the first Config frame the elements of an extra off by definition (data-fx) are hidden, as its door is shut
+// (extraOn); the first frame then sets every extra's class (ForkExtras.onConfig).
+for (const x of FORK_EXTRAS) if (x.offByDefault) document.body.classList.add('fx-off-' + x.key);
 // Is this extra on? Before the first Config frame, as by default: on, but those off until switched on.
 function extraOn(bit) { return config ? !((config.forkExtrasOff >>> 0) & bit) : !(FX_OFF_BY_DEFAULT & bit); }
 // A group's header: how many of its extras are on ("all on", or "2 of 4 on" with some off).
