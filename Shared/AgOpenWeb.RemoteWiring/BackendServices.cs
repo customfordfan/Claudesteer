@@ -243,6 +243,18 @@ public static class BackendServices
             sp.GetRequiredService<IUiDispatcher>(),
             sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
 
+        // Restore points: copies of the settings and profiles, made before the Steer Wizard, a reset and once a day, by
+        // hand, and the installer's own setup kept with the lock's PIN (fork only; started and stopped by WebBackend,
+        // its commands at RemoteServerWiring's command door).
+        services.AddSingleton(sp => new AgOpenWeb.Services.RestorePoints.RestorePointService(
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+            sp.GetRequiredService<IConfigurationService>(),
+            sp.GetService<INtripProfileService>(),
+            sp.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>(),
+            sp.GetService<IUiTimerFactory>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+
         // Each vehicle profile's calibration history: every value a calibration measured, with the date (fork only).
         services.AddSingleton(sp => new AgOpenWeb.Services.Calibration.CalibrationHistoryService(
             sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),

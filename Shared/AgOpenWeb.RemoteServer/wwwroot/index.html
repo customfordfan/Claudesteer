@@ -1508,6 +1508,7 @@
       <button class="fo-btn" id="fm-forkextras" data-il="forkPages">Fork Extras</button>
       <button class="fo-btn" id="fm-barbuttons" data-il="forkPages">Bar Buttons</button>
       <button class="fo-btn" id="fm-installerlock">Installer Lock</button>
+      <button class="fo-btn" id="fm-restore">Restore Settings</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Simulator</div>
     <div class="fo-grid">
@@ -1977,6 +1978,31 @@
         <input id="il-new2" class="il-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="The new PIN again">
       </div>
       <div class="fo-grid"><button class="fo-btn" id="il-change-go">Change PIN</button><button class="fo-btn" id="il-remove-go">Remove PIN</button></div>
+    </div>
+  </div>
+  <!-- Restore Settings (fork only, js/restore-points.js): the installer's setup, the restore points the app keeps and
+       those made by hand. A point is opened with a tap: what putting it back changes and its buttons, under it (the
+       box #rsp-diff is moved there). Putting back or deleting a point is the installer lock's Resets part; the
+       installer's setup is saved or deleted only with the lock open. -->
+  <div id="restore" class="ln-panel sa-panel">
+    <div class="ln-hdr"><button class="ln-x fm-back" title="Back">←</button><span class="ln-hdr-title">Restore Settings</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="sa-hint">The app keeps a copy of the settings every day and before the Steer Wizard or a reset. Putting one back keeps the settings in use first, so it can be undone. Tap a copy to see what it changes.</div>
+    <div class="cfg-label" style="margin-top:10px">The installer's setup</div>
+    <div id="rsp-installer"></div>
+    <div id="rsp-saveinstaller-hint" class="sa-hint">The installer saves it with the installer lock open (File › Installer Lock).</div>
+    <div class="fo-grid rsp-actions"><button class="fo-btn" id="rsp-saveinstaller">Save the Installer's Setup</button></div>
+    <div class="cfg-label" style="margin-top:10px">Restore points</div>
+    <div id="rsp-list"></div>
+    <div class="fo-grid rsp-actions"><button class="fo-btn" id="rsp-more">Show All</button><button class="fo-btn" id="rsp-make">Make a Restore Point</button></div>
+    <div id="rsp-kept" class="sa-hint"></div>
+    <div id="rsp-diff" class="rsp-diff" hidden>
+      <div class="sa-hint" id="rsp-diff-title">Putting it back changes:</div>
+      <div class="rsp-diff-scroll"><table class="rsp-diff-table">
+        <thead><tr><th>Where</th><th>Setting</th><th>Now</th><th>Put back</th></tr></thead>
+        <tbody id="rsp-diff-rows"></tbody>
+      </table></div>
+      <div id="rsp-diff-more" class="sa-hint"></div>
+      <div class="fo-grid"><button class="fo-btn" id="rsp-diff-apply">Put Back</button><button class="fo-btn" id="rsp-diff-delete">Delete</button></div>
     </div>
   </div>
   <!-- Language picker. -->
@@ -2614,6 +2640,7 @@
   <script src="/js/bar-buttons.js"></script>
   <script src="/js/machine-pictures.js"></script>
   <script src="/js/installer-lock.js"></script>
+  <script src="/js/restore-points.js"></script>
   <script src="/js/wizards.js"></script>
   <script src="/js/control.js"></script>
   <script src="/js/projection.js"></script>

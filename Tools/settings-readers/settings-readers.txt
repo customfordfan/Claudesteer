@@ -55,6 +55,7 @@ autosteer.countsPerDegree
   app      CpdCircleTestStepViewModel.ProcessGpsUpdate
   app      CpdCircleTestStepViewModel.ReloadFromStore
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      RestorePointService.Publish
   app      SmartWasCalibrationService.SetupNow
   app      SmartWasViewModel.Apply
   app      SmartWasViewModel.RecommendedOffsetCounts
@@ -62,7 +63,7 @@ autosteer.countsPerDegree
   app      WasCalibrationStepViewModel.ZeroWas
   page     SceneProjector.BuildAutoSteer -> CountsPerDegree
   page     SceneProjector.ConfigFingerprint
-  js       countsPerDegree: wizards.js; shown in config-panels.js, index.html
+  js       countsPerDegree: restore-points.js, wizards.js; shown in config-panels.js, index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.currentSensorEnabled
@@ -195,6 +196,7 @@ autosteer.invertWas
   app      AutoSteerService.ProcessSteerData
   app      PgnBuilder.BuildSteerConfigPgn  (via AutoSteerConfig.GetSetting0Byte)
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      RestorePointService.Publish
   app      SmartWasCalibrationService.SetupNow
   app      SmartWasViewModel.Apply
   app      SteerSettingsLog.AutoSteerSettings
@@ -207,7 +209,7 @@ autosteer.invertWas
   routing  RemoteServerWiring.ApplyConfigSet  (via AutoSteerConfig.SetInvertWasKeepingCentre)
   routing  RemoteServerWiring.ApplyConfigSet  (via AutoSteerConfig._invertWas > AutoSteerConfig.SetInvertWasKeepingCentre)
   js       invertWas: wizards.js; shown in index.html
-  js       wasOffset: wizards.js; shown in index.html
+  js       wasOffset: restore-points.js, wizards.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.isStanleyMode
@@ -615,6 +617,7 @@ autosteer.wasOffset
   writes   AutoSteerConfig.WasOffset
   app      AutoSteerConfigViewModel.InitializeTab2Commands
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      RestorePointService.Publish
   app      SmartWasCalibrationService.SetupNow
   app      SmartWasViewModel.Apply
   app      SteerSettingsLog.AutoSteerSettings
@@ -624,7 +627,7 @@ autosteer.wasOffset
   page     SceneProjector.BuildAutoSteer -> WasOffset
   page     SceneProjector.ConfigFingerprint
   routing  RemoteServerWiring.ApplyConfigSet  (via AutoSteerConfig.SetInvertWasKeepingCentre)
-  js       wasOffset: wizards.js; shown in index.html
+  js       wasOffset: restore-points.js, wizards.js; shown in index.html
   save     AgOpenGpsSettings, ConfigurationService
 
 autosteer.wheelSpeed
@@ -1603,7 +1606,7 @@ tool.length
   page     SceneProjector.BuildConfig -> Length
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       length: alerts.js, app-menu.js, bars.js, card-pane.js, core.js, field-builder.js, fields.js, fork-extras.js, fps-test.js, frame.js, hand-tests.js, hud-tools.js, installer-lock.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, skia-setup.js, tracks.js, vt.js, web-cards.js, wizards.js; shown in cfg-controls.js, index.html
+  js       length: alerts.js, app-menu.js, bars.js, card-pane.js, core.js, field-builder.js, fields.js, fork-extras.js, fps-test.js, frame.js, hand-tests.js, hud-tools.js, installer-lock.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, restore-points.js, skia-setup.js, tracks.js, vt.js, web-cards.js, wizards.js; shown in cfg-controls.js, index.html
   save     ToolProfileJsonService
 
 tool.lookAheadOff

@@ -45,7 +45,7 @@ public static class InstallerLock
         new InstallerLockItemInfo(InstallerLockItem.SteerWizard, "steerWizard", "Steer Wizard"),
         new InstallerLockItemInfo(InstallerLockItem.AutoSteer, "autoSteer", "AutoSteer Configuration, Smart WAS and Tune on Line"),
         new InstallerLockItemInfo(InstallerLockItem.Roll, "roll", "Roll Correction and Vehicle › Roll"),
-        new InstallerLockItemInfo(InstallerLockItem.Resets, "resets", "Reset All Settings and Reset of a profile"),
+        new InstallerLockItemInfo(InstallerLockItem.Resets, "resets", "Reset All Settings, Reset of a profile and putting back a restore point"),
         new InstallerLockItemInfo(InstallerLockItem.Vehicle, "vehicle", "Vehicle Configuration"),
         new InstallerLockItemInfo(InstallerLockItem.Tool, "tool", "Tool Configuration (implement, U-turn, machine)"),
         new InstallerLockItemInfo(InstallerLockItem.Profiles, "profiles", "New, Rename and Delete of profiles"),
@@ -123,6 +123,12 @@ public static class InstallerLock
             case "app.resetSettings":
             case "profile.reset":
                 return (InstallerLockItem.Resets, true);
+            // A restore point put back or deleted is a reset to another set of settings (fork only, File › Restore
+            // Settings); the installer's own setup is put back by anyone, and the restore service lets only the
+            // installer (the PIN given) save or delete it.
+            case "restore.apply":
+            case "restore.delete":
+                return arg == RestorePoints.RestorePoint.InstallerId ? (InstallerLockItem.None, false) : (InstallerLockItem.Resets, true);
             case "profile.configureVehicle": return (InstallerLockItem.Vehicle, true);
             case "profile.configureTool": return (InstallerLockItem.Tool, true);
             case "profile.new":

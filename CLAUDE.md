@@ -2085,7 +2085,8 @@ the steer wizard after a well setup system and reset everything"; Renato chose a
 locks). Not a Fork Extra (its 32 bits are used): it is off until a PIN is set. The parts are `InstallerLock.All`
 (`Shared/AgOpenWeb.Models/InstallerLock.cs`, one `InstallerLockItem` bit and key each: the steer wizard, AutoSteer
 Configuration with Smart WAS and Tune on Line, the roll (Roll Correction, Vehicle › Roll, its card by turning round), the
-resets (Reset All Settings, a profile's Reset), Vehicle and Tool Configuration, New / Rename / Delete of profiles, the Fork
+resets (Reset All Settings, a profile's Reset, and putting back or deleting a restore point other than the installer's
+setup: *Restore points*, below), Vehicle and Tool Configuration, New / Rename / Delete of profiles, the Fork
 Extras and Bar Buttons pages); ticked by definition: the steer wizard, AutoSteer, the roll and the resets
 (`InstallerLock.ByDefinition`). **The host refuses, the page hides**: `InstallerLock.Owner(cmd, arg)` names the part a
 command belongs to and whether it is a door (`wizard.open`, `config.set` of the part's keys, a save, a zero, an Apply, a
@@ -2118,6 +2119,48 @@ button of a locked part gets its `data-il` mark. A bug report's `system_info.txt
 `locked|open, locks <keys>`. Official develop has no lock. Tests: `InstallerLockTests` (Models), `InstallerLockServiceTests`,
 `InstallerLockPageTests` (RemoteServer: the frame, `transport.js`, the page in node, the marks, the keys left open against
 the settings table, the door's place).
+
+## Restore points
+File / Application Menu › *Restore Settings* (fork only; Renato, 19 Dec 2026, after the installer lock: rather than only
+locking, warn and keep a way back, and "toda a configuração a ser guardada pelo instalador, de forma a poder ser
+recuperada em caso de necessidade", protected from being deleted or changed without leave). A restore point is a copy
+of the settings (`appsettings.json`), every vehicle profile with its AutoSteer settings, every tool profile and the NTRIP
+profiles (`*.json` at the top of `Vehicles/`, `Tools/`, `NtripProfiles/`; the `.bak` and `.corrupt.*` files, the fields
+and the jobs are not), in `<data folder>/RestorePoints/<id>/` with `restore-point.json` (`format`
+`agopenweb-restore-point`, version 1, the kind, the time, the profiles in use, each file's path, SHA-256 and size;
+`RestorePoint` in `Shared/AgOpenWeb.Models/RestorePoints`: a manifest of a later version is refused, and its paths may
+only be those files, so one written by hand puts nothing anywhere else). `RestorePointService` (`Services/RestorePoints`,
+registered in `BackendServices`, started by `WebBackend.StartServices` after the installer lock, stopped by
+`StopServices`; host loop, its class comment states its thread) keeps them. **The app makes one** before the Steer Wizard
+opens (`wizard.open`), before Reset All Settings and a profile's Reset (`KeepRestorePointBefore` in
+`RemoteServerWiring.RestorePoints.cs`, after the installer lock's door, so a refused command keeps none), before another
+is put back, and once a local day (at the start and an hourly look); one holding the same files as the newest automatic
+point is not made again; the newest 30 automatic and 20 made by hand are kept (`AutomaticKept`, `ByHandKept`). **Put
+back** (`restore.apply|id`): every file's size and SHA-256 checked first (a copy changed outside the app, or missing a
+file, is refused and shown so, `damaged`), the settings in use saved and kept as a point (*Before settings were put
+back*: so it can be undone), each file written aside (`.restoring`) and moved into place, the ones before put back if one
+can't be; then the settings, the profiles in use then (if their files are there, else the ones in use now) and the NTRIP
+profiles are read again and the Config is sent again (`Restored`). A file made since is left as it is. Refused with
+AutoSteer on or the Steer Wizard open. *Differences* (`restore.diff|id`) shows what putting a point back changes, setting
+by setting (`RestorePoint.AddDifferences`: at most 300 rows, a value cut at 80 characters, a password, secret, token, key
+or PIN shown only as differing). **The installer's setup** (id `installer`): saved or replaced (`restore.saveInstaller`)
+and deleted only with a PIN set and the installer lock open (`InstallerLockService.ViewAt`); put back by anyone, locked
+or not (`InstallerLock.Owner` gives it no part); never pruned. Putting back or deleting any other point is the lock's
+Resets part. The files can still be deleted from the computer's own file manager: the lock is not a security boundary.
+Commands `restore.make`, `restore.saveInstaller`, `restore.delete|id`, `restore.diff|id`, `restore.apply|id` (the screen
+in control only). The page gets the points as JSON in a frame of its own (`WireCodec.RestorePoints`, 101, in the seed and
+when its version changes, `MapBroadcaster.RestorePointsProvider`; `onRestorePoints` in `transport.js`). The page
+(`js/restore-points.js`, `#restore`): the installer's setup first, then the points newest first, the newest 10 until
+*Show All*. Kept simple (Renato, 19 Dec 2026: "é de simplificar o cartão?"): each point is one line with no buttons; a
+tap opens it, asks the host what putting it back changes (`restore.diff|id`; tapped again, `restore.diff|` lets it go)
+and shows that with Put Back and Delete under it (the box `#rsp-diff` moved there), one point open at a time. Put Back is
+hidden while the lock holds Resets (not for the installer's setup); Delete is offered for the installer's setup with the
+lock open and for a point made by hand, never for one the app made, which goes by itself (the host refuses it too,
+`RestorePointService.Delete`); both asked first. The installer's setup's Save or Replace shows only with the lock open. The Steer Wizard on a steering already set up (the
+WAS zero or counts per degree not the defaults the host sends, `restoreSteerSetUp`) asks first and says a restore point
+is kept; Reset All Settings says so too. A bug report's `system_info.txt` has a `Restore points:` line. Official develop
+keeps only the `.bak` of the last save (`MainViewModel.SettingsRecovery.cs`), no restore menu. Tests: `RestorePointTests`
+(Models), `RestorePointServiceTests`, `RestorePointsPageTests` (RemoteServer: the frame, `transport.js`, the page in node).
 
 ## ISOBUS virtual terminal (VT card)
 The VT cards show ISOBUS implements' own screens. `Shared/AgOpenWeb.VirtualTerminal`

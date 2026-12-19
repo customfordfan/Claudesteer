@@ -14,8 +14,16 @@ const wzContent = document.getElementById('wz-content');
 // flip, which onUnitsChanged forces by clearing this).
 let _wzKey = '';
 let _wzStage = '', _wzStageAt = 0;   // the stage of a step with stages, and when it changed
-function openSteerWizard() {
+function openSteerWizard(confirmed) {
   if (typeof installerLockRefuses === 'function' && installerLockRefuses('steerwizard')) return; // locked by the installer (fork only)
+  // A steering already set up is told what the wizard may change, and that a restore point is kept (fork only,
+  // js/restore-points.js; the host keeps it as the wizard opens).
+  if (!confirmed && typeof restoreSteerSetUp === 'function' && restoreSteerSetUp()) {
+    showConfirm(tr('Steer Wizard'),
+      tr('The steering is already set up. The wizard measures it again and can change its settings. They are kept as a restore point as it opens: File › Restore Settings puts them back. Open the Steer Wizard?'),
+      () => openSteerWizard(true));
+    return;
+  }
   _wzKey = ''; wizard = null; wzGoneReset(); transport.send('wizard.open'); wzOverlay.classList.add('open'); }
 // Close on the closed message tells the host too (it stops saying so), from the screen in control.
 function wzClose(send) { if (send && (!_wzGone || iHoldControl)) transport.send('wizard.cancel'); wzOverlay.classList.remove('open'); wizard = null; _wzKey = ''; wzGoneReset(); }

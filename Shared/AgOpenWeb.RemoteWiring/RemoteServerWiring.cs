@@ -110,6 +110,10 @@ public static partial class RemoteServerWiring
                     // The installer lock (fork only): its commands, its gate (below) and its state in the Status frame.
                     var installerLock = services.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>();
                     if (installerLock is not null) server.InstallerLockProvider = () => InstallerLockDtoOf(installerLock.ViewAt());
+                    // Restore points (fork only, File › Restore Settings): their commands, the points kept before the
+                    // commands that change many settings at once (below), and their frame.
+                    var restorePoints = services.GetService<AgOpenWeb.Services.RestorePoints.RestorePointService>();
+                    WireRestorePoints(server, restorePoints);
                     // The machine pictures users imported (fork only): the web host imports and serves them, lists them in
                     // the Config frame, and the delete command comes here. A rig without the service has none.
                     var machinePictures = services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>();
@@ -150,6 +154,16 @@ public static partial class RemoteServerWiring
                             // command that changes it, whatever screen sends it (its doors are hidden on the page too).
                             // Before every other door, the Fork Extras page's included (fork only).
                             if (installerLock is not null && ApplyInstallerLock(installerLock, server, cmd, arg)) return;
+                            if (cmd.StartsWith("restore.", StringComparison.Ordinal))
+                            {
+                                if (restorePoints is not null)
+                                    RestorePointCommand(restorePoints, server, cmd, arg, vm.IsAutoSteerEngaged, wizardActive);
+                                else server.ShowToast("No restore points on this host.");
+                                return;
+                            }
+                            // A restore point before the Steer Wizard or a reset (fork only): after the lock's gate, so a
+                            // command it refuses keeps none.
+                            if (restorePoints is not null) KeepRestorePointBefore(restorePoints, cmd);
                             switch (cmd)
                             {
                                 // Before the switched features' gate: it is how they are switched back on.
