@@ -445,10 +445,17 @@ public sealed class HandTestService
         if (_syncAgain) Sync();
     }
 
-    // A pack made before another, when both say when as a date (they are made by the tester's script, "2026-12-18 18:52").
-    private static bool Older(string made, string than) =>
-        DateTime.TryParse(made, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var a)
-        && DateTime.TryParse(than, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var b) && a < b;
+    // A pack made before another, when both say when as a date. The tester's script writes "2026-12-18 18:52 Lisbon":
+    // the date and time first, then the place, read by the first 16 characters; any other date as .NET reads it.
+    private static bool Older(string made, string than) => Made(made) is { } a && Made(than) is { } b && a < b;
+
+    private static DateTime? Made(string made)
+    {
+        made = (made ?? "").Trim();
+        if (made.Length >= 16 && DateTime.TryParseExact(made[..16], "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var stamped)) return stamped;
+        return DateTime.TryParse(made, CultureInfo.InvariantCulture, DateTimeStyles.None, out var any) ? any : null;
+    }
 
     /// <summary>
     /// Look for the shared folder in this computer's cloud drives (on a worker, <see cref="HandTestSharedFolder.Find"/>):

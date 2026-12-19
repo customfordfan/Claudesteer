@@ -130,11 +130,15 @@ public class HandTestSharedFolderTests
     public void A_pack_in_the_folder_older_than_the_one_in_use_is_left()
     {
         var s = New();
-        s.Load(Pack);                                          // loaded from a file, made 19 Dec 17:00
-        File.WriteAllText(SharedFile("hand-tests.json"), PackJson("2026-12-13 10:20", (212, "Per implement")));
+        s.Load(PackJson("2026-12-19 17:00 Lisbon", (73, "Turn before the ditch"), (60, "Sprayer + Wi-Fi")));   // as the tester's script writes it
+        File.WriteAllText(SharedFile("hand-tests.json"), PackJson("2026-12-13 10:20 Lisbon", (212, "Per implement")));
         s.SetSyncFolder(_shared);
-        Assert.That(s.SyncStatus, Does.StartWith("hand-tests.json (made 2026-12-13 10:20) is older than the pack in use (made 2026-12-19 17:00): left"));
+        Assert.That(s.SyncStatus, Does.StartWith("hand-tests.json (made 2026-12-13 10:20 Lisbon) is older than the pack in use (made 2026-12-19 17:00 Lisbon): left"));
         Assert.That(s.Pack!.Tests.Select(t => t.Id), Is.EqualTo(new[] { 73, 60 }));
+
+        File.WriteAllText(SharedFile("hand-tests.json"), PackJson("2026-12-19 18:52 Lisbon", (212, "Per implement")));
+        s.Sync();                                              // a newer one is loaded
+        Assert.That(s.Pack!.Tests.Select(t => t.Id), Is.EqualTo(new[] { 212 }));
     }
 
     [Test]
