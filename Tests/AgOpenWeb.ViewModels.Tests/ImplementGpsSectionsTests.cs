@@ -26,7 +26,7 @@ namespace AgOpenWeb.ViewModels.Tests;
 /// tick puts the sections with it: <c>ImplementSectionsControlTickTests</c> (Services); the rule itself:
 /// <c>ImplementSectionPlacementTests</c> (Models).
 /// </summary>
-[TestFixture, NonParallelizable] // UDP 9990, the data folder
+[TestFixture, NonParallelizable] // UDP 2222, the data folder
 public class ImplementGpsSectionsTests
 {
     private ConfigurationStore _config = null!;

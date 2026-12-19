@@ -25,7 +25,7 @@ namespace AgOpenWeb.ViewModels.Tests;
 /// backend starts and stops it, and its state is the host loop's. What it does with the board's sentences is in
 /// <c>ImplementGpsTrackerTests</c> (Services) and <see cref="ImplementWorkSwitchTests"/>.
 /// </summary>
-[TestFixture, NonParallelizable] // UDP 9990, the data folder
+[TestFixture, NonParallelizable] // UDP 2222, the data folder
 public class ImplementGpsServiceTests
 {
     private ConfigurationStore _config = null!;
@@ -136,7 +136,7 @@ public class ImplementGpsServiceTests
     [Test]
     public void The_simulators_implement_opens_the_listener_without_the_setting_and_lets_it_go_when_it_stops()
     {
-        Assume.That(PortIsFree(), Is.True, "another program holds UDP 9990");
+        Assume.That(PortIsFree(), Is.True, "another program holds UDP 2222");
         Assume.That(_config.Connections.ImplementGpsEnabled, Is.False);
 
         _service.TakeSimulated(SimulatedBoardSentence());

@@ -8,7 +8,7 @@ using System.Buffers.Text;
 namespace AgOpenWeb.Models.GPS;
 
 // A GPS on a trailed implement (fork only): a second AiO board on the implement, set to its "Implement" role, sends its
-// positions to UDP 9990 and nothing to the program's 9999 (renatorgr/Boards, Firmware/v4.5_AiO_WEB README "Implement
+// positions to UDP 2222 and nothing to the program's 9999 (renatorgr/Boards, Firmware/v4.5_AiO_WEB README "Implement
 // mode"). The app draws where the implement really is beside the model it steers by, and writes both to a file, so the
 // model can be checked against the ground. It steers nothing.
 

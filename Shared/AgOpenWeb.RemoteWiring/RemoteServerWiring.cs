@@ -127,7 +127,7 @@ public static partial class RemoteServerWiring
                     var forkExtras = services.GetService<AgOpenWeb.Services.Extras.ForkExtrasService>();
                     // The ground left to paint, the job's pace and the area looked at (fork only).
                     var fieldProgress = services.GetRequiredService<AgOpenWeb.Services.Fields.FieldProgressService>();
-                    // A GPS on a trailed implement, UDP 9990 (fork only): Network IO's numbers, the Tick's implement and
+                    // A GPS on a trailed implement, UDP 2222 (fork only): Network IO's numbers, the Tick's implement and
                     // its roll zero by turning round (implGps.rollZeroTurn, told by its own toast).
                     var implementGps = services.GetRequiredService<AgOpenWeb.Services.Implement.ImplementGpsService>();
                     // the steer wizard's Roll step zeroes the roll by turning round with it, and so does the Tractor Roll

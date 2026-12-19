@@ -151,7 +151,7 @@ namespace AgOpenWeb.Models
         /// GPS module when its address is known).</summary>
         public bool RtcmBroadcast { get; set; } = false;
 
-        /// <summary>A GPS on a trailed implement on UDP 9990 (fork only, ConnectionConfig.ImplementGps*).</summary>
+        /// <summary>A GPS on a trailed implement on UDP 2222 (fork only, ConnectionConfig.ImplementGps*).</summary>
         public bool ImplementGpsEnabled { get; set; } = false;
         public double ImplementGpsAntennaHeight { get; set; } = 2.0;
         public double ImplementGpsAntennaRight { get; set; } = 0;

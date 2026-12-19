@@ -126,7 +126,7 @@ function renderGpsOut(s) {
   nioGoMsg.textContent = s.message || (s.running ? tr('GPS_Out is running.') : '');
 }
 
-// ---- A GPS on a trailed implement (fork only): an AiO board in its Implement role sends its positions to UDP 9990.
+// ---- A GPS on a trailed implement (fork only): an AiO board in its Implement role sends its positions to UDP 2222.
 // The host puts each beside the tractor's fix of the same instant and works out where the implement really is
 // (ImplementGpsService); here its numbers and its own measures. The map draws it (implementGpsSk). ----
 // The antenna's measures (height, right of centre, behind the hitch) live with the implement's other settings, Tool ›
@@ -247,7 +247,7 @@ function renderRollTurn(s) {
   const set = (id, text) => { document.getElementById(id).textContent = text; };
   const turn = g ? implGpsTurnTexts(g) : null;
   set('rt-step', !g ? tr('Implement GPS is off: switch it on in Network IO.')
-    : !g.listening ? tr('Port 9990 not open')
+    : !g.listening ? tr('Port 2222 not open')
     : [tr('Not started'), tr('Measuring the first way'), tr('First way measured: turn round'), tr('Measuring the second way')][step] || '');
   drawRollTurnBox('rt-', g && {
     checks: g.turnChecks || 0, off: g.turnOff, across: g.turnAcross, along: g.turnAlong,
@@ -315,7 +315,7 @@ function implGpsSide(m) {
 // put into words here so they are translated.
 function implGpsWhy(code) {
   switch (code) {
-    case 'nothing_yet': return tr('Nothing heard on UDP 9990 yet');
+    case 'nothing_yet': return tr('Nothing heard on UDP 2222 yet');
     case 'silent': return tr('Nothing heard for 2 s');
     case 'wait_tractor': return tr('Waiting for the tractor\'s GPS');
     case 'no_tractor_fix': return tr('The tractor\'s GPS gives no position: nothing to put the implement beside');
@@ -338,8 +338,8 @@ function renderImplementGps(s) {
   const dot = document.getElementById('nio-impl-dot'), st = document.getElementById('nio-impl-status');
   dot.style.background = !on ? '#6b7280' : g.hasPose && g.fixQuality === 4 ? '#22c55e' : g.heard ? '#eab308' : '#ef4444';
   if (!on) return;
-  st.textContent = !g.listening ? tr('Port 9990 not open')
-    : !g.heard ? (g.workInput ? tr('Heard, with no position') : tr('Listening on UDP 9990'))
+  st.textContent = !g.listening ? tr('Port 2222 not open')
+    : !g.heard ? (g.workInput ? tr('Heard, with no position') : tr('Listening on UDP 2222'))
     : g.hasPose ? tr('Implement {side} of where the app expects it (not its distance from the line)', { side: implGpsSide(g.across) })
     : tr('Heard, not drawn');
   const why = document.getElementById('nio-impl-why');

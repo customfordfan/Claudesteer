@@ -75,7 +75,7 @@ public partial class MainViewModel : ObservableObject
     private readonly ApplicationState _appState;
     private readonly ConfigurationStore _configStore;
     private readonly IUiTimerFactory _timerFactory;
-    private readonly Services.Implement.ImplementGpsService _implementGps; // a GPS on a trailed implement, UDP 9990 (fork only)
+    private readonly Services.Implement.ImplementGpsService _implementGps; // a GPS on a trailed implement, UDP 2222 (fork only)
     private readonly Services.Fields.FieldProgressService _fieldProgress; // the ground left to paint, the job's pace (fork only)
     private readonly IUiTimer _simulatorTimer;
     // PERF-05 Phase 2c #2: unified 5 Hz status-display tick, decoupled from

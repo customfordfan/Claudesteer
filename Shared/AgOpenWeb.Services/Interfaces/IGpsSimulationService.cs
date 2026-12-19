@@ -105,7 +105,7 @@ namespace AgOpenWeb.Services.Interfaces
 
         /// <summary>
         /// The simulated implement's receiver, with <see cref="IsRealistic"/> on and a trailed implement: its board's
-        /// <c>$PANDA</c>, at 10 Hz of the simulated time, for the implement GPS to take as it takes a board's on UDP 9990.
+        /// <c>$PANDA</c>, at 10 Hz of the simulated time, for the implement GPS to take as it takes a board's on UDP 2222.
         /// Raised on the simulator's thread, after the tractor's fix of the same step.
         /// </summary>
         event Action<string>? ImplementSentence;

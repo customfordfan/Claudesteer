@@ -22,7 +22,7 @@ namespace AgOpenWeb.ViewModels.Tests;
 /// GPS working the implement's working centre (<c>RecordingPointPicker</c>). Drive AB, A+ and a recorded curve take the
 /// chosen point; with the implement's chosen and not known they take none, and say why, never the tractor's.
 /// </summary>
-[TestFixture, NonParallelizable] // ConfigurationStore is a singleton; UDP 9990
+[TestFixture, NonParallelizable] // ConfigurationStore is a singleton; UDP 2222
 public class RecordingPointTests
 {
     private const double Behind = 3.0;

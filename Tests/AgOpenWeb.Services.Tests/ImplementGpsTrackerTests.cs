@@ -855,7 +855,7 @@ public class ImplementGpsTrackerTests
     public void The_port_is_heard_on_the_loopback()
     {
         using var r = new ImplementGpsReceiver();
-        if (!r.Start()) Assert.Ignore("UDP 9990 is in use on this machine: " + r.Error);
+        if (!r.Start()) Assert.Ignore("UDP 2222 is in use on this machine: " + r.Error);
         byte sum = 0;
         const string body = "PANDA,101530.40,3907.2345678,N,00851.6789012,W,4,22,0.7,85.123,1.2,4.321,1234,-25,3,0";
         foreach (char c in body) sum ^= (byte)c;

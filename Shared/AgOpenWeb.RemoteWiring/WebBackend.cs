@@ -175,7 +175,7 @@ public sealed class WebBackend
         }
         sp.GetService<Services.Implement.ImplementModelTrainer>()?.Start(); // the stronger learning's training thread (phase 11)
         // The simulator's implement (the sim bar's realistic roll, pitch and side draft, phase 7b; fork only): its board's
-        // sentences to the implement's GPS, as a board's on UDP 9990. A rig without the simulator has none.
+        // sentences to the implement's GPS, as a board's on UDP 2222. A rig without the simulator has none.
         var simulator = sp.GetService<IGpsSimulationService>();
         if (simulator != null) simulator.ImplementSentence += implementGps.TakeSimulated;
         // The tractor's roll zero by turning round (fork only): it follows the tractor's GPS, and looks at the fixes only

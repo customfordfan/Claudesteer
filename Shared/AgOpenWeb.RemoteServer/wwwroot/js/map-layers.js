@@ -806,7 +806,7 @@ function implementSteerPathSk(canvas) {
   }
   strokePtsSk(canvas, st.path.map(p => ({ e: p[0], n: p[1] })), false, SKP.implSteer);
 }
-// The implement's own GPS receiver (fork only; UDP 9990, ImplementGpsService): drawn where it really is, as the tractor's
+// The implement's own GPS receiver (fork only; UDP 2222, ImplementGpsService): drawn where it really is, as the tractor's
 // is, a black antenna on a grey plate turned with the implement. The Tick says where its antenna is against the model's
 // implement (across / along its heading, its heading less the model's). The implement's picture is drawn at its real
 // place (renderToolShown), so nothing else is drawn for it: no line across it, none to the pin. Half as strong when the

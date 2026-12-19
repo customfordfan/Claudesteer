@@ -211,7 +211,7 @@ public static class BackendServices
         services.AddSingleton<ControlTick>();
         // The map's pose between fixes, on the host loop (started by WebBackend.StartServices).
         services.AddSingleton<RenderPose>();
-        // A GPS on a trailed implement, UDP 9990 (fork only; started and stopped by WebBackend, the port only opened
+        // A GPS on a trailed implement, UDP 2222 (fork only; started and stopped by WebBackend, the port only opened
         // with its setting on).
         services.AddSingleton<AgOpenWeb.Services.Implement.ImplementGpsService>();
         // Steering the tractor for the implement (fork only, phase 8 of the passive implement steering plan): joined to

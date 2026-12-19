@@ -18,7 +18,7 @@ The app listens on three UDP ports:
 | 9999 | The module port: everything an AiO board sends, and a receiver with its own network port |
 | 2211 | GPS1 (Ace's convention), for a bridge that keeps two receivers apart |
 | 2222 | GPS2 |
-| 9990 | Fork only, when switched on: a GPS on a trailed implement ([below](#a-gps-on-a-trailed-implement-fork-only)); steers only by moving the line a little, and places the sections where it really is, each when its option is on |
+| 2222 | Fork only, when switched on: a GPS on a trailed implement ([below](#a-gps-on-a-trailed-implement-fork-only)); steers only by moving the line a little, and places the sections where it really is, each when its option is on |
 
 The System Data card (Network IO → GPS → More) names the source as `address · port`.
 
@@ -114,7 +114,7 @@ fixes more than 1 s apart are followed, not held; the simulator is never held.
 The app **models** a trailed implement: it follows the tractor's drawbar pin and never slides sideways. On a slope a
 trailed drill slides downhill, and the model cannot know. A second GPS on the implement shows where it really is.
 
-**What it does, and does not.** With Network IO › *Implement GPS* on, the app listens on **UDP 9990**, draws the implement
+**What it does, and does not.** With Network IO › *Implement GPS* on, the app listens on **UDP 2222**, draws the implement
 where it really is (the picture follows its own GPS while the fix is RTK fixed and paired, and the receiver is drawn as an
 antenna like the tractor's) and writes every fix to a file. It changes nothing else: sections, coverage and turns still use the model. Three things
 more only when asked: the board's WORK input as the work switch, the tractor's line moved so the implement works on the
@@ -122,7 +122,7 @@ pass, and the sections and the painted area placed where the implement really is
 
 **The sender.** An AiO board on the implement, on the tractor's network cable, set to *Settings › Module role ›
 Implement* (renatorgr/Boards, firmware README "Implement mode"): one `$PANDA` (F9P / X20P) or `$PAOGI` (UM982, dual F9P)
-per fix to UDP 9990, nothing to 9999. Anything else that sends those sentences there works too; a sentence with a wrong
+per fix to UDP 2222, nothing to 9999. Anything else that sends those sentences there works too; a sentence with a wrong
 checksum, or of another kind, is counted as refused. For its receiver to get RTK corrections, turn on Network IO ›
 *Broadcast corrections*.
 
@@ -204,7 +204,7 @@ reads as lifted, the sections go off, and the operator is told once; they come b
 again, or by hand. The implement's receiver losing its position is not the board silent: its sentences still come,
 and the sections stay with the input (they are placed by the tractor's GPS, not the implement's). Like the tractor
 module's switch, it is taken from the network as it comes: with the option on, whatever sends its sentences to UDP
-9990 first can switch the sections.
+2222 first can switch the sections.
 
 **Checking the measures.** With the implement on flat ground and driven straight both ways, Network IO should read
 about 0 across; a constant reading there is a measure to put right (*Antenna right of centre*, *Zero roll*, Tool ›

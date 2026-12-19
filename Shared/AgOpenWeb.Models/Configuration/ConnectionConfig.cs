@@ -87,7 +87,7 @@ public class ConnectionConfig : ObservableObject
         set => SetProperty(ref _rtcmBroadcast, value);
     }
 
-    // A GPS on a trailed implement (Network IO, fork only; Models/GPS/ImplementGps.cs): listen on UDP 9990 for an AiO
+    // A GPS on a trailed implement (Network IO, fork only; Models/GPS/ImplementGps.cs): listen on UDP 2222 for an AiO
     // board in its "Implement" role, draw where the implement really is and write it to a file. Off by default.
     private bool _implementGpsEnabled;
     public bool ImplementGpsEnabled

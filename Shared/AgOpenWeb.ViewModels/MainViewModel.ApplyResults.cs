@@ -330,7 +330,7 @@ public partial class MainViewModel
             HandleFarFromFieldWarning(w);
         }
 
-        // A GPS on a trailed implement, UDP 9990: this fix kept for its fixes of the same instant (fork only)
+        // A GPS on a trailed implement, UDP 2222: this fix kept for its fixes of the same instant (fork only)
         _implementGps.OnCycle(result);
 
         // Section states

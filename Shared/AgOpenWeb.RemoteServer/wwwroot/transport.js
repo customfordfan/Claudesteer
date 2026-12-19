@@ -201,7 +201,7 @@ window.RemoteTransport = {
           op.outOfBounds = !!u8(); // #494 — pivot outside the field: red boundary, orange frame
           op.contourAhead = u8();    // contour: 0 clear, 1 the line turns back, 2 runs over sprayed ground, 3 ends
           op.contourAheadM = f32();  // ... that far ahead along the line (m): take over
-          // The real implement from its own GPS (fork only, UDP 9990): ready 0 none (no pose without RTK), 1 paired and
+          // The real implement from its own GPS (fork only, UDP 2222): ready 0 none (no pose without RTK), 1 paired and
           // RTK fixed, 2 nearest fix or RTK float (drawn pale); then
           // its working centre across / along the model's (m, + right, + ahead), its heading less the model's (deg),
           // the antenna the same way, and the fix's age (s). Always sent.
@@ -347,7 +347,7 @@ window.RemoteTransport = {
           const dataQuality = [];
           for (let k = u8(); k > 0; k--)
             dataQuality.push({ name: str(), finding: u8(), faulty: !!u8(), rateHz: f32(), nominalHz: f32(), amount: f32() });
-          // A GPS on a trailed implement, UDP 9990 (fork only; null with it off): ImplementGpsDto's order.
+          // A GPS on a trailed implement, UDP 2222 (fork only; null with it off): ImplementGpsDto's order.
           let implementGps = null;
           if (o < dv.byteLength && u8()) {
             implementGps = {

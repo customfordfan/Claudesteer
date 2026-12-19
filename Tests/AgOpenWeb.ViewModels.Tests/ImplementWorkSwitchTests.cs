@@ -23,7 +23,7 @@ namespace AgOpenWeb.ViewModels.Tests;
 /// (<see cref="ImplementGpsService"/>, the one the view model is built with), and the switches are looked at as each
 /// tractor fix does (<c>UpdateModuleSwitches</c>).
 /// </summary>
-[TestFixture, NonParallelizable] // ConfigurationStore singleton, the data folder, UDP 9990.
+[TestFixture, NonParallelizable] // ConfigurationStore singleton, the data folder, UDP 2222.
 public class ImplementWorkSwitchTests
 {
     private MainViewModelBuilder _b = null!;

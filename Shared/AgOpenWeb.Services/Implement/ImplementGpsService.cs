@@ -20,7 +20,7 @@ using Microsoft.Extensions.Logging;
 namespace AgOpenWeb.Services.Implement;
 
 /// <summary>What the implement's GPS says, for the screens (read off the host loop: one object, replaced whole).</summary>
-/// <param name="Listening">UDP 9990 is open.</param>
+/// <param name="Listening">UDP 2222 is open.</param>
 /// <param name="Error">Why it is not, or why the file is not written.</param>
 /// <param name="Heard">A fix came in the last 2 s.</param>
 /// <param name="TimeDiffS">The implement's fix time less the tractor's; NaN when one of them carries no time (the simulator).</param>
@@ -74,7 +74,7 @@ public sealed record ImplementGpsView(
 
 /// <summary>
 /// A GPS on a trailed implement (fork only; Network IO › Implement GPS, off by default). An AiO board on the
-/// implement, in its "Implement" role (renatorgr/Boards), sends its fixes to UDP 9990; each is put beside the
+/// implement, in its "Implement" role (renatorgr/Boards), sends its fixes to UDP 2222; each is put beside the
 /// tractor's fix of the same instant (<see cref="ImplementGpsTracker"/>), solved for where the implement really is
 /// (<see cref="ImplementGpsGeometry"/>: its heading from the antenna to the tractor's pin, the antenna's height through
 /// the roll and its side offset taken out, the working centre the model's distance behind the pin; a tow-between tool
@@ -465,7 +465,7 @@ public sealed class ImplementGpsService : IDisposable
 
     /// <summary>
     /// The app's simulator's implement (the sim bar's realistic roll, pitch and side draft, phase 7b; fork only): its
-    /// board's sentence, taken as the board's on UDP 9990 is, from the loopback address. It opens the listener as the
+    /// board's sentence, taken as the board's on UDP 2222 is, from the loopback address. It opens the listener as the
     /// setting does (Network IO › Implement GPS need not be on), and the listener closes again
     /// <see cref="SimulatorHoldMs"/> after the simulator's last sentence. On the host loop (the simulator's thread).
     /// </summary>
@@ -481,7 +481,7 @@ public sealed class ImplementGpsService : IDisposable
         _receiver?.Take(_simulatorBytes.AsSpan(0, n), now, System.Net.IPAddress.Loopback);
     }
 
-    /// <summary>Opens or closes UDP 9990 with the setting (looked at 5 times a second, so the setting's order of
+    /// <summary>Opens or closes UDP 2222 with the setting (looked at 5 times a second, so the setting's order of
     /// loading doesn't matter). A port that could not be opened (another program on it) is tried again every
     /// <see cref="BindRetryMs"/>, so it comes by itself once the port is free.</summary>
     private void SyncListener()

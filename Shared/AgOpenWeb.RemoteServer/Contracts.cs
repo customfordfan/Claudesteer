@@ -216,7 +216,7 @@ public record TickDto(
     // back, 2 it runs over sprayed ground, 3 it ends) and how far ahead (m): the operator should take over.
     int ContourAhead,
     double ContourAheadM,
-    // The real implement from its own GPS, against the model's (fork only, UDP 9990); null with none.
+    // The real implement from its own GPS, against the model's (fork only, UDP 2222); null with none.
     ImplementPoseDto? ImplementPose = null,
     // The implement's roll as used (after its zero, deg, + right side down) while its GPS is heard, for the roll
     // gauge beside the tractor's; NaN with none. Heard with no pose too (fork only). Last.
@@ -374,7 +374,7 @@ public record StatusDto(
     // How each stream from the modules arrives (gaps, bursts): the GPS fixes first. null before
     // the first judgement. Last in the fork's frame, after the fork's own fields.
     IReadOnlyList<DataStreamDto>? DataQuality = null,
-    // A GPS on a trailed implement, UDP 9990, for Network IO (fork only); null with it off. After DataQuality.
+    // A GPS on a trailed implement, UDP 2222, for Network IO (fork only); null with it off. After DataQuality.
     ImplementGpsDto? ImplementGps = null,
     // Smart WAS (fork): the share of its samples kept taken with a section on (NaN with none) and the samples left out
     // because the tractor's path was not straight around them. Sent in the frame's tail.

@@ -230,7 +230,7 @@ public static partial class RemoteServerWiring
                 con.AgShareApiKey = val; cfg.SaveAppSettings(); return;
             case "conn.agShareEnabled": con.AgShareEnabled = B(); cfg.SaveAppSettings(); return;
             case "conn.rtcmBroadcast": con.RtcmBroadcast = B(); cfg.SaveAppSettings(); return;
-            // A GPS on a trailed implement, UDP 9990 (fork only; the VM starts / stops the listener)
+            // A GPS on a trailed implement, UDP 2222 (fork only; the VM starts / stops the listener)
             case "conn.implementGpsEnabled": con.ImplementGpsEnabled = B(); cfg.SaveAppSettings(); return;
             case "conn.implementGpsAntennaHeight": if (D(out var igh)) { con.ImplementGpsAntennaHeight = igh; cfg.SaveAppSettings(); } return;
             case "conn.implementGpsAntennaRight": if (D(out var igr)) { con.ImplementGpsAntennaRight = igr; cfg.SaveAppSettings(); } return;

@@ -406,7 +406,7 @@ steering plan, T asked it be one tick box and average conditions only, 8 Dec 202
 `AverageField` (gentle side hills, swells and bumps, 2 to 3° of roll, seeded by the field's place to 0.01°, so the same place has
 the same ground), at 2 ms steps with the time owed carried from tick to tick. The fix is the antenna's, leaning with the roll and
 following the ground's height; the IMU roll and pitch are the rig's. A trailed or TBT implement sends its own `$PANDA` (no time,
-`W1`) ten times a second through `ImplementSentence` to `ImplementGpsService.TakeSimulated`, as a board on UDP 9990 from the
+`W1`) ten times a second through `ImplementSentence` to `ImplementGpsService.TakeSimulated`, as a board on UDP 2222 from the
 loopback: that opens the listener without Network IO's setting and lets it go 2 s after the last one, and at 10x the sentences
 are spaced 25 ms. Unticked, or with no profile, the simulator is CSim as before. Tests: `RealisticSimulatorTests`,
 `ImplementGpsServiceTests` (`The_simulators_implement_...`), `AverageFieldSignatureTests` (SlideSimulator), the frame tests.
@@ -534,7 +534,7 @@ arrivals. Tests: `PositionEstimatorTests`,
 Network IO › *Implement GPS* (`Connections.ImplementGpsEnabled`, `conn.implementGps*`, in AppSettings, **off by default**;
 fork only). The app models a trailed implement: it follows the tractor's pin and never slides. On a slope a trailed drill
 slides downhill, and the model cannot know. A second AiO board on the implement, set to its *Implement* role
-(renatorgr/Boards, firmware README "Implement mode"), sends its `$PANDA` / `$PAOGI` to **UDP 9990** and nothing to the
+(renatorgr/Boards, firmware README "Implement mode"), sends its `$PANDA` / `$PAOGI` to **UDP 2222** and nothing to the
 modules' 9999, so the steering never hears it. `ImplementGpsReceiver` (`Services/Implement`) listens there only while the
 setting is on (`ImplementGpsService.SyncListener`, on the service's own 5 Hz timer; a port that could not be opened is
 tried again every 5 s) and queues the fixes (`ImplementGpsSentence.TryParse`, `Models/GPS/ImplementGps.cs`). The
@@ -791,7 +791,7 @@ off (they are placed by the tractor's GPS); a position that is there and does no
 and nothing is taken from that sentence. Such a sentence keeps its sender followed and never takes the place of
 one that is heard; a sender that gives no positions gives way at once to one that does (`Follows`). The Status
 frame's `ImplementGps` ends with `WorkInput` and `WorkUse` (u8 each; `ImplementWorkUse`: what the card says; the card
-reads "Heard, with no position" from `heard` false with a `WorkInput`). With the option on, UDP 9990 can switch the
+reads "Heard, with no position" from `heard` false with a `WorkInput`). With the option on, UDP 2222 can switch the
 sections, as the tractor module's PGN 253 can on 9999: one sender at a time still holds. Tests: `ImplementGpsTests`
 (`The_boards_WORK_input_is_one_more_field_after_the_yaw_rate`, the sentence with no position),
 `ImplementGpsTrackerTests` (the rule, the column, the second file, the receiver's WORK input and its senders),

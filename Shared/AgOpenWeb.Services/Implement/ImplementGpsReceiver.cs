@@ -29,7 +29,7 @@ namespace AgOpenWeb.Services.Implement;
 public sealed class ImplementGpsReceiver : IDisposable
 {
     /// <summary>The port the board sends to (renatorgr/Boards, the firmware's <c>zImplement.ino</c>).</summary>
-    public const int Port = 9990;
+    public const int Port = 2222;
     internal const int MaxQueued = 100;   // 10 s at 10 Hz; the host loop takes them at every fix
     /// <summary>The sender followed is kept this long after its last fix; then the next one heard is followed.</summary>
     public const long SenderHoldMs = 5000;
