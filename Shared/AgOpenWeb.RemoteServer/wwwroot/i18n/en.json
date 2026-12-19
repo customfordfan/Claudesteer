@@ -179,7 +179,7 @@
   "Autosteer and sections are off until then.": "Autosteer and sections are off until then.",
   "Autosteer and sections are off.": "Autosteer and sections are off.",
   "AutoSteer Configuration": "AutoSteer Configuration",
-  "AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2.5), green the values most used (2.5 to 5), orange too slow (5 to 10). A guide only: the value stays yours.": "AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2.5), green the values most used (2.5 to 5), orange too slow (5 to 10). A guide only: the value stays yours.",
+  "AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2), green the values most used (2 to 3.5), orange too slow (3.5 to 10). A guide only: the value stays yours.": "AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2), green the values most used (2 to 3.5), orange too slow (3.5 to 10). A guide only: the value stays yours.",
   "AutoSteer Configuration Wizard": "AutoSteer Configuration Wizard",
   "AutoSteer Configuration, Smart WAS and Tune on Line": "AutoSteer Configuration, Smart WAS and Tune on Line",
   "AutoSteer goes off at the end of the pass, as before": "AutoSteer goes off at the end of the pass, as before",
