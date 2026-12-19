@@ -3878,8 +3878,21 @@ standing (`start`, `SetSimulatorCoordinates`); nothing while AutoSteer is on or 
 (`handtest.byHand`). The steps are refused until it is prepared or set up by hand; the result says which (`setup` in
 `results.jsonl`). **Seen by the app**: while the steps are shown, every `[Screen]` line (`OperatorMessageLog.Told`) and
 AutoSteer on and off are noted with the test (`HandTestService.Seen`, posted to the host loop), shown under the step and
-kept in the result (`seen`), `hand_tests.txt` and a failed test's bug report. Tests: `HandTestPackTests`, `HandTestSetupTests`, `HandTestServiceTests`, `HandTestFieldCopyTests`,
-`HandTestsPageTests`.
+kept in the result (`seen`), `hand_tests.txt` and a failed test's bug report. **The window see-through and its groups
+folded** (Renato, 19 Dec 2026): ◐ on its top line (`#ht-see`) puts its ground and buttons at 25 % with the words outlined
+(`#ht-win.ht-see` in `map-hud.css`), in the list and during a test; each group's header (`.ht-group`) folds its tests
+(▸ / ▾); both are the browser's (`localStorage`, `agopenweb.handTestsSee`, `agopenweb.handTestsFolded`), never sent.
+**The shared folder** (the same day, "arranja maneira mais rápida de sincronizar os testes em falta e enviar os
+resultados"; he chose his Google Drive folder `Agopenweb` through Google Drive for desktop on the tablet): the window's
+*Find Drive Folder* (`handtest.findFolder`, `HandTestSharedFolder.Find` in the cloud drives' roots, never the app's own
+data folder of the same name), *Folder…* (`handtest.folder|<path>`, "" none) and *Sync Now* (`handtest.sync`, also sent
+when the list opens with no test being done); the choice is this computer's (`HandTests/sync.json`). A look
+(`HandTestService.Sync`, the file work in `HandTestSharedFolder.Look` on a worker, applied on the host loop, one at a
+time) loads the folder's newest `.json` with `hand-tests` in its name when it is not the pack in use (one made before it
+left; during a test it waits for the end, `End` looks again), and copies `results.jsonl` there whole as
+`hand-test-results-<computer>.jsonl` when not the same already; what it did is the snapshot's `sync` and a line under
+*Shared folder*. Tests: `HandTestPackTests`, `HandTestSetupTests`, `HandTestServiceTests`, `HandTestFieldCopyTests`,
+`HandTestSharedFolderTests`, `HandTestsPageTests`.
 
 ## CI/CD
 

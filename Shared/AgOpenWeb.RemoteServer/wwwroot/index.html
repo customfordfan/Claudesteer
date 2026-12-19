@@ -2369,9 +2369,11 @@
   <!-- Hand Tests (fork only, js/hand-tests.js): one window over the map. Opened from the app menu, it lists the
        tester's pack of tests still to do; a test started takes the list's place, step by step, until it ends. It
        stays when the map is tapped or a menu is opened (a step may need one) and folds to its top line when it is
-       in the way. Its buttons send what the operator says of the test; it changes nothing else in the app. -->
+       in the way. Its buttons send what the operator says of the test; it changes nothing else in the app. ◐ lets the
+       map show through it (25 %, or solid again), in the list and during a test; each group of the list folds on its
+       ▸; the shared folder is a cloud drive's folder the pack is read from and the results are written to. -->
   <div id="ht-win" hidden>
-    <div class="ht-top"><span id="ht-head">Hand Tests</span><button class="ln-x" id="ht-fold" title="Fold the window">▾</button><button class="ln-x" id="ht-close" title="Close">✕</button></div>
+    <div class="ht-top"><span id="ht-head">Hand Tests</span><button class="ln-x" id="ht-see" title="See the map through the window" aria-pressed="false">◐</button><button class="ln-x" id="ht-fold" title="Fold the window">▾</button><button class="ln-x" id="ht-close" title="Close">✕</button></div>
     <div id="ht-body">
       <div id="ht-unsaved" hidden></div>
       <div id="ht-listview">
@@ -2391,6 +2393,20 @@
           <button class="ht-btn" id="ht-load">Load Tests…</button>
         </div>
         <input type="file" id="ht-file" accept=".json,application/json" hidden>
+        <div class="ht-lbl">Shared folder</div>
+        <div class="sa-hint" id="ht-syncline"></div>
+        <div class="ht-row">
+          <button class="ht-btn" id="ht-syncnow">Sync Now</button>
+          <button class="ht-btn" id="ht-syncfind">Find Drive Folder</button>
+          <button class="ht-btn" id="ht-syncset">Folder…</button>
+        </div>
+        <div id="ht-syncedit" hidden>
+          <input id="ht-syncpath" class="of-input" type="text" autocomplete="off" spellcheck="false" placeholder="G:\My Drive\Agopenweb">
+          <div class="ht-row">
+            <button class="ht-btn ht-good" id="ht-syncuse">Use This Folder</button>
+            <button class="ht-btn" id="ht-syncnone">No Folder</button>
+          </div>
+        </div>
       </div>
       <div id="ht-testview" hidden>
         <div id="ht-title"></div>
