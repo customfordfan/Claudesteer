@@ -367,6 +367,14 @@ public sealed class RemoteServerHost
     }
     private Func<TractorRollTurnDto?>? _tractorRollTurnProvider;
 
+    /// <summary>The installer lock (fork only), in every Status frame.</summary>
+    public Func<InstallerLockDto?>? InstallerLockProvider
+    {
+        get => _broadcaster?.Projector.InstallerLockProvider;
+        set { _installerLockProvider = value; if (_broadcaster is not null) _broadcaster.Projector.InstallerLockProvider = value; }
+    }
+    private Func<InstallerLockDto?>? _installerLockProvider;
+
     /// <summary>... and its roll for the roll gauge, in every Tick (NaN while it is not heard).</summary>
     public Func<double>? ImplementRollProvider
     {
@@ -496,6 +504,7 @@ public sealed class RemoteServerHost
         _broadcaster.Projector.SteerTrimProvider = _steerTrimProvider;
         _broadcaster.Projector.MachinePictures = _machinePictures;
         _broadcaster.Projector.TractorRollTurnProvider = _tractorRollTurnProvider;
+        _broadcaster.Projector.InstallerLockProvider = _installerLockProvider;
         _broadcaster.Projector.ControlLoopProvider = _controlLoopProvider;
         _broadcaster.Projector.TramLinesProvider = _tramLinesProvider;
 

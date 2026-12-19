@@ -453,7 +453,8 @@ const transport = RemoteTransport.create({
     cov.pending.push({ cells: msg.cells, t: performance.now() });
   },
   onCoverageEdge(polylines) { coverageEdges = polylines; }, // crisp worked-area perimeter (~2 Hz)
-  onStatusBar(s) { statusBar = s; renderSprayerBar(); syncUnits(); if (typeof applySimBarVisible === 'function') applySimBarVisible(); syncUnsavedCov(); syncDualHeadingWarning(s); syncGpsLost(s); },
+  onStatusBar(s) { statusBar = s; renderSprayerBar(); syncUnits(); if (typeof applySimBarVisible === 'function') applySimBarVisible(); syncUnsavedCov(); syncDualHeadingWarning(s); syncGpsLost(s);
+    if (typeof InstallerLockPage !== 'undefined') InstallerLockPage.onStatus(); }, // the installer lock (fork only, js/installer-lock.js)
   onConfig(c) {
     config = c; configDirty = true; applyTheme(c && c.display && c.display.isDayMode); applyUiScale(c && c.display && c.display.uiScale);
     ForkExtras.onConfig(c); // the extras switched off on the Fork Extras page (fork only, js/fork-extras.js)

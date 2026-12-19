@@ -446,6 +446,15 @@ window.RemoteTransport = {
             controlLoopHz = f32(); controlLoopTargetHz = f32(); controlLoopWorstMs = f32();
             controlLoopStalled = !!u8();
           }
+          // The installer lock (fork only; after the control loop's fields, last): a PIN set, locked now, waiting after
+          // wrong PINs (bits 1, 2, 4), the parts the installer chose (InstallerLockItem bits), the seconds until it locks
+          // again (NaN while locked) and the seconds to wait; null from a host from before it (nothing locked).
+          let installerLock = null;
+          if (o + 13 <= dv.byteLength) {
+            const flags = u8(), items = dv.getUint32(o, true); o += 4;
+            const relockS = f32(), waitS = f32();
+            installerLock = { pinSet: !!(flags & 1), locked: !!(flags & 2), waiting: !!(flags & 4), items, relockS, waitS };
+          }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -459,7 +468,7 @@ window.RemoteTransport = {
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
             gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, simDrivesSteering, sprayer,
             lineTune, onTwoLinks, secondLinks, dataQuality, implementGps,
-            controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled,
+            controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled, installerLock,
           });
           break;
         }

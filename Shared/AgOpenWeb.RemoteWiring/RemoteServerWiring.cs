@@ -107,6 +107,9 @@ public static partial class RemoteServerWiring
                     var handTestSetup = WireHandTests(server, handTests, services, vm, operatorLog);
                     // The Fork Extras page's switches (fork only): their own service, not the view model.
                     var forkExtras = services.GetService<AgOpenWeb.Services.Extras.ForkExtrasService>();
+                    // The installer lock (fork only): its commands, its gate (below) and its state in the Status frame.
+                    var installerLock = services.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>();
+                    if (installerLock is not null) server.InstallerLockProvider = () => InstallerLockDtoOf(installerLock.ViewAt());
                     // The machine pictures users imported (fork only): the web host imports and serves them, lists them in
                     // the Config frame, and the delete command comes here. A rig without the service has none.
                     var machinePictures = services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>();
@@ -143,6 +146,10 @@ public static partial class RemoteServerWiring
                                 if (handTests is not null) HandTestCommand(handTests, handTestSetup, server, cmd, arg);
                                 return;
                             }
+                            // The installer lock's own commands, then its gate: a part the installer locked takes no
+                            // command that changes it, whatever screen sends it (its doors are hidden on the page too).
+                            // Before every other door, the Fork Extras page's included (fork only).
+                            if (installerLock is not null && ApplyInstallerLock(installerLock, server, cmd, arg)) return;
                             switch (cmd)
                             {
                                 // Before the switched features' gate: it is how they are switched back on.

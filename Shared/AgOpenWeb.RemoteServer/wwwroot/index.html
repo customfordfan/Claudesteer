@@ -280,7 +280,7 @@
     <button id="ln-screenalerts" class="ln-btn" data-bb="screenAlerts" title="Screen &amp; Alerts"><img class="ln-ic" src="/icons/NavigationSettings.png" alt="Screen & Alerts"></button>
     <button id="ln-tools" class="ln-btn" data-bb="tools" title="Tools"><img class="ln-ic" src="/icons/SpecialFunctions.png" alt="Tools"></button>
     <button id="ln-vehicle" class="ln-btn" data-bb="vehicle" title="Vehicle &amp; Tool Configuration"><img class="ln-ic" src="/icons/Settings48.png" alt="Vehicle & Tool Configuration"></button>
-    <button id="ln-autosteer" class="ln-btn" data-bb="autoSteerConfig" title="AutoSteer Configuration"><img class="ln-ic" src="/icons/AutoSteerConf.png" alt="AutoSteer Configuration"></button>
+    <button id="ln-autosteer" class="ln-btn" data-bb="autoSteerConfig" data-il="autoSteer" title="AutoSteer Configuration"><img class="ln-ic" src="/icons/AutoSteerConf.png" alt="AutoSteer Configuration"></button>
     <button id="ln-fieldops" class="ln-btn" data-bb="fieldOps" title="Field Operations"><img class="ln-ic" src="/icons/JobActive.png" alt="Field Operations"></button>
     <button id="ln-fieldtools" class="ln-btn" data-bb="fieldTools" title="Field Tools"><img class="ln-ic" src="/icons/FieldTools.png" alt="Field Tools"></button>
     <button id="ln-vt" class="ln-btn" data-bb="vt" title="Virtual Terminal" style="display:none">
@@ -390,26 +390,26 @@
         <div class="hub-colhdr">Vehicle <span id="vth-curveh" class="hub-cur"></span></div>
         <select id="vth-vehlist" class="hub-list" size="7"></select>
         <pre id="vth-vehprev" class="hub-prev"></pre>
-        <button id="vth-vehconfig" class="hub-config">Configure Vehicle…</button>
+        <button id="vth-vehconfig" class="hub-config" data-il="vehicle">Configure Vehicle…</button>
         <input id="vth-vehname" class="hub-name" placeholder="Vehicle name">
         <div class="hub-crud">
-          <button class="hub-cbtn" data-act="new" data-kind="vehicle">New</button>
-          <button class="hub-cbtn hub-danger" data-act="delete" data-kind="vehicle">Delete</button>
-          <button class="hub-cbtn" data-act="rename" data-kind="vehicle">Rename</button>
-          <button class="hub-cbtn" data-act="reset" data-kind="vehicle">Reset</button>
+          <button class="hub-cbtn" data-act="new" data-kind="vehicle" data-il="profiles">New</button>
+          <button class="hub-cbtn hub-danger" data-act="delete" data-kind="vehicle" data-il="profiles">Delete</button>
+          <button class="hub-cbtn" data-act="rename" data-kind="vehicle" data-il="profiles">Rename</button>
+          <button class="hub-cbtn" data-act="reset" data-kind="vehicle" data-il="resets">Reset</button>
         </div>
       </div>
       <div class="hub-col">
         <div class="hub-colhdr">Tool <span id="vth-curtool" class="hub-cur"></span></div>
         <select id="vth-toollist" class="hub-list" size="7"></select>
         <pre id="vth-toolprev" class="hub-prev"></pre>
-        <button id="vth-toolconfig" class="hub-config">Configure Tool…</button>
+        <button id="vth-toolconfig" class="hub-config" data-il="tool">Configure Tool…</button>
         <input id="vth-toolname" class="hub-name" placeholder="Tool name">
         <div class="hub-crud">
-          <button class="hub-cbtn" data-act="new" data-kind="tool">New</button>
-          <button class="hub-cbtn hub-danger" data-act="delete" data-kind="tool">Delete</button>
-          <button class="hub-cbtn" data-act="rename" data-kind="tool">Rename</button>
-          <button class="hub-cbtn" data-act="reset" data-kind="tool">Reset</button>
+          <button class="hub-cbtn" data-act="new" data-kind="tool" data-il="profiles">New</button>
+          <button class="hub-cbtn hub-danger" data-act="delete" data-kind="tool" data-il="profiles">Delete</button>
+          <button class="hub-cbtn" data-act="rename" data-kind="tool" data-il="profiles">Rename</button>
+          <button class="hub-cbtn" data-act="reset" data-kind="tool" data-il="resets">Reset</button>
         </div>
       </div>
     </div>
@@ -543,6 +543,10 @@
       </div>
     </div>
     <div id="vc-tab-roll" class="cfg-body" hidden>
+      <!-- The roll's zero, filter and invert: locked with File › Installer Lock › Roll (fork only, js/installer-lock.js);
+           where the IMU sits, below, is the vehicle's. -->
+      <div class="sa-hint il-note il-hidden" data-il-note="roll">The roll settings are locked by the installer. Unlock them in File / Application Menu › Installer Lock.</div>
+      <div data-il="roll">
       <img src="/icons/ConD_RollHelper.png" class="vc-diag-wide" alt="Roll calibration">
       <div class="cfg-grid">
         <label>Roll zero (°)</label><input class="cfg-num" data-key="roll.rollZero" type="number" step="0.01" inputmode="decimal">
@@ -553,6 +557,7 @@
         <label>Invert roll</label><button class="cfg-tgl" data-key="roll.isRollInvert">Off</button>
       </div>
       <img src="/icons/ConDa_InvertRoll.png" class="vc-diag-wide" alt="Invert roll">
+      </div>
       <!-- #387: where the IMU sits, measured like the antenna; sent to the modules in PGN 247
            for the IMU-to-antenna lever arm. All 0 = not entered. -->
       <div class="cfg-label" style="margin-top:8px">IMU position</div>
@@ -1041,7 +1046,7 @@
           <button id="as-reset-yes" class="cfg-act rn-gated">Reset</button>
           <button id="as-reset-no" class="cfg-act">Cancel</button>
         </div>
-        <button id="as-wizard" class="ln-savebtn as-actsec" style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px"><img src="/icons/ST_NerdAdv.png" alt="" style="width:22px;height:22px">Steer Wizard</button>
+        <button id="as-wizard" data-il="steerWizard" class="ln-savebtn as-actsec" style="margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px"><img src="/icons/ST_NerdAdv.png" alt="" style="width:22px;height:22px">Steer Wizard</button>
       </div>
     </div>
 
@@ -1490,7 +1495,7 @@
     <div class="cfg-label">General</div>
     <div class="fo-grid">
       <button class="fo-btn" id="fm-language">Language</button>
-      <button class="fo-btn" id="fm-reset">Reset All Settings</button>
+      <button class="fo-btn" id="fm-reset" data-il="resets">Reset All Settings</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">App Configuration</div>
     <div class="fo-grid">
@@ -1498,8 +1503,9 @@
       <button class="fo-btn" id="fm-viewsettings">View All Settings</button>
       <button class="fo-btn" id="fm-logviewer">Log Viewer</button>
       <button class="fo-btn" id="fm-hotkeys">Hotkeys</button>
-      <button class="fo-btn" id="fm-forkextras">Fork Extras</button>
-      <button class="fo-btn" id="fm-barbuttons">Bar Buttons</button>
+      <button class="fo-btn" id="fm-forkextras" data-il="forkPages">Fork Extras</button>
+      <button class="fo-btn" id="fm-barbuttons" data-il="forkPages">Bar Buttons</button>
+      <button class="fo-btn" id="fm-installerlock">Installer Lock</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Simulator</div>
     <div class="fo-grid">
@@ -1519,9 +1525,9 @@
     <div class="ln-hdr"><span class="ln-hdr-title">Tools</span><button class="ln-x ln-closex" title="Close">✕</button></div>
     <div class="cfg-label">Utilities</div>
     <div class="fo-grid">
-      <button class="fo-btn" id="tl-wizard">Steer Wizard</button>
+      <button class="fo-btn" id="tl-wizard" data-il="steerWizard">Steer Wizard</button>
       <button class="fo-btn" id="tl-logviewer">Log Viewer</button>
-      <button class="fo-btn" id="tl-rollcorr">Roll Correction</button>
+      <button class="fo-btn" id="tl-rollcorr" data-il="roll">Roll Correction</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Diagnostic Charts</div>
     <div class="fo-grid">
@@ -1940,6 +1946,36 @@
     <div id="bb-off" class="sa-hint bb-off">Fork Extras › Buttons hidden on the Bar Buttons page is off: every button shows.</div>
     <div id="bb-list"></div>
     <div class="fo-grid" style="margin-top:10px"><button class="fo-btn" id="bb-showall">Show All</button></div>
+  </div>
+  <!-- Installer Lock (fork only, js/installer-lock.js): the installer's PIN and the parts it locks. Locked, their
+       buttons are hidden on every screen and the app refuses their commands; the PIN opens them for 30 minutes. -->
+  <div id="installerlock" class="ln-panel sa-panel">
+    <div class="ln-hdr"><button class="ln-x fm-back" title="Back">←</button><span class="ln-hdr-title">Installer Lock</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="sa-hint">The installer sets a PIN: the parts locked below are then hidden on every screen and refused by the app until the PIN is given. It keeps a good setup from being changed by mistake; it is not a lock against someone who means harm.</div>
+    <div id="il-state" class="il-state"></div>
+    <div id="il-list"></div>
+    <div id="il-set" class="il-box" hidden>
+      <div class="cfg-label">Set a PIN</div>
+      <div class="il-pins">
+        <input id="il-pin1" class="il-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN (4 to 8 digits)">
+        <input id="il-pin2" class="il-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="The PIN again">
+      </div>
+      <div class="fo-grid"><button class="fo-btn" id="il-set-go">Set PIN</button></div>
+    </div>
+    <div id="il-unlock" class="il-box" hidden>
+      <div class="cfg-label">Unlock</div>
+      <div class="il-pins"><input id="il-pin" class="il-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="PIN"></div>
+      <div class="fo-grid"><button class="fo-btn" id="il-unlock-go">Unlock</button></div>
+    </div>
+    <div id="il-openbox" class="il-box" hidden>
+      <div class="fo-grid"><button class="fo-btn" id="il-lock-go">Lock Now</button></div>
+      <div class="cfg-label" style="margin-top:10px">Change the PIN</div>
+      <div class="il-pins">
+        <input id="il-new1" class="il-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="New PIN (4 to 8 digits)">
+        <input id="il-new2" class="il-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="The new PIN again">
+      </div>
+      <div class="fo-grid"><button class="fo-btn" id="il-change-go">Change PIN</button><button class="fo-btn" id="il-remove-go">Remove PIN</button></div>
+    </div>
   </div>
   <!-- Language picker. -->
   <div id="language" class="ln-panel fm-panel">
@@ -2575,6 +2611,7 @@
   <script src="/js/fork-extras.js"></script>
   <script src="/js/bar-buttons.js"></script>
   <script src="/js/machine-pictures.js"></script>
+  <script src="/js/installer-lock.js"></script>
   <script src="/js/wizards.js"></script>
   <script src="/js/control.js"></script>
   <script src="/js/projection.js"></script>

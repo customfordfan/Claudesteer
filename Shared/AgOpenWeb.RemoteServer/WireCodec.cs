@@ -1194,6 +1194,14 @@ public static class WireCodec
         w.Write((float)s.ControlLoopTargetHz);
         w.Write((float)s.ControlLoopWorstMs);
         w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
+        // u8, u32, f32, f32: the installer lock (fork only), after the control loop's fields, last: its flags, the parts
+        // chosen, the seconds until it locks again (NaN while locked) and the seconds to wait after wrong PINs. 0, 0, NaN,
+        // 0 from a host without it: nothing locked.
+        var il = s.InstallerLock;
+        w.Write(il?.Flags ?? (byte)0);
+        w.Write(il?.Items ?? 0u);
+        w.Write(il?.RelockSeconds ?? float.NaN);
+        w.Write(il?.WaitSeconds ?? 0f);
         return ms.ToArray();
     }
 
