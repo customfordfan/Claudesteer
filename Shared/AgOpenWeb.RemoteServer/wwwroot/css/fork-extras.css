@@ -219,7 +219,7 @@ body:not(.fx-off-barButtons) #bb-off { display: none; }
 .as-valrow .sr-slider { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; position: relative; }
 .sr-bands {
   position: absolute; left: 50px; right: 50px; top: calc(50% + 10px); height: 5px; border-radius: 3px; pointer-events: none;
-  background: linear-gradient(to right, #e0453a 0 16.667%, #3cb44b 16.667% 44.444%, #f0932b 44.444% 100%);
+  background: linear-gradient(to right, #e0453a 0 11.111%, #3cb44b 11.111% 27.778%, #f0932b 27.778% 100%);
 }
 body:not(.fx-off-steerResponseColours) #as-pp .as-lblrow .lblfast,
 body:not(.fx-off-steerResponseColours) #as-pp .as-lblrow .lblslow { color: var(--text-2); }

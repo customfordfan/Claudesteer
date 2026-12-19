@@ -12,15 +12,17 @@ namespace AgOpenWeb.RemoteServer.Tests;
 
 /// <summary>
 /// Colours on the Steer Response slider (fork only, Fork Extras › steerResponseColours, off by definition): a band under
-/// AutoSteer Configuration's Steer Response slider, red from 1 to 2.5 (too aggressive), green from 2.5 to 5 (the values
-/// most used), orange from 5 to 10 (too slow), and a legend (an installer, 19 Dec 2026: "numbers are often confusing to
-/// some"). The band's edges must sit where the slider's thumb is at 2.5 and 5, whatever the slider's range.
+/// AutoSteer Configuration's Steer Response slider, red from 1 to 2 (too aggressive), green from 2 to 3.5 (the values
+/// most used), orange from 3.5 to 10 (too slow), and a legend (an installer, 19 Dec 2026: "numbers are often confusing to
+/// some"; the bands from his AgOpenGPS, whose Look Ahead Hold is this same number: 0 to 1.5 too aggressive, 2 to 3.5
+/// usable, 3.5 to 5 very slow). The band's edges must sit where the slider's thumb is at 2 and 3.5, whatever the
+/// slider's range.
 /// </summary>
 [TestFixture]
 public class SteerResponseColoursTests
 {
     [Test]
-    public void The_bands_edges_are_where_the_slider_is_at_2_5_and_5()
+    public void The_bands_edges_are_where_the_slider_is_at_2_and_3_5()
     {
         var html = File.ReadAllText(Path.Combine(WwwRoot(), "index.html"));
         var slider = Regex.Match(html, "<input class=\"cfg-slider\" data-key=\"autosteer.steerResponseHold\"[^>]*min=\"([0-9.]+)\" max=\"([0-9.]+)\"");
@@ -36,8 +38,8 @@ public class SteerResponseColoursTests
         double Pct(int g) => double.Parse(stops.Groups[g].Value, CultureInfo.InvariantCulture);
         Assert.Multiple(() =>
         {
-            Assert.That(Pct(1), Is.EqualTo(Pct(2)).And.EqualTo((2.5 - min) / (max - min) * 100).Within(0.01), "red to green at 2.5");
-            Assert.That(Pct(3), Is.EqualTo(Pct(4)).And.EqualTo((5 - min) / (max - min) * 100).Within(0.01), "green to orange at 5");
+            Assert.That(Pct(1), Is.EqualTo(Pct(2)).And.EqualTo((2 - min) / (max - min) * 100).Within(0.01), "red to green at 2");
+            Assert.That(Pct(3), Is.EqualTo(Pct(4)).And.EqualTo((3.5 - min) / (max - min) * 100).Within(0.01), "green to orange at 3.5");
             // The band is under the thumb's travel: the − button's margin box (38 px less two 6 px margins), the row's
             // gap, the slider's own 2 px margin and half the 16 px thumb from each side (measured in Chromium: the thumb's
             // centre at 1, 2.5, 5 and 10 within half a pixel of the band's ends and edges).
