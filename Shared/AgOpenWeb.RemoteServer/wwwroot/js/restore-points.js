@@ -31,9 +31,9 @@ function restoreSteerSetUp() {
 
 const RestorePointsPage = (() => {
   const panel = document.getElementById('restore');
-  const list = document.getElementById('rp-list');
-  const card = document.getElementById('rp-installer');
-  const diffBox = document.getElementById('rp-diff');
+  const list = document.getElementById('rsp-list');
+  const card = document.getElementById('rsp-installer');
+  const diffBox = document.getElementById('rsp-diff');
   let state = null;          // the host's last RestorePoints frame
   let diffWanted = null;     // the point whose differences this page asked for
   let lockKey = '';          // the lock's state last drawn with (drawn again only when it changes)
@@ -57,7 +57,7 @@ const RestorePointsPage = (() => {
 
   function button(text, onPress, cls) {
     const b = document.createElement('button');
-    b.className = 'rc-tgl rp-btn' + (cls ? ' ' + cls : '');
+    b.className = 'rc-tgl rsp-btn' + (cls ? ' ' + cls : '');
     b.textContent = text;
     b.addEventListener('pointerdown', e => { e.stopPropagation(); if (!b.disabled) onPress(); });
     return b;
@@ -67,7 +67,8 @@ const RestorePointsPage = (() => {
     const what = p.kind === 'installer' ? tr("the installer's setup") : tr('the settings of {when}', { when: when(p.when) });
     showConfirm(tr('Put Back'),
       tr('Put back {what}? The settings in use are kept first as a restore point, so this can be undone.', { what }),
-      () => send('restore.apply|' + p.id));
+      // The differences shown were against the settings before: the box is closed (the host drops them too).
+      () => { if (send('restore.apply|' + p.id)) { diffWanted = null; render(); } });
   }
 
   function askDelete(p) {
@@ -83,19 +84,19 @@ const RestorePointsPage = (() => {
 
   // One point's line: what it is, when, the profiles in use then, and its buttons.
   function row(p) {
-    const r = document.createElement('div'); r.className = 'rp-row';
-    const text = document.createElement('div'); text.className = 'rp-text';
-    const head = document.createElement('div'); head.className = 'rp-head';
+    const r = document.createElement('div'); r.className = 'rsp-row';
+    const text = document.createElement('div'); text.className = 'rsp-text';
+    const head = document.createElement('div'); head.className = 'rsp-head';
     head.textContent = (RP_KINDS[p.kind] || p.kind) + ' · ' + when(p.when);
-    const sub = document.createElement('div'); sub.className = 'rp-sub';
+    const sub = document.createElement('div'); sub.className = 'rsp-sub';
     sub.textContent = tr('{vehicle} / {tool} · {n} files', { vehicle: p.vehicle || '-', tool: p.tool || '-', n: p.files });
     text.append(head, sub);
     if (p.damaged) {
-      const bad = document.createElement('div'); bad.className = 'rp-bad';
+      const bad = document.createElement('div'); bad.className = 'rsp-bad';
       bad.textContent = tr('Changed outside the app: it is not put back.');
       text.appendChild(bad);
     }
-    const btns = document.createElement('div'); btns.className = 'rp-btns';
+    const btns = document.createElement('div'); btns.className = 'rsp-btns';
     btns.appendChild(button(tr('Differences'), () => showDiff(p), diffWanted === p.id ? 'on' : ''));
     const locked = p.kind !== 'installer' && resetsLocked();
     if (!locked) {
@@ -113,11 +114,11 @@ const RestorePointsPage = (() => {
     const p = state && diffWanted ? [state.installer, ...(state.points || [])].find(x => x && x.id === diffWanted) : null;
     if (!p) { diffBox.hidden = true; diffWanted = null; return; }
     diffBox.hidden = false;
-    document.getElementById('rp-diff-title').textContent =
+    document.getElementById('rsp-diff-title').textContent =
       tr('What putting back {what} changes', { what: (RP_KINDS[p.kind] || p.kind) + ' · ' + when(p.when) });
-    const body = document.getElementById('rp-diff-rows');
+    const body = document.getElementById('rsp-diff-rows');
     body.innerHTML = '';
-    const note = document.getElementById('rp-diff-more');
+    const note = document.getElementById('rsp-diff-more');
     if (!d || d.id !== p.id) { note.textContent = tr('Looking…'); return; }
     if (!d.rows.length) note.textContent = tr('Nothing: the settings in use are the same as this copy.');
     else note.textContent = d.more > 0 ? tr('{n} more not shown.', { n: d.more }) : '';
@@ -128,7 +129,7 @@ const RestorePointsPage = (() => {
       }
       body.appendChild(line);
     }
-    const put = document.getElementById('rp-diff-apply');
+    const put = document.getElementById('rsp-diff-apply');
     put.hidden = p.kind !== 'installer' && resetsLocked();
     put.disabled = !!p.damaged;
     put.onpointerdown = e => { e.stopPropagation(); if (!put.disabled) askPutBack(p); };
@@ -144,10 +145,10 @@ const RestorePointsPage = (() => {
       none.textContent = tr("Not saved yet. With the installer lock open (its PIN given), the installer saves the whole setup here; anyone can put it back.");
       card.appendChild(none);
     }
-    const save = document.getElementById('rp-saveinstaller');
+    const save = document.getElementById('rsp-saveinstaller');
     save.disabled = !installerOpen();
     save.textContent = inst ? tr("Replace the Installer's Setup") : tr("Save the Installer's Setup");
-    document.getElementById('rp-saveinstaller-hint').hidden = installerOpen();
+    document.getElementById('rsp-saveinstaller-hint').hidden = installerOpen();
     list.innerHTML = '';
     const points = (s && s.points) || [];
     if (!points.length) {
@@ -156,7 +157,7 @@ const RestorePointsPage = (() => {
       list.appendChild(none);
     }
     for (const p of points) list.appendChild(row(p));
-    document.getElementById('rp-kept').textContent = s && s.kept
+    document.getElementById('rsp-kept').textContent = s && s.kept
       ? tr('The newest {a} kept by the app and {b} made by hand are kept.', { a: s.kept.automatic, b: s.kept.byHand }) : '';
     renderDiff();
   }
@@ -167,8 +168,8 @@ const RestorePointsPage = (() => {
     e.stopPropagation();
     lnOpen('restore', 'ln-filemenu', () => { diffWanted = null; render(); });
   });
-  document.getElementById('rp-make').addEventListener('pointerdown', e => { e.stopPropagation(); send('restore.make'); });
-  document.getElementById('rp-saveinstaller').addEventListener('pointerdown', e => {
+  document.getElementById('rsp-make').addEventListener('pointerdown', e => { e.stopPropagation(); send('restore.make'); });
+  document.getElementById('rsp-saveinstaller').addEventListener('pointerdown', e => {
     e.stopPropagation();
     if (!installerOpen()) return;
     const replace = !!(state && state.installer);
@@ -177,7 +178,7 @@ const RestorePointsPage = (() => {
               : tr("Save the settings in use now as the installer's setup?"),
       () => send('restore.saveInstaller'));
   });
-  document.getElementById('rp-diff-close').addEventListener('pointerdown', e => {
+  document.getElementById('rsp-diff-close').addEventListener('pointerdown', e => {
     e.stopPropagation(); diffWanted = null; renderDiff(); render();
   });
 

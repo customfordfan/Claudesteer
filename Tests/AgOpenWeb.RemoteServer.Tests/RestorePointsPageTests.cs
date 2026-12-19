@@ -46,11 +46,11 @@ public class RestorePointsPageTests
             statusBar = { installerLock: { pinSet: false, locked: false, items: 0 } };
             el('restore').classList.add('open');
             RestorePointsPage.set({{State}});
-            out(el('rp-installer').children.map(row => row.children[0].children[0].textContent).join(';') + '|');
-            out(el('rp-list').children.map(row => buttons(row)).join(';') + '|');
-            out(buttons(el('rp-installer').children[0]) + '|');
-            out(el('rp-saveinstaller').disabled + ' ' + el('rp-saveinstaller').textContent + ' hint=' + !el('rp-saveinstaller-hint').hidden + '|');
-            out(el('rp-kept').textContent);
+            out(el('rsp-installer').children.map(row => row.children[0].children[0].textContent).join(';') + '|');
+            out(el('rsp-list').children.map(row => buttons(row)).join(';') + '|');
+            out(buttons(el('rsp-installer').children[0]) + '|');
+            out(el('rsp-saveinstaller').disabled + ' ' + el('rsp-saveinstaller').textContent + ' hint=' + !el('rsp-saveinstaller-hint').hidden + '|');
+            out(el('rsp-kept').textContent);
             """);
         Assert.That(r, Does.StartWith("Installer's setup · "));
         var parts = r.Split('|');
@@ -71,14 +71,14 @@ public class RestorePointsPageTests
             statusBar = { installerLock: { pinSet: true, locked: true, items: 8 } };
             el('restore').classList.add('open');
             RestorePointsPage.set({{State}});
-            out(el('rp-list').children.map(row => buttons(row)).join(';') + '|');
-            out(buttons(el('rp-installer').children[0]) + '|');
-            out(el('rp-saveinstaller').disabled + '|');
+            out(el('rsp-list').children.map(row => buttons(row)).join(';') + '|');
+            out(buttons(el('rsp-installer').children[0]) + '|');
+            out(el('rsp-saveinstaller').disabled + '|');
             statusBar = { installerLock: { pinSet: true, locked: false, items: 8 } };
             RestorePointsPage.onStatus();
-            out(el('rp-list').children.map(row => buttons(row)).join(';') + '|');
-            out(buttons(el('rp-installer').children[0]) + '|');
-            out(el('rp-saveinstaller').disabled);
+            out(el('rsp-list').children.map(row => buttons(row)).join(';') + '|');
+            out(buttons(el('rsp-installer').children[0]) + '|');
+            out(el('rsp-saveinstaller').disabled);
             """);
         Assert.That(r, Is.EqualTo(
             "Differences;Differences|Differences,Put Back|true|" +
@@ -92,18 +92,19 @@ public class RestorePointsPageTests
             statusBar = { installerLock: { pinSet: true, locked: false, items: 8 } };
             el('fm-restore').press();
             RestorePointsPage.set({{State}});
-            el('rp-make').press();
-            const first = el('rp-list').children[0].children[1];
+            el('rsp-make').press();
+            const first = el('rsp-list').children[0].children[1];
             first.children[1].press();                     // Put Back
             first.children[2].press();                     // Delete
             first.children[0].press();                     // Differences
-            el('rp-installer').children[0].children[1].children[1].press();   // the installer's Put Back
-            el('rp-saveinstaller').press();
-            out(opened.join(',') + '|' + sent.join(',') + '|' + confirms.length + '|' + el('rp-diff').hidden + ' ' + el('rp-diff-more').textContent);
+            const looking = el('rsp-diff').hidden + ' ' + el('rsp-diff-more').textContent;
+            el('rsp-installer').children[0].children[1].children[1].press();   // the installer's Put Back: closes the differences
+            el('rsp-saveinstaller').press();
+            out(opened.join(',') + '|' + sent.join(',') + '|' + confirms.length + '|' + looking + '|' + el('rsp-diff').hidden);
             """);
         Assert.That(r, Is.EqualTo(
             "restore|restore.make,restore.apply|20261219-163000-beforeSteerWizard,restore.delete|20261219-163000-beforeSteerWizard," +
-            "restore.diff|20261219-163000-beforeSteerWizard,restore.apply|installer,restore.saveInstaller|4|false Looking…"));
+            "restore.diff|20261219-163000-beforeSteerWizard,restore.apply|installer,restore.saveInstaller|4|false Looking…|true"));
     }
 
     [Test]
@@ -114,12 +115,12 @@ public class RestorePointsPageTests
             el('fm-restore').press();
             const s = {{State}};
             RestorePointsPage.set(s);
-            el('rp-list').children[0].children[1].children[0].press();
+            el('rsp-list').children[0].children[1].children[0].press();
             s.diff = { id: '20261219-163000-beforeSteerWizard', more: 2,
                        rows: [ { what: 'AutoSteer Maxxum 135', key: 'WasOffset', now: '3', then: '210' },
                                { what: 'Tool Sprayer', key: '', now: 'made since', then: 'left as it is' } ] };
             RestorePointsPage.set(s);
-            out(el('rp-diff-rows').children.map(tr => tr.children.map(td => td.textContent).join('/')).join(';') + '|' + el('rp-diff-more').textContent);
+            out(el('rsp-diff-rows').children.map(tr => tr.children.map(td => td.textContent).join('/')).join(';') + '|' + el('rsp-diff-more').textContent);
             """);
         Assert.That(r, Is.EqualTo("AutoSteer Maxxum 135/WasOffset/3/210;Tool Sprayer/(the whole file)/made since/left as it is|2 more not shown."));
     }
@@ -151,8 +152,8 @@ public class RestorePointsPageTests
         int frameScript = html.IndexOf("/js/frame.js", StringComparison.Ordinal);
         Assert.Multiple(() =>
         {
-            foreach (var id in new[] { "fm-restore", "restore", "rp-installer", "rp-saveinstaller", "rp-saveinstaller-hint", "rp-make",
-                         "rp-diff", "rp-diff-title", "rp-diff-rows", "rp-diff-more", "rp-diff-apply", "rp-diff-close", "rp-list", "rp-kept" })
+            foreach (var id in new[] { "fm-restore", "restore", "rsp-installer", "rsp-saveinstaller", "rsp-saveinstaller-hint", "rsp-make",
+                         "rsp-diff", "rsp-diff-title", "rsp-diff-rows", "rsp-diff-more", "rsp-diff-apply", "rsp-diff-close", "rsp-list", "rsp-kept" })
                 Assert.That(html, Does.Contain($"id=\"{id}\""), id);
             Assert.That(Regex.IsMatch(html, @"<[^>]*\bid=""fm-restore""[^>]*\bdata-il="), Is.False, "the way to the installer's setup is never locked");
             Assert.That(restoreScript, Is.GreaterThan(lockScript), "after installer-lock.js, whose installerLocked it uses");
@@ -167,6 +168,17 @@ public class RestorePointsPageTests
     {
         var resets = InstallerLock.All.Single(i => i.Item == InstallerLockItem.Resets);
         Assert.That(resets.Name, Does.Contain("restore point"));
+    }
+
+    // The page was first given the id rp-list, which the Recorded Path panel already had: getElementById found
+    // that one, so the points were drawn into the recorded paths' list and Restore Settings showed none.
+    [Test]
+    public void Every_id_in_the_page_is_given_once()
+    {
+        var html = File.ReadAllText(Path.Combine(WwwRoot(), "index.html"));
+        var twice = Regex.Matches(html, "\\sid=\"([^\"]+)\"").Select(m => m.Groups[1].Value)
+            .GroupBy(id => id).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        Assert.That(twice, Is.Empty, "ids given more than once in index.html");
     }
 
     // restore-points.js with the page's elements and helpers stood in for.

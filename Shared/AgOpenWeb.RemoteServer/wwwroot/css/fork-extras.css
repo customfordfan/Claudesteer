@@ -250,19 +250,19 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 
 /* Restore Settings (js/restore-points.js; fork only): the installer's setup, the points and what putting one back
    changes. */
-#rp-list, #rp-installer { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: 640px; }
-.rp-row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
-.rp-text { flex: 1; min-width: 0; }
-.rp-head { font: 700 13px system-ui, sans-serif; color: var(--text); }
-.rp-sub { font: 400 12px system-ui, sans-serif; color: var(--text-2); overflow-wrap: anywhere; }
-.rp-bad { font: 700 12px system-ui, sans-serif; color: #f59e0b; }
-.rp-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.rp-btn { height: 40px; padding: 0 10px; }
-.rp-actions { margin-top: 8px; max-width: 640px; }
-.rp-actions .fo-btn:disabled { opacity: 0.55; }
-.rp-diff { margin-top: 12px; max-width: 640px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
-.rp-diff-scroll { max-height: 280px; overflow: auto; }
-.rp-diff-table { width: 100%; border-collapse: collapse; font: 400 12px system-ui, sans-serif; color: var(--text); }
-.rp-diff-table th { text-align: left; color: var(--text-2); font-weight: 700; padding: 4px; position: sticky; top: 0; background: var(--panel); }
-.rp-diff-table td { padding: 4px; border-top: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
-.rp-diff-table td:nth-child(4) { color: #3cb44b; font-weight: 700; }
+#rsp-list, #rsp-installer { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: 640px; }
+.rsp-row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
+.rsp-text { flex: 1; min-width: 0; }
+.rsp-head { font: 700 13px system-ui, sans-serif; color: var(--text); }
+.rsp-sub { font: 400 12px system-ui, sans-serif; color: var(--text-2); overflow-wrap: anywhere; }
+.rsp-bad { font: 700 12px system-ui, sans-serif; color: #f59e0b; }
+.rsp-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.rsp-btn { height: 40px; padding: 0 10px; }
+.rsp-actions { margin-top: 8px; max-width: 640px; }
+.rsp-actions .fo-btn:disabled { opacity: 0.55; }
+.rsp-diff { margin-top: 12px; max-width: 640px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.rsp-diff-scroll { max-height: 280px; overflow: auto; }
+.rsp-diff-table { width: 100%; border-collapse: collapse; font: 400 12px system-ui, sans-serif; color: var(--text); }
+.rsp-diff-table th { text-align: left; color: var(--text-2); font-weight: 700; padding: 4px; position: sticky; top: 0; background: var(--panel); }
+.rsp-diff-table td { padding: 4px; border-top: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
+.rsp-diff-table td:nth-child(4) { color: #3cb44b; font-weight: 700; }
