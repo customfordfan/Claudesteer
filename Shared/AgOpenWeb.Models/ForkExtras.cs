@@ -202,6 +202,11 @@ public enum ForkExtra : uint
     /// button asks the web view, which does nothing, and the bars stay hidden. The page and the Android head only.
     /// </summary>
     AndroidBars = 1073741824,
+    /// <summary> Coloured bands under AutoSteer Configuration's Steer Response slider (the look-ahead hold): red from 1 to
+    /// 2.5, too aggressive; green from 2.5 to 5, the values most used; orange from 5 to 10, too slow (an installer, 19 Dec
+    /// 2026: "numbers are often confusing to some"). A guide only. Off by definition, as official: the slider alone. The
+    /// page only. The last of the 32 bits: a next extra needs the list made wider. </summary>
+    SteerResponseColours = 2147483648,
 }
 
 /// <summary>One extra on the page: its bit, the key it is saved and sent under, and its name.</summary>
@@ -230,6 +235,8 @@ public static class ForkExtras
             OnlyWithAutoSteerOff: true),
         new ForkExtraInfo(ForkExtra.SteerTrim, "steerTrim", "Each implement's own steer angle in work",
             OnlyWithAutoSteerOff: true),
+        new ForkExtraInfo(ForkExtra.SteerResponseColours, "steerResponseColours", "Colours on the Steer Response slider",
+            OffByDefault: true),
         // U-turns
         new ForkExtraInfo(ForkExtra.UTurnExtras, "uTurnExtras", "The U-turn tab's extras", OnlyWithAutoSteerOff: true),
         new ForkExtraInfo(ForkExtra.UTurnSlowDownWarning, "uTurnSlowDown", "Slow down before a U-turn"),

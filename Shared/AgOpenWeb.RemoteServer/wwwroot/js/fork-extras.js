@@ -14,7 +14,7 @@ const FX = { VT: 1, WEB_CARDS: 2, AGSHARE: 4, FIELD_CARD: 8, RATE: 16, FIELD_LEF
   STEER_TESTS: 131072, MAP_DRAWINGS: 262144, BUG_REPORT: 524288, SIM_BUTTON: 1048576,
   CAMERA_PAD: 2097152, BAR_BUTTONS: 4194304, PER_IMPLEMENT: 8388608, FIELD_CARD_LOOK: 16777216,
   UTURN_PLANNER: 33554432, DAY_LOGS: 67108864, STEER_TRIM: 134217728, XTE_FILTER: 268435456,
-  XTE_BACKGROUND: 536870912, ANDROID_BARS: 1073741824 };
+  XTE_BACKGROUND: 536870912, ANDROID_BARS: 1073741824, STEER_RESPONSE_COLOURS: 2147483648 };
 // The page's groups, in the page's order, each folded until it is tapped (all folded when the page is opened from the
 // menu). Every extra's row names its group, and the rows of a group come together, in this order: ForkExtras.All
 // lists the extras in the same order (ForkExtrasPageTests). A new extra goes in the group it belongs to.
@@ -41,6 +41,9 @@ const FORK_EXTRAS = [
   { key: 'steerTrim', bit: FX.STEER_TRIM, group: 'steering', name: tr('Each implement\'s own steer angle in work'),
     on: tr('Each implement keeps the steer angle it needs in work to drive straight (Tool, Switches), added while the work switch says in work and eased in and out. Smart WAS learns it from the readings in work, and the tractor\'s zero from the others.'),
     off: tr('One WAS zero for every implement, nothing added in work, and Smart WAS takes every reading for the WAS zero. The setting is hidden, and kept for when it is switched on again.'), autoSteerOff: true },
+  { key: 'steerResponseColours', bit: FX.STEER_RESPONSE_COLOURS, group: 'steering', name: tr('Colours on the Steer Response slider'),
+    on: tr('AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2.5), green the values most used (2.5 to 5), orange too slow (5 to 10). A guide only: the value stays yours.'),
+    off: tr('The slider and its number only.'), offByDefault: true },
   { key: 'uTurnExtras', bit: FX.UTURN_EXTRAS, group: 'uTurns', name: tr('The U-turn tab\'s extras'),
     on: tr('Driving across a headland gap, joining a new line at the start of the pass, the way through the headland at a dead end, U-turns planned for a front or trailed implement, the teardrop U-turn at obstacles, and U-turns near the crop. All but joining a new line act only with the U-turn method before the planner, and are hidden while the planner makes the turns.'),
     off: tr('Turned at the first crossing, the nearest point of a new line, AutoSteer off at a dead end, U-turns planned for the tractor, no teardrop, U-turns at the turn line. Those settings are hidden, and kept for when it is switched on again.'), autoSteerOff: true },

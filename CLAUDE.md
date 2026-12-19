@@ -2022,6 +2022,17 @@ while full screen (`applyAndroidBars` in `js/overlays.js`, at load, at each pres
 `js/core.js`). Each start of the window opens full screen, as before; Start Fullscreen's first tap does nothing in the app.
 Off, as official: the button asks the web view, which does nothing, and the bars go back to hidden. Official develop the
 same. Tests: `AndroidBarsButtonTests`.
+*Colours on the Steer Response slider* (`steerResponseColours`, **off by default**, the page only; the same installer, 19 Dec
+2026: "numbers are often confusing to some"): AutoSteer Configuration's Steer Response (Pure Pursuit, `autosteer.steerResponseHold`,
+1 to 10) has a band under its slider, red from 1 to 2.5 (too aggressive), green from 2.5 to 5 (the values most used),
+orange from 5 to 10 (too slow), and a legend under the row (`.sr-bands`, `.sr-legend` in `index.html`, drawn by
+`css/fork-extras.css`). The slider sits in `.sr-slider`, a row with `.as-valrow`'s gap that `wireSliderNudge`'s − and +
+go in too, so the row is as official's (with the extra off, pixel for pixel); the band is placed 50 px in from each side
+of it, under the thumb's travel (the − button, the gap, the slider's margin and half the thumb: a change to those moves
+it). Fast and Slow above it lose their green and red while it shows. A guide only: the value stays the operator's,
+nothing is refused or moved. It is the **last of the 32 bits** (`1u << 31`): the next extra needs
+`ForkExtra` and the Config frame's field made wider. Official develop the same (the slider alone). Tests:
+`SteerResponseColoursTests`.
 *U-turns by the search planner* (`uTurnPlanner`, on by default, at the next start): off, the U-turn method before the
 official search planner, with its settings and the U-turn tab's extras (*Features switched off*, above). Its row says when
 the host runs another choice than the page's (`runs`, from the Hello frame), as the virtual terminal's does.

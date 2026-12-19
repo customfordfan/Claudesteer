@@ -26,13 +26,13 @@ public class ForkExtrasTests
     }
 
     [Test]
-    public void Every_extra_is_on_by_default_but_the_diagnostics_line_and_the_XTE_filter()
+    public void Every_extra_is_on_by_default_but_the_diagnostics_line_the_XTE_filter_and_the_Steer_Response_colours()
     {
         var c = new ForkExtrasConfig();
         Assert.Multiple(() =>
         {
-            Assert.That(ForkExtras.OffByDefault, Is.EqualTo(ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter),
-                "the official app shows the line only with its marker file and the real distance on the light bar; its U-turns are the search planner's, as here");
+            Assert.That(ForkExtras.OffByDefault, Is.EqualTo(ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours),
+                "the official app shows the line only with its marker file, the real distance on the light bar and the slider alone; its U-turns are the search planner's, as here");
             Assert.That(c.Off, Is.EqualTo(ForkExtras.OffByDefault));
             foreach (var x in ForkExtras.All) Assert.That(c.IsOn(x.Extra), Is.EqualTo(!x.OffByDefault), x.Key);
             Assert.That(new AppSettings().ForkExtrasOff, Is.Empty);
@@ -46,8 +46,8 @@ public class ForkExtrasTests
     public void A_settings_file_names_only_what_was_switched_away_from_its_default()
     {
         // Speeds in kph (on by default, switched off) and the diagnostics line shown (off by default, switched on); the
-        // XTE filter left off, as by default.
-        var off = ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter;
+        // XTE filter and the Steer Response colours left off, as by default.
+        var off = ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours;
         Assert.Multiple(() =>
         {
             Assert.That(ForkExtras.ToSavedOff(off), Is.EqualTo(new[] { "kmh" }));
@@ -61,9 +61,9 @@ public class ForkExtrasTests
             // A settings file from before the diagnostics line and the XTE filter had a switch: they are off, as the
             // official app is.
             Assert.That(ForkExtras.FromSaved(new[] { "rate" }, null),
-                Is.EqualTo(ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter));
-            // Both switched on, in the page's order.
-            Assert.That(ForkExtras.ToSavedOn(ForkExtra.None), Is.EqualTo(new[] { "xteFilter", "diagLine" }));
+                Is.EqualTo(ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours));
+            // All switched on, in the page's order.
+            Assert.That(ForkExtras.ToSavedOn(ForkExtra.None), Is.EqualTo(new[] { "steerResponseColours", "xteFilter", "diagLine" }));
             // One from when the planner was off by default: on now, whether it named the planner on or not (the fork
             // follows the official app, Renato 12 Dec 2026).
             Assert.That(ForkExtras.FromSaved(null, new[] { "uTurnPlanner" }), Is.EqualTo(ForkExtras.OffByDefault));
@@ -108,12 +108,12 @@ public class ForkExtrasTests
         Assert.That(ForkExtras.Describe(ForkExtras.OffByDefault), Is.EqualTo("as by default"));
         Assert.That(ForkExtras.Describe(ForkExtra.GoAroundSlowDownWarning | ForkExtra.FieldCardBesideButtons | ForkExtras.OffByDefault),
             Is.EqualTo("off: Slow down before a Go around bend, Field card beside the buttons"), "in the page's order");
-        Assert.That(ForkExtras.Describe(ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter),
+        Assert.That(ForkExtras.Describe(ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours),
             Is.EqualTo("off: Speeds in km/h; on: Diagnostics line (FPS, LINK, CTRL)"));
         Assert.That(ForkExtras.Describe(ForkExtra.UTurnPlanner | ForkExtras.OffByDefault),
             Is.EqualTo("off: U-turns by the search planner"));
         Assert.That(ForkExtras.Describe(ForkExtra.None),
-            Is.EqualTo("on: XTE display filter, Diagnostics line (FPS, LINK, CTRL)"));
+            Is.EqualTo("on: Colours on the Steer Response slider, XTE display filter, Diagnostics line (FPS, LINK, CTRL)"));
     }
 
     [Test]

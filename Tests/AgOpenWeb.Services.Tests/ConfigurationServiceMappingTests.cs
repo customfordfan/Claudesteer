@@ -192,22 +192,24 @@ public class ConfigurationServiceMappingTests
         _settings.ForkExtrasOff = new System.Collections.Generic.List<string> { "kmh", "vt" };
         _service.LoadAppSettings();
         Assert.That(_service.Store.ForkExtras.Off,
-            Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter),
+            Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter
+                | ForkExtra.SteerResponseColours),
             "load: the diagnostics line and the XTE filter off, as by default, and the U-turn planner on");
 
         _settings.ForkExtrasOn = new System.Collections.Generic.List<string> { "diagLine", "uTurnPlanner" };
         _service.LoadAppSettings();
-        Assert.That(_service.Store.ForkExtras.Off, Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal | ForkExtra.XteDisplayFilter),
+        Assert.That(_service.Store.ForkExtras.Off, Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal | ForkExtra.XteDisplayFilter
+            | ForkExtra.SteerResponseColours),
             "load: switched on (the planner named on, from when it was off by default, stays on)");
 
-        _service.Store.ForkExtras.Off = ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter;
+        _service.Store.ForkExtras.Off = ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours;
         _service.SaveAppSettings();
         Assert.Multiple(() =>
         {
             Assert.That(_settings.ForkExtrasOff, Is.EqualTo(new[] { "rate" }), "save");
             Assert.That(_settings.ForkExtrasOn, Is.Empty, "save: the diagnostics line and the XTE filter as by default");
         });
-        _service.Store.ForkExtras.Off = ForkExtra.UTurnPlanner | ForkExtra.XteDisplayFilter;
+        _service.Store.ForkExtras.Off = ForkExtra.UTurnPlanner | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours;
         _service.SaveAppSettings();
         Assert.Multiple(() =>
         {
