@@ -2006,6 +2006,22 @@ tick's own distance and the number is no button, as official. Before the first C
 by definition are hidden too (`fork-extras.js` adds their `fx-off-` classes as it loads). Tests: `XteDisplayFilterTests`
 (RemoteServer: the rule, the page and the frame in node), `XteFilterSettingTests` (Models), `XteFilterConfigSetTests`
 (ViewModels), `AutoSteerDisplaySaveTests` (`DisplaySave_WritesTheXteFilter_...`).
+*A background behind the light bar's number* (`xteBackground`, the page only; an installer, 19 Dec 2026: in the
+heading-up and 3D views the guidance line runs up the middle of the screen, through the distance from the line, and in day
+mode the dark digits were lost on it): the arrow and the distance sit on a small background in the panel's colour, drawn by
+`#lb .lb-core::after` in `css/fork-extras.css` (no padding or border on `.lb-core`, whose width `updateLightbarText`
+measures to place the light bar's cells); the yellow average beside it keeps its shadow. Off, as official: the digits
+straight on the map. Official develop the same. Tests: `XteReadoutBackgroundTests`.
+*The full screen button shows and hides Android's bars* (`androidBars`, the page and the Android head; the same
+installer: the status bar's ⛶ did nothing in the Android app): the app hides Android's bars from the start
+(`MainActivity.EnableImmersiveMode`, from Android 11) and its web view ignores the Fullscreen API, so the button asks the
+app (`window.agscreen`, `WebScreenBridge`, registered from Android 11 only: `barsShown()`, `showBars(bool)`;
+`MainActivity.ShowSystemBars`, on the UI thread), which shows the bars and pads its root view by their insets while they
+show (`BarsInsetsListener`: the app targets Android 15's edge to edge, so the bars would cover the page); the icon is 🗗
+while full screen (`applyAndroidBars` in `js/overlays.js`, at load, at each press and from each Config frame in
+`js/core.js`). Each start of the window opens full screen, as before; Start Fullscreen's first tap does nothing in the app.
+Off, as official: the button asks the web view, which does nothing, and the bars go back to hidden. Official develop the
+same. Tests: `AndroidBarsButtonTests`.
 *U-turns by the search planner* (`uTurnPlanner`, on by default, at the next start): off, the U-turn method before the
 official search planner, with its settings and the U-turn tab's extras (*Features switched off*, above). Its row says when
 the host runs another choice than the page's (`runs`, from the Hello frame), as the virtual terminal's does.

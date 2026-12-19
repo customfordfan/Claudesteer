@@ -64,6 +64,10 @@ public class MainActivity : Activity
 
     private WebView? _web;
     private TextView? _splash;
+    private FrameLayout? _root;
+    // Android's status and navigation bars shown by the operator (the full screen button, WebScreenBridge; fork only).
+    // Written by the web view's bridge thread, read on the UI thread.
+    private static volatile bool _barsShown;
     private bool _destroyed;
     private BackCallback? _backCallback;
 
@@ -71,6 +75,7 @@ public class MainActivity : Activity
     {
         base.OnCreate(savedInstanceState);
         Instance = this;
+        _barsShown = false; // each start of the window opens full screen, as before
 
         BuildContent();
 
@@ -120,7 +125,10 @@ public class MainActivity : Activity
         var root = new FrameLayout(this);
         root.AddView(web, match);
         root.AddView(splash, match);
+        // With Android's bars shown the page sits between them, not under them (fork only, WebScreenBridge).
+        root.SetOnApplyWindowInsetsListener(new BarsInsetsListener());
         SetContentView(root);
+        _root = root;
 
         _web = web;
         _splash = splash;
@@ -144,6 +152,10 @@ public class MainActivity : Activity
         web.SetWebChromeClient(_chromeClient);
         // window.agnative.hideKeyboard(). Must be added before the first load.
         web.AddJavascriptInterface(new WebKeyboardBridge(), "agnative");
+        // window.agscreen: the full screen button shows and hides Android's bars (fork only). From Android 11 only,
+        // where the app hides them (EnableImmersiveMode); before it the page keeps the official button.
+        if (OperatingSystem.IsAndroidVersionAtLeast(30))
+            web.AddJavascriptInterface(new WebScreenBridge(), "agscreen");
         return web;
     }
 
@@ -312,6 +324,42 @@ public class MainActivity : Activity
     /// <summary>Lower the soft keyboard via the IME. A WebView input's JS blur() does NOT
     /// dismiss the Android keyboard — only InputMethodManager can — so the web app calls
     /// <c>window.agnative.hideKeyboard()</c> (<see cref="WebKeyboardBridge"/>), which lands here.</summary>
+    /// <summary>Whether the operator has Android's bars shown (<see cref="WebScreenBridge"/>; fork only).</summary>
+    public static bool SystemBarsShown => _barsShown;
+
+    /// <summary>Show or hide Android's status and navigation bars, from the page's full screen button
+    /// (<see cref="WebScreenBridge"/>, called on the web view's bridge thread; fork only). Shown, they stay until the
+    /// button hides them again or the app's window starts again; hidden, as the app starts: full screen, a swipe from
+    /// the edge showing them for a moment.</summary>
+    public static void ShowSystemBars(bool show)
+    {
+        _barsShown = show;
+        var act = Instance;
+        if (act == null) return;
+        act.RunOnUiThread(() =>
+        {
+            act.EnableImmersiveMode();
+            act._root?.RequestApplyInsets();
+        });
+    }
+
+    // The root's padding: Android's bars and the camera cutout while the operator has the bars shown, none while they are
+    // hidden (a bar swiped in for a moment lies over the page, as before). Edge to edge is the rule from Android 15, so
+    // the window no longer makes room for the bars itself.
+    private sealed class BarsInsetsListener : Java.Lang.Object, View.IOnApplyWindowInsetsListener
+    {
+        public WindowInsets OnApplyWindowInsets(View v, WindowInsets insets)
+        {
+            if (_barsShown && OperatingSystem.IsAndroidVersionAtLeast(30))
+            {
+                var i = insets.GetInsets(WindowInsets.Type.SystemBars() | WindowInsets.Type.DisplayCutout());
+                v.SetPadding(i.Left, i.Top, i.Right, i.Bottom);
+            }
+            else v.SetPadding(0, 0, 0, 0);
+            return insets;
+        }
+    }
+
     public static void HideSoftKeyboard()
     {
         var act = Instance;
@@ -427,13 +475,19 @@ public class MainActivity : Activity
     {
         if (Window == null) return;
 
-        // Enable immersive full-screen mode (requires Android 11+ / API 30+)
+        // Enable immersive full-screen mode (requires Android 11+ / API 30+), unless the operator has the bars shown
+        // (the full screen button, WebScreenBridge; fork only).
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
         {
             Window.SetDecorFitsSystemWindows(false);
             var controller = Window.InsetsController;
             if (controller != null)
             {
+                if (_barsShown)
+                {
+                    controller.Show(WindowInsets.Type.StatusBars() | WindowInsets.Type.NavigationBars());
+                    return;
+                }
                 controller.Hide(WindowInsets.Type.StatusBars() | WindowInsets.Type.NavigationBars());
                 controller.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
             }
