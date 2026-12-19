@@ -2063,6 +2063,13 @@ the Android host's notification and its channel (`BackendService`), the iOS app'
 (`manifest.webmanifest`, read as JSON by the test). It has no Fork Extras switch:
 it says which build this is, whatever is switched off. At a sync keep the fork's on those lines. Tests: `ForkNameTests`.
 
+**About's version on Android and iOS** (19 Dec 2026; Renato's tablet: "Version" with nothing after it): About read the
+version from the process's entry assembly, which an Android app does not have (no managed `Main`), and the Android and iOS
+heads' assemblies were 1.0.0. `AppBuild` (`Shared/AgOpenWeb.RemoteServer`, from `SceneProjector.BuildAppInfo`) takes the
+entry assembly, or with none the loaded head by its name (`HeadNames`), and cuts a commit written whole (the 40 characters
+the .NET build adds) to 7; the two heads' csprojs give the assembly the app's version (`<Version>$(ApplicationDisplayVersion)</Version>`,
+in a group of its own). Official develop the same. Tests: `AppBuildTests`.
+
 **The Android app is an app of its own** (17 Dec 2026): `ApplicationId` `com.agopenweb.android.fork` and `ApplicationTitle`
 `AgOpenWeb (fork)`, in a `PropertyGroup` of their own after the official one in `AgOpenWeb.Android.csproj` (MSBuild takes
 the last value; the official lines sit beside the version a release bumps, so the daily sync merges them untouched). With
