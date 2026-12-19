@@ -93,6 +93,16 @@ public sealed record HandTestPutBack(int Test, string Title, string Vehicle, str
 /// One the disk refuses waits (<see cref="Unwritten"/>), is said to the operator (<see cref="WriteFailed"/>, the page,
 /// the bug report) and is written before the next one, in order: not lost while the app runs.
 /// </para>
+/// <para>
+/// The shared folder (<see cref="SyncFolder"/>, kept in <c>HandTests/sync.json</c>, this computer's own): a folder a
+/// cloud drive keeps in step (Google Drive for desktop), where the pack is read from and the results are written to
+/// (<see cref="HandTestSharedFolder"/>). Its file work runs on a worker, one look at a time
+/// (<see cref="Sync"/>, <see cref="FindSyncFolder"/>): a cloud drive's folder can hold a read up while it downloads,
+/// and the host loop must not wait for it. The worker reads and writes only the files, with what it was handed; what it
+/// found is applied on the host loop (a pack loaded as <see cref="Load"/> loads one, the status for the page), never
+/// while a test is being done (its steps are the pack's). Looked at when the service starts, when the window's list is
+/// opened (<c>handtest.sync</c>) and after each result.
+/// </para>
 /// </summary>
 public sealed class HandTestService
 {
@@ -100,6 +110,8 @@ public sealed class HandTestService
     public const string ResultsFile = "results.jsonl";
     /// <summary>The profiles to put back, while a test that loaded others runs (<see cref="HandTestPutBack"/>).</summary>
     public const string PutBackFile = "putback.json";
+    /// <summary>The shared folder's setting, this computer's own (<see cref="SyncFolder"/>).</summary>
+    public const string SyncFile = "sync.json";
 
     /// <summary>The results kept in memory and told to the page (the file keeps every one; only these are read).</summary>
     public const int ResultsKept = 500;
@@ -125,6 +137,8 @@ public sealed class HandTestService
     private readonly List<HandTestResult> _unwritten = new();
     private long _version;
     private volatile HandTestSnapshot _snapshot;
+    private string? _packText;       // the pack in use as its file has it, to tell a pack in the shared folder from it
+    private bool _syncBusy, _syncAgain, _findBusy;
 
     public HandTestService(IUiDispatcher host, ILoggerFactory? logs = null, string? folder = null, Func<DateTimeOffset>? now = null)
     {
@@ -134,6 +148,25 @@ public sealed class HandTestService
         _now = now ?? (() => DateTimeOffset.UtcNow);
         _snapshot = new HandTestSnapshot(0, BuildJson());
     }
+
+    /// <summary>How the shared folder's file work is run: on the thread pool. A test runs it at once, on its own thread.</summary>
+    internal Func<Action, System.Threading.Tasks.Task> RunAside { get; set; } = work => System.Threading.Tasks.Task.Run(work);
+
+    /// <summary>The computer's name in its results file there (<see cref="HandTestSharedFolder.ResultsFileFor"/>).</summary>
+    internal string Computer { get; set; } = Environment.MachineName;
+
+    /// <summary>The cloud drives' roots <see cref="FindSyncFolder"/> looks in.</summary>
+    internal Func<IEnumerable<string>> DriveRoots { get; set; } = HandTestSharedFolder.DriveRoots;
+
+    /// <summary>The shared folder the pack is read from and the results written to, "" for none (this computer's own,
+    /// <see cref="SyncFile"/>).</summary>
+    public string SyncFolder { get; private set; } = "";
+
+    /// <summary>What the last look at the shared folder did, in words for the screen and the bug report ("" before any).</summary>
+    public string SyncStatus { get; private set; } = "";
+
+    /// <summary>When the last look at the shared folder ended, or null.</summary>
+    public DateTimeOffset? SyncedAt { get; private set; }
 
     /// <summary>The folder the pack and the results are in.</summary>
     public string Folder { get; }
@@ -182,15 +215,19 @@ public sealed class HandTestService
         PackRefusal = null;
         Stranded = null;
         _results.Clear();
+        _packText = null;
         ReadPutBack();
+        ReadSyncSetting();
         var packPath = Path.Combine(Folder, PackFile);
         try
         {
             if (File.Exists(packPath))
             {
-                var (pack, refusal) = HandTestPack.Parse(File.ReadAllText(packPath, Encoding.UTF8));
+                var text = File.ReadAllText(packPath, Encoding.UTF8);
+                var (pack, refusal) = HandTestPack.Parse(text);
                 Pack = pack;
                 PackRefusal = refusal;
+                if (pack is not null) _packText = text;
                 if (refusal is not null) _log?.LogWarning("The pack in {Folder} was not read: {Refusal}", Folder, refusal);
             }
         }
@@ -213,6 +250,7 @@ public sealed class HandTestService
         if (Pack is not null)
             _log?.LogInformation("Pack \"{Name}\" ({Made}): {Count} tests", Pack.Name, Pack.Made, Pack.Tests.Count);
         Changed();
+        Sync();
     }
 
     /// <summary>
@@ -240,6 +278,7 @@ public sealed class HandTestService
         var before = Running is { } r ? Pack?.Find(r.Id) : null;
         Pack = pack;
         PackRefusal = null;
+        _packText = json;
         _log?.LogInformation("Pack \"{Name}\" ({Made}) loaded: {Count} tests", pack.Name, pack.Made, pack.Tests.Count);
         if (Running is { } run)
         {
@@ -254,6 +293,228 @@ public sealed class HandTestService
         }
         Changed();
         return null;
+    }
+
+    /// <summary>
+    /// Use <paramref name="path"/> as the shared folder ("" for none), keep it in <see cref="SyncFile"/> and look at it
+    /// at once. Returns why it is refused, or null: a folder must be there, named in full.
+    /// </summary>
+    public string? SetSyncFolder(string path)
+    {
+        OwnerThread.Assert(_host, "Hand tests");
+        path = OneLine(path ?? "").Trim('"');
+        if (path.Length > 0)
+        {
+            string full;
+            try
+            {
+                if (!Path.IsPathFullyQualified(path)) return "Give the folder's whole path (for example G:\\My Drive\\Agopenweb)";
+                full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return "That is not a folder's path: " + ex.Message;
+            }
+            if (!Directory.Exists(full)) return "There is no folder " + full;
+            if (IsOurOwn(full)) return "That is the app's own data folder: choose the folder your cloud drive keeps in step";
+            path = full;
+        }
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            var file = Path.Combine(Folder, SyncFile);
+            if (path.Length == 0) File.Delete(file);
+            else
+            {
+                var tmp = file + ".tmp";
+                File.WriteAllText(tmp, JsonSerializer.Serialize(new { folder = path }, Json), new UTF8Encoding(false));
+                File.Move(tmp, file, overwrite: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return "The folder could not be kept: " + ex.Message;
+        }
+        SyncFolder = path;
+        SyncStatus = "";
+        SyncedAt = null;
+        _log?.LogInformation(path.Length == 0 ? "No shared folder for the hand tests" : "Shared folder for the hand tests: {Folder}", path);
+        Changed();
+        Sync();
+        return null;
+    }
+
+    // The app's own data folder (the folder of HandTests/) or a folder in it: never the shared one, whose name is the same
+    // but for its case on the tester's computers (Documents\AgOpenWeb and the Drive's Agopenweb).
+    private bool IsOurOwn(string full)
+    {
+        var data = Path.GetDirectoryName(Path.GetFullPath(Folder));
+        if (data is null) return false;
+        data = Path.TrimEndingDirectorySeparator(data);
+        return full.Equals(data, StringComparison.OrdinalIgnoreCase)
+            || full.StartsWith(data + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void ReadSyncSetting()
+    {
+        SyncFolder = "";
+        var path = Path.Combine(Folder, SyncFile);
+        try
+        {
+            if (!File.Exists(path)) return;
+            using var doc = JsonDocument.Parse(File.ReadAllText(path, Encoding.UTF8));
+            if (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("folder", out var f)
+                && f.ValueKind == JsonValueKind.String && f.GetString() is { Length: > 0 } folder && Path.IsPathFullyQualified(folder))
+                SyncFolder = OneLine(folder);
+            else _log?.LogWarning("{File} in {Folder} does not read: no shared folder", SyncFile, Folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
+        {
+            _log?.LogWarning("{File} in {Folder} could not be read: {Error}", SyncFile, Folder, ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Look at the shared folder (on a worker): its newest pack is loaded when it is not the one in use, and this
+    /// computer's results are written there. Nothing with no shared folder; one look at a time (asked again while one
+    /// runs, another follows it).
+    /// </summary>
+    public void Sync()
+    {
+        OwnerThread.Assert(_host, "Hand tests");
+        if (SyncFolder.Length == 0) return;
+        if (_syncBusy) { _syncAgain = true; return; }
+        _syncBusy = true;
+        _syncAgain = false;
+        Changed();
+        string folder = SyncFolder, results = Path.Combine(Folder, ResultsFile), computer = Computer;
+        RunAside(() =>
+        {
+            HandTestFolderLook look;
+            try { look = HandTestSharedFolder.Look(folder, results, computer); }
+            catch (Exception ex)
+            {   // a fault of the look is said, never left on the worker
+                look = new HandTestFolderLook(true, null, "", "the look failed: " + ex.Message, HandTestSharedFolder.ResultsFileFor(computer), 0, false, null);
+            }
+            _host.Post(() => ApplyLook(folder, look));
+        });
+    }
+
+    // What a look found, on the host loop. A look at a folder no longer the one set is let go (the folder was changed
+    // while it ran: the change looks again).
+    private void ApplyLook(string folder, HandTestFolderLook look)
+    {
+        OwnerThread.Assert(_host, "Hand tests");
+        _syncBusy = false;
+        if (folder != SyncFolder)
+        {
+            _syncAgain = false;
+            if (SyncFolder.Length > 0) Sync(); else Changed();
+            return;
+        }
+        var said = new List<string>();
+        if (!look.FolderThere) said.Add("the folder is not there (is the cloud drive running?)");
+        else
+        {
+            if (look.PackError is not null) said.Add("the pack was not read: " + look.PackError);
+            else if (look.PackText is null) said.Add("no pack in it (a .json file with \"hand-tests\" in its name)");
+            else if (look.PackText == _packText) said.Add("pack up to date");
+            else if (Running is not null) { said.Add(look.PackFile + " is waiting: loaded once no test is being done"); }
+            else
+            {
+                var (pack, refusal) = HandTestPack.Parse(look.PackText);
+                if (pack is null) said.Add(look.PackFile + " was not read: " + refusal);
+                else if (Pack is { } inUse && Older(pack.Made, inUse.Made))
+                    said.Add(string.Create(CultureInfo.InvariantCulture,
+                        $"{look.PackFile} (made {OneLine(pack.Made)}) is older than the pack in use (made {OneLine(inUse.Made)}): left"));
+                else if (Load(look.PackText) is { } notLoaded) said.Add(look.PackFile + " not loaded: " + notLoaded);
+                else said.Add(string.Create(CultureInfo.InvariantCulture, $"pack loaded from {look.PackFile}: {pack.Tests.Count} tests"));
+            }
+            said.Add(look.ResultsError is not null ? "the results were not written: " + look.ResultsError
+                : look.ResultsLines == 0 ? "no results to send yet"
+                : string.Create(CultureInfo.InvariantCulture,
+                    $"{look.ResultsLines} results {(look.ResultsWritten ? "written to" : "already in")} {look.ResultsFile}"));
+        }
+        SyncStatus = string.Join("; ", said);
+        SyncedAt = _now();
+        if (look.ResultsError is not null || look.PackError is not null || !look.FolderThere)
+            _log?.LogWarning("Shared folder {Folder}: {Status}", folder, SyncStatus);
+        else if (look.ResultsWritten || SyncStatus.Contains("loaded", StringComparison.Ordinal))
+            _log?.LogInformation("Shared folder {Folder}: {Status}", folder, SyncStatus);
+        Changed();
+        if (_syncAgain) Sync();
+    }
+
+    // A pack made before another, when both say when as a date (they are made by the tester's script, "2026-12-18 18:52").
+    private static bool Older(string made, string than) =>
+        DateTime.TryParse(made, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var a)
+        && DateTime.TryParse(than, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var b) && a < b;
+
+    /// <summary>
+    /// Look for the shared folder in this computer's cloud drives (on a worker, <see cref="HandTestSharedFolder.Find"/>):
+    /// the first found is used (one with a pack in it first) and said with the others; none found is said.
+    /// </summary>
+    public void FindSyncFolder()
+    {
+        OwnerThread.Assert(_host, "Hand tests");
+        if (_findBusy) return;
+        _findBusy = true;
+        SyncStatus = "looking for the folder " + HandTestSharedFolder.FolderName + " in this computer's cloud drives…";
+        Changed();
+        string data = Path.GetDirectoryName(Path.GetFullPath(Folder)) ?? Folder;
+        var roots = DriveRoots;
+        RunAside(() =>
+        {
+            IReadOnlyList<string> found;
+            try
+            {
+                found = HandTestSharedFolder.Find(roots(), data)
+                    .OrderByDescending(f => HasPack(f)).ToList();
+            }
+            catch (Exception ex)
+            {
+                _host.Post(() => { _findBusy = false; SyncStatus = "the folder could not be looked for: " + ex.Message; Changed(); });
+                return;
+            }
+            _host.Post(() => FoundFolders(found));
+        });
+    }
+
+    private static bool HasPack(string folder)
+    {
+        try
+        {
+            return Directory.EnumerateFiles(folder).Any(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                && Path.GetFileName(f).Contains(HandTestSharedFolder.PackNamePart, StringComparison.OrdinalIgnoreCase));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
+    private void FoundFolders(IReadOnlyList<string> found)
+    {
+        OwnerThread.Assert(_host, "Hand tests");
+        _findBusy = false;
+        if (found.Count == 0)
+        {
+            SyncStatus = "no folder named " + HandTestSharedFolder.FolderName
+                + " in a Google Drive on this computer: is Google Drive for desktop installed and signed in? Or give its path";
+            SyncedAt = _now();
+            _log?.LogInformation("No shared folder for the hand tests found");
+            Changed();
+            return;
+        }
+        _log?.LogInformation("Shared folders found: {Folders}", string.Join(", ", found));
+        if (SetSyncFolder(found[0]) is { } refused)
+        {
+            SyncStatus = "found " + found[0] + " but it is not used: " + refused;
+            Changed();
+        }
+        else if (found.Count > 1)
+        {
+            SyncStatus = "found " + found.Count.ToString(CultureInfo.InvariantCulture) + " folders, using the first; the others: "
+                + string.Join(", ", found.Skip(1));
+            Changed();
+        }
     }
 
     /// <summary>Start a test of the pack (a test being done is stopped first). Returns why not, or null.</summary>
@@ -518,6 +779,7 @@ public sealed class HandTestService
         WriteWaiting();
         Changed();
         Ended?.Invoke(run);
+        Sync();
         return result;
     }
 
@@ -615,6 +877,9 @@ public sealed class HandTestService
         sb.Append(inv, $"Folder: {Folder}\n");
         if (Pack is { } p) sb.Append(inv, $"Pack: \"{OneLine(p.Name)}\" ({OneLine(p.Made)}), {p.Tests.Count} tests\n");
         else sb.Append(PackRefusal is null ? "Pack: none\n" : "Pack: not read: " + OneLine(PackRefusal) + "\n");
+        sb.Append("Shared folder: ").Append(SyncFolder.Length == 0 ? "none" : OneLine(SyncFolder));
+        if (SyncStatus.Length > 0) sb.Append(inv, $"; last look {SyncedAt:yyyy-MM-dd HH:mm:ss} UTC: ").Append(OneLine(SyncStatus));
+        sb.Append('\n');
         if (_unwritten.Count > 0)
             sb.Append(inv, $"NOT SAVED ON THE DISK: {_unwritten.Count} results, waiting ({OneLine(WriteError ?? "")})\n");
         if (Stranded is { } st)
@@ -742,6 +1007,13 @@ public sealed class HandTestService
             },
             ["unsaved"] = _unwritten.Count == 0 ? null : new { count = _unwritten.Count, why = WriteError ?? "" },
             ["stranded"] = Stranded is not { } sp ? null : new { test = sp.Test, title = sp.Title, vehicle = sp.Vehicle, tool = sp.Tool },
+            ["sync"] = new
+            {
+                folder = SyncFolder, status = SyncStatus,
+                at = SyncedAt?.ToString("o", CultureInfo.InvariantCulture),
+                busy = _syncBusy || _findBusy,
+                results = HandTestSharedFolder.ResultsFileFor(Computer),
+            },
             ["results"] = _results.Select(r => new
             {
                 id = r.Id, title = r.Title, outcome = r.Outcome.ToString().ToLowerInvariant(), note = r.Note,
