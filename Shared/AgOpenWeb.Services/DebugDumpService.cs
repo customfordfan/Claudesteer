@@ -60,7 +60,8 @@ public class DebugDumpService
         string? calibrationsReport = null,
         string? implementGpsCsv = null,
         ISteerMachineLoopService? controlLoop = null,
-        string? machinePicturesReport = null)
+        string? machinePicturesReport = null,
+        string? installerLockReport = null)
     {
         string? profileName = null;
         try { profileName = configStore.ActiveVehicleProfileName; } catch { }
@@ -79,7 +80,7 @@ public class DebugDumpService
         }
         catch { }
         entries.Add(("system_info.txt", BuildSystemInfo(ntripSummary, browsersSummary, quality, secondLinks, dataQualityReport, forkExtras, controlLoop,
-            machinePicturesReport)));
+            machinePicturesReport, installerLockReport)));
 
         // The guided hand tests (fork only): the pack, the test being done and the last results.
         if (handTestsReport is not null)
@@ -487,7 +488,7 @@ public class DebugDumpService
     private static string BuildSystemInfo(string? ntripSummary, string? browsersSummary = null, double? displayQuality = null,
         IReadOnlyList<AgOpenWeb.Models.State.SecondLink>? secondLinks = null,
         string? dataQualityReport = null, string? forkExtras = null,
-        ISteerMachineLoopService? controlLoop = null, string? machinePictures = null)
+        ISteerMachineLoopService? controlLoop = null, string? machinePictures = null, string? installerLock = null)
     {
         var sb = new StringBuilder();
 
@@ -535,6 +536,8 @@ public class DebugDumpService
         if (!string.IsNullOrEmpty(forkExtras)) sb.AppendLine(inv, $"Fork extras: {forkExtras}");
         // The machine pictures users imported (fork only): name, author, kind and size of each, never the pictures.
         if (!string.IsNullOrEmpty(machinePictures)) sb.AppendLine(inv, $"Machine pictures: {machinePictures}");
+        // The installer lock (fork only): whether a PIN is set and what it locks, never the PIN.
+        if (!string.IsNullOrEmpty(installerLock)) sb.AppendLine(inv, $"Installer lock: {installerLock}");
         // A module found on two network links: nothing from it was used while it was.
         foreach (var link in secondLinks ?? Array.Empty<AgOpenWeb.Models.State.SecondLink>())
             sb.AppendLine(inv, $"Two network links: {link}");

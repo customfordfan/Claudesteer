@@ -29,9 +29,15 @@ public class TractorRollTurnCardTests
     /// <summary>The Status frame's tail bytes this adds, last.</summary>
     public const int TailBytes = 1 + 1 + 4 + 4 + 1 + 4 + 4 + 4;
 
-    /// <summary>The bytes written after it: the 100 Hz control loop's delivered rate (f32, f32, f32, u8; official #1074),
-    /// the last of the fork's tail.</summary>
+    /// <summary>The bytes written after it: the 100 Hz control loop's delivered rate (f32, f32, f32, u8; official #1074).</summary>
     public const int ControlLoopBytes = 4 + 4 + 4 + 1;
+
+    /// <summary>The installer lock (u8, u32, f32, f32), after the control loop's: the last of the fork's tail
+    /// (<see cref="InstallerLockPageTests"/>).</summary>
+    public const int InstallerLockBytes = InstallerLockPageTests.TailBytes;
+
+    /// <summary>Every byte written after this card's.</summary>
+    public const int AfterTractorTurn = ControlLoopBytes + InstallerLockBytes;
 
     private static readonly StatusDto Base = Projector().BuildStatus();
 
@@ -63,7 +69,7 @@ public class TractorRollTurnCardTests
         byte[] none = WireCodec.EncodeStatus(Base with { TractorRollTurn = idle }),
             with = WireCodec.EncodeStatus(Base with { TractorRollTurn = Second }),
             noService = WireCodec.EncodeStatus(Base);
-        int at = with.Length - ControlLoopBytes - TailBytes;
+        int at = with.Length - AfterTractorTurn - TailBytes;
         Assert.Multiple(() =>
         {
             Assert.That(with.Length, Is.EqualTo(none.Length), "always written");
@@ -86,7 +92,7 @@ public class TractorRollTurnCardTests
             Assert.That(noService.Length, Is.EqualTo(none.Length));
             Assert.That(noService[at], Is.EqualTo(TractorRollTurnDto.NoService), "said as no service, not as none started");
             Assert.That(noService[(at + 1)..], Is.EqualTo(none[(at + 1)..]), "the rest as with none looked at");
-            Assert.That(with[^ControlLoopBytes..], Is.EqualTo(none[^ControlLoopBytes..]), "the control loop's bytes after it");
+            Assert.That(with[^AfterTractorTurn..], Is.EqualTo(none[^AfterTractorTurn..]), "the control loop's and the lock's bytes after it");
         });
     }
 
@@ -97,10 +103,10 @@ public class TractorRollTurnCardTests
         Assert.Multiple(() =>
         {
             Assert.That(RunTransport(frame), Is.EqualTo("place=2 step=3 first=1.23 left=6.5 checks=127 off=-2.40 across=0.12 along=-0.50|"));
-            Assert.That(RunTransport(frame[..^ControlLoopBytes]), Is.EqualTo("place=2 step=3 first=1.23 left=6.5 checks=127 off=-2.40 across=0.12 along=-0.50|"),
+            Assert.That(RunTransport(frame[..^AfterTractorTurn]), Is.EqualTo("place=2 step=3 first=1.23 left=6.5 checks=127 off=-2.40 across=0.12 along=-0.50|"),
                 "a host from before the control loop's bytes");
-            Assert.That(RunTransport(frame[..^(ControlLoopBytes + TailBytes)]), Is.EqualTo("none|"), "a host from before it");
-            Assert.That(RunTransport(frame[..^(ControlLoopBytes + 5)]), Is.EqualTo("none|"), "a frame cut short is not read as one");
+            Assert.That(RunTransport(frame[..^(AfterTractorTurn + TailBytes)]), Is.EqualTo("none|"), "a host from before it");
+            Assert.That(RunTransport(frame[..^(AfterTractorTurn + 5)]), Is.EqualTo("none|"), "a frame cut short is not read as one");
         });
     }
 
@@ -117,14 +123,17 @@ public class TractorRollTurnCardTests
             + " + ' stalled=' + s.controlLoopStalled + ' card=' + (t ? t.step : 'none') + '|');";
         Assert.Multiple(() =>
         {
-            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(frame.AsSpan(frame.Length - 13)), Is.EqualTo(99.5f));
-            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(frame.AsSpan(frame.Length - 9)), Is.EqualTo(100f));
-            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(frame.AsSpan(frame.Length - 5)), Is.EqualTo(23.25f));
-            Assert.That(frame[^1], Is.EqualTo(1), "stalled");
+            var upToLock = frame[..^InstallerLockBytes];
+            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 13)), Is.EqualTo(99.5f));
+            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 9)), Is.EqualTo(100f));
+            Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 5)), Is.EqualTo(23.25f));
+            Assert.That(upToLock[^1], Is.EqualTo(1), "stalled");
             Assert.That(RunTransport(frame, loop), Is.EqualTo("hz=99.5 target=100 worst=23.25 stalled=true card=3|"));
-            Assert.That(RunTransport(frame[..^ControlLoopBytes], loop), Is.EqualTo("hz=0 target=0 worst=0 stalled=false card=3|"),
+            Assert.That(RunTransport(upToLock, loop), Is.EqualTo("hz=99.5 target=100 worst=23.25 stalled=true card=3|"),
+                "a host from before the installer lock");
+            Assert.That(RunTransport(frame[..^AfterTractorTurn], loop), Is.EqualTo("hz=0 target=0 worst=0 stalled=false card=3|"),
                 "a host from before them");
-            Assert.That(RunTransport(frame[..^5], loop), Is.EqualTo("hz=0 target=0 worst=0 stalled=false card=3|"),
+            Assert.That(RunTransport(upToLock[..^5], loop), Is.EqualTo("hz=0 target=0 worst=0 stalled=false card=3|"),
                 "a frame cut short in them is not read as them");
         });
     }

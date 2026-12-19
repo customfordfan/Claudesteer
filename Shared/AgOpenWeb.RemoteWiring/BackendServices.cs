@@ -237,6 +237,12 @@ public static class BackendServices
         // The Fork Extras page's switches: saved per computer, put in force at the start (fork only).
         services.AddSingleton<AgOpenWeb.Services.Extras.ForkExtrasService>();
 
+        // The installer lock: a PIN that locks the parts the installer chose (fork only; started by WebBackend, its
+        // commands and its gate at RemoteServerWiring's command door).
+        services.AddSingleton(sp => new AgOpenWeb.Services.InstallerLock.InstallerLockService(
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+
         // Each vehicle profile's calibration history: every value a calibration measured, with the date (fork only).
         services.AddSingleton(sp => new AgOpenWeb.Services.Calibration.CalibrationHistoryService(
             sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),

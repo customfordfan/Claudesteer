@@ -231,3 +231,19 @@ body:not(.fx-off-steerResponseColours) #as-pp .as-lblrow .lblslow { color: var(-
 .sr-legend .sr-g::before { color: #3cb44b; }
 .sr-legend .sr-o::before { color: #f0932b; }
 body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: none !important; }
+
+/* The installer lock (js/installer-lock.js; fork only): a part locked by the installer's PIN is hidden (data-il), and a
+   note says so where part of a panel is (data-il-note). */
+.il-hidden { display: none !important; }
+.il-state { margin-top: 8px; color: var(--text); font: 700 13px system-ui, sans-serif; }
+.il-state.il-locked { color: #f59e0b; }
+#il-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 420px; }
+.il-row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
+.il-name { flex: 1; font-size: 13px; font-weight: 700; color: var(--text-2); }
+.il-tgl.on { background: rgba(245,158,11,0.25); border-color: #f59e0b; }
+.il-tgl:disabled { opacity: 0.6; }
+.il-box { margin-top: 12px; max-width: 420px; }
+.il-pins { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.il-pin { width: 180px; height: 40px; box-sizing: border-box; padding: 0 10px; font: 700 16px system-ui, sans-serif;
+  color: var(--text); background: var(--panel); border: 1px solid var(--border); border-radius: 6px; }
+.il-note { color: #f59e0b; }

@@ -349,7 +349,7 @@ work (u8, i32, f32, f32, i32, u8, f32: *Each implement's own steer angle in work
 work time since the app was opened (f64, f64: *The field card's Session row*, below), then the tractor's roll zero card
 (u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below), then the 100 Hz
 control loop's delivered rate (f32, f32, f32, u8: official #1074's fields, the dev line's TICK; official writes them right
-after `DataQuality`). **The Config frame has a tail too**
+after `DataQuality`), then the installer lock (u8, u32, f32, f32: *The installer lock*, below). **The Config frame has a tail too**
 (5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64, then the machine pictures: the vehicle's and the tool's chosen pack, two strings, and the packs, i32 count and one entry each, then the XTE display filter's minimum deviation and deviation duration, f64 each): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
 first wrote those inside the field data block and the Display part, and a page from before it (a tab left open over an
 update of the host) read every field after them from the wrong place (Sourcery on fork #568; `FieldCardFrameTests`).
@@ -2078,6 +2078,46 @@ steer angle over that button), so the button was a grey square an installer coul
 is the Steer tab's wheel (`ST_SteerTab.png`) with the Settings button's small blue gear (`Settings48.png`), 64 × 64, a
 clear gap round the gear so it reads on the day and the night bar. Drawing only. At a sync keep the fork's file unless
 official gives the button a picture of its own (official develop has the same blank tile). Tests: `AutoSteerConfigIconTests`.
+
+## The installer lock
+File / Application Menu › *Installer Lock* (fork only; Derek, an installer, 19 Dec 2026: "the amount of people that press
+the steer wizard after a well setup system and reset everything"; Renato chose a PIN, with the installer choosing what it
+locks). Not a Fork Extra (its 32 bits are used): it is off until a PIN is set. The parts are `InstallerLock.All`
+(`Shared/AgOpenWeb.Models/InstallerLock.cs`, one `InstallerLockItem` bit and key each: the steer wizard, AutoSteer
+Configuration with Smart WAS and Tune on Line, the roll (Roll Correction, Vehicle › Roll, its card by turning round), the
+resets (Reset All Settings, a profile's Reset), Vehicle and Tool Configuration, New / Rename / Delete of profiles, the Fork
+Extras and Bar Buttons pages); ticked by definition: the steer wizard, AutoSteer, the roll and the resets
+(`InstallerLock.ByDefinition`). **The host refuses, the page hides**: `InstallerLock.Owner(cmd, arg)` names the part a
+command belongs to and whether it is a door (`wizard.open`, `config.set` of the part's keys, a save, a zero, an Apply, a
+start, a reset) or what runs behind one (`wizard.cancel`, `linetune.stop`, Free Drive, `roll.turnRound|close`: always
+taken, so a run already going can be stopped); `config.set` goes by the key's first word (`autosteer.`, `roll.`,
+`vehicle.` and `gps.`, `tool.` `uturn.` and `machine.`), and the AutoSteer settings that are only how the guidance is
+shown (those `config.set` saves with `SaveAutoSteerDisplaySettings`: the light bar, the guidance bar, the nudge step, the
+XTE display filter, `InstallerLock.NotTheSteering`) are never locked, every other `autosteer.` key is, a new one too.
+Driving, loading a profile, the sections, the lines and every setting of no part are never locked.
+`InstallerLockService` (`Services/InstallerLock`, registered in `BackendServices`, its file read by
+`WebBackend.StartServices`; host loop, its class comment states its thread) keeps `<data folder>/InstallerLock.json`
+(`format` `agopenweb-installer-lock`, version 1, `locks` keys (a key of a later build kept), `pin` as a salt and a
+PBKDF2-SHA256 hash of 10 000 rounds: never the PIN, in the file or the log); a file that does not read is no PIN, said in
+the log (the lock is not a security boundary, and a fault must never lock an installer out). The PIN is 4 to 8 digits; set
+or given, the lock is open for 30 minutes after the last use of a part it holds (each command of such a part renews it,
+`Refusal`), locks again then, at every start and with *Lock Now*; 5 wrong PINs in a row make each next try wait 60 s. The
+door in `RemoteServerWiring` (`ApplyInstallerLock`, after the hand tests' and before every other, the Fork Extras page's
+included): the lock's own commands (`lock.setPin`, `lock.unlock`, `lock.lock`, `lock.removePin`, `lock.items|key|0|1`,
+the screen in control only: not in `ObserverIds`) answered with a toast, then a door of a part locked refused with "Locked
+by the installer: <part>. Unlock it in File › Installer Lock." (a `config.set` refused sends the Config again, so the box
+shows the value kept); the refusal is logged at most every 10 s a part. The Status frame ends with it (`InstallerLockDto`:
+u8 PIN set / locked / waiting, u32 the parts, f32 seconds to the lock, NaN while locked, f32 seconds to wait; 0, 0, NaN, 0
+from a host without it), after the control loop's fields; `transport.js` reads it only when the frame has it. The page
+(`js/installer-lock.js`, `IL_ITEMS` the same keys, bits and order): every button of a part locked is marked
+`data-il="key"` in `index.html` and hidden while it is locked (`il-hidden`; Vehicle › Roll keeps its IMU position open and
+shows a note, `data-il-note`), a panel of a part locked is refused by `lnOpen` and `openSteerWizard`
+(`installerLockRefuses`, `IL_PANELS`) and closed when the part locks; the lock's page lists the parts (Locked / Free,
+changed only while open), Set PIN (typed twice), Unlock (the button or Enter), Lock Now, Change PIN and Remove PIN. A new
+button of a locked part gets its `data-il` mark. A bug report's `system_info.txt` says `Installer lock: no PIN` or
+`locked|open, locks <keys>`. Official develop has no lock. Tests: `InstallerLockTests` (Models), `InstallerLockServiceTests`,
+`InstallerLockPageTests` (RemoteServer: the frame, `transport.js`, the page in node, the marks, the keys left open against
+the settings table, the door's place).
 
 ## ISOBUS virtual terminal (VT card)
 The VT cards show ISOBUS implements' own screens. `Shared/AgOpenWeb.VirtualTerminal`

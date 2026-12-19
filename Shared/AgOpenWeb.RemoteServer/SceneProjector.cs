@@ -78,6 +78,8 @@ public sealed class SceneProjector : System.IDisposable
     // The tractor's roll zero by turning round, for the Tractor Roll Zero card (fork only). Host-supplied; none writes
     // none looked at.
     public System.Func<TractorRollTurnDto?>? TractorRollTurnProvider { get; set; }
+    /// <summary>The installer lock (fork only), in every Status frame.</summary>
+    public System.Func<InstallerLockDto?>? InstallerLockProvider { get; set; }
     // The control loop's delivered rate, the rate it asks for and its worst gap in the last
     // second (Hz, Hz, ms) — the dev overlay's TICK readout and the bug report dump. 0 = not
     // measured. Host-supplied; null when there is no timed loop (tests, a manual one).
@@ -616,7 +618,8 @@ public sealed class SceneProjector : System.IDisposable
             BuildSteerTrim(sw),
             TractorRollTurnProvider?.Invoke(),
             // The control loop's delivered rate (dev overlay TICK, the dump).
-            loopHz, loopTargetHz, loopWorstMs, loopStalled);
+            loopHz, loopTargetHz, loopWorstMs, loopStalled,
+            InstallerLockProvider?.Invoke());
     }
 
     // What Smart WAS learned of the implement's angle in work, and what is added now (fork only).

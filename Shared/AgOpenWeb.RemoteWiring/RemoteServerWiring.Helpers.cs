@@ -124,6 +124,33 @@ public static partial class RemoteServerWiring
         AgOpenWeb.Services.AutoSteer.TractorRollTurnView v)
         => new((byte)v.Place, (byte)v.Step, v.FirstDeg, v.SecondsLeft, (byte)v.Checks, v.OffRoundDeg, v.AcrossM, v.AlongM);
 
+    /// <summary>
+    /// The installer lock at the command door (fork only): its own commands (<c>lock.*</c>, their words a toast), and a
+    /// command of a part it holds locked refused with a toast (a setting refused also sends the Config frame again, so
+    /// the screen's control goes back to the value kept). True when the command was taken here or refused; on the host
+    /// loop.
+    /// </summary>
+    internal static bool ApplyInstallerLock(AgOpenWeb.Services.InstallerLock.InstallerLockService installerLock,
+        AgOpenWeb.RemoteServer.RemoteServerHost server, string cmd, string arg)
+    {
+        if (cmd.StartsWith("lock.", StringComparison.Ordinal))
+        {
+            if (installerLock.Command(cmd, arg) is { } said) server.ShowToast(said);
+            return true;
+        }
+        if (installerLock.Refusal(cmd, arg) is not { } refused) return false;
+        server.ShowToast(refused);
+        if (cmd == "config.set") server.ResendConfig();
+        return true;
+    }
+
+    /// <summary>The Status frame's tail for the installer lock (fork only), from the service's view.</summary>
+    internal static AgOpenWeb.RemoteServer.InstallerLockDto InstallerLockDtoOf(AgOpenWeb.Services.InstallerLock.InstallerLockView v)
+        => new((byte)((v.PinSet ? AgOpenWeb.RemoteServer.InstallerLockDto.PinSetBit : 0)
+                      | (v.Locked ? AgOpenWeb.RemoteServer.InstallerLockDto.LockedBit : 0)
+                      | (v.Waiting ? AgOpenWeb.RemoteServer.InstallerLockDto.WaitingBit : 0)),
+            (uint)v.Items, v.RelockSeconds, v.WaitSeconds);
+
     // A browser without control is an observer: it sees everything and changes nothing
     // (#397). Only these ids run for it; the hub handles control.*, diag.ping and diag.client itself.
     // Fail-closed: a new id needs control unless it is added here, and only a request
@@ -895,7 +922,8 @@ public static partial class RemoteServerWiring
                         calibrationsReport: services.GetService<AgOpenWeb.Services.Calibration.CalibrationHistoryService>()?.Report(),
                         implementGpsCsv: services.GetService<AgOpenWeb.Services.Implement.ImplementGpsService>()?.RecentCsv(),
                         controlLoop: services.GetService<AgOpenWeb.Services.Interfaces.ISteerMachineLoopService>(),
-                        machinePicturesReport: services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>()?.Report());
+                        machinePicturesReport: services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>()?.Report(),
+                        installerLockReport: services.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>()?.Describe());
                 }
                 catch (Exception ex) { state.BugReportStatus = "Error: " + ex.Message; return; }
                 var job = ActiveJobForDump(services, state);

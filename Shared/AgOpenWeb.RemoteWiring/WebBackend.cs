@@ -179,6 +179,9 @@ public sealed class WebBackend
         // The fork extras switched off on this computer (fork only): before the web server starts the virtual terminal
         // and greets a browser with the features it runs. A rig without it runs every extra.
         sp.GetService<Services.Extras.ForkExtrasService>()?.Start();
+        // The installer lock (fork only): its file read before a screen can send a command. A rig without it locks
+        // nothing.
+        sp.GetService<Services.InstallerLock.InstallerLockService>()?.Start();
         // The calibration history of the vehicle profile in use, after the profiles are loaded (fork only; a rig
         // without it keeps none).
         sp.GetService<Services.Calibration.CalibrationHistoryService>()?.Start();

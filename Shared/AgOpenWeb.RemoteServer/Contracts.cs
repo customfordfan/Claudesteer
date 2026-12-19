@@ -392,7 +392,22 @@ public record StatusDto(
     double ControlLoopWorstMs = 0,
     // Running but not ticking (a subscriber blocking or thrown): 0 Hz would otherwise read as
     // "not measured yet", which is not a fault at all.
-    bool ControlLoopStalled = false);
+    bool ControlLoopStalled = false,
+    // The installer lock (fork only): whether a PIN is set, which parts it locks and whether they are locked now. After
+    // the control loop's fields, the frame's tail last.
+    InstallerLockDto? InstallerLock = null);
+
+/// <summary>The installer lock (fork only; File › Installer Lock, <c>InstallerLockService</c>): the Status frame's tail,
+/// last.</summary>
+/// <param name="Flags">Bits: <see cref="PinSetBit"/> a PIN is set, <see cref="LockedBit"/> the parts chosen are locked
+/// now, <see cref="WaitingBit"/> too many wrong PINs, no try taken until <paramref name="WaitSeconds"/> have passed.</param>
+/// <param name="Items">The parts the installer chose (<c>InstallerLockItem</c> bits), locked or open.</param>
+/// <param name="RelockSeconds">Open: the seconds until it locks again by itself; NaN while locked or with no PIN.</param>
+/// <param name="WaitSeconds">The seconds still to wait after too many wrong PINs; 0 otherwise.</param>
+public sealed record InstallerLockDto(byte Flags, uint Items, float RelockSeconds, float WaitSeconds)
+{
+    public const byte PinSetBit = 1, LockedBit = 2, WaitingBit = 4;
+}
 
 /// <summary>The tractor's roll zero by turning round, for the Tractor Roll Zero card (fork only; opened from Tools › Roll
 /// Correction and Vehicle › Roll; <c>TractorRollTurnZeroService.View</c>). The Status frame's tail.</summary>
