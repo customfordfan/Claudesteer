@@ -121,6 +121,12 @@ body:not(.fx-off-xteBackground) #lb .lb-core::after {
 }
 body:not(.fx-off-xteBackground) #lb .lb-avg { text-shadow: 0 1px 2px #000; }
 
+/* The Android app's full screen button (androidBars): its icons are drawn (applyAndroidBars in js/overlays.js), and
+   while Android's bars show the app keeps the page between them (MainActivity.BarsInsetsListener), so the page's own
+   safe-area insets are none: counted as well, a strip of map showed above the status bar (a tablet, 19 Dec 2026). */
+#sb-fs svg { display: block; margin: auto; }
+html.android-bars { --sat: 0px; --sab: 0px; --win-sal: 0px; --win-sar: 0px; }
+
 /* The bug report, switched off: Take Screenshot, the background image choice and who the report goes to. */
 body.fx-off-bugReport [data-fx="bugReport"] { display: none !important; }
 

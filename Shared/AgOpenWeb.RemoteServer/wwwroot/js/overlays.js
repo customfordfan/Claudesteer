@@ -431,13 +431,28 @@ if (fsBtn) {
     window.external.sendMessage('fullscreen|state'); // Start Fullscreen may have opened it so
   }
 }
-// The Android app's bars and the button's icon (🗗 while full screen), from each Config frame (js/core.js) and each press:
-// with the extra switched off the bars go back to hidden, as the official app keeps them, and the icon to ⛶.
+// The Android app's bars and the button's icon, from each Config frame (js/core.js) and each press: with the extra
+// switched off the bars go back to hidden, as the official app keeps them, and the icon to ⛶.
+// The icons are drawn, four corners in to leave full screen and out to go back to it: Android's fonts have no 🗗, which
+// showed as an empty box (a tablet, 19 Dec 2026).
+const ANDROID_FS_ICONS = {
+  exit: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" '
+    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+  enter: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" '
+    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+};
 function applyAndroidBars() {
   if (!fsBtn || !(window.agscreen && typeof window.agscreen.showBars === 'function')) return;
   const on = androidBarsButton();
   if (!on && window.agscreen.barsShown()) window.agscreen.showBars(false);
-  fsBtn.textContent = on && !window.agscreen.barsShown() ? '🗗' : '⛶';
+  const shown = on && window.agscreen.barsShown();
+  // While the bars show, the app keeps the page between them (MainActivity.BarsInsetsListener): the page's own
+  // safe-area insets are none then, or the bars' room was counted twice, a strip of map above the status bar.
+  document.documentElement.classList.toggle('android-bars', shown);
+  const icon = !on ? '' : shown ? 'enter' : 'exit';
+  if (fsBtn.dataset.icon === icon) return; // each Config frame: the same icon is not drawn again
+  fsBtn.dataset.icon = icon;
+  if (icon) fsBtn.innerHTML = ANDROID_FS_ICONS[icon]; else fsBtn.textContent = '⛶';
 }
 applyAndroidBars();
 SB.modBtn.addEventListener('pointerdown', e => {

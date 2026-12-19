@@ -24,7 +24,7 @@ public class AndroidBarsButtonTests
     {
         var r = RunButton(android: true, """
             const lines = [];
-            const state = () => fs.textContent + ' bars=' + bars + ' asked=' + asked.join(',') + ' fs=' + fsRequests;
+            const state = () => icon() + ' bars=' + bars + ' asked=' + asked.join(',') + ' fs=' + fsRequests + ' html=' + htmlClass();
             lines.push('start ' + state());
             document.fire('click');                               // the first tap anywhere: no Start Fullscreen here
             fs.fire('click'); lines.push('press ' + state());
@@ -33,9 +33,9 @@ public class AndroidBarsButtonTests
             """);
         Assert.That(r.Split('|'), Is.EqualTo(new[]
         {
-            "start 🗗 bars=false asked= fs=0",       // full screen as the app opens: the icon to leave it
-            "press ⛶ bars=true asked=true fs=0",     // the bars shown, the page between them
-            "again 🗗 bars=false asked=true,false fs=0",
+            "start drawn:exit bars=false asked= fs=0 html=",                 // full screen as the app opens: the icon to leave it
+            "press drawn:enter bars=true asked=true fs=0 html=android-bars", // the bars shown, the page's own insets none
+            "again drawn:exit bars=false asked=true,false fs=0 html=",
         }));
     }
 
@@ -47,19 +47,19 @@ public class AndroidBarsButtonTests
             fs.fire('click');                                     // bars shown
             config = { forkExtrasOff: FX.ANDROID_BARS, display: {} };
             applyAndroidBars();                                   // the Config frame's call (js/core.js)
-            lines.push('off ' + fs.textContent + ' bars=' + bars + ' asked=' + asked.join(','));
+            lines.push('off ' + icon() + ' bars=' + bars + ' asked=' + asked.join(',') + ' html=' + htmlClass());
             fs.fire('click');                                     // official: the Fullscreen API, which does nothing here
-            lines.push('press ' + fs.textContent + ' bars=' + bars + ' fs=' + fsRequests);
+            lines.push('press ' + icon() + ' bars=' + bars + ' fs=' + fsRequests);
             config = { forkExtrasOff: 0, display: {} };
             applyAndroidBars();
-            lines.push('on ' + fs.textContent + ' bars=' + bars);
+            lines.push('on ' + icon() + ' bars=' + bars);
             out(lines.join('|'));
             """);
         Assert.That(r.Split('|'), Is.EqualTo(new[]
         {
-            "off ⛶ bars=false asked=true,false",
+            "off ⛶ bars=false asked=true,false html=",
             "press ⛶ bars=false fs=1",
-            "on 🗗 bars=false",
+            "on drawn:exit bars=false",
         }));
     }
 
@@ -69,16 +69,16 @@ public class AndroidBarsButtonTests
         var r = RunButton(android: false, """
             const lines = [];
             config = { forkExtrasOff: 0, display: { startFullscreen: true } };
-            lines.push('start ' + fs.textContent);
+            lines.push('start ' + icon());
             document.fire('click');                               // Start Fullscreen on the first tap
             lines.push('first tap fs=' + fsRequests);
             fs.fire('click');
             lines.push('press fs=' + fsRequests);
             applyAndroidBars();
-            lines.push('config ' + fs.textContent);
+            lines.push('config ' + icon() + ' html=' + htmlClass());
             out(lines.join('|'));
             """);
-        Assert.That(r.Split('|'), Is.EqualTo(new[] { "start ⛶", "first tap fs=1", "press fs=2", "config ⛶" }));
+        Assert.That(r.Split('|'), Is.EqualTo(new[] { "start ⛶", "first tap fs=1", "press fs=2", "config ⛶ html=" }));
     }
 
     [Test]
@@ -97,9 +97,32 @@ public class AndroidBarsButtonTests
             Assert.That(activity, Does.Contain("_barsShown = false; // each start of the window opens full screen"));
             Assert.That(activity, Does.Contain("root.SetOnApplyWindowInsetsListener(new BarsInsetsListener());"),
                 "the page between the bars while they are shown (edge to edge from Android 15)");
+            Assert.That(activity, Does.Contain("""
+                                v.SetPadding(i.Left, i.Top, i.Right, i.Bottom);
+                                return WindowInsets.Consumed;
+                """), "the padding uses the bars' insets up: handed on, the web view gave them to the page again");
             Assert.That(bridge, Does.Contain("[Export(\"barsShown\")]").And.Contain("[Export(\"showBars\")]"));
             Assert.That(core, Does.Contain("applyAndroidBars();"), "every Config frame: the bars hidden again with the extra off");
             Assert.That(ForkExtras.Find("androidBars")!.OffByDefault, Is.False, "on by definition: the button did nothing");
+        });
+    }
+
+    [Test]
+    public void In_the_app_the_icons_need_no_font_and_the_pages_insets_are_none_while_the_bars_show()
+    {
+        var js = File.ReadAllText(Path.Combine(WwwRoot(), "js", "overlays.js")).Replace("\r\n", "\n");
+        var css = File.ReadAllText(Path.Combine(WwwRoot(), "css", "fork-extras.css")).Replace("\r\n", "\n");
+        int from = js.IndexOf("const ANDROID_FS_ICONS", StringComparison.Ordinal);
+        int to = js.IndexOf("applyAndroidBars();\n", from, StringComparison.Ordinal);
+        Assert.That(from, Is.GreaterThan(0).And.LessThan(to), "the Android app's icons and applyAndroidBars");
+        var android = js[from..to];
+        Assert.Multiple(() =>
+        {
+            // Android's fonts have no 🗗 (U+1F5D7): it showed as an empty box on a tablet.
+            Assert.That(android, Does.Not.Contain("🗗"), "the app's icons are drawn, not a character a font may lack");
+            Assert.That(css, Does.Contain("html.android-bars { --sat: 0px; --sab: 0px; --win-sal: 0px; --win-sar: 0px; }"),
+                "while the bars show the app keeps the page between them: the page's own insets would count them twice");
+            Assert.That(css, Does.Contain("#sb-fs svg { display: block; margin: auto; }"), "the drawn icon centred in the button");
         });
     }
 
@@ -117,7 +140,7 @@ public class AndroidBarsButtonTests
         Assert.That(to, Is.GreaterThan(from), "applyAndroidBars() called as the page loads");
         var script = new StringBuilder($$"""
             class El {
-              constructor() { this.on = {}; this.textContent = ''; this.classList = { toggle() {} }; }
+              constructor() { this.on = {}; this.textContent = ''; this.innerHTML = ''; this.dataset = {}; this.classList = { toggle() {} }; }
               addEventListener(type, f, capture) { (this.on[type] = this.on[type] || []).push(f); }
               removeEventListener(type, f) { this.on[type] = (this.on[type] || []).filter(g => g !== f); }
               fire(type) { for (const f of [...(this.on[type] || [])]) f({ type, stopPropagation() {} }); }
@@ -128,7 +151,14 @@ public class AndroidBarsButtonTests
             fs.textContent = '⛶';
             const document = new El();
             document.getElementById = id => id === 'sb-fs' ? fs : null;
-            document.documentElement = { requestFullscreen() { fsRequests++; return Promise.resolve(); } };
+            const htmlClasses = new Set();
+            document.documentElement = {
+              requestFullscreen() { fsRequests++; return Promise.resolve(); },
+              classList: { toggle(c, on) { if (on) htmlClasses.add(c); else htmlClasses.delete(c); } },
+            };
+            const htmlClass = () => [...htmlClasses].join(',');
+            // The icon as the operator sees it: a drawn one (no font needed), or the button's text.
+            const icon = () => fs.dataset.icon ? 'drawn:' + fs.dataset.icon + (/^<svg[^>]*>.*<\/svg>$/.test(fs.innerHTML) ? '' : '(no svg)') : fs.textContent;
             document.body = new El();
             const window = { external: undefined };
             if ({{(android ? "true" : "false")}}) window.agscreen = { barsShown: () => bars, showBars: b => { asked.push(b); bars = b; } };
