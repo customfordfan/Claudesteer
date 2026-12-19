@@ -203,7 +203,7 @@ public enum ForkExtra : uint
     /// </summary>
     AndroidBars = 1073741824,
     /// <summary> Coloured bands under AutoSteer Configuration's Steer Response slider (the look-ahead hold): red from 1 to
-    /// 2.5, too aggressive; green from 2.5 to 5, the values most used; orange from 5 to 10, too slow (an installer, 19 Dec
+    /// 2, too aggressive; green from 2 to 3.5, the values most used; orange from 3.5 to 10, too slow (an installer, 19 Dec
     /// 2026: "numbers are often confusing to some"). A guide only. Off by definition, as official: the slider alone. The
     /// page only. The last of the 32 bits: a next extra needs the list made wider. </summary>
     SteerResponseColours = 2147483648,

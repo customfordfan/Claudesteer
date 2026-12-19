@@ -215,12 +215,12 @@ body:not(.fx-off-barButtons) #bb-off { display: none; }
 .mp-status { color: var(--text); }
 
 /* Colours on the Steer Response slider (steerResponseColours, off by definition; an installer, 19 Dec 2026: "numbers are
-   often confusing to some"): a band under the slider's track, red from 1 to 2.5 (too aggressive), green from 2.5 to 5
-   (most used), orange from 5 to 10 (too slow), and a legend under the row. The slider and the − and + wireSliderNudge
+   often confusing to some"): a band under the slider's track, red from 1 to 2 (too aggressive), green from 2 to 3.5
+   (most used), orange from 3.5 to 10 (too slow), and a legend under the row. The slider and the − and + wireSliderNudge
    puts beside it sit in .sr-slider, a row with the same gap as .as-valrow, so the row looks as official's. The band is
    placed under the thumb's travel: the − button's 38 px less its -6 px margins, the 14 px gap, the slider's own 2 px
    margin and half the 16 px thumb make 50 px from each side. The slider runs from 1 to 10, so the edges are at
-   (2.5 - 1) / 9 and (5 - 1) / 9 of the band. Fast and Slow above it lose their green and red, which would say the
+   (2 - 1) / 9 and (3.5 - 1) / 9 of the band. Fast and Slow above it lose their green and red, which would say the
    opposite. A guide only: the value is the operator's. Off, as official: the slider alone. */
 .as-valrow .sr-slider { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; position: relative; }
 .sr-bands {

@@ -70,6 +70,34 @@ public class SteerResponseColoursTests
         });
     }
 
+    [Test]
+    public void The_Fork_Extras_page_names_the_bands_own_edges()
+    {
+        // The page's words for the extra said 2.5 and 5 after the band moved to 2 and 3.5 (fork #706): what the operator
+        // reads before switching it on must be what the band shows.
+        var css = File.ReadAllText(Path.Combine(WwwRoot(), "css", "fork-extras.css"));
+        var stops = Regex.Match(css, @"#e0453a 0 ([0-9.]+)%, #3cb44b ([0-9.]+)% ([0-9.]+)%, #f0932b ([0-9.]+)% 100%");
+        Assert.That(stops.Success, "red, green and orange, edge to edge");
+        var rule = SettingRules.ByKey("autosteer.steerResponseHold")!;
+        double Edge(int g) => rule.Min + double.Parse(stops.Groups[g].Value, CultureInfo.InvariantCulture) / 100 * (rule.Max - rule.Min);
+
+        var js = File.ReadAllText(Path.Combine(WwwRoot(), "js", "fork-extras.js"));
+        var row = Regex.Match(js, @"key: 'steerResponseColours'.*?\n\s*on: tr\('([^']*)'\)");
+        Assert.That(row.Success, "the extra's row on the Fork Extras page");
+        var named = Regex.Match(row.Groups[1].Value, @"red [^(]*\(([0-9.]+) to ([0-9.]+)\), green [^(]*\(([0-9.]+) to ([0-9.]+)\), orange [^(]*\(([0-9.]+) to ([0-9.]+)\)");
+        Assert.That(named.Success, "red, green and orange, each from one value to another: " + row.Groups[1].Value);
+        double N(int g) => double.Parse(named.Groups[g].Value, CultureInfo.InvariantCulture);
+        Assert.Multiple(() =>
+        {
+            Assert.That(N(1), Is.EqualTo(rule.Min), "red from the slider's lowest");
+            Assert.That(N(2), Is.EqualTo(Edge(1)).Within(0.01), "red to green where the band changes");
+            Assert.That(N(3), Is.EqualTo(Edge(2)).Within(0.01), "green from there");
+            Assert.That(N(4), Is.EqualTo(Edge(3)).Within(0.01), "green to orange where the band changes");
+            Assert.That(N(5), Is.EqualTo(Edge(4)).Within(0.01), "orange from there");
+            Assert.That(N(6), Is.EqualTo(rule.Max), "orange to the slider's highest");
+        });
+    }
+
     private static string WwwRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);

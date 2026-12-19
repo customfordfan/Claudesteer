@@ -42,7 +42,7 @@ const FORK_EXTRAS = [
     on: tr('Each implement keeps the steer angle it needs in work to drive straight (Tool, Switches), added while the work switch says in work and eased in and out. Smart WAS learns it from the readings in work, and the tractor\'s zero from the others.'),
     off: tr('One WAS zero for every implement, nothing added in work, and Smart WAS takes every reading for the WAS zero. The setting is hidden, and kept for when it is switched on again.'), autoSteerOff: true },
   { key: 'steerResponseColours', bit: FX.STEER_RESPONSE_COLOURS, group: 'steering', name: tr('Colours on the Steer Response slider'),
-    on: tr('AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2.5), green the values most used (2.5 to 5), orange too slow (5 to 10). A guide only: the value stays yours.'),
+    on: tr('AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2), green the values most used (2 to 3.5), orange too slow (3.5 to 10). A guide only: the value stays yours.'),
     off: tr('The slider and its number only.'), offByDefault: true },
   { key: 'uTurnExtras', bit: FX.UTURN_EXTRAS, group: 'uTurns', name: tr('The U-turn tab\'s extras'),
     on: tr('Driving across a headland gap, joining a new line at the start of the pass, the way through the headland at a dead end, U-turns planned for a front or trailed implement, the teardrop U-turn at obstacles, and U-turns near the crop. All but joining a new line act only with the U-turn method before the planner, and are hidden while the planner makes the turns.'),
