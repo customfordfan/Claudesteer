@@ -267,7 +267,9 @@ public static class ForkExtras
         new ForkExtraInfo(ForkExtra.SimButtonOnlyWhileSimulatorOn, "simButton", "SIM button on the map only while the simulator is on"),
         // Bug reports, logs and diagnostics
         new ForkExtraInfo(ForkExtra.BugReport, "bugReport", "Bug report: screenshot and field image"),
-        new ForkExtraInfo(ForkExtra.DayLogs, "dayLogs", "Whole day's logs kept, and sent with a report to Renato"),
+        // Off by definition (Renato, 19 Dec 2026): others run the fork now, and a whole day of GPS positions kept on
+        // their computer, and sent with a report, is theirs to choose.
+        new ForkExtraInfo(ForkExtra.DayLogs, "dayLogs", "Whole day's logs kept, and sent with a report to Renato", OffByDefault: true),
         new ForkExtraInfo(ForkExtra.DiagnosticsLine, "diagLine", "Diagnostics line (FPS, LINK, CTRL)", OffByDefault: true),
         // Cards and AgShare (off in the official app)
         new ForkExtraInfo(ForkExtra.WebCards, "webCards", "Web cards"),

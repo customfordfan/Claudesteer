@@ -113,7 +113,7 @@ const FORK_EXTRAS = [
     off: tr('No screenshot button, and the background image always in. Send Report still sends the report to Renato: the official maintainers take reports only from the official AgOpenWeb.') },
   { key: 'dayLogs', bit: FX.DAY_LOGS, group: 'reports', name: tr('Whole day\'s logs kept, and sent with a report to Renato'),
     on: tr('Every GPS position and every line of the app\'s log are kept on this computer, a file a day in the DayLogs folder (2 GB at most, the oldest days deleted first). A report sent to Renato takes everything written since the last one sent, the implement\'s GPS too: send one at the end of each job and it has the whole job.'),
-    off: tr('Nothing is kept: a report has the last 5 minutes of GPS positions and the last lines of the log.') },
+    off: tr('Nothing is kept: a report has the last 5 minutes of GPS positions and the last lines of the log.'), offByDefault: true },
   { key: 'diagLine', bit: FX.DIAG_LINE, group: 'reports', name: tr('Diagnostics line (FPS, LINK, CTRL)'),
     on: tr('A line under the status bar: this screen\'s frame rate (FPS), the time to the host and back (LINK), and from a GPS fix to the steering command sent (CTRL).'),
     off: tr('Shown only when the .show_dev_overlay file is in the AgOpenWeb folder as AgOpenWeb starts.'), offByDefault: true },

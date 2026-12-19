@@ -37,6 +37,9 @@ public class DayLogServiceTests
         _recorder = new GpsDataRecorder();
         _logs = new LogStore();
         _store = new ConfigurationStore();
+        // The extra is off by definition: switched on here, as an operator does on Fork Extras (the tests of it off
+        // switch it off again).
+        _store.ForkExtras.Off = ForkExtras.OffByDefault & ~ForkExtra.DayLogs;
     }
 
     [TearDown]
