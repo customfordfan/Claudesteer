@@ -177,6 +177,27 @@ public class RestorePointServiceTests
         _config.DidNotReceive().LoadAppSettings();
     }
 
+    // Renato, 19 Dec 2026: the card was simplified. The app's own points go by themselves, the oldest first, so the page
+    // offers no Delete for them and the host refuses one from an older page; a point made by hand is still deleted.
+    [Test]
+    public void A_point_the_app_made_is_not_deleted_by_hand_and_one_made_by_hand_is()
+    {
+        var s = New();
+        var daily = s.Points.Single();
+        Assert.That(s.Delete(daily.Id, out var why), Is.False);
+        Assert.Multiple(() =>
+        {
+            Assert.That(why, Does.Contain("go by themselves"));
+            Assert.That(Directory.Exists(Path.Combine(s.Folder, daily.Id)), Is.True);
+        });
+
+        Put("Tools/Drill.json", "{ \"Width\": 4 }");
+        var byHand = s.Make(RestorePointKind.ByHand, out why);
+        Assert.That(byHand, Is.Not.Null, why);
+        Assert.That(s.Delete(byHand!.Id, out why), Is.True, why);
+        Assert.That(s.Points.Any(p => p.Id == byHand.Id), Is.False);
+    }
+
     [Test]
     public void A_copy_missing_a_file_is_refused()
     {

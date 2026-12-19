@@ -2150,8 +2150,13 @@ Resets part. The files can still be deleted from the computer's own file manager
 Commands `restore.make`, `restore.saveInstaller`, `restore.delete|id`, `restore.diff|id`, `restore.apply|id` (the screen
 in control only). The page gets the points as JSON in a frame of its own (`WireCodec.RestorePoints`, 101, in the seed and
 when its version changes, `MapBroadcaster.RestorePointsProvider`; `onRestorePoints` in `transport.js`). The page
-(`js/restore-points.js`, `#restore`): the installer's setup first, then the points newest first, each with Differences,
-Put Back and Delete (hidden while the lock holds Resets; asked first). The Steer Wizard on a steering already set up (the
+(`js/restore-points.js`, `#restore`): the installer's setup first, then the points newest first, the newest 10 until
+*Show All*. Kept simple (Renato, 19 Dec 2026: "é de simplificar o cartão?"): each point is one line with no buttons; a
+tap opens it, asks the host what putting it back changes (`restore.diff|id`; tapped again, `restore.diff|` lets it go)
+and shows that with Put Back and Delete under it (the box `#rsp-diff` moved there), one point open at a time. Put Back is
+hidden while the lock holds Resets (not for the installer's setup); Delete is offered for the installer's setup with the
+lock open and for a point made by hand, never for one the app made, which goes by itself (the host refuses it too,
+`RestorePointService.Delete`); both asked first. The installer's setup's Save or Replace shows only with the lock open. The Steer Wizard on a steering already set up (the
 WAS zero or counts per degree not the defaults the host sends, `restoreSteerSetUp`) asks first and says a restore point
 is kept; Reset All Settings says so too. A bug report's `system_info.txt` has a `Restore points:` line. Official develop
 keeps only the `.bak` of the last save (`MainViewModel.SettingsRecovery.cs`), no restore menu. Tests: `RestorePointTests`

@@ -250,17 +250,18 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 
 /* Restore Settings (js/restore-points.js; fork only): the installer's setup, the points and what putting one back
    changes. */
-#rsp-list, #rsp-installer { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; max-width: 640px; }
-.rsp-row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
+#rsp-list, #rsp-installer { display: flex; flex-direction: column; gap: 0; margin-top: 6px; max-width: 640px; }
+.rsp-item { border-top: 1px solid var(--border); }
+.rsp-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 4px; cursor: pointer; border-radius: 6px; }
+.rsp-row.on { background: color-mix(in srgb, var(--accent, #2b7bd6) 12%, transparent); }
 .rsp-text { flex: 1; min-width: 0; }
 .rsp-head { font: 700 13px system-ui, sans-serif; color: var(--text); }
 .rsp-sub { font: 400 12px system-ui, sans-serif; color: var(--text-2); overflow-wrap: anywhere; }
 .rsp-bad { font: 700 12px system-ui, sans-serif; color: #f59e0b; }
-.rsp-btns { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.rsp-btn { height: 40px; padding: 0 10px; }
+.rsp-mark { font: 400 16px system-ui, sans-serif; color: var(--text-2); width: 20px; text-align: center; }
 .rsp-actions { margin-top: 8px; max-width: 640px; }
-.rsp-actions .fo-btn:disabled { opacity: 0.55; }
-.rsp-diff { margin-top: 12px; max-width: 640px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
+.rsp-actions .fo-btn[hidden], .rsp-diff .fo-btn[hidden] { display: none; }
+.rsp-diff { margin: 2px 0 8px; max-width: 640px; border: 1px solid var(--border); border-radius: 6px; padding: 8px; }
 .rsp-diff-scroll { max-height: 280px; overflow: auto; }
 .rsp-diff-table { width: 100%; border-collapse: collapse; font: 400 12px system-ui, sans-serif; color: var(--text); }
 .rsp-diff-table th { text-align: left; color: var(--text-2); font-weight: 700; padding: 4px; position: sticky; top: 0; background: var(--panel); }

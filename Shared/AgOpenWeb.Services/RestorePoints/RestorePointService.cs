@@ -214,13 +214,16 @@ public sealed class RestorePointService
 
     // ── deleting, differences ───────────────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Deletes a point (host loop). The installer's setup only with the lock open (<see cref="InstallerRefusal"/>).</summary>
+    /// <summary>Deletes a point (host loop). The installer's setup only with the lock open (<see cref="InstallerRefusal"/>);
+    /// one the app made never: it goes by itself, the oldest first (<see cref="RestorePoint.AutomaticKept"/>), and the
+    /// page offers no Delete for it.</summary>
     public bool Delete(string id, out string? why)
     {
         OwnerThread.Assert(_host, "Restore points");
         why = null;
         var p = Find(id);
         if (p is null) { why = "No such restore point."; return false; }
+        if (p.Automatic) { why = "The app's own restore points go by themselves, the oldest first."; return false; }
         if (p.Kind == RestorePointKind.Installer && (why = InstallerRefusal("delete the installer's setup")) is not null) return false;
         try
         {

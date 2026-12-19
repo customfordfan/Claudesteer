@@ -25,6 +25,7 @@ public class RestorePointsPageTests
           "installer": { "id": "installer", "kind": "installer", "when": 1766160000000, "vehicle": "Maxxum 135", "tool": "Gaspardo Diretta", "files": 6, "automatic": false, "damaged": false },
           "points": [
             { "id": "20261219-163000-beforeSteerWizard", "kind": "beforeSteerWizard", "when": 1766161800000, "vehicle": "Maxxum 135", "tool": "Gaspardo Diretta", "files": 6, "automatic": true, "damaged": false },
+            { "id": "20261219-120000-byHand", "kind": "byHand", "when": 1766145600000, "vehicle": "Maxxum 135", "tool": "Barra pulverizador", "files": 6, "automatic": false, "damaged": false },
             { "id": "20261219-080000-daily", "kind": "daily", "when": 1766131200000, "vehicle": "Maxxum 135", "tool": "Gaspardo Diretta", "files": 6, "automatic": true, "damaged": true } ],
           "diff": null,
           "kept": { "automatic": 30, "byHand": 20 },
@@ -36,31 +37,38 @@ public class RestorePointsPageTests
     {
         byte[] frame = WireCodec.EncodeRestorePoints(State);
         Assert.That(frame[0], Is.EqualTo(WireCodec.RestorePoints));
-        Assert.That(RunTransport(frame), Is.EqualTo("v=3 installer=installer points=2 kept=30|"));
+        Assert.That(RunTransport(frame), Is.EqualTo("v=3 installer=installer points=3 kept=30|"));
     }
 
+    // Renato, 19 Dec 2026: "é de simplificar o cartão?" Each point is one line with no buttons; a tap opens it, and
+    // what putting it back changes and its buttons show under it, one point open at a time. The app's own points have
+    // no Delete: they go by themselves.
     [Test]
-    public void The_installer_s_setup_comes_first_and_each_point_has_its_buttons()
+    public void The_installer_s_setup_comes_first_and_a_point_tapped_shows_its_buttons_under_it()
     {
         var r = Run($$"""
             statusBar = { installerLock: { pinSet: false, locked: false, items: 0 } };
-            el('restore').classList.add('open');
+            el('fm-restore').press();
             RestorePointsPage.set({{State}});
-            out(el('rsp-installer').children.map(row => row.children[0].children[0].textContent).join(';') + '|');
-            out(el('rsp-list').children.map(row => buttons(row)).join(';') + '|');
-            out(buttons(el('rsp-installer').children[0]) + '|');
-            out(el('rsp-saveinstaller').disabled + ' ' + el('rsp-saveinstaller').textContent + ' hint=' + !el('rsp-saveinstaller-hint').hidden + '|');
-            out(el('rsp-kept').textContent);
+            out(el('rsp-installer').children.map(line).join(';') + '|');
+            out(el('rsp-list').children.map(line).join(';') + '|');
+            out(el('rsp-list').children.map(it => it.children.length).join(',') + ' ' + el('rsp-diff').hidden + '|');
+            out(opens('rsp-installer', 0) + ';' + el('rsp-list').children.map((_, i) => opens('rsp-list', i)).join(';') + '|');
+            out(el('rsp-saveinstaller').hidden + ' ' + el('rsp-saveinstaller').textContent + ' hint=' + !el('rsp-saveinstaller-hint').hidden + '|');
+            out(el('rsp-more').hidden + '|' + el('rsp-kept').textContent);
             """);
-        Assert.That(r, Does.StartWith("Installer's setup · "));
         var parts = r.Split('|');
         Assert.Multiple(() =>
         {
-            Assert.That(parts[1], Is.EqualTo("Differences,Put Back,Delete;Differences,Put Back(off),Delete"),
-                "a point changed outside the app is not put back");
-            Assert.That(parts[2], Is.EqualTo("Differences,Put Back"), "the installer's setup deleted only with the lock open");
-            Assert.That(parts[3], Is.EqualTo("true Replace the Installer's Setup hint=true"));
-            Assert.That(parts[4], Is.EqualTo("The newest 30 kept by the app and 20 made by hand are kept."));
+            Assert.That(parts[0], Does.StartWith("Installer's setup · ").And.EndWith("Maxxum 135 / Gaspardo Diretta"));
+            Assert.That(parts[1], Does.Contain("Before the Steer Wizard · ").And.Contain("Made by hand · ")
+                .And.Contain("Maxxum 135 / Barra pulverizador").And.Not.Contain("files"));
+            Assert.That(parts[2], Is.EqualTo("1,1,1 true"), "closed, a line is only its text");
+            Assert.That(parts[3], Is.EqualTo("Put Back;Put Back;Put Back,Delete;Put Back(off)"),
+                "the installer's setup deleted only with the lock open, the app's own never, a point changed outside the app not put back");
+            Assert.That(parts[4], Is.EqualTo("true Replace the Installer's Setup hint=true"));
+            Assert.That(parts[5], Is.EqualTo("true"), "three points: no Show All");
+            Assert.That(parts[6], Is.EqualTo("The newest 30 kept by the app and 20 made by hand are kept."));
         });
     }
 
@@ -69,20 +77,18 @@ public class RestorePointsPageTests
     {
         var r = Run($$"""
             statusBar = { installerLock: { pinSet: true, locked: true, items: 8 } };
-            el('restore').classList.add('open');
+            el('fm-restore').press();
             RestorePointsPage.set({{State}});
-            out(el('rsp-list').children.map(row => buttons(row)).join(';') + '|');
-            out(buttons(el('rsp-installer').children[0]) + '|');
-            out(el('rsp-saveinstaller').disabled + '|');
+            out(opens('rsp-installer', 0) + ';' + el('rsp-list').children.map((_, i) => opens('rsp-list', i)).join(';') + '|');
+            out(el('rsp-saveinstaller').hidden + '|');
             statusBar = { installerLock: { pinSet: true, locked: false, items: 8 } };
             RestorePointsPage.onStatus();
-            out(el('rsp-list').children.map(row => buttons(row)).join(';') + '|');
-            out(buttons(el('rsp-installer').children[0]) + '|');
-            out(el('rsp-saveinstaller').disabled);
+            out(opens('rsp-installer', 0) + ';' + el('rsp-list').children.map((_, i) => opens('rsp-list', i)).join(';') + '|');
+            out(el('rsp-saveinstaller').hidden);
             """);
         Assert.That(r, Is.EqualTo(
-            "Differences;Differences|Differences,Put Back|true|" +
-            "Differences,Put Back,Delete;Differences,Put Back(off),Delete|Differences,Put Back,Delete|false"));
+            "Put Back;;;|true|" +
+            "Put Back,Delete;Put Back;Put Back,Delete;Put Back(off)|false"));
     }
 
     [Test]
@@ -93,18 +99,21 @@ public class RestorePointsPageTests
             el('fm-restore').press();
             RestorePointsPage.set({{State}});
             el('rsp-make').press();
-            const first = el('rsp-list').children[0].children[1];
-            first.children[1].press();                     // Put Back
-            first.children[2].press();                     // Delete
-            first.children[0].press();                     // Differences
-            const looking = el('rsp-diff').hidden + ' ' + el('rsp-diff-more').textContent;
-            el('rsp-installer').children[0].children[1].children[1].press();   // the installer's Put Back: closes the differences
+            tap(el('rsp-list').children[0]);                 // opens: asks what it changes
+            const looking = el('rsp-diff').hidden + ' ' + el('rsp-diff-more').textContent + ' ' + el('rsp-list').children[0].children.length;
+            el('rsp-diff-apply').press();                    // Put Back: closes it
+            const closed = el('rsp-diff').hidden;
+            tap(el('rsp-list').children[1]);                 // the point made by hand
+            el('rsp-diff-delete').press();
+            tap(el('rsp-installer').children[0]);
+            tap(el('rsp-installer').children[0]);            // tapped again: closed, the differences let go
             el('rsp-saveinstaller').press();
-            out(opened.join(',') + '|' + sent.join(',') + '|' + confirms.length + '|' + looking + '|' + el('rsp-diff').hidden);
+            out(opened.join(',') + '|' + sent.join(',') + '|' + confirms.length + '|' + looking + '|' + closed + ' ' + el('rsp-diff').hidden);
             """);
         Assert.That(r, Is.EqualTo(
-            "restore|restore.make,restore.apply|20261219-163000-beforeSteerWizard,restore.delete|20261219-163000-beforeSteerWizard," +
-            "restore.diff|20261219-163000-beforeSteerWizard,restore.apply|installer,restore.saveInstaller|4|false Looking…|true"));
+            "restore|restore.make,restore.diff|20261219-163000-beforeSteerWizard,restore.apply|20261219-163000-beforeSteerWizard," +
+            "restore.diff|20261219-120000-byHand,restore.delete|20261219-120000-byHand,restore.diff|installer,restore.diff|," +
+            "restore.saveInstaller|3|false Looking… 2|true true"));
     }
 
     [Test]
@@ -115,14 +124,34 @@ public class RestorePointsPageTests
             el('fm-restore').press();
             const s = {{State}};
             RestorePointsPage.set(s);
-            el('rsp-list').children[0].children[1].children[0].press();
+            tap(el('rsp-list').children[0]);
             s.diff = { id: '20261219-163000-beforeSteerWizard', more: 2,
                        rows: [ { what: 'AutoSteer Maxxum 135', key: 'WasOffset', now: '3', then: '210' },
                                { what: 'Tool Sprayer', key: '', now: 'made since', then: 'left as it is' } ] };
             RestorePointsPage.set(s);
             out(el('rsp-diff-rows').children.map(tr => tr.children.map(td => td.textContent).join('/')).join(';') + '|' + el('rsp-diff-more').textContent);
+            out('|' + (el('rsp-list').children[0].children[1] === el('rsp-diff')));
             """);
-        Assert.That(r, Is.EqualTo("AutoSteer Maxxum 135/WasOffset/3/210;Tool Sprayer/(the whole file)/made since/left as it is|2 more not shown."));
+        Assert.That(r, Is.EqualTo("AutoSteer Maxxum 135/WasOffset/3/210;Tool Sprayer/(the whole file)/made since/left as it is|2 more not shown.|true"));
+    }
+
+    [Test]
+    public void The_newest_ten_are_listed_until_Show_All()
+    {
+        var r = Run($$"""
+            statusBar = { installerLock: null };
+            const s = {{State}};
+            for (let i = 0; i < 10; i++)
+              s.points.push({ id: 'p' + i, kind: 'daily', when: 1766000000000 - i * 86400000, vehicle: 'V', tool: 'T', files: 6, automatic: true, damaged: false });
+            el('fm-restore').press();
+            RestorePointsPage.set(s);
+            out(el('rsp-list').children.length + ' ' + el('rsp-more').hidden + ' ' + el('rsp-more').textContent + '|');
+            el('rsp-more').press();
+            out(el('rsp-list').children.length + ' ' + el('rsp-more').hidden + '|');
+            el('fm-restore').press();
+            out(el('rsp-list').children.length);
+            """);
+        Assert.That(r, Is.EqualTo("10 false Show All (13)|13 true|10"));
     }
 
     [Test]
@@ -153,7 +182,7 @@ public class RestorePointsPageTests
         Assert.Multiple(() =>
         {
             foreach (var id in new[] { "fm-restore", "restore", "rsp-installer", "rsp-saveinstaller", "rsp-saveinstaller-hint", "rsp-make",
-                         "rsp-diff", "rsp-diff-title", "rsp-diff-rows", "rsp-diff-more", "rsp-diff-apply", "rsp-diff-close", "rsp-list", "rsp-kept" })
+                         "rsp-more", "rsp-diff", "rsp-diff-rows", "rsp-diff-more", "rsp-diff-apply", "rsp-diff-delete", "rsp-list", "rsp-kept" })
                 Assert.That(html, Does.Contain($"id=\"{id}\""), id);
             Assert.That(Regex.IsMatch(html, @"<[^>]*\bid=""fm-restore""[^>]*\bdata-il="), Is.False, "the way to the installer's setup is never locked");
             Assert.That(restoreScript, Is.GreaterThan(lockScript), "after installer-lock.js, whose installerLocked it uses");
@@ -221,7 +250,21 @@ public class RestorePointsPageTests
             const el = id => { if (!byId.has(id)) byId.set(id, new El(id)); return byId.get(id); };
             const document = { getElementById: el, createElement: () => new El('') };
             const lnOpen = (id, nav, onOpen) => { opened.push(id); el(id).classList.add('open'); if (onOpen) onOpen(); };
-            const buttons = row => row.children[1].children.map(b => b.textContent + (b.disabled ? '(off)' : '')).join(',');
+            // A point's item: its line (text, mark) and, open, the box. tap() presses its line; line() reads its text;
+            // opens(box, i) taps the i-th item of a list, reads the box's buttons shown, and taps it again to close it
+            // (each tap draws the list again, so the item is looked up again after it).
+            const tap = it => it.children[0].press();
+            const line = it => it.children[0].children[0].children.map(c => c.textContent).join(' ');
+            const BTN = { 'rsp-diff-apply': 'Put Back', 'rsp-diff-delete': 'Delete' };
+            const opens = (box, i) => {
+              tap(el(box).children[i]);
+              const it = el(box).children[i];
+              const shown = it.children[1] === el('rsp-diff') && !el('rsp-diff').hidden;
+              const b = shown ? ['rsp-diff-apply', 'rsp-diff-delete'].map(el).filter(x => !x.hidden)
+                .map(x => BTN[x.id] + (x.disabled ? '(off)' : '')).join(',') : 'closed';
+              tap(el(box).children[i]);
+              return b;
+            };
 
             """);
         script.AppendLine(js);
