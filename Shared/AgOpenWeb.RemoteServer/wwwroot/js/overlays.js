@@ -384,9 +384,16 @@ SB.bar.addEventListener('pointerdown', e => e.stopPropagation());
 // In the desktop launcher (Photino) the web view ignores the Fullscreen API: the button asks
 // the launcher over its message channel, which answers with the window's state (#498).
 const inLauncher = !!(window.external && typeof window.external.sendMessage === 'function');
+// In the Android app (fork only, Fork Extras › androidBars) the app is full screen from the start, Android's bars hidden,
+// and its web view ignores the Fullscreen API: the button shows and hides Android's bars through the app
+// (window.agscreen, WebScreenBridge, only from Android 11, where the app hides them). Off, as official: the Fullscreen
+// API, which does nothing there.
+function androidBarsButton() {
+  return !!(window.agscreen && typeof window.agscreen.showBars === 'function') && extraOn(FX.ANDROID_BARS);
+}
 document.addEventListener('click', function startFs() {
   document.removeEventListener('click', startFs, true);
-  if (inLauncher) return;
+  if (inLauncher || window.agscreen) return; // the Android app opens full screen itself
   if (!(config && config.display && config.display.startFullscreen)) return;
   if (document.fullscreenElement || document.webkitFullscreenElement) return;
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -400,6 +407,7 @@ if (fsBtn) {
   // exitFullscreen needs no activation, so that always worked first tap.
   fsBtn.addEventListener('click', () => {
     if (inLauncher) { window.external.sendMessage('fullscreen|toggle'); return; }
+    if (androidBarsButton()) { window.agscreen.showBars(!window.agscreen.barsShown()); applyAndroidBars(); return; }
     if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
     const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
@@ -423,6 +431,15 @@ if (fsBtn) {
     window.external.sendMessage('fullscreen|state'); // Start Fullscreen may have opened it so
   }
 }
+// The Android app's bars and the button's icon (🗗 while full screen), from each Config frame (js/core.js) and each press:
+// with the extra switched off the bars go back to hidden, as the official app keeps them, and the icon to ⛶.
+function applyAndroidBars() {
+  if (!fsBtn || !(window.agscreen && typeof window.agscreen.showBars === 'function')) return;
+  const on = androidBarsButton();
+  if (!on && window.agscreen.barsShown()) window.agscreen.showBars(false);
+  fsBtn.textContent = on && !window.agscreen.barsShown() ? '🗗' : '⛶';
+}
+applyAndroidBars();
 SB.modBtn.addEventListener('pointerdown', e => {
   e.stopPropagation();
   SB.modPop.style.display = SB.modPop.style.display === 'block' ? 'none' : 'block';

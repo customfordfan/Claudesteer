@@ -90,22 +90,22 @@ public class ForkExtrasPageTests
             """).Split('\n');
         const string folded = "steering-|uTurns-|field-|fieldCard-|map-|simulator-|reports-|cards-";
         Assert.That(r[0], Is.EqualTo(folded));
-        Assert.That(r[1], Is.EqualTo("steering-|uTurns-|field-|fieldCard-|map+ mapDrawings,cameraPad,barButtons,kmh,xteFilter|simulator-|reports-|cards-"));
+        Assert.That(r[1], Is.EqualTo("steering-|uTurns-|field-|fieldCard-|map+ mapDrawings,cameraPad,barButtons,kmh,xteFilter,xteBackground,androidBars|simulator-|reports-|cards-"));
         Assert.That(r[2], Is.EqualTo(
-            "steering+@ frontBends,sideStep,steerTests,steerTrim|uTurns-|field-|fieldCard-|map+ mapDrawings,cameraPad,barButtons,kmh,xteFilter|simulator-|reports-|cards-"));
-        Assert.That(r[3], Is.EqualTo("steering-@|uTurns-|field-|fieldCard-|map+ mapDrawings,cameraPad,barButtons,kmh,xteFilter|simulator-|reports-|cards-"));
+            "steering+@ frontBends,sideStep,steerTests,steerTrim,steerResponseColours|uTurns-|field-|fieldCard-|map+ mapDrawings,cameraPad,barButtons,kmh,xteFilter,xteBackground,androidBars|simulator-|reports-|cards-"));
+        Assert.That(r[3], Is.EqualTo("steering-@|uTurns-|field-|fieldCard-|map+ mapDrawings,cameraPad,barButtons,kmh,xteFilter,xteBackground,androidBars|simulator-|reports-|cards-"));
         Assert.That(r[4], Is.EqualTo(string.Join(",", ForkExtras.All.Select(x => x.Key))), "every extra drawn once, in the host's order");
         Assert.That(r[5], Is.EqualTo("8 focus kept"), "the header the focus is on keeps it when a Config frame draws the page again");
         Assert.That(r[6], Is.EqualTo(folded));
     }
 
     // A group's header says how many of its extras are on, "!" here where some are off (orange on the page).
-    [TestCase("null", "steering all on|uTurns all on|field all on|fieldCard all on|map 4 of 5 on!|simulator all on|reports 2 of 3 on!|cards all on",
-        TestName = "Before the first Config frame: as by default, the diagnostics line and the XTE display filter off")]
+    [TestCase("null", "steering 4 of 5 on!|uTurns all on|field all on|fieldCard all on|map 6 of 7 on!|simulator all on|reports 2 of 3 on!|cards all on",
+        TestName = "Before the first Config frame: as by default, the diagnostics line, the XTE display filter and the Steer Response colours off")]
     [TestCase("{ forkExtrasOff: 0 }", "steering all on|uTurns all on|field all on|fieldCard all on|map all on|simulator all on|reports all on|cards all on",
         TestName = "Every extra on")]
     [TestCase("{ forkExtrasOff: FX.MAP_DRAWINGS | FX.KMH | FX.FRONT_BENDS | FX.SIDE_STEP | FX.STEER_TESTS | FX.STEER_TRIM }",
-        "steering 0 of 4 on!|uTurns all on|field all on|fieldCard all on|map 3 of 5 on!|simulator all on|reports all on|cards all on",
+        "steering 1 of 5 on!|uTurns all on|field all on|fieldCard all on|map 5 of 7 on!|simulator all on|reports all on|cards all on",
         TestName = "Some off: counted in their own group")]
     public void A_groups_header_says_how_many_of_its_extras_are_on(string config, string expected)
     {
