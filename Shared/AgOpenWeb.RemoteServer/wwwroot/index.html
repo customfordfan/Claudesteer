@@ -885,7 +885,9 @@
           <div class="as-modetitle" id="as-modetitle">Pure Pursuit</div>
           <div data-show="purepursuit">
             <div class="as-lblrow"><span class="lblfast">Fast</span><span class="lblmid">Steer Response</span><span class="lblslow">Slow</span></div>
-            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.steerResponseHold" data-fmt="f1">—</span><input class="cfg-slider" data-key="autosteer.steerResponseHold" data-fmt="f1" type="range" min="1" max="10" step="0.1"></div>
+            <!-- Fork Extras › steerResponseColours (off by definition): a coloured band under the slider and its legend (css/fork-extras.css) -->
+            <div class="as-valrow"><span class="as-valbox cfg-ro" data-for="autosteer.steerResponseHold" data-fmt="f1">—</span><div class="sr-slider"><input class="cfg-slider" data-key="autosteer.steerResponseHold" data-fmt="f1" type="range" min="1" max="10" step="0.1"><div class="sr-bands" data-fx="steerResponseColours" aria-hidden="true"></div></div></div>
+            <div class="sr-legend" data-fx="steerResponseColours"><span class="sr-r">Too aggressive</span> <span class="sr-g">Most used</span> <span class="sr-o">Too slow</span></div>
           </div>
           <div data-show="stanley">
             <div class="as-caphdr">Aggressiveness</div>
