@@ -2045,6 +2045,13 @@ rather than ship an APK that would not install over the last one, and so does a 
 *The APK is the fork's own app*, and the beta's own build): the whole ID, read from the manifest's `package`
 (`Tools/apk-package-id.py`), never a piece of it (Sourcery on fork #694: `com.agopenweb.android.fork.debug` passed).
 
+**A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
+bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the
+steer angle over that button), so the button was a grey square an installer could not find the steering settings by. It
+is the Steer tab's wheel (`ST_SteerTab.png`) with the Settings button's small blue gear (`Settings48.png`), 64 × 64, a
+clear gap round the gear so it reads on the day and the night bar. Drawing only. At a sync keep the fork's file unless
+official gives the button a picture of its own (official develop has the same blank tile). Tests: `AutoSteerConfigIconTests`.
+
 ## ISOBUS virtual terminal (VT card)
 The VT cards show ISOBUS implements' own screens. `Shared/AgOpenWeb.VirtualTerminal`
 (`IVirtualTerminalService`) runs SharpIsoTerm's terminal stack on the implement bus through
