@@ -2019,8 +2019,12 @@ installer: the status bar's ⛶ did nothing in the Android app): the app hides A
 (`MainActivity.EnableImmersiveMode`, from Android 11) and its web view ignores the Fullscreen API, so the button asks the
 app (`window.agscreen`, `WebScreenBridge`, registered from Android 11 only: `barsShown()`, `showBars(bool)`;
 `MainActivity.ShowSystemBars`, on the UI thread), which shows the bars and pads its root view by their insets while they
-show (`BarsInsetsListener`: the app targets Android 15's edge to edge, so the bars would cover the page); the icon is 🗗
-while full screen (`applyAndroidBars` in `js/overlays.js`, at load, at each press and from each Config frame in
+show (`BarsInsetsListener`: the app targets Android 15's edge to edge, so the bars would cover the page), and uses those
+insets up there (`WindowInsets.Consumed`): handed on, the web view gave them to the page as its safe-area insets too, and
+the page's bars moved in by as much again, a strip of map above the page's top bar (Renato's tablet, 19 Dec 2026); the
+page also sets its own insets to none while the bars show (`html.android-bars` in `css/fork-extras.css`). The icon is
+drawn (`ANDROID_FS_ICONS`: four corners in while full screen, out while the bars show), as Android's fonts have no 🗗 and
+it showed as an empty box (`applyAndroidBars` in `js/overlays.js`, at load, at each press and from each Config frame in
 `js/core.js`). Each start of the window opens full screen, as before; Start Fullscreen's first tap does nothing in the app.
 Off, as official: the button asks the web view, which does nothing, and the bars go back to hidden. Official develop the
 same. Tests: `AndroidBarsButtonTests`.
