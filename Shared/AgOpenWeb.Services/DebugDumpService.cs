@@ -61,7 +61,8 @@ public class DebugDumpService
         string? implementGpsCsv = null,
         ISteerMachineLoopService? controlLoop = null,
         string? machinePicturesReport = null,
-        string? installerLockReport = null)
+        string? installerLockReport = null,
+        string? restorePointsReport = null)
     {
         string? profileName = null;
         try { profileName = configStore.ActiveVehicleProfileName; } catch { }
@@ -80,7 +81,7 @@ public class DebugDumpService
         }
         catch { }
         entries.Add(("system_info.txt", BuildSystemInfo(ntripSummary, browsersSummary, quality, secondLinks, dataQualityReport, forkExtras, controlLoop,
-            machinePicturesReport, installerLockReport)));
+            machinePicturesReport, installerLockReport, restorePointsReport)));
 
         // The guided hand tests (fork only): the pack, the test being done and the last results.
         if (handTestsReport is not null)
@@ -488,7 +489,8 @@ public class DebugDumpService
     private static string BuildSystemInfo(string? ntripSummary, string? browsersSummary = null, double? displayQuality = null,
         IReadOnlyList<AgOpenWeb.Models.State.SecondLink>? secondLinks = null,
         string? dataQualityReport = null, string? forkExtras = null,
-        ISteerMachineLoopService? controlLoop = null, string? machinePictures = null, string? installerLock = null)
+        ISteerMachineLoopService? controlLoop = null, string? machinePictures = null, string? installerLock = null,
+        string? restorePoints = null)
     {
         var sb = new StringBuilder();
 
@@ -538,6 +540,8 @@ public class DebugDumpService
         if (!string.IsNullOrEmpty(machinePictures)) sb.AppendLine(inv, $"Machine pictures: {machinePictures}");
         // The installer lock (fork only): whether a PIN is set and what it locks, never the PIN.
         if (!string.IsNullOrEmpty(installerLock)) sb.AppendLine(inv, $"Installer lock: {installerLock}");
+        // The restore points (fork only): how many, the installer's setup, the newest; never their settings.
+        if (!string.IsNullOrEmpty(restorePoints)) sb.AppendLine(restorePoints);
         // A module found on two network links: nothing from it was used while it was.
         foreach (var link in secondLinks ?? Array.Empty<AgOpenWeb.Models.State.SecondLink>())
             sb.AppendLine(inv, $"Two network links: {link}");

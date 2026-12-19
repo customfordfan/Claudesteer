@@ -25,7 +25,8 @@ public static class WireCodec
         FieldOps = 12, AgShare = 13, AppInfo = 14, FieldTools = 15, RecordedPath = 16, Boundary = 17,
         Sound = 18, Pong = 19, CoverageEdge = 20, ViewPrefs = 21, Prompt = 22, Toast = 23, DrivePick = 24, HardwareMessage = 25,
         Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29,
-        HandTests = 100; // fork only: kept clear of the numbers the official frames take next
+        HandTests = 100, // fork only: kept clear of the numbers the official frames take next
+        RestorePoints = 101; // fork only: File › Restore Settings
 
     /// <summary>One-shot alert: tells the client to play sound effect
     /// <paramref name="effectId"/> (the <c>SoundEffect</c> enum value). Pushed
@@ -280,6 +281,17 @@ public static class WireCodec
         using var ms = new MemoryStream();
         using var w = new BinaryWriter(ms);
         w.Write(HandTests);
+        WriteStr(w, json);
+        return ms.ToArray();
+    }
+
+    /// <summary>The restore points (fork only, <c>RestorePointService</c>): one JSON object, the installer's setup, the
+    /// points and the differences asked for, as the service made it. Sent in the seed and again when it changes.</summary>
+    public static byte[] EncodeRestorePoints(string json)
+    {
+        using var ms = new MemoryStream();
+        using var w = new BinaryWriter(ms);
+        w.Write(RestorePoints);
         WriteStr(w, json);
         return ms.ToArray();
     }

@@ -72,6 +72,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
     // made on the host loop; read every tick, sent when the version changes.
     public Func<(long Version, string Json)?>? HandTestsProvider { get; set; }
     private long _lastHandTestsVersion = long.MinValue;
+    // The restore points (fork only): as the hand tests, a version and the state as JSON made on the host loop.
+    public Func<(long Version, string Json)?>? RestorePointsProvider { get; set; }
+    private long _lastRestorePointsVersion = long.MinValue;
     private long _lastBoundaryFp = long.MinValue;
     // Host-supplied persisted web-camera view (pitch radians, zoom px/m). Read once
     // per connection and sent in the seed so the client restores its last tilt+zoom.
@@ -127,6 +130,8 @@ public sealed class MapBroadcaster : IAsyncDisposable
             frames.AddRange(vt);
         if (HandTestsProvider?.Invoke() is { } ht)
             frames.Add(WireCodec.EncodeHandTests(ht.Json));
+        if (RestorePointsProvider?.Invoke() is { } rp)
+            frames.Add(WireCodec.EncodeRestorePoints(rp.Json));
         if (HeldToastsProvider?.Invoke() is { } held)
             frames.AddRange(held);
         if (ViewPrefsProvider?.Invoke() is { } vp)
@@ -295,6 +300,13 @@ public sealed class MapBroadcaster : IAsyncDisposable
         {
             _lastHandTestsVersion = hts.Version;
             await _ws.BroadcastAsync(WireCodec.EncodeHandTests(hts.Json), ct).ConfigureAwait(false);
+        }
+
+        // Restore points (fork only): a point made, deleted or put back, the differences asked for.
+        if (RestorePointsProvider?.Invoke() is { } rps && rps.Version != _lastRestorePointsVersion)
+        {
+            _lastRestorePointsVersion = rps.Version;
+            await _ws.BroadcastAsync(WireCodec.EncodeRestorePoints(rps.Json), ct).ConfigureAwait(false);
         }
 
         // Field Operations read-frame: field/job add / delete / open.

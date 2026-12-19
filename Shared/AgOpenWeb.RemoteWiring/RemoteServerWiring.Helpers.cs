@@ -923,7 +923,8 @@ public static partial class RemoteServerWiring
                         implementGpsCsv: services.GetService<AgOpenWeb.Services.Implement.ImplementGpsService>()?.RecentCsv(),
                         controlLoop: services.GetService<AgOpenWeb.Services.Interfaces.ISteerMachineLoopService>(),
                         machinePicturesReport: services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>()?.Report(),
-                        installerLockReport: services.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>()?.Describe());
+                        installerLockReport: services.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>()?.Describe(),
+                        restorePointsReport: services.GetService<AgOpenWeb.Services.RestorePoints.RestorePointService>()?.Describe());
                 }
                 catch (Exception ex) { state.BugReportStatus = "Error: " + ex.Message; return; }
                 var job = ActiveJobForDump(services, state);

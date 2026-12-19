@@ -1508,6 +1508,7 @@
       <button class="fo-btn" id="fm-forkextras" data-il="forkPages">Fork Extras</button>
       <button class="fo-btn" id="fm-barbuttons" data-il="forkPages">Bar Buttons</button>
       <button class="fo-btn" id="fm-installerlock">Installer Lock</button>
+      <button class="fo-btn" id="fm-restore">Restore Settings</button>
     </div>
     <div class="cfg-label" style="margin-top:10px">Simulator</div>
     <div class="fo-grid">
@@ -1978,6 +1979,29 @@
       </div>
       <div class="fo-grid"><button class="fo-btn" id="il-change-go">Change PIN</button><button class="fo-btn" id="il-remove-go">Remove PIN</button></div>
     </div>
+  </div>
+  <!-- Restore Settings (fork only, js/restore-points.js): the installer's setup, the restore points the app keeps and
+       those made by hand, what putting one back changes. Putting back or deleting a point is the installer lock's
+       Resets part; the installer's setup is saved or deleted only with the lock open. -->
+  <div id="restore" class="ln-panel sa-panel">
+    <div class="ln-hdr"><button class="ln-x fm-back" title="Back">←</button><span class="ln-hdr-title">Restore Settings</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div class="sa-hint">A restore point is a copy of the settings, every vehicle and tool profile with its AutoSteer settings, and the NTRIP profiles. The app keeps one before the Steer Wizard opens, before a reset, before putting another back, and once a day. Putting one back keeps the settings in use first, so it can be undone.</div>
+    <div class="cfg-label" style="margin-top:10px">The installer's setup</div>
+    <div id="rp-installer"></div>
+    <div class="fo-grid rp-actions"><button class="fo-btn" id="rp-saveinstaller">Save the Installer's Setup</button><button class="fo-btn" id="rp-make">Make a Restore Point</button></div>
+    <div id="rp-saveinstaller-hint" class="sa-hint">Only the installer saves, replaces or deletes the installer's setup: set a PIN or unlock in File › Installer Lock first.</div>
+    <div id="rp-diff" class="rp-diff" hidden>
+      <div class="cfg-label" id="rp-diff-title"></div>
+      <div class="rp-diff-scroll"><table class="rp-diff-table">
+        <thead><tr><th>Where</th><th>Setting</th><th>Now</th><th>Put back</th></tr></thead>
+        <tbody id="rp-diff-rows"></tbody>
+      </table></div>
+      <div id="rp-diff-more" class="sa-hint"></div>
+      <div class="fo-grid"><button class="fo-btn" id="rp-diff-apply">Put These Back</button><button class="fo-btn" id="rp-diff-close">Close</button></div>
+    </div>
+    <div class="cfg-label" style="margin-top:10px">Restore points</div>
+    <div id="rp-list"></div>
+    <div id="rp-kept" class="sa-hint"></div>
   </div>
   <!-- Language picker. -->
   <div id="language" class="ln-panel fm-panel">
@@ -2614,6 +2638,7 @@
   <script src="/js/bar-buttons.js"></script>
   <script src="/js/machine-pictures.js"></script>
   <script src="/js/installer-lock.js"></script>
+  <script src="/js/restore-points.js"></script>
   <script src="/js/wizards.js"></script>
   <script src="/js/control.js"></script>
   <script src="/js/projection.js"></script>

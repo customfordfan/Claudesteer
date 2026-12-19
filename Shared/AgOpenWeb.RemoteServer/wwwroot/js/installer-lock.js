@@ -14,7 +14,7 @@ const IL_ITEMS = [
   { key: 'steerWizard', bit: 1, name: tr('Steer Wizard') },
   { key: 'autoSteer', bit: 2, name: tr('AutoSteer Configuration, Smart WAS and Tune on Line') },
   { key: 'roll', bit: 4, name: tr('Roll Correction and Vehicle › Roll') },
-  { key: 'resets', bit: 8, name: tr('Reset All Settings and Reset of a profile') },
+  { key: 'resets', bit: 8, name: tr('Reset All Settings, Reset of a profile and putting back a restore point') },
   { key: 'vehicle', bit: 16, name: tr('Vehicle Configuration') },
   { key: 'tool', bit: 32, name: tr('Tool Configuration (implement, U-turn, machine)') },
   { key: 'profiles', bit: 64, name: tr('New, Rename and Delete of profiles') },

@@ -182,6 +182,9 @@ public sealed class WebBackend
         // The installer lock (fork only): its file read before a screen can send a command. A rig without it locks
         // nothing.
         sp.GetService<Services.InstallerLock.InstallerLockService>()?.Start();
+        // The restore points (fork only): read from the data folder, and the day's point made, after the settings and
+        // profiles are loaded. A rig without it keeps none.
+        sp.GetService<Services.RestorePoints.RestorePointService>()?.Start();
         // The calibration history of the vehicle profile in use, after the profiles are loaded (fork only; a rig
         // without it keeps none).
         sp.GetService<Services.Calibration.CalibrationHistoryService>()?.Start();
@@ -210,6 +213,7 @@ public sealed class WebBackend
         sp.GetService<Services.Calibration.CalibrationHistoryService>()?.Stop();
         sp.GetService<Services.AutoSteer.SteerTrimService>()?.Stop(); // nothing added any more (fork only)
         sp.GetService<Services.Extras.ForkExtrasService>()?.Stop(); // no longer follows the store's choice (fork only)
+        sp.GetService<Services.RestorePoints.RestorePointService>()?.Stop(); // no day's point looked for (fork only)
         sp.GetRequiredService<Services.Implement.ImplementGpsService>().Stop();
         sp.GetService<Services.Fields.FieldProgressService>()?.Stop(); // its 1 s timer (fork only)
         if (sp.GetService<Services.Track.LineNudgeQuestionService>() is { } lineNudge)
