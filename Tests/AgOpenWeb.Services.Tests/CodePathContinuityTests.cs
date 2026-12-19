@@ -327,6 +327,7 @@ public class CodePathContinuityTests
         "putback.json", // the profiles to put back while a hand test that loaded others runs, kept for an app stopped during it (fork only, Sourcery on #406)
         "renames-not-made.json", // a vehicle's calibration history the disk refused to move at a profile rename, tried again at the next start (fork only, Sourcery on #492)
         "picture.png", "machine.json", // a machine picture pack's two files, in <data>/MachinePictures/<id>/ and in its .zip (fork only, Docs/MACHINE_PICTURES.md)
+        "InstallerLock.json", // the installer lock: the parts it locks and the PIN's salt and hash, never the PIN, in the data folder (fork only, CLAUDE.md "The installer lock")
         ".AutoSteer.json", ".tool.xml", ".env.xml",
         // Bug report dump
         "gps_data_log.csv", "logs.txt", "system_info.txt", "ntrip_rtcm.txt",
