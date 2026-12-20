@@ -107,26 +107,6 @@ body.fx-off-xteFilter [data-fx="xteFilter"] { display: none !important; }
 #xtefilter .xf-live { margin: 8px 0 2px; font: 600 15px system-ui, sans-serif; color: var(--text); }
 #xtefilter .xf-off { color: #f0a868; }
 
-/* A background behind the light bar's number (xteBackground): the guidance line runs up the middle of the screen in the
-   heading-up and 3D views, right through the digits, and in day mode the dark digits were lost on it. The background is
-   the panel's colour, drawn by ::after behind the arrow and the distance, so the readout's width, which places the light
-   bar's cells (updateLightbarText), stays as it was; the yellow average beside it keeps its shadow and no background.
-   Off, as official: the digits straight on the map. */
-body:not(.fx-off-xteBackground) #lb .lb-core { isolation: isolate; text-shadow: none; }
-body:not(.fx-off-xteBackground) #lb .lb-core::after {
-  content: ''; position: absolute; z-index: -1; pointer-events: none;
-  inset: calc(-1px * var(--hud-s)) calc(-7px * var(--hud-s));
-  border-radius: calc(7px * var(--hud-s)); border: 1px solid var(--border);
-  background: var(--panel); background: color-mix(in srgb, var(--panel) 88%, transparent);
-}
-body:not(.fx-off-xteBackground) #lb .lb-avg { text-shadow: 0 1px 2px #000; }
-
-/* The Android app's full screen button (androidBars): its icons are drawn (applyAndroidBars in js/overlays.js), and
-   while Android's bars show the app keeps the page between them (MainActivity.BarsInsetsListener), so the page's own
-   safe-area insets are none: counted as well, a strip of map showed above the status bar (a tablet, 19 Dec 2026). */
-#sb-fs svg { display: block; margin: auto; }
-html.android-bars { --sat: 0px; --sab: 0px; --win-sal: 0px; --win-sar: 0px; }
-
 /* The bug report, switched off: Take Screenshot, the background image choice and who the report goes to. */
 body.fx-off-bugReport [data-fx="bugReport"] { display: none !important; }
 

@@ -8,7 +8,7 @@ using Java.Interop;
 namespace AgOpenWeb.Android;
 
 /// <summary>
-/// A JS→native bridge added to the launcher's WebView as <c>window.agscreen</c> (fork only, Fork Extras › androidBars).
+/// A JS→native bridge added to the launcher's WebView as <c>window.agscreen</c>.
 /// The app is full screen from the start (<see cref="MainActivity"/> hides Android's bars) and the WebView ignores the
 /// browser's Fullscreen API, so the status bar's full screen button did nothing; it calls these instead. Called on the
 /// WebView's bridge thread: <see cref="MainActivity.ShowSystemBars"/> posts the change to the UI thread.

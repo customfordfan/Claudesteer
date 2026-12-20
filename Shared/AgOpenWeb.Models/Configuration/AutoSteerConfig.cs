@@ -788,9 +788,9 @@ public class AutoSteerConfig : SettingsObject
         InvertWas = false;
         InvertMotor = false;
         InvertRelays = false;
-        // AgOpenGPS's setArdSteer_setting0 = 56: Cytron and a single A/D input (it was IBT2 and differential here,
-        // which no new set-up uses), as a fresh store starts. Its steer switch (0x20) is not taken: with no switch
-        // wired the module never steers, so a new steering starts with none, as a fresh store does.
+        // AgOpenGPS's setArdSteer_setting0 = 56: Cytron and a single A/D input, as a fresh store starts. Its steer
+        // switch (0x20) is not taken: with no switch wired the module never steers, so a new steering starts with
+        // none, as a fresh store does.
         MotorDriver = 1;
         AdConverter = 1;
         ImuAxisSwap = 0;
