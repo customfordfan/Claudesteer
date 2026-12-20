@@ -212,6 +212,8 @@ public static class ToolProfileJsonService
                 Display = store.Guidance.TramDisplay,
                 Line = store.Guidance.TramLine,
                 OuterInverted = store.Tram.IsOuterInverted,
+                Highlight = store.Tram.HighlightPasses,
+                HighlightFirst = store.Tram.HighlightFirstPass,
             },
         };
     }
@@ -366,6 +368,8 @@ public static class ToolProfileJsonService
         store.Guidance.TramDisplay = dto.Tram?.Display ?? dg.TramDisplay;
         store.Guidance.TramLine = dto.Tram?.Line ?? dg.TramLine;
         store.Tram.IsOuterInverted = dto.Tram?.OuterInverted ?? false;
+        store.Tram.HighlightPasses = dto.Tram?.Highlight ?? false; // fork only: off in a profile saved before it
+        store.Tram.HighlightFirstPass = dto.Tram?.HighlightFirst ?? new TramConfig().HighlightFirstPass;
 
         // Profile metadata
         store.ActiveToolProfileName = profileName;
@@ -480,6 +484,8 @@ public static class ToolProfileJsonService
         public bool? Display { get; set; }
         public int? Line { get; set; }
         public bool? OuterInverted { get; set; } // AgOpenGPS setTool_isTramOuterInverted (#451)
+        public bool? Highlight { get; set; } // the tram passes highlighted on the map (fork only)
+        public int? HighlightFirst { get; set; } // the first of them, 1 = 1R (fork only)
     }
 
     internal class MachineDto

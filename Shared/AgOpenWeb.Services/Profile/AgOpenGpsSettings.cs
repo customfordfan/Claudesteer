@@ -215,6 +215,9 @@ public static class AgOpenGpsSettings
         store.Guidance.TramPasses = GetInt(settings, "setTram_passes", new GuidanceConfig().TramPasses);
         // AgOpenGPS ConfigModule's "Override" of the tram control side (CTram: isOuter = !isOuter).
         store.Tram.IsOuterInverted = GetBool(settings, "setTool_isTramOuterInverted", new TramConfig().IsOuterInverted);
+        // AgOpenGPS highlights no tram passes (fork only).
+        store.Tram.HighlightPasses = false;
+        store.Tram.HighlightFirstPass = new TramConfig().HighlightFirstPass;
 
         ApplyMachine(settings, store.Machine);
         ApplyAutoSteer(settings, store.AutoSteer);

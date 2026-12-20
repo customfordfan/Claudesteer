@@ -29,6 +29,10 @@ public class XteDisplayFilterTests
     /// <summary>The Config frame's last bytes: the minimum deviation and the deviation duration, f64 each.</summary>
     public const int ConfigTail = 8 + 8;
 
+    /// <summary>Its bytes and what the Config frame's tail holds after them, to the frame's end: the tram passes
+    /// highlighted (<see cref="TramPassFrameTests"/>).</summary>
+    public const int ToEnd = ConfigTail + TramPassFrameTests.ConfigTail;
+
     // ---- The Config frame ----
 
     private static SceneProjector Projector(ConfigurationStore config)
@@ -65,20 +69,21 @@ public class XteDisplayFilterTests
         byte[] set = WireCodec.EncodeConfig(p.BuildConfig());
         Assert.Multiple(() =>
         {
-            Assert.That(BitConverter.ToDouble(byDefinition, byDefinition.Length - 16), Is.EqualTo(1.5));
-            Assert.That(BitConverter.ToDouble(byDefinition, byDefinition.Length - 8), Is.EqualTo(2.0));
-            Assert.That(BitConverter.ToDouble(set, set.Length - 16), Is.EqualTo(2.5));
-            Assert.That(BitConverter.ToDouble(set, set.Length - 8), Is.EqualTo(0.8));
-            Assert.That(set[..^ConfigTail], Is.EqualTo(byDefinition[..^ConfigTail]), "every byte before them as before");
+            Assert.That(BitConverter.ToDouble(byDefinition, byDefinition.Length - ToEnd), Is.EqualTo(1.5));
+            Assert.That(BitConverter.ToDouble(byDefinition, byDefinition.Length - ToEnd + 8), Is.EqualTo(2.0));
+            Assert.That(BitConverter.ToDouble(set, set.Length - ToEnd), Is.EqualTo(2.5));
+            Assert.That(BitConverter.ToDouble(set, set.Length - ToEnd + 8), Is.EqualTo(0.8));
+            Assert.That(set[..^ToEnd], Is.EqualTo(byDefinition[..^ToEnd]), "every byte before them as before");
             Assert.That(RunTransport(set), Is.EqualTo("2.5 0.8"));
-            Assert.That(RunTransport(set[..^ConfigTail]), Is.EqualTo("1.5 2"), "a host from before them: as by definition");
+            Assert.That(RunTransport(set[..^TramPassFrameTests.ConfigTail]), Is.EqualTo("2.5 0.8"), "a host from before what follows");
+            Assert.That(RunTransport(set[..^ToEnd]), Is.EqualTo("1.5 2"), "a host from before them: as by definition");
         });
 
         var codec = File.ReadAllText(Path.Combine(WwwRoot(), "..", "WireCodec.cs")).Replace("\r\n", "\n");
         var encode = codec[codec.IndexOf("public static byte[] EncodeConfig(", StringComparison.Ordinal)..];
         encode = encode[..encode.IndexOf("return ms.ToArray();", StringComparison.Ordinal)].TrimEnd();
-        Assert.That(encode, Does.EndWith("w.Write(a.XteFilterMinCm);\n        w.Write(a.XteFilterSeconds);"),
-            "the last of the frame (a setting added later goes after them)");
+        Assert.That(encode, Does.Contain("w.Write(a.XteFilterMinCm);\n        w.Write(a.XteFilterSeconds);\n        // The tram passes highlighted"),
+            "in the frame's tail, the tram passes highlighted after them (a setting added later goes last)");
     }
 
     private static string RunTransport(byte[] frame)

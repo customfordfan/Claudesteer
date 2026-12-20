@@ -358,6 +358,14 @@ public sealed class RemoteServerHost
     }
     private Func<(int Work, double AppliedDeg)>? _steerTrimProvider;
 
+    /// <summary>The tram passes highlighted near the pass shown (fork only): the last GPS cycle's, for the Scene.</summary>
+    public Func<AgOpenWeb.Models.Guidance.TramPassLines?>? TramPassesProvider
+    {
+        get => _broadcaster?.Projector.TramPassesProvider;
+        set { _tramPassesProvider = value; if (_broadcaster is not null) _broadcaster.Projector.TramPassesProvider = value; }
+    }
+    private Func<AgOpenWeb.Models.Guidance.TramPassLines?>? _tramPassesProvider;
+
     /// <summary>The machine pictures users imported (fork only): listed in the Config frame, imported, served and saved
     /// by the routes under <c>/machine-pictures/</c>. Null on a host without them (a rig's own).</summary>
     public AgOpenWeb.Services.MachinePictures.MachinePictureService? MachinePictures
@@ -512,6 +520,7 @@ public sealed class RemoteServerHost
         _broadcaster.Projector.ImplementPoseProvider = _implementPoseProvider;
         _broadcaster.Projector.ImplementRollProvider = _implementRollProvider;
         _broadcaster.Projector.SteerTrimProvider = _steerTrimProvider;
+        _broadcaster.Projector.TramPassesProvider = _tramPassesProvider;
         _broadcaster.Projector.MachinePictures = _machinePictures;
         _broadcaster.Projector.TractorRollTurnProvider = _tractorRollTurnProvider;
         _broadcaster.Projector.InstallerLockProvider = _installerLockProvider;

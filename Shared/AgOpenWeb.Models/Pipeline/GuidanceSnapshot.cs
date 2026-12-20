@@ -102,6 +102,11 @@ public record GuidanceSnapshot
     /// null with no track.</summary>
     public IReadOnlyList<Base.Vec3>? ToolPass { get; init; }
 
+    /// <summary>The tram passes the map highlights near the pass shown (fork only; Tool › Tram › <i>Highlight tram
+    /// passes</i>, <see cref="Guidance.TramPassRule"/>). The same object until the pass or a setting changes; null with
+    /// the setting off or nothing to highlight.</summary>
+    public Guidance.TramPassLines? TramPasses { get; init; }
+
     // ── Cycle-only U-turn pure-pursuit diagnostics ────────────────────────
     // Produced by the YouTurn guidance branch; surfaced here so the debug
     // recorder can correlate per-cycle anchor advancement, lookahead-wrap

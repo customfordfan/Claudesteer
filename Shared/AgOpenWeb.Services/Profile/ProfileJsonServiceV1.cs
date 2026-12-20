@@ -256,6 +256,8 @@ public static class ProfileJsonServiceV1
         store.Guidance.TramPasses = dto.Guidance?.TramPasses ?? 3;
         store.Guidance.TramDisplay = dto.Guidance?.TramDisplay ?? true;
         store.Guidance.TramLine = dto.Guidance?.TramLine ?? 1;
+        store.Tram.HighlightPasses = false; // v1 had no tram passes highlighted (fork only)
+        store.Tram.HighlightFirstPass = 1;
 
         // U-Turn settings
         store.Guidance.UTurnRadius = dto.YouTurn?.TurnRadius ?? 8.0;

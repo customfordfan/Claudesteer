@@ -1402,6 +1402,14 @@ public static partial class RemoteServerWiring
                     // the steering and the angle added. A rig without the service shows "not told apart".
                     if (services.GetService<AgOpenWeb.Services.AutoSteer.SteerTrimService>() is { } steerTrim)
                         server.SteerTrimProvider = () => ((int)steerTrim.Work, steerTrim.AppliedDeg);
+                    // The tram passes highlighted near the pass shown (fork only): the last GPS cycle's, kept as each cycle
+                    // ends (the cycle's thread) and read by the Scene's projector, not mirrored through the view model.
+                    if (services.GetService<IGpsPipelineService>() is { } tramPipeline)
+                    {
+                        var lastTram = new TramPassesHeld();
+                        tramPipeline.CycleCompleted += r => lastTram.Lines = r.Guidance?.TramPasses;
+                        server.TramPassesProvider = () => lastTram.Lines;
+                    }
                     // A GPS on a trailed implement (implementGps, above): Network IO's numbers and the Tick's implement.
                     server.ImplementGpsProvider = () =>
                     {
@@ -1531,5 +1539,16 @@ public static partial class RemoteServerWiring
                         if (par) foreach (var line in tramSvc.ParallelTramLines) Add(line);
                         return outLines;
                     };
+    }
+
+    // The last GPS cycle's tram passes highlighted (fork only): written on the cycle's thread, read on the broadcaster's.
+    private sealed class TramPassesHeld
+    {
+        private AgOpenWeb.Models.Guidance.TramPassLines? _lines;
+        public AgOpenWeb.Models.Guidance.TramPassLines? Lines
+        {
+            get => System.Threading.Volatile.Read(ref _lines);
+            set => System.Threading.Volatile.Write(ref _lines, value);
+        }
     }
 }

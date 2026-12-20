@@ -174,6 +174,8 @@ public class ToolProfileService : IToolProfileService
         store.Guidance.TramDisplay = dg.TramDisplay;
         store.Guidance.TramLine = dg.TramLine;
         store.Tram.IsOuterInverted = false;
+        store.Tram.HighlightPasses = false;
+        store.Tram.HighlightFirstPass = new TramConfig().HighlightFirstPass;
 
         store.ActiveToolProfileName = profileName;
         store.ActiveToolProfilePath = Path.Combine(ToolsDirectory, $"{profileName}.json");

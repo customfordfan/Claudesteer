@@ -573,6 +573,10 @@ public static class WireCodec
         // duration, s (f64 each, AutoSteerConfigDto.XteFilterMinCm / XteFilterSeconds).
         w.Write(a.XteFilterMinCm);
         w.Write(a.XteFilterSeconds);
+        // The tram passes highlighted on the map (fork only): on (u8) and the first of them, 1 = 1R (i32;
+        // TramConfigDto.HighlightPasses / HighlightFirstPass).
+        w.Write((byte)(c.Tram.HighlightPasses ? 1 : 0));
+        w.Write(c.Tram.HighlightFirstPass);
         return ms.ToArray();
     }
 
@@ -733,6 +737,13 @@ public static class WireCodec
         WriteOptPts(w, s.EntryPath);                             // fork only
         WriteStr(w, s.EntryOffer);                               // "" = driven (or none)
         WriteOptPts(w, s.AreaSelection);                         // fork only
+        // The tram passes highlighted near the pass shown (fork only): i32 count and each line's points, whether the pass
+        // shown is one (u8) and one pass in how many is (i32).
+        var tram = s.TramPasses ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
+        w.Write(tram.Count);
+        foreach (var line in tram) WritePts(w, line);
+        w.Write((byte)(s.OnTramPass ? 1 : 0));
+        w.Write(s.TramEvery);
 
         return ms.ToArray();
     }

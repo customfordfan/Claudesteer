@@ -49,6 +49,8 @@ public class ToolProfileUTurnTramTests
         s.Guidance.TramDisplay = false;
         s.Guidance.TramLine = 4;
         s.Tram.IsOuterInverted = true;
+        s.Tram.HighlightPasses = true;     // the tram passes highlighted (fork only)
+        s.Tram.HighlightFirstPass = 3;
         return s;
     }
 
@@ -65,6 +67,8 @@ public class ToolProfileUTurnTramTests
         Assert.That(d.Guidance.TramPasses, Is.EqualTo(7));
         Assert.That(d.Guidance.TramDisplay, Is.False);
         Assert.That(d.Guidance.TramLine, Is.EqualTo(4));
+        Assert.That(d.Tram.HighlightPasses, Is.True, "the tram passes highlighted (fork only)");
+        Assert.That(d.Tram.HighlightFirstPass, Is.EqualTo(3));
     });
 
     [Test]
@@ -135,6 +139,8 @@ public class ToolProfileUTurnTramTests
             Assert.That(dst.Guidance.TramDisplay, Is.EqualTo(def.TramDisplay));
             Assert.That(dst.Guidance.TramLine, Is.EqualTo(def.TramLine));
             Assert.That(dst.Tram.IsOuterInverted, Is.False);
+            Assert.That(dst.Tram.HighlightPasses, Is.False, "no tram passes highlighted by definition");
+            Assert.That(dst.Tram.HighlightFirstPass, Is.EqualTo(1));
         });
     }
 
