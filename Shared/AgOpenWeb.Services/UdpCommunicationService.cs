@@ -37,10 +37,9 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
     private Socket? _udpSocket;
     private readonly ILocalNetworkInfoProvider _localNetworkInfoProvider;
 
-    /// <summary>The module port, and Ace's GPS1 / GPS2 ports a bridge may use for a receiver.</summary>
+    /// <summary>The module port, and Ace's GPS1 port a bridge may use for a receiver. 2222 is the implement receiver's (ImplementGpsReceiver).</summary>
     public const int ModulePort = 9999;
     public const int Gps1Port = 2211;
-    public const int Gps2Port = 2222;
 
     /// <summary>
     /// AgOpenGPS's own loopback port, where programs beside it send to it: a rate controller
@@ -210,9 +209,9 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
             var detector = _linkDetector = new TwoLinkDetector();
             _listeners.Add(new Listener(_udpSocket, GpsSource.ModulePort, links: TryAskLinkInfo(_udpSocket) ? detector : null));
 
-            // Ace's GPS ports: a bridge that keeps two receivers apart sends GPS1 to 2211 and
-            // GPS2 to 2222. Text only; a port another program holds is logged and skipped.
-            foreach (var (port, source) in new[] { (Gps1Port, GpsSource.Gps1), (Gps2Port, GpsSource.Gps2) })
+            // Ace's GPS1 port, 2211. A dual receiver arrives as one sentence, so there is no GPS2 port:
+            // 2222 belongs to the implement receiver. Text only; a port another program holds is logged and skipped.
+            foreach (var (port, source) in new[] { (Gps1Port, GpsSource.Gps1) })
             {
                 try
                 {

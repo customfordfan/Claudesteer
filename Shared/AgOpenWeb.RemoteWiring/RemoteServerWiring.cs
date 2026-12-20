@@ -1488,7 +1488,6 @@ public static partial class RemoteServerWiring
                         var port = steerSvc.LastGpsSource switch
                         {
                             AgOpenWeb.Models.GPS.GpsSource.Gps1 => "GPS1 :2211",
-                            AgOpenWeb.Models.GPS.GpsSource.Gps2 => "GPS2 :2222",
                             _ => ":9999",
                         };
                         var source = gpsAddress.Length > 0 ? gpsAddress + " · " + port : "";

@@ -138,7 +138,6 @@ public class UdpGpsPortsTests
     }
 
     [TestCase(UdpCommunicationService.Gps1Port, GpsSource.Gps1)]
-    [TestCase(UdpCommunicationService.Gps2Port, GpsSource.Gps2)]
     [TestCase(UdpCommunicationService.ModulePort, GpsSource.ModulePort)]
     public async Task A_sentence_on_a_GPS_port_reaches_the_parser_with_its_source(int port, GpsSource expected)
     {
