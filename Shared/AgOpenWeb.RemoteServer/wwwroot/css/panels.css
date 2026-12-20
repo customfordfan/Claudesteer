@@ -636,6 +636,9 @@ input.as-valbox { width: 80px; box-sizing: content-box; }
 /* Standard header for every panel/dialog: top-level = title + X (top-right);
    sub-panel = ← Back (top-left) + title + X. One pattern → consistent navigation. */
 .ln-hdr { display: flex; align-items: center; margin-bottom: 12px; }
+/* The ← Back button keeps a gap from the title, whichever class it has: most sub-panels give it .ln-x, which has no
+   margin, so the title touched the arrow. */
+.ln-hdr > button:first-child { margin-right: 10px; }
 .ln-hdr-title { color: var(--text); font: 700 16px system-ui, sans-serif; flex: 1; }
 .ln-x { border: 0; background: rgba(var(--ov),0.10); color: var(--text-2); cursor: pointer;
   border-radius: 6px; width: 26px; height: 26px; font: 700 15px system-ui, sans-serif; flex: none; }
