@@ -13,24 +13,49 @@ namespace AgOpenWeb.RemoteServer.Tests;
 /// <summary>
 /// While the app starts, every head shows the app's logo above "Starting AgOpenWeb…" (a tester, 20 Dec
 /// 2026: AgOpenGPS's Android app shows its logo while it loads, AgOpenWeb only a line of text, on
-/// Android, iOS and the desktop window alike). The logo is the web app's own icon, read from the
-/// RemoteServer assembly (<see cref="StartupSplash"/>), so it is the logo the app's icon has.
+/// Android, iOS and the desktop window alike). The logo is the app icon's, read from the RemoteServer
+/// assembly (<see cref="StartupSplash"/>), with its pin whole: the icon's square cuts the pin's point off
+/// (Renato: "usa o pino inteiro, não o cortes").
 /// </summary>
 [TestFixture]
 public class StartupSplashTests
 {
     [Test]
-    public void The_logo_is_the_apps_own_icon()
+    public void The_logo_is_the_apps_own_logo()
     {
         var png = StartupSplash.Logo;
         Assert.That(png, Is.Not.Null, "the logo is read from the assembly");
-        var onDisk = File.ReadAllBytes(Path.Combine(RepoRoot(), "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "icons", "appicon-512.png"));
-        Assert.That(png, Is.EqualTo(onDisk), "the web app's icon, as Tools/app-icons.py makes it");
+        var onDisk = File.ReadAllBytes(Path.Combine(RepoRoot(), "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "icons", "startup-logo.png"));
+        Assert.That(png, Is.EqualTo(onDisk), "the start-up logo, as Tools/app-icons.py makes it");
         using var logo = SKBitmap.Decode(png);
         Assert.That(logo, Is.Not.Null, "it decodes");
-        Assert.That(logo.Width, Is.GreaterThanOrEqualTo(StartupSplash.LogoSize * 3), "sharp at 3x the size it is shown");
+        Assert.That((logo.Width, logo.Height), Is.EqualTo((512, 512)), "square, as every head shows it");
+        Assert.That(logo.Width, Is.GreaterThanOrEqualTo(StartupSplash.LogoSize * 2), "sharp at 2x the size it is shown");
         Assert.That(logo.GetPixel(0, 0).Alpha, Is.EqualTo(0), "the logo cut out, so it sits on the splash's dark blue");
         AppIconTests.AssertIsTheLogo(logo, "the splash's logo");
+    }
+
+    [Test]
+    public void The_splash_shows_the_whole_pin()
+    {
+        using var logo = SKBitmap.Decode(StartupSplash.Logo);
+        var (left, top, right, bottom) = Opaque(logo);
+        Assert.That(left > 0 && top > 0 && right < logo.Width - 1 && bottom < logo.Height - 1, Is.True,
+            "nothing of the pin touches the picture's edge: none of it cut off");
+        int width = right - left + 1, height = bottom - top + 1;
+        Assert.That((double)height / width, Is.InRange(1.25, 1.55), "a pin with its point, taller than it is wide");
+        // The point: just above its bottom the pin is under a tenth of its width (the app icon's square
+        // cuts it where it is still half as wide as the pin).
+        int tip = OpaqueWidth(logo, bottom - height / 40);
+        Assert.That(tip, Is.LessThan(width / 10), "the pin ends in a point");
+        Assert.That(OpaqueWidth(logo, bottom - height / 10), Is.LessThan(width / 3), "and narrows to it");
+
+        using var icon = SKBitmap.Decode(Path.Combine(RepoRoot(), "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "icons", "appicon-512.png"));
+        var (_, _, _, iconBottom) = Opaque(icon);
+        int iconCut = OpaqueWidth(icon, iconBottom);
+        var (iconLeft, _, iconRight, _) = Opaque(icon);
+        Assert.That(iconCut, Is.GreaterThan((iconRight - iconLeft) / 3),
+            "the app icon itself still cuts the pin (its square), which is why the splash has a picture of its own");
     }
 
     [Test]
@@ -73,6 +98,28 @@ public class StartupSplashTests
 
         foreach (var head in new[] { android, ios })
             Assert.That(head, Does.Not.Contain("Text = \"Starting AgOpenWeb…\""), "the text alone, as before, is gone");
+    }
+
+    private static (int Left, int Top, int Right, int Bottom) Opaque(SKBitmap image)
+    {
+        int left = image.Width, top = image.Height, right = -1, bottom = -1;
+        for (int y = 0; y < image.Height; y++)
+            for (int x = 0; x < image.Width; x++)
+                if (image.GetPixel(x, y).Alpha > 128)
+                {
+                    left = Math.Min(left, x); right = Math.Max(right, x);
+                    top = Math.Min(top, y); bottom = Math.Max(bottom, y);
+                }
+        Assert.That(right, Is.GreaterThanOrEqualTo(0), "a picture");
+        return (left, top, right, bottom);
+    }
+
+    private static int OpaqueWidth(SKBitmap image, int y)
+    {
+        int first = -1, last = -1;
+        for (int x = 0; x < image.Width; x++)
+            if (image.GetPixel(x, y).Alpha > 128) { if (first < 0) first = x; last = x; }
+        return first < 0 ? 0 : last - first + 1;
     }
 
     private static string RepoRoot()

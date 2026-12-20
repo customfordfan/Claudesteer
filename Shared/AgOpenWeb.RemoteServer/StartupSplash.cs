@@ -14,10 +14,10 @@ namespace AgOpenWeb.RemoteServer;
 /// text ("Starting AgOpenWeb…", or why it could not start), on the page's dark blue. It was the line of
 /// text alone, on Android, iOS and the desktop window alike, where AgOpenGPS's Android app shows its
 /// logo while it loads.
-/// The logo is the web app's own icon (<c>wwwroot/icons/appicon-512.png</c>, the logo alone on a
-/// transparent background, made by <c>Tools/app-icons.py</c> from the app icon), read from this
-/// assembly, so the splash always shows the logo the app's icon has, with no picture of its own to keep
-/// in step. The desktop window shows <see cref="Html"/>; Android and iOS draw their own views with
+/// The logo is the app icon's, with its pin whole (<c>wwwroot/icons/startup-logo.png</c>: the icon's
+/// square cuts the pin's point off, and <c>Tools/app-icons.py</c> draws it on as it makes the app's
+/// icons, on a transparent background), read from this assembly, so the splash shows the logo the
+/// app's icon has. The desktop window shows <see cref="Html"/>; Android and iOS draw their own views with
 /// <see cref="Logo"/>, <see cref="LogoSize"/> and <see cref="LogoGap"/>.
 /// Thread: none of its own; everything here is immutable once read, any thread may call it.
 /// </summary>
@@ -30,13 +30,14 @@ public static class StartupSplash
     public const string StartingText = "Starting AgOpenWeb…";
 
     /// <summary>The logo's width and height on the screen: dp on Android, points on iOS, CSS px on the desktop.</summary>
-    public const int LogoSize = 160;
+    public const int LogoSize = 180;
 
     /// <summary>The room between the logo and the text, in the same units.</summary>
     public const int LogoGap = 24;
 
-    /// <summary>The embedded icon the splash shows.</summary>
-    public const string LogoAsset = "icons.appicon-512.png";
+    /// <summary>The embedded picture the splash shows: the app icon's logo with its pin whole, the pin
+    /// within a square (so every head shows it at <see cref="LogoSize"/> square).</summary>
+    public const string LogoAsset = "icons.startup-logo.png";
 
     private static readonly Lazy<byte[]?> _logo = new(ReadLogo);
     private static readonly Lazy<string> _logoTag = new(() =>

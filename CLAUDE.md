@@ -2137,9 +2137,12 @@ Tests: `AppIconTests` (`Windows_and_iOS_icons_are_the_forks_logo` too).
 
 **The logo while the app starts** (20 Dec 2026; a tester: AgOpenGPS's Android app shows its logo while it loads): every head
 showed only "Starting AgOpenWeb…" on the dark blue until the page loaded (official develop the same). Now the app's logo,
-160 dp / pt / CSS px, sits 24 above that text (and above why it could not start, when it could not): `StartupSplash`
-(`Shared/AgOpenWeb.RemoteServer`) reads the web app's own icon (`wwwroot/icons/appicon-512.png`, made by `Tools/app-icons.py`)
-from its assembly, so the splash shows whatever logo the app icon has, the fork's red pin here, with no picture of its own.
+180 dp / pt / CSS px, sits 24 above that text (and above why it could not start, when it could not): `StartupSplash`
+(`Shared/AgOpenWeb.RemoteServer`) reads `wwwroot/icons/startup-logo.png` from its assembly: the app icon's logo, the fork's red
+pin here, **with the pin whole** (Renato, 20 Dec 2026: "usa o pino inteiro, não o cortes"). The icon's square cuts the pin's
+point off, so `Tools/app-icons.py` draws it on as it makes the icons (`whole_pin`: the pin's straight sides over its last 240
+rows carried on until they meet, the point rounded to 14 px, each row below coloured as the last rows are across the pin, its
+rim kept at its width) and writes it on a transparent square; made again with the icons, never drawn by hand.
 The desktop window's page is `StartupSplash.Html` (the logo inline as a data URI: no server is up yet); Android
 (`MainActivity.BuildContent`, a `LinearLayout` with an `ImageView` over the `TextView`) and iOS (`LauncherViewController`,
 a `UIStackView`) decode `StartupSplash.Logo` into their own views. A logo that can't be read or decoded leaves the text alone;
