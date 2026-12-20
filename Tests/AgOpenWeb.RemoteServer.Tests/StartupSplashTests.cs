@@ -65,7 +65,7 @@ public class StartupSplashTests
         var img = Regex.Match(html, "<img src=\"data:image/png;base64,([A-Za-z0-9+/=]+)\" alt=\"AgOpenWeb\" width=\"" + StartupSplash.LogoSize + "\" height=\"" + StartupSplash.LogoSize + "\">");
         Assert.That(img.Success, Is.True, "the logo, inline: the page is loaded before any server is up");
         Assert.That(Convert.FromBase64String(img.Groups[1].Value), Is.EqualTo(StartupSplash.Logo), "the app's logo");
-        int text = html.IndexOf("<p>Starting AgOpenWeb…</p>", StringComparison.Ordinal);
+        int text = html.IndexOf("<p>" + StartupSplash.StartingText + "</p>", StringComparison.Ordinal);
         Assert.That(text, Is.GreaterThan(img.Index), "the text under the logo");
         Assert.That(html, Does.Contain("background:#0b1020"), "on the page's dark blue, as before");
 

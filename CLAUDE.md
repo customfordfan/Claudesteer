@@ -2101,7 +2101,8 @@ press, and on a click with no pointer, `detail` 0: Enter on the focused link, a 
 (`LauncherEntry.WindowTitle`), the desktop supervisor page's title and heading (`ConsolePage`), the Android app's name under
 its icon and in the recent apps (`MainActivity`'s `Label`), its name in the app list and the installer (`ApplicationTitle`),
 the Android host's notification and its channel (`BackendService`), the iOS app's name
-(`ApplicationTitle` in `AgOpenWeb.iOS.csproj`, two lines from its version) and the installed page's names
+(`ApplicationTitle` in `AgOpenWeb.iOS.csproj`, two lines from its version), the line under the logo while the app starts
+(`StartupSplash.StartingText`, "Starting AgOpenWeb (fork)…") and the installed page's names
 (`manifest.webmanifest`, read as JSON by the test). It has no Fork Extras switch:
 it says which build this is, whatever is switched off. At a sync keep the fork's on those lines. Tests: `ForkNameTests`.
 
@@ -2137,7 +2138,8 @@ Tests: `AppIconTests` (`Windows_and_iOS_icons_are_the_forks_logo` too).
 
 **The logo while the app starts** (20 Dec 2026; a tester: AgOpenGPS's Android app shows its logo while it loads): every head
 showed only "Starting AgOpenWeb…" on the dark blue until the page loaded (official develop the same). Now the app's logo,
-180 dp / pt / CSS px, sits 24 above that text (and above why it could not start, when it could not): `StartupSplash`
+240 dp / pt / CSS px (180 looked small on a tablet: Renato), sits 24 above the text, "Starting AgOpenWeb (fork)…"
+(`StartupSplash.StartingText`, *The fork's name*), and above why it could not start, when it could not: `StartupSplash`
 (`Shared/AgOpenWeb.RemoteServer`) reads `wwwroot/icons/startup-logo.png` from its assembly: the app icon's logo, the fork's red
 pin here, **with the pin whole** (Renato, 20 Dec 2026: "usa o pino inteiro, não o cortes"). The icon's square cuts the pin's
 point off, so `Tools/app-icons.py` draws it on as it makes the icons (`whole_pin`: the pin's straight sides over its last 240
