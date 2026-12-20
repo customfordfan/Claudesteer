@@ -189,23 +189,13 @@ public enum ForkExtra : uint
     /// and kept. Asked by an installer for customers who find the number fidgety (DaneR's AgOpenWeb has it, 18 Dec 2026).
     /// </summary>
     XteDisplayFilter = 268435456,
-    /// <summary>
-    /// A background behind the light bar's distance from the line, the panel's colour, so the guidance line that runs up
-    /// the middle of the screen in the heading-up and 3D views never runs through the digits (an installer, 19 Dec 2026:
-    /// in day mode the dark digits were lost on it). Off, as official: the digits straight on the map. The page only.
-    /// </summary>
-    XteBackground = 536870912,
-    /// <summary>
-    /// In the Android app the status bar's full screen button (⛶) shows and hides Android's status and navigation bars
-    /// (<c>WebScreenBridge</c>, <c>window.agscreen</c>): the app is full screen from the start and its web view ignores the
-    /// browser's full screen request, so the button did nothing there (an installer, 19 Dec 2026). Off, as official: the
-    /// button asks the web view, which does nothing, and the bars stay hidden. The page and the Android head only.
-    /// </summary>
-    AndroidBars = 1073741824,
+    // 536870912 and 1073741824 were the background behind the light bar's number and the Android app's full screen
+    // button: the official app took both (#1107, #1110, 20 Dec 2026) and does them always, so their switches went. The
+    // two bits are free; a key saved for them is left out on reading (FromKeys).
     /// <summary> Coloured bands under AutoSteer Configuration's Steer Response slider (the look-ahead hold): red from 1 to
     /// 2, too aggressive; green from 2 to 3.5, the values most used; orange from 3.5 to 10, too slow (an installer, 19 Dec
     /// 2026: "numbers are often confusing to some"). A guide only. Off by definition, as official: the slider alone. The
-    /// page only. The last of the 32 bits: a next extra needs the list made wider. </summary>
+    /// page only. The last of the 32 bits: a next extra takes one of the two free bits above, then the list is made wider. </summary>
     SteerResponseColours = 2147483648,
 }
 
@@ -259,8 +249,6 @@ public static class ForkExtras
         new ForkExtraInfo(ForkExtra.BarButtonsHidden, "barButtons", "Buttons hidden on the Bar Buttons page"),
         new ForkExtraInfo(ForkExtra.KmPerHour, "kmh", "Speeds in km/h"),
         new ForkExtraInfo(ForkExtra.XteDisplayFilter, "xteFilter", "XTE display filter", OffByDefault: true),
-        new ForkExtraInfo(ForkExtra.XteBackground, "xteBackground", "A background behind the light bar's number"),
-        new ForkExtraInfo(ForkExtra.AndroidBars, "androidBars", "The full screen button shows and hides Android's bars"),
         // Simulator
         new ForkExtraInfo(ForkExtra.SimulatorTimeLapse, "timeLapse", "The simulator's 10x is a time-lapse",
             OnlyWithSimulator10xOff: true),

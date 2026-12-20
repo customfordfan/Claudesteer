@@ -26,6 +26,22 @@ public class ForkExtrasTests
     }
 
     [Test]
+    public void The_extras_the_official_app_took_have_no_switch_and_their_saved_keys_are_left_out()
+    {
+        // The background behind the light bar's number and the Android app's full screen button: official since #1107 and
+        // #1110 (20 Dec 2026), always on there, so their switches went at that sync. A settings file that named them off
+        // reads as nothing switched off.
+        Assert.Multiple(() =>
+        {
+            Assert.That(ForkExtras.Find("xteBackground"), Is.Null);
+            Assert.That(ForkExtras.Find("androidBars"), Is.Null);
+            Assert.That(ForkExtras.FromKeys(new[] { "xteBackground", "androidBars" }), Is.EqualTo(ForkExtra.None));
+            Assert.That(Enum.GetValues<ForkExtra>().Select(x => (uint)x), Does.Not.Contain(536870912u).And.Not.Contain(1073741824u),
+                "their bits are free");
+        });
+    }
+
+    [Test]
     public void Every_extra_is_on_by_default_but_the_diagnostics_line_the_XTE_filter_the_Steer_Response_colours_and_the_day_logs()
     {
         var c = new ForkExtrasConfig();

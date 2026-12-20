@@ -2008,26 +2008,13 @@ tick's own distance and the number is no button, as official. Before the first C
 by definition are hidden too (`fork-extras.js` adds their `fx-off-` classes as it loads). Tests: `XteDisplayFilterTests`
 (RemoteServer: the rule, the page and the frame in node), `XteFilterSettingTests` (Models), `XteFilterConfigSetTests`
 (ViewModels), `AutoSteerDisplaySaveTests` (`DisplaySave_WritesTheXteFilter_...`).
-*A background behind the light bar's number* (`xteBackground`, the page only; an installer, 19 Dec 2026: in the
-heading-up and 3D views the guidance line runs up the middle of the screen, through the distance from the line, and in day
-mode the dark digits were lost on it): the arrow and the distance sit on a small background in the panel's colour, drawn by
-`#lb .lb-core::after` in `css/fork-extras.css` (no padding or border on `.lb-core`, whose width `updateLightbarText`
-measures to place the light bar's cells); the yellow average beside it keeps its shadow. Off, as official: the digits
-straight on the map. Official develop the same. Tests: `XteReadoutBackgroundTests`.
-*The full screen button shows and hides Android's bars* (`androidBars`, the page and the Android head; the same
-installer: the status bar's ⛶ did nothing in the Android app): the app hides Android's bars from the start
-(`MainActivity.EnableImmersiveMode`, from Android 11) and its web view ignores the Fullscreen API, so the button asks the
-app (`window.agscreen`, `WebScreenBridge`, registered from Android 11 only: `barsShown()`, `showBars(bool)`;
-`MainActivity.ShowSystemBars`, on the UI thread), which shows the bars and pads its root view by their insets while they
-show (`BarsInsetsListener`: the app targets Android 15's edge to edge, so the bars would cover the page), and uses those
-insets up there (`WindowInsets.Consumed`): handed on, the web view gave them to the page as its safe-area insets too, and
-the page's bars moved in by as much again, a strip of map above the page's top bar (Renato's tablet, 19 Dec 2026); the
-page also sets its own insets to none while the bars show (`html.android-bars` in `css/fork-extras.css`). The icon is
-drawn (`ANDROID_FS_ICONS`: four corners in while full screen, out while the bars show), as Android's fonts have no 🗗 and
-it showed as an empty box (`applyAndroidBars` in `js/overlays.js`, at load, at each press and from each Config frame in
-`js/core.js`). Each start of the window opens full screen, as before; Start Fullscreen's first tap does nothing in the app.
-Off, as official: the button asks the web view, which does nothing, and the bars go back to hidden. Official develop the
-same. Tests: `AndroidBarsButtonTests`.
+*A background behind the light bar's number* and *The full screen button shows and hides Android's bars* were extras
+(19 Dec 2026, an installer's asks) until the official app took both (#1107, #1110, the sync of 20 Dec 2026): official
+draws the background always (`#lb .lb-core::after` in `css/map-hud.css`) and the Android app's ⛶ always shows and hides
+Android's bars (`inAndroidApp`, `androidBarsIcon` in `js/overlays.js`, `html.android-bars` in `css/base.css`,
+`MainActivity.ShowSystemBars`, `WebScreenBridge`), so their switches went. Their bits (`1u << 29`, `1u << 30`) are free,
+and a saved key of theirs is left out on reading. Tests: `XteReadoutBackgroundTests`, `AndroidBarsButtonTests` (official's),
+`ForkExtrasTests` (`The_extras_the_official_app_took_...`).
 *Colours on the Steer Response slider* (`steerResponseColours`, **off by default**, the page only; the same installer, 19 Dec
 2026: "numbers are often confusing to some"): AutoSteer Configuration's Steer Response (Pure Pursuit, `autosteer.steerResponseHold`,
 1 to 10) has a band under its slider, red from 1 to 2 (too aggressive), green from 2 to 3.5 (the values most used),
@@ -2038,8 +2025,8 @@ of it, under the thumb's travel (the − button, the gap, the slider's margin an
 it). Fast and Slow above it lose their green and red while it shows. A guide only: the value stays the operator's,
 nothing is refused or moved. The bands are the installer's from AgOpenGPS, whose Look Ahead Hold is this same number
 (`GoalPointLookAheadHold`, 3 by definition in both): 0 to 1.5 too aggressive, 2 to 3.5 usable, 3.5 to 5 very slow. It is
-the **last of the 32 bits** (`1u << 31`): the next extra needs
-`ForkExtra` and the Config frame's field made wider. Official develop the same (the slider alone). Tests:
+the **last of the 32 bits** (`1u << 31`): the next extra takes one of the two bits left free above (`1u << 29`, `1u << 30`),
+then `ForkExtra` and the Config frame's field are made wider. Official develop the same (the slider alone). Tests:
 `SteerResponseColoursTests`.
 *U-turns by the search planner* (`uTurnPlanner`, on by default, at the next start): off, the U-turn method before the
 official search planner, with its settings and the U-turn tab's extras (*Features switched off*, above). Its row says when

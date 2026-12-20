@@ -8,13 +8,14 @@
 // ones), what the fork does with it on, and what the app does with it off: the official app's way at that point.
 // The host keeps the choice in AppSettings and sends the extras switched off at the end of the Config frame
 // (config.forkExtrasOff); each extra asks extraOn() at its one door. The page shows them in groups (FX_GROUPS).
+// 536870912 and 1073741824 are free: the official app took those two extras (#1107, #1110) and does them always.
 const FX = { VT: 1, WEB_CARDS: 2, AGSHARE: 4, FIELD_CARD: 8, RATE: 16, FIELD_LEFT: 32, GO_AROUND_SLOW: 64, KMH: 128, UTURN_SLOW: 256,
   FRONT_BENDS: 512, SIDE_STEP: 1024, TIME_LAPSE: 2048, SKIP_PER_FIELD: 4096, DIAG_LINE: 8192,
   OBSTACLES: 16384, UTURN_EXTRAS: 32768, FIELD_TOOLS: 65536,
   STEER_TESTS: 131072, MAP_DRAWINGS: 262144, BUG_REPORT: 524288, SIM_BUTTON: 1048576,
   CAMERA_PAD: 2097152, BAR_BUTTONS: 4194304, PER_IMPLEMENT: 8388608, FIELD_CARD_LOOK: 16777216,
   UTURN_PLANNER: 33554432, DAY_LOGS: 67108864, STEER_TRIM: 134217728, XTE_FILTER: 268435456,
-  XTE_BACKGROUND: 536870912, ANDROID_BARS: 1073741824, STEER_RESPONSE_COLOURS: 2147483648 };
+  STEER_RESPONSE_COLOURS: 2147483648 };
 // The page's groups, in the page's order, each folded until it is tapped (all folded when the page is opened from the
 // menu). Every extra's row names its group, and the rows of a group come together, in this order: ForkExtras.All
 // lists the extras in the same order (ForkExtrasPageTests). A new extra goes in the group it belongs to.
@@ -96,12 +97,6 @@ const FORK_EXTRAS = [
   { key: 'xteFilter', bit: FX.XTE_FILTER, group: 'map', name: tr('XTE display filter'),
     on: tr('A small distance from the line shows as 0 on the light bar until it has stayed on one side for the time set; a larger one shows at once. The lights and the arrow follow the number. Tap the number to set it (Screen & Alerts too). The steering, the logs and a bug report keep the real distance.'),
     off: tr('The light bar shows the real distance from the line.'), offByDefault: true },
-  { key: 'xteBackground', bit: FX.XTE_BACKGROUND, group: 'map', name: tr('A background behind the light bar\'s number'),
-    on: tr('The distance from the line sits on a small background, so the guidance line in the heading-up and 3D views never runs through the digits.'),
-    off: tr('The digits sit straight on the map.') },
-  { key: 'androidBars', bit: FX.ANDROID_BARS, group: 'map', name: tr('The full screen button shows and hides Android\'s bars'),
-    on: tr('In the Android app the full screen button at the top right shows and hides Android\'s status and navigation bars. The app still opens full screen.'),
-    off: tr('In the Android app the button does nothing, and Android\'s bars show only while swiped in from the edge.') },
   { key: 'timeLapse', bit: FX.TIME_LAPSE, group: 'simulator', name: tr('The simulator\'s 10x is a time-lapse'),
     on: tr('10x runs time ten times faster at the speed shown, so guidance, U-turns and sections work as at 1x.'),
     off: tr('10x drives the simulated tractor at ten times the speed set.'), sim10xOff: true },
