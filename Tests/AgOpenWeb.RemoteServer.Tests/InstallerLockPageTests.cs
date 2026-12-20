@@ -257,7 +257,7 @@ public class InstallerLockPageTests
             out(sent.join(';') + '|' + toasts.join(';') + '|' + el('il-pin1').value + el('il-pin2').value);
             """);
         Assert.That(r, Is.EqualTo("installerlock|No PIN set: nothing is locked. Tick what to lock, then set a PIN.|"
-            + "Locked,Locked,Locked,Locked,Free,Free,Free,Free|"
+            + "Locked,Locked,Locked,Locked,Not locked,Not locked,Not locked,Not locked|"
             + "false,true,true|"
             + "lock.items|tool|1;lock.items|steerWizard|0;lock.setPin|2468|"
             + "The PIN must be 4 to 8 digits.;The two PINs are not the same.|"));

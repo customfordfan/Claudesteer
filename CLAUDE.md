@@ -2129,7 +2129,7 @@ from a host without it), after the control loop's fields; `transport.js` reads i
 (`js/installer-lock.js`, `IL_ITEMS` the same keys, bits and order): every button of a part locked is marked
 `data-il="key"` in `index.html` and hidden while it is locked (`il-hidden`; Vehicle › Roll keeps its IMU position open and
 shows a note, `data-il-note`), a panel of a part locked is refused by `lnOpen` and `openSteerWizard`
-(`installerLockRefuses`, `IL_PANELS`) and closed when the part locks; the lock's page lists the parts (Locked / Free,
+(`installerLockRefuses`, `IL_PANELS`) and closed when the part locks; the lock's page lists the parts (Locked / Not locked,
 changed only while open), Set PIN (typed twice), Unlock (the button or Enter), Lock Now, Change PIN and Remove PIN. A new
 button of a locked part gets its `data-il` mark. A bug report's `system_info.txt` says `Installer lock: no PIN` or
 `locked|open, locks <keys>`. Official develop has no lock. Tests: `InstallerLockTests` (Models), `InstallerLockServiceTests`,

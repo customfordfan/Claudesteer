@@ -89,7 +89,7 @@ const InstallerLockPage = (() => {
       const row = document.createElement('div'); row.className = 'il-row';
       const name = document.createElement('span'); name.className = 'il-name'; name.textContent = it.name;
       const btn = document.createElement('button'); btn.className = 'rc-tgl il-tgl' + (on ? ' on' : '');
-      btn.textContent = on ? tr('Locked') : tr('Free');
+      btn.textContent = on ? tr('Locked') : tr('Not locked');
       btn.disabled = !canEdit;
       btn.addEventListener('pointerdown', e => {
         e.stopPropagation();
