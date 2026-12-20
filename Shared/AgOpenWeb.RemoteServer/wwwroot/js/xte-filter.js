@@ -48,7 +48,7 @@ const XteFilter = (() => {
   const panel = document.getElementById('xtefilter');
   const liveEl = document.getElementById('xf-live'), offEl = document.getElementById('xf-off');
   let from = null;       // the panel it was opened from ('screenalerts'), for Back; null: back to the map
-  let filled = null, filledMetric = null; // the config frame and the units the boxes were last filled with
+  let filled = null, filledMetric = null; // the config frame and the units the sliders were last filled with
   LN_NAV_PANELS.push('xtefilter');
   panel.addEventListener('pointerdown', e => e.stopPropagation());
   wireCfgControls(panel);
@@ -73,7 +73,7 @@ const XteFilter = (() => {
   });
 
   function cmText(m) { return fmtUnit(Math.abs(m) * 100, 'cm', 1) + (m > 0.0005 ? ' R' : m < -0.0005 ? ' L' : ''); }
-  // Every frame (frame.js): the number a button or not, and the open panel's boxes and its live line.
+  // Every frame (frame.js): the number a button or not, and the open panel's sliders and its live line.
   function render() {
     const isOn = on();
     lbCore.classList.toggle('xf-tap', isOn);
