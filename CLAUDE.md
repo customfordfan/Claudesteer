@@ -2135,6 +2135,17 @@ icon files and the fork's `AssertIsTheLogo` in `AppIconTests` (the official one 
 logo changes, run `Tools/fork-app-icon.py` again. The Android notification's small icon is left as official. Drawing only.
 Tests: `AppIconTests` (`Windows_and_iOS_icons_are_the_forks_logo` too).
 
+**The logo while the app starts** (20 Dec 2026; a tester: AgOpenGPS's Android app shows its logo while it loads): every head
+showed only "Starting AgOpenWeb…" on the dark blue until the page loaded (official develop the same). Now the app's logo,
+160 dp / pt / CSS px, sits 24 above that text (and above why it could not start, when it could not): `StartupSplash`
+(`Shared/AgOpenWeb.RemoteServer`) reads the web app's own icon (`wwwroot/icons/appicon-512.png`, made by `Tools/app-icons.py`)
+from its assembly, so the splash shows whatever logo the app icon has, the fork's red pin here, with no picture of its own.
+The desktop window's page is `StartupSplash.Html` (the logo inline as a data URI: no server is up yet); Android
+(`MainActivity.BuildContent`, a `LinearLayout` with an `ImageView` over the `TextView`) and iOS (`LauncherViewController`,
+a `UIStackView`) decode `StartupSplash.Logo` into their own views. A logo that can't be read or decoded leaves the text alone;
+the app starts as before. The iOS launch screen (`LaunchScreen.storyboard`) and Android 12's system splash (the launcher
+icon) are as they were. Drawing only. Tests: `StartupSplashTests`.
+
 **A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
 bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the
 steer angle over that button), so the button was a grey square an installer could not find the steering settings by. It

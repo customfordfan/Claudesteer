@@ -201,7 +201,7 @@ public class AppIconTests
     /// with its pin turned Case red by <c>Tools/fork-app-icon.py</c>, so most of the coloured pixels (not white,
     /// not see-through) are red, and its fields are still green. The official green pin, the map's tractor, the
     /// docs site's red tractor and the placeholder's arrows are not.</summary>
-    private static void AssertIsTheLogo(SKBitmap icon, string what)
+    internal static void AssertIsTheLogo(SKBitmap icon, string what)
     {
         int coloured = 0, red = 0, green = 0;
         for (int y = 0; y < icon.Height; y++)
