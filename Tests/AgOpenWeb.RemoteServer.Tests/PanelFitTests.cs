@@ -60,6 +60,20 @@ public class PanelFitTests
         }
     }
 
+    /// <summary>
+    /// A sub-panel's header is ← Back, the title and ✕. Most sub-panels give the Back button the ✕'s class
+    /// (.ln-x), which has no margin, so the title touched the arrow; only the two with .ln-back had a gap (a tester,
+    /// 20 Dec 2026). One rule gives every header's first button the same gap, whichever class it has.
+    /// </summary>
+    [Test]
+    public void The_back_arrow_keeps_a_gap_from_the_title()
+    {
+        var heads = Regex.Matches(Html(), @"<div class=""ln-hdr"">\s*<button[^>]*>←</button>\s*<span class=""ln-hdr-title""");
+        Assert.That(heads.Count, Is.GreaterThan(20), "the sub-panels' headers start with the ← button, then the title");
+        Assert.That(Decls(Css("panels.css"), ".ln-hdr > button:first-child"), Does.Contain("margin-right: 10px"),
+            "every header's first button, .ln-x or .ln-back, keeps 10 px from the title");
+    }
+
     /// <summary>Declarations of every rule whose selector list names <paramref name="selector"/> exactly.</summary>
     private static List<string> Decls(string css, string selector)
     {
