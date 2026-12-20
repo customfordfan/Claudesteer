@@ -35,9 +35,10 @@ public static class StartupSplash
     /// <summary>The room between the logo and the text, in the same units.</summary>
     public const int LogoGap = 24;
 
-    /// <summary>The embedded picture the splash shows: the app icon's logo with its pin whole, the pin
-    /// within a square (so every head shows it at <see cref="LogoSize"/> square).</summary>
-    public const string LogoAsset = "icons.startup-logo.png";
+    /// <summary>The picture the splash shows, its path in <c>wwwroot</c>: the app icon's logo with its pin
+    /// whole, the pin within a square (so every head shows it at <see cref="LogoSize"/> square). It is read
+    /// from the assembly (embedded, its resource name has dots for the slashes), never from the disk.</summary>
+    public const string LogoAsset = "icons/startup-logo.png";
 
     private static readonly Lazy<byte[]?> _logo = new(ReadLogo);
     private static readonly Lazy<string> _logoTag = new(() =>
@@ -67,7 +68,7 @@ public static class StartupSplash
         {
             var asm = typeof(StartupSplash).Assembly;
             var res = asm.GetManifestResourceNames()
-                .FirstOrDefault(n => n.EndsWith(".wwwroot." + LogoAsset, StringComparison.OrdinalIgnoreCase));
+                .FirstOrDefault(n => n.EndsWith(".wwwroot." + LogoAsset.Replace('/', '.'), StringComparison.OrdinalIgnoreCase));
             if (res == null) return null;
             using var s = asm.GetManifestResourceStream(res);
             if (s == null) return null;
