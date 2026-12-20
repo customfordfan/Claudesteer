@@ -1369,7 +1369,9 @@ a wide trailed one; a row unit on each section when the sections are a row each,
 asked by an installer (20 Dec 2026), a power harrow with its packer roller, a power harrow with a seed drill on it, a sprayer
 on the rear 3-point hitch, a disc mower on the front linkage, a triple mower (front and two rear), a rotary tedder and a
 subsoiler with its packer roller (`ToolPicture` 25 to 31: `powerHarrowPictureSk` and the rest; the harrow's own blades in
-`iPowerHarrow`, a mower's unit in `iMowerUnit`, a tedder's rotor in `iTedderRotor`), drawn in `js/map-draw.js` from rectangles, bars and paths like the
+`iPowerHarrow`, a mower's unit in `iMowerUnit`, a front mower with its frame and drive in `iFrontMower`, the triple's front one
+too, a tedder's rotor in `iTedderRotor`; the lower links are the tractor's Rear 3-point hitch, so a new profile's 1.8 m draws
+them longer than the tester's 1.2 m), drawn in `js/map-draw.js` from rectangles, bars and paths like the
 headers, sized from the tool's width and hitch lengths, in metres with y backwards (`implTractorFrame`: what rides on the
 tractor, from the rear axle; `implTrailFrame`: a trailing tool from its pin). The part that works (bodies, discs, cutter
 bar, beaters, openers, seed tubes) is always on the line the map paints, frames, arms and wheels fitting round it: clamped to look right, the

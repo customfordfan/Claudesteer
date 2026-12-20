@@ -43,6 +43,35 @@ public class TripleMowerSwathsTests
     }
 
     [Test]
+    public void The_triple_mowers_front_one_is_drawn_as_the_front_mower_is()
+    {
+        // Renato, 20 Dec 2026: the pictures beside each other. The triple's front mower had no frame from the linkage to
+        // its cover and no drive, and looked as if it floated ahead of the tractor where the front mower did not. Both
+        // are one drawing now: what the triple draws ahead of the rear axle is what the front mower of its width draws
+        // with its cutter bar as far ahead of the same linkage.
+        var r = Run("""
+            let calls = [];
+            // each call with its numbers and where it is along the tractor (its first y: + behind the rear axle)
+            const rec = (kind, y) => (c, ...a) => calls.push({ y: a[y], k: kind + ' ' + a.filter(v => typeof v === 'number').map(v => v.toFixed(3)).join(',') });
+            iBar = rec('bar', 1); iRRect = rec('rrect', 1); iMowerUnit = rec('mower', 2);
+            const W = 9, veh = { threePointHitchLength: -1.2, wheelbase: 2.5, frontHitchLength: 3.4 };
+            tripleMowerPictureSk(canvas, { totalWidth: W, workingPointFromHitch: 0.9 }, veh);
+            const triple = calls.filter(c => c.y < 0).map(c => c.k);
+            calls = [];
+            frontMowerPictureSk(canvas, { totalWidth: W * TRIPLE_MOWER_FRONT, workingPointFromHitch: TRIPLE_MOWER_FRONT_AHEAD }, veh);
+            out(JSON.stringify({ triple, front: calls.map(c => c.k) }));
+            """);
+        var m = Regex.Match(r, "\"triple\":\\[(.*)\\],\"front\":\\[(.*)\\]");
+        Assert.That(m.Success, Is.True, r);
+        Assert.Multiple(() =>
+        {
+            Assert.That(m.Groups[1].Value, Is.EqualTo(m.Groups[2].Value));
+            Assert.That(m.Groups[2].Value, Does.Contain("rrect"), "the drive");
+            Assert.That(Regex.Matches(m.Groups[2].Value, "bar ").Count, Is.EqualTo(5), "the linkage's two arms and the frame's three bars");
+        });
+    }
+
+    [Test]
     public void A_mower_with_one_swath_still_lays_it_down_the_middle()
     {
         var r = Run("""
@@ -77,9 +106,10 @@ public class TripleMowerSwathsTests
         script.AppendLine(File.ReadAllText(Path.Combine(WwwRoot(), "js", "work-textures.js")));
         script.AppendLine("const canvas = { restore() {}, translate() {} }, noop = () => {};");
         script.AppendLine("const renderPose = () => ({}), implSectionsMiddle = () => 0, ip = noop, implTractorFrame = noop;");
-        script.AppendLine("const iBar = noop, iLowerLinks = noop, iHeadstock = noop, iRRect = noop, IC = {};");
-        script.AppendLine("let iMowerUnit = noop;");
-        foreach (var name in new[] { "TRIPLE_MOWER_REAR", "TRIPLE_MOWER_SWATHS", "tripleMowerPictureSk" })
+        script.AppendLine("const iLowerLinks = noop, iHeadstock = noop, IC = {};");
+        script.AppendLine("let iMowerUnit = noop, iBar = noop, iRRect = noop;");
+        foreach (var name in new[] { "TRIPLE_MOWER_REAR", "TRIPLE_MOWER_FRONT_AHEAD", "TRIPLE_MOWER_SWATHS", "iFrontMower",
+                                     "frontMowerPictureSk", "tripleMowerPictureSk" })
             script.AppendLine(Definition(draw, name));
         script.AppendLine("const out = v => process.stdout.write(String(v));");
         script.AppendLine(body);

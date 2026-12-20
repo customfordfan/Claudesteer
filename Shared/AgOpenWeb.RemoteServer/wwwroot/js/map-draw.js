@@ -2967,21 +2967,26 @@ function iMowerUnit(c, x0, x1, yc, depth = 1.05) {
   for (let x = x0 + 0.5; x < x1 - 0.3; x += 0.5) folds.push([x, f + 0.12, x, f + 0.33 * (b - f)]);
   hdrStroke(c, folds, ip(IC.redD, 0.6, 0.02));
 }
+// A disc mower on the tractor's front linkage, F ahead of the rear axle: the linkage's arms, a frame from them to the
+// mower's cover, the mower with its cutter bar on yc from x0 to x1, and its drive. The cover reaches back to 0.15 m
+// ahead of the linkage (never under 0.5 m nor over 1.05 m deep). The front mower and a triple mower's front one, so the
+// two are drawn alike.
+function iFrontMower(c, F, x0, x1, yc) {
+  const cx = (x0 + x1) / 2, depth = Math.min(1.05, Math.max(0.5, -F - 0.15 - (yc - 0.25))), back = yc - 0.25 + depth;
+  for (const s of [-1, 1]) iBar(c, s * 0.35, -F + 0.35, s * 0.45, -F, IC.dark, 0.08);           // the linkage's arms
+  for (const s of [-1, 1]) iBar(c, s * 0.45, -F, cx + s * 0.55, back, IC.red, 0.09);               // the frame
+  iBar(c, 0, -F + 0.05, cx, back, IC.red, 0.09);
+  iMowerUnit(c, x0, x1, yc, depth);
+  iRRect(c, cx - 0.22, back - 0.3, cx + 0.22, back + 0.05, 0.05, ip(IC.red));                      // the drive
+}
 // A disc mower on the front linkage (Vehicle front hitch): its cutter bar on the working line (the front hitch plus
-// Tool > Hitch to working point, ahead of the rear axle) where the tool offset puts it, as wide as the tool, the cover
-// back from it, and a frame on the linkage's arms.
+// Tool > Hitch to working point, ahead of the rear axle) where the tool offset puts it, as wide as the tool.
 function frontMowerPictureSk(canvas, tl, veh) {
   const p = renderPose();
   if (!p) return null;
   const F = Math.abs(veh.frontHitchLength || 0), W = Math.max(1, tl.totalWidth || 3), cx = implSectionsMiddle(tl);
-  const yc = -(F + (tl.workingPointFromHitch || 0)), depth = Math.min(1.05, Math.max(0.5, -F - 0.15 - (yc - 0.25)));
-  const back = yc - 0.25 + depth;
   implTractorFrame(canvas, p);
-  for (const s of [-1, 1]) iBar(canvas, s * 0.35, -F + 0.35, s * 0.45, -F, IC.dark, 0.08);       // the linkage's arms
-  for (const s of [-1, 1]) iBar(canvas, s * 0.45, -F, cx + s * 0.55, back, IC.red, 0.09);           // the frame
-  iBar(canvas, 0, -F + 0.05, cx, back, IC.red, 0.09);
-  iMowerUnit(canvas, cx - W / 2, cx + W / 2, yc, depth);
-  iRRect(canvas, cx - 0.22, back - 0.3, cx + 0.22, back + 0.05, 0.05, ip(IC.red));                  // the drive
+  iFrontMower(canvas, F, cx - W / 2, cx + W / 2, -(F + (tl.workingPointFromHitch || 0)));
   canvas.restore();
   return { half: 0.05, ahead: 0 };
 }
@@ -2990,6 +2995,7 @@ function frontMowerPictureSk(canvas, tl, veh) {
 // of the width) on the front linkage (Vehicle front hitch, ahead of the front wheels when it is not set), cutting the
 // middle the rear two leave. Each lays its swath behind it: three swaths in each pass, gathered later by a rake.
 const TRIPLE_MOWER_REAR = 0.36, TRIPLE_MOWER_FRONT = 0.34; // each rear mower's share of the tool's width, the front one's
+const TRIPLE_MOWER_FRONT_AHEAD = 0.7; // the front one's cutter bar ahead of the front linkage, m
 // Where a triple mower lays its three swaths across its pass (0 its left edge, 1 its right): one behind each mower.
 const TRIPLE_MOWER_SWATHS = [TRIPLE_MOWER_REAR / 2, 0.5, 1 - TRIPLE_MOWER_REAR / 2];
 function tripleMowerPictureSk(canvas, tl, veh) {
@@ -2997,11 +3003,9 @@ function tripleMowerPictureSk(canvas, tl, veh) {
   if (!p) return null;
   const L = Math.abs(veh.threePointHitchLength), W = Math.max(3, tl.totalWidth || 9), cx = implSectionsMiddle(tl);
   const wc = L + (tl.workingPointFromHitch || 0), wu = W * TRIPLE_MOWER_REAR, wf = W * TRIPLE_MOWER_FRONT;
-  const F = Math.max(Math.abs(veh.frontHitchLength || 0), (veh.wheelbase || 2.5) + 0.9), yf = -F - 1.0;
+  const F = Math.max(Math.abs(veh.frontHitchLength || 0), (veh.wheelbase || 2.5) + 0.9);
   implTractorFrame(canvas, p);
-  for (const s of [-1, 1]) iBar(canvas, s * 0.35, -F + 0.35, s * 0.45, -F, IC.dark, 0.08);       // the front linkage's arms
-  for (const s of [-1, 1]) iBar(canvas, s * 0.45, -F, s * 0.55, -F - 0.25, IC.red, 0.09);
-  iMowerUnit(canvas, -wf / 2, wf / 2, yf, 1.0);
+  iFrontMower(canvas, F, -wf / 2, wf / 2, -F - TRIPLE_MOWER_FRONT_AHEAD);
   iLowerLinks(canvas, L);
   iHeadstock(canvas, L, 0.35, IC.red, IC.redD);
   const ay = Math.max(L + 0.45, wc - 0.1);
