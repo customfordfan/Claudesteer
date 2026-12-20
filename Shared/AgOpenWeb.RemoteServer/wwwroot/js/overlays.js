@@ -200,6 +200,8 @@ function updateTramLights() {
 // A→B), pass −1 is "1L". The side is fixed in the field, whichever way you drive. A nudge
 // follows, with its side as the nudge window shows it: "<12 cm" left, "12 cm>" right.
 const passHud = document.getElementById('pass-hud');
+const passHudLbl = document.getElementById('pass-hud-lbl');
+const passHudTram = document.getElementById('pass-hud-tram'); // the pass shown is a tram pass (fork only)
 function updatePassHud() {
   // No passes on a contour (#110).
   if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour) { passHud.style.display = 'none'; return; }
@@ -208,7 +210,10 @@ function updatePassHud() {
   const nudge = Math.round(Math.abs(nudgeM) * (isMetric() ? 100 : 39.3701));
   const nudgeText = nudge === 0 ? '' : nudgeM < 0 ? ` <${nudge} ${unitLabel('cm')}` : ` ${nudge} ${unitLabel('cm')}>`;
   const label = (tick.lineLabel || (pass >= 0 ? `${pass + 1}R` : `${-pass}L`)) + nudgeText;
-  if (passHud.textContent !== label) passHud.textContent = label;
+  if (passHudLbl.textContent !== label) passHudLbl.textContent = label;
+  // Tool > Tram > Highlight tram passes (fork only): the host says when the pass shown is one of them.
+  const tram = !!(scene && scene.onTramPass);
+  if (passHudTram.hidden === tram) passHudTram.hidden = !tram;
   passHud.style.display = 'block';
 }
 

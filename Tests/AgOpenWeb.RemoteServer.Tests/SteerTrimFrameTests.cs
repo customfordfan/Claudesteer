@@ -102,7 +102,7 @@ public class SteerTrimFrameTests
 
     // After it, the machine pictures (MachinePictureFrameTests): two empty strings and no pack, 12 bytes; then the XTE
     // display filter's two f64 (XteDisplayFilterTests).
-    private const int PicturesTail = 12 + XteDisplayFilterTests.ConfigTail;
+    private const int PicturesTail = 12 + XteDisplayFilterTests.ToEnd;
 
     [Test]
     public void The_tools_setting_is_the_eight_bytes_before_the_machine_pictures()

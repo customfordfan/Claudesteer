@@ -66,7 +66,10 @@ public record SceneDto(
     bool HeadlandCanUndo, // the Field Builder's headland edits can be undone (#978)
     IReadOnlyList<Vec2Dto>? EntryPath = null, // the way through the headland to the start of the pass, driven or offered (fork only)
     string? EntryOffer = null, // while EntryPath is offered, not driven: the pass it leads to ("26R"); the operator takes it or not
-    IReadOnlyList<Vec2Dto>? AreaSelection = null); // the area selected on the map to see what is left to paint in it (fork only)
+    IReadOnlyList<Vec2Dto>? AreaSelection = null, // the area selected on the map to see what is left to paint in it (fork only)
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? TramPasses = null, // the tram passes highlighted near the pass shown (fork only, TramPassLines)
+    bool OnTramPass = false, // the pass shown is one of them
+    int TramEvery = 0); // one pass in how many is (0: none highlighted)
 
 /// <summary>A field flag marker: field-local position (m) + display colour hex + name.</summary>
 public record FlagDto(double E, double N, string ColorHex, string Name);
@@ -739,7 +742,10 @@ public record UturnConfigDto(int Style, double Extension, int Smoothing, double 
     bool NearCrop = false);
 
 /// <summary>Tram Lines tab (ConfigStore.Guidance tram fields).</summary>
-public record TramConfigDto(int Passes, bool Display, int Line, double Width, bool OuterInverted);
+/// <summary>Tram tab. <paramref name="HighlightPasses"/> and <paramref name="HighlightFirstPass"/> (fork only: the tram
+/// passes highlighted on the map, TramConfig) go in the Config frame's tail.</summary>
+public record TramConfigDto(int Passes, bool Display, int Line, double Width, bool OuterInverted,
+    bool HighlightPasses = false, int HighlightFirstPass = 1);
 
 /// <summary>Machine Control tab (ConfigStore.Machine). PinAssignments: 24 PinFunction ints.</summary>
 public record MachineConfigDto(

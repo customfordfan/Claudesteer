@@ -431,6 +431,9 @@ public static partial class RemoteServerWiring
             case "tram.line": if (I(out var tl)) gd.TramLine = tl; return;
             case "tram.width": if (D(out var tw)) store.Tram.TramWidth = tw; return; // m (#110)
             case "tram.outerInverted": store.Tram.IsOuterInverted = B(); return; // AgOpenGPS "Override" (#451)
+            // The tram passes highlighted on the map, every tram width over the pass width (fork only).
+            case "tram.highlight": store.Tram.HighlightPasses = B(); return;
+            case "tram.highlightFirst": if (I(out var tramFirst)) store.Tram.HighlightFirstPass = tramFirst; return;
             // --- Machine Control (ConfigStore.Machine) ---
             case "machine.hydraulicLiftEnabled": mch.HydraulicLiftEnabled = B(); return;
             case "machine.raiseTime": if (I(out var m1)) mch.RaiseTime = m1; return;

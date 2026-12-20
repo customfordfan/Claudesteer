@@ -254,3 +254,13 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 .rsp-diff-table th { text-align: left; color: var(--text-2); font-weight: 700; padding: 4px; position: sticky; top: 0; background: var(--panel); }
 .rsp-diff-table td { padding: 4px; border-top: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
 .rsp-diff-table td:nth-child(4) { color: #3cb44b; font-weight: 700; }
+
+/* The tram passes highlighted (Tool > Tram > Highlight tram passes; fork only): "Tram pass" beside the pass label when
+   the pass shown is one, and the tab's hint. */
+#pass-hud-tram { display: inline-block; margin-left: calc(8px * var(--hud-s)); padding: 0 calc(6px * var(--hud-s));
+  border-radius: 5px; background: #e8710a; color: #fff; text-shadow: none; vertical-align: middle;
+  font: 700 calc(13px * var(--hud-s))/1.5 system-ui, sans-serif; }
+#pass-hud-tram[hidden] { display: none; }
+.tc-tram-hint { margin: 4px 0 0; font-size: 13px; color: var(--text-2); max-width: 520px; }
+.tc-tram-hint.warn { color: #f59e0b; }
+#tc-tram [data-show][hidden] { display: none; } /* .cfg-grid's display: grid would show it while hidden */

@@ -281,6 +281,28 @@ function drawExtraGuidelinesSk(canvas) {
   }
   strokeCmdsSk(canvas, cmds, [SKP.extraGuideShadow, SKP.extraGuide]);
 }
+// The tram passes highlighted (fork only; Tool > Tram > Highlight tram passes, TramPassRule on the host): one pass in
+// every tram width over the pass width, a few each side of the pass shown, built on the host as the extra guidelines
+// are, so they keep a curve's shape. Orange over a dark edge, whether or not the extra guidelines are shown; one that
+// doesn't enter the field is not drawn, and none when they come closer than 6 px on the screen.
+function drawTramPassesSk(canvas) {
+  const lines = scene && scene.tramPasses;
+  if (!lines || !lines.length || !scene.guidanceLine) return;
+  const apart = toolWidthM() * (scene.tramEvery || 0);
+  if (apart * pxPerM < 6) return; // zoom gate
+  const cmds = [], outer = outerBoundary();
+  for (const tl of lines) {
+    if (!tl || tl.length < 2 || (outer && !entersField(tl, outer))) continue;
+    const pts = extendAbLine(tl);
+    if (pts && pts.length >= 2) lineCmds(drawnPts(pts), false, cmds);
+  }
+  strokeCmdsSk(canvas, cmds, [SKP.tramPassShadow, SKP.tramPass]);
+}
+// The pass shown is a tram pass (fork only): a wide orange glow under the line followed, drawn just before it.
+function drawTramPassShownSk(canvas) {
+  if (!scene || !scene.onTramPass || !scene.guidanceLine) return;
+  strokeFixedPtsSk(canvas, extendAbLine(scene.guidanceLine), false, SKP.tramPassShown);
+}
 // The field's outer boundary ring from the Scene, or null with none (the inner rings follow it).
 function outerBoundary() {
   const b = scene && scene.boundaries;

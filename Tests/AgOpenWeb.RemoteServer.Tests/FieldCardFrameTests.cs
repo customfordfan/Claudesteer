@@ -126,7 +126,7 @@ public class FieldCardFrameTests
         {
             // After it, the tool's steer angle in work (f64; SteerTrimFrameTests), the machine pictures (two empty
             // strings and no pack, 12 bytes; MachinePictureFrameTests) and the XTE display filter (XteDisplayFilterTests).
-            const int after = 8 + 12 + XteDisplayFilterTests.ConfigTail;
+            const int after = 8 + 12 + XteDisplayFilterTests.ToEnd;
             Assert.That(BitConverter.ToInt32(solid, solid.Length - after - 4), Is.EqualTo(100));
             Assert.That(BitConverter.ToInt32(seeThrough, seeThrough.Length - after - 4), Is.EqualTo(50));
             Assert.That(Differing(solid, seeThrough), Is.All.InRange(solid.Length - after - 4, solid.Length - after - 1),

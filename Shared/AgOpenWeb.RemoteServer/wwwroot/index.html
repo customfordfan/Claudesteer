@@ -153,7 +153,7 @@
   <div id="hud-top">
     <div id="lb-row"><div id="lb"></div><div id="tram-lights"><button class="tram-dot" id="tram-l" title="Left tram: tap to force on"></button><button class="tram-dot" id="tram-r" title="Right tram: tap to force on"></button></div></div>
     <div id="lb-steer"></div>
-    <div id="pass-hud"></div>
+    <div id="pass-hud"><span id="pass-hud-lbl"></span><span id="pass-hud-tram" hidden>Tram pass</span></div>
     <div id="headland-hud"></div>
     <div id="contour-ahead-hud"></div>
     <!-- The way through the headland to the start of the pass, offered (U-turn settings › Joining a
@@ -863,6 +863,12 @@
       <div class="vc-diagrow"><img src="/icons/ConT_TramOverrideDisplay.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Tram lights</label><button class="cfg-tgl" data-key="tram.display" title="Show the left and right tram lights; tap one to force that side on">Off</button></div></div>
       <div class="vc-diagrow"><img src="/icons/ConT_TramOverride.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Swap outer / inner</label><button class="cfg-tgl" data-key="tram.outerInverted" title="Tram wheels at the tool's edges or about its centre: the other one from what the tram width picks">Off</button></div></div>
       <div class="cfg-grid"><label>First tram pass</label><input class="cfg-num" data-key="tram.line" type="number" step="1" min="1" title="Pass the tram lines start on (AgOpenGPS start pass + 1)"></div>
+      <!-- The tram passes highlighted on the map (fork only): every tram width over the pass width, no tram system to
+           build (TramPassRule; tcTramHint in config-panels.js). -->
+      <div class="vc-diagrow"><img src="/icons/TramLines.png" class="vc-diag" alt=""><div class="vc-fieldcol"><label>Highlight tram passes</label><button class="cfg-tgl" data-key="tram.highlight" title="Draw every pass the tram width falls on in orange on the map: tram width divided by the pass width">Off</button></div></div>
+      <div class="cfg-grid" data-show="tramhl"><label>First highlighted pass</label><input class="cfg-num" data-key="tram.highlightFirst" type="number" step="1" min="1" title="One pass that is a tram pass, as the pass label counts on the right of the line (1 = 1R)"></div>
+      <button id="tc-tram-here" class="cfg-act cfg-actwide" data-show="tramhl" title="Make the pass shown now a highlighted tram pass">Use the pass shown</button>
+      <p id="tc-tram-hint" class="tc-tram-hint" data-show="tramhl"></p>
     </div>
     <button id="tc-save" class="ln-savebtn">Save Profile</button>
   </div>

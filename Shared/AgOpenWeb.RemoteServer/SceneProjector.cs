@@ -75,6 +75,9 @@ public sealed class SceneProjector : System.IDisposable
     // The implement's own steer angle in work now (fork only): what the work switch says for the steering
     // (SteerWork) and the angle added. Host-supplied; none is "not told apart", nothing added.
     public System.Func<(int Work, double AppliedDeg)>? SteerTrimProvider { get; set; }
+    // The tram passes highlighted near the pass shown (fork only; Tool > Tram > Highlight tram passes): the last GPS
+    // cycle's (GuidanceSnapshot.TramPasses), given by the host. None draws none.
+    public System.Func<AgOpenWeb.Models.Guidance.TramPassLines?>? TramPassesProvider { get; set; }
     // The tractor's roll zero by turning round, for the Tractor Roll Zero card (fork only). Host-supplied; none writes
     // none looked at.
     public System.Func<TractorRollTurnDto?>? TractorRollTurnProvider { get; set; }
@@ -132,6 +135,11 @@ public sealed class SceneProjector : System.IDisposable
         if (id == "lists.refresh") _lists.Refresh();
         else _lists.NoteCommand();
     }
+
+    // The tram passes the last GPS cycle highlighted, while a pass is shown: with no line (a field closed, guidance
+    // stopped) the last cycle's are not drawn, whether or not a fix has come since (fork only).
+    private AgOpenWeb.Models.Guidance.TramPassLines? TramPassesNow()
+        => _state.Guidance.ToolPass is null ? null : TramPassesProvider?.Invoke();
 
     public void Dispose() => _lists.Dispose();
 
@@ -275,6 +283,12 @@ public sealed class SceneProjector : System.IDisposable
             .Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList())
             .ToList();
 
+        // The tram passes highlighted near the pass shown (fork only; Tool > Tram > Highlight tram passes).
+        var tram = TramPassesNow();
+        var tramPasses = tram?.Lines
+            .Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList())
+            .ToList();
+
         return new SceneDto(
             version,
             f.OriginLatitude,
@@ -305,7 +319,8 @@ public sealed class SceneProjector : System.IDisposable
             _state.Operation.LineEntryPath?.ToArray() is { } entry
                 ? WhereTheToolGoes(entry).Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList() : null,
             _state.Operation.LineEntryPath != null ? _state.Operation.LineEntryOfferPass : null,
-            _state.FieldTools.AreaSelection?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList());
+            _state.FieldTools.AreaSelection?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList(),
+            tramPasses, tram?.OnPassShown ?? false, tram?.Every ?? 0);
     }
 
     /// <summary>The simulator's wheel angle as it is driven: held to the tractor's lock (Vehicle &gt; Max Steer
@@ -993,7 +1008,7 @@ public sealed class SceneProjector : System.IDisposable
                 g.UTurnNearCrop),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
-                _config.Tram.IsOuterInverted),
+                _config.Tram.IsOuterInverted, _config.Tram.HighlightPasses, _config.Tram.HighlightFirstPass),
             new MachineConfigDto(m.HydraulicLiftEnabled, m.RaiseTime, m.LookAhead, m.LowerTime, m.InvertRelay,
                 m.User1Value, m.User2Value, m.User3Value, m.User4Value, pins),
             BuildDisplay(), BuildAutoSteer(), (uint)_config.ForkExtras.Off, (uint)_config.ForkExtras.HiddenButtons,
@@ -1179,6 +1194,8 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + ((asc.SideBalance & 0x7F) << 7 | (asc.SideMinExtra & 0x7F));
         h = h * 31 + (int)_config.ForkExtras.Off; // the Fork Extras page (fork only)
         h = h * 31 + (int)_config.ForkExtras.HiddenButtons; // the Bar Buttons page (fork only)
+        h = h * 31 + (_config.Tram.HighlightPasses ? 1 : 0); // the tram passes highlighted (fork only)
+        h = h * 31 + _config.Tram.HighlightFirstPass;
         foreach (var d in new[] { gdc.GoalPointLookAheadHold, gdc.PurePursuitIntegralGain, gdc.StanleyDistanceErrorGain,
                                   gdc.StanleyHeadingErrorGain, asc.CountsPerDegree, asc.DeadzoneHeading,
                                   gdc.GoalPointLookAheadMult, gdc.GoalPointAcquireFactor, gdc.UTurnCompensation, asc.SideHillCompensation,
@@ -1286,6 +1303,9 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (tpass is null ? -1 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(tpass));
         var gl = _state.Guidance.GuideLines;
         h = h * 31 + (gl is null ? -1 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(gl));
+        // The tram passes highlighted (fork only): a new object per pass, or when a setting changes.
+        var tpl = TramPassesNow();
+        h = h * 31 + (tpl is null ? -1 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(tpl));
 
         // Section layout — re-send on count or a span change (tool/section config).
         int nSec = _sections.NumSections;

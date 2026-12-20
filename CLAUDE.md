@@ -1001,6 +1001,33 @@ it from the file (which lost a Reverse), as AgOpenGPS disables Pick and Record w
 (`btnPathGoStop_Click`). `SceneProjector`; tests: `RecordedPathOnMapTests` (RemoteServer), `RecordedPathMapStateTests`.
 Fork first, proposed to the official repo (25 Nov 2026).
 
+### Tram passes highlighted
+Tool › Tram › *Highlight tram passes* (`TramConfig.HighlightPasses`, `tram.highlight`, and *First highlighted pass*,
+`TramConfig.HighlightFirstPass`, `tram.highlightFirst`, 1 to 999 with 1 = 1R; saved with the tool profile as
+`tram.highlight` / `tram.highlightFirst`; **off by definition**, also in an older profile and an AgOpenGPS one; a normal
+setting, not a Fork Extra; fork only). Derek, an installer (20 Dec 2026): AgOpenGPS's tram lines are complicated, and the
+makers' way is to mark every Nth pass, the one the sprayer's tyres will follow (a 3 m drill and a 24 m sprayer: one pass in
+8). N is the tram width over the pass width (`TramPassRule.Every`: `TramConfig.TramWidth` over the implement's width less
+its overlap, rounded, from 2; a remainder over 2 % of a pass is said on the Tool page, the marked passes drifting off the
+tram tracks), counted from the first highlighted pass (`TramPassRule.IsTramPass`, pass index 0 = 1R, -1 = 1L). Not Tram ›
+*First tram pass* (`tram.line`), which counts in sprayer passes for the tram systems. The GPS cycle makes the lines of the
+tram passes within `TramPassRule.Reach` (3) tram widths either side of the pass shown, as it makes the extra guidelines
+(`GuidanceStep.TramPasses`, the shared `AddPassLines`: the pass's own line with the nudge, the implement's side shift and
+the pass offset, a curve's offset reference; cached by pass, track and settings, so nothing is made per fix), leaves the
+pass shown out of them and says whether it is one (`TramPassLines`, `GuidanceSnapshot.TramPasses`). The Scene gets them
+from the wiring, not the view model (`RemoteServerWiring`'s `TramPassesProvider`, the last cycle's, kept as each cycle
+ends; `SceneProjector` draws none while no pass is shown, a field closed or guidance stopped), and ends with them (the lines
+as the guidelines, then u8 on a tram pass, i32 N); the Config frame's tail ends with the two settings (u8, i32);
+`transport.js` reads each only when the frame has it. The page draws them orange over the extra guidelines
+(`drawTramPassesSk` in `js/map-draw.js`), an orange glow under the guidance line on a tram pass (`drawTramPassShownSk`) and
+*Tram pass* beside the pass label (`#pass-hud-tram`, `updatePassHud` in `js/overlays.js`). The Tram tab shows the setting,
+the first pass, *Use the pass shown* (sends the first highlighted pass that makes the pass shown one,
+`tramFirstFor` in `js/config-panels.js`) and a line saying one pass in N and which (`tcTramHint`). Drawing only: the tram
+systems, the tram lights and sections, the steering and the sections are as before. Official develop has nothing like it.
+Tests: `TramPassRuleTests` (Models), `TramPassHighlightTests` (the cycle), `ToolProfileUTurnTramTests` (the profile),
+`TramPassesWiringTests` (ViewModels: a real cycle through the wiring), `TramPassFrameTests` (RemoteServer: the frames,
+`transport.js` and the Tram tab's functions in node, the page).
+
 ### MainViewModel is the control brain
 `MainViewModel` has no view. It runs on the single `HostLoopDispatcher` thread (the "UI
 thread" stand-in, `IUiDispatcher`), coordinates services, and is driven only through

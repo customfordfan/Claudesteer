@@ -223,6 +223,8 @@ public static class SettingRules
         R<TramConfig>(nameof(TramConfig.Alpha), null, "Tram transparency", 0, 1),
         R<TramConfig>(nameof(TramConfig.CurrentPass), null, "Current tram pass", 0, 100000, whole: true),
         R<TramConfig>(nameof(TramConfig.StartPass), null, "Tram start pass", 0, 999, whole: true),
+        // Fork: the tram passes highlighted are counted from this pass (1 = 1R).
+        R<TramConfig>(nameof(TramConfig.HighlightFirstPass), "tram.highlightFirst", "First highlighted tram pass", 1, 999, whole: true),
 
         // ── Display ──
         R<DisplayConfig>(nameof(DisplayConfig.DayStartHour), null, "Day starts", 0, 23, SettingUnit.Hour, whole: true),

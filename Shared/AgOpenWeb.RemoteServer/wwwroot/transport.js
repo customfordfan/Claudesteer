@@ -149,11 +149,18 @@ window.RemoteTransport = {
           const entryPath = optPts(), entryOffer = str();
           // The area selected on the map to see what is left to paint in it (fork only).
           const areaSelection = optPts();
+          // The tram passes highlighted near the pass shown (fork only; Tool > Tram), read only when the frame has them.
+          let tramPasses = [], onTramPass = false, tramEvery = 0;
+          if (o + 9 <= dv.byteLength) {
+            const tpc = i32(); tramPasses = new Array(tpc);
+            for (let k = 0; k < tpc; k++) tramPasses[k] = pts();
+            onTramPass = !!u8(); tramEvery = i32();
+          }
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, boundaryKind, boundaryLow, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection,
+            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery,
           });
           break;
         }
@@ -640,7 +647,8 @@ window.RemoteTransport = {
             deadEndWay: u8(),  // at a dead end, the way through the headland: 0 off, 1 ask, 2 drive without asking (fork only)
             teardrop: !!u8(),    // the teardrop U-turn where an obstacle stops the pass (fork only)
             nearCrop: !!u8() };  // U-turns at the field's edge moved towards the crop (fork only)
-          const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8() };
+          const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8(),
+            highlight: false, highlightFirst: 1 }; // the last two come in the frame's tail (fork only)
           const machine = {
             hydraulicLiftEnabled: !!u8(), raiseTime: i32(), lookAhead: f64(), lowerTime: i32(), invertRelay: !!u8(),
             user1: i32(), user2: i32(), user3: i32(), user4: i32(), pinAssignments: rdI32(),
@@ -706,6 +714,8 @@ window.RemoteTransport = {
           // The XTE display filter (fork only; the light bar's number only): minimum deviation, cm, and deviation
           // duration, s.
           if (o + 16 <= dv.byteLength) { autosteer.xteFilterMinCm = f64(); autosteer.xteFilterSeconds = f64(); }
+          // The tram passes highlighted on the map (Tool > Tram) and the first of them, 1 = 1R.
+          if (o + 5 <= dv.byteLength) { tram.highlight = !!u8(); tram.highlightFirst = i32(); }
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures });
           break;
         }

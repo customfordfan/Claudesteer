@@ -258,8 +258,8 @@ public class MachinePictureFrameTests
         var service = Service();
         var config = new ConfigurationStore();
         var p = Projector(config, service);
-        // After them, only the XTE display filter's two f64 (XteDisplayFilterTests).
-        const int after = XteDisplayFilterTests.ConfigTail, mine = EmptyTail + after;
+        // After them, only the XTE display filter's two f64 and what follows (XteDisplayFilterTests).
+        const int after = XteDisplayFilterTests.ToEnd, mine = EmptyTail + after;
         byte[] empty = WireCodec.EncodeConfig(p.BuildConfig());
         Assert.That(empty[^mine..^after], Is.EqualTo(new byte[EmptyTail]), "no pack, none chosen");
 
@@ -273,7 +273,7 @@ public class MachinePictureFrameTests
         Assert.That(p.ConfigFingerprint(), Is.Not.EqualTo(before), "a choice sends the frame again");
         byte[] frame = WireCodec.EncodeConfig(p.BuildConfig());
         Assert.That(frame[..(empty.Length - mine)], Is.EqualTo(empty[..^mine]), "every byte before it as before");
-        Assert.That(frame[^after..], Is.EqualTo(empty[^after..]), "and the XTE display filter's after it");
+        Assert.That(frame[^after..], Is.EqualTo(empty[^after..]), "and the XTE display filter's and what follows after it");
 
         string read = RunTransport(frame);
         using var doc = JsonDocument.Parse(read);
