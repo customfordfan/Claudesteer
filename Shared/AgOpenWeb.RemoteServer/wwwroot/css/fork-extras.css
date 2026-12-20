@@ -226,6 +226,7 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 #il-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 420px; }
 .il-row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--border); padding-top: 6px; }
 .il-name { flex: 1; font-size: 13px; font-weight: 700; color: var(--text-2); }
+#il-list .il-tgl { min-width: 96px; }
 .il-tgl.on { background: rgba(245,158,11,0.25); border-color: #f59e0b; }
 .il-tgl:disabled { opacity: 0.6; }
 .il-box { margin-top: 12px; max-width: 420px; }
