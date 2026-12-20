@@ -26,13 +26,16 @@ namespace AgOpenWeb.RemoteServer.Tests;
 [TestFixture]
 public class TramPassFrameTests
 {
-    /// <summary>The Config frame's last bytes: on (u8) and the first highlighted pass (i32).</summary>
+    /// <summary>Its bytes in the Config frame's tail: on (u8) and the first highlighted pass (i32).</summary>
     public const int ConfigTail = 1 + 4;
+
+    /// <summary>Its bytes and what the Config frame's tail holds after them, to the frame's end: the quick buttons.</summary>
+    public const int ToEnd = ConfigTail + QuickButtonsPageTests.ConfigTail;
 
     /// <summary>The Scene frame's last bytes with no line: the count, on a tram pass, one in how many.</summary>
     public const int SceneTail = 4 + 1 + 4;
 
-    private static SceneProjector Projector(ConfigurationStore config, ApplicationState state)
+    internal static SceneProjector Projector(ConfigurationStore config, ApplicationState state)
     {
         var settings = Substitute.For<ISettingsService>();
         settings.Settings.Returns(new AppSettings { FieldsDirectory = "" });
@@ -54,7 +57,7 @@ public class TramPassFrameTests
     // ---- The Config frame ----
 
     [Test]
-    public void Its_two_settings_end_the_config_frame_and_a_page_reads_them_only_when_the_frame_has_them()
+    public void Its_two_settings_are_in_the_config_frame_s_tail_and_a_page_reads_them_only_when_the_frame_has_them()
     {
         var config = new ConfigurationStore();
         var p = Projector(config, new ApplicationState());
@@ -68,21 +71,23 @@ public class TramPassFrameTests
         byte[] set = WireCodec.EncodeConfig(p.BuildConfig());
         Assert.Multiple(() =>
         {
-            Assert.That(byDefinition[^ConfigTail], Is.EqualTo(0), "off by definition");
-            Assert.That(BitConverter.ToInt32(byDefinition, byDefinition.Length - 4), Is.EqualTo(1), "from 1R");
-            Assert.That(set[^ConfigTail], Is.EqualTo(1));
-            Assert.That(BitConverter.ToInt32(set, set.Length - 4), Is.EqualTo(3));
-            Assert.That(set[..^ConfigTail], Is.EqualTo(byDefinition[..^ConfigTail]), "every byte before them as before");
+            Assert.That(byDefinition[^ToEnd], Is.EqualTo(0), "off by definition");
+            Assert.That(BitConverter.ToInt32(byDefinition, byDefinition.Length - ToEnd + 1), Is.EqualTo(1), "from 1R");
+            Assert.That(set[^ToEnd], Is.EqualTo(1));
+            Assert.That(BitConverter.ToInt32(set, set.Length - ToEnd + 1), Is.EqualTo(3));
+            Assert.That(set, Is.EqualTo(byDefinition.Select((b, i) => i >= byDefinition.Length - ToEnd && i < byDefinition.Length - ToEnd + ConfigTail ? set[i] : b).ToArray()),
+                "every byte but theirs as before");
             Assert.That(RunTransport(set, scene: false), Is.EqualTo("true 3"));
-            Assert.That(RunTransport(set[..^ConfigTail], scene: false), Is.EqualTo("false 1"),
+            Assert.That(RunTransport(set[..^QuickButtonsPageTests.ConfigTail], scene: false), Is.EqualTo("true 3"), "a host from before what follows");
+            Assert.That(RunTransport(set[..^ToEnd], scene: false), Is.EqualTo("false 1"),
                 "a host from before them: off, from 1R");
         });
 
         var codec = File.ReadAllText(Path.Combine(WwwRoot(), "..", "WireCodec.cs")).Replace("\r\n", "\n");
         var encode = codec[codec.IndexOf("public static byte[] EncodeConfig(", StringComparison.Ordinal)..];
         encode = encode[..encode.IndexOf("return ms.ToArray();", StringComparison.Ordinal)].TrimEnd();
-        Assert.That(encode, Does.EndWith("w.Write((byte)(c.Tram.HighlightPasses ? 1 : 0));\n        w.Write(c.Tram.HighlightFirstPass);"),
-            "the last of the frame (a setting added later goes after them)");
+        Assert.That(encode, Does.Contain("w.Write((byte)(c.Tram.HighlightPasses ? 1 : 0));\n        w.Write(c.Tram.HighlightFirstPass);\n        // The quick buttons"),
+            "in the frame's tail, the quick buttons after them (a setting added later goes last)");
     }
 
     // ---- The Scene frame ----

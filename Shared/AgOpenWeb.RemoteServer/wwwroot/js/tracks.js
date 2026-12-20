@@ -683,8 +683,12 @@ for (const b of qabRefSide.children)
 // Quick AB — the single creation hub: GPS-driven, from-boundary, and draw-on-map modes.
 document.getElementById('dlg-quickab').querySelectorAll('[data-qab]').forEach(b => b.addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation(); closeDialog();
-  const m = b.dataset.qab;
-  if (m === 'aPlus' || m === 'driveAB' || m === 'recordCurve') transport.send('track.refSide|' + qabSide);
+  startQuickTrack(b.dataset.qab, qabSide);
+}));
+// Starts the line the Quick AB dialog's mode m makes; side is the first pass's side for the driven modes (#345). The
+// quick buttons on the bottom bar start theirs here too (js/bar-buttons.js; fork only), the first pass on the right.
+function startQuickTrack(m, side) {
+  if (m === 'aPlus' || m === 'driveAB' || m === 'recordCurve') transport.send('track.refSide|' + side);
   if (m === 'aPlus') {
     // A+ builds an AB line from the vehicle's position and heading. Whether there is a
     // position is the host's to say (MainViewModel.HasGpsPosition), and it tells the operator
@@ -703,7 +707,7 @@ document.getElementById('dlg-quickab').querySelectorAll('[data-qab]').forEach(b 
   else if (m === 'allEdges') transport.send('track.allEdges');
   else if (m === 'drawStraight') startDrawTrack('straight');
   else if (m === 'drawCurve') startDrawTrack('curve');
-}));
+}
 document.getElementById('dlg-qab-cancel').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });
 
 // ---- Tracks manager ----

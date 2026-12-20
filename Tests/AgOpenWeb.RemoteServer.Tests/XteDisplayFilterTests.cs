@@ -31,7 +31,7 @@ public class XteDisplayFilterTests
 
     /// <summary>Its bytes and what the Config frame's tail holds after them, to the frame's end: the tram passes
     /// highlighted (<see cref="TramPassFrameTests"/>).</summary>
-    public const int ToEnd = ConfigTail + TramPassFrameTests.ConfigTail;
+    public const int ToEnd = ConfigTail + TramPassFrameTests.ToEnd;
 
     // ---- The Config frame ----
 
@@ -75,7 +75,7 @@ public class XteDisplayFilterTests
             Assert.That(BitConverter.ToDouble(set, set.Length - ToEnd + 8), Is.EqualTo(0.8));
             Assert.That(set[..^ToEnd], Is.EqualTo(byDefinition[..^ToEnd]), "every byte before them as before");
             Assert.That(RunTransport(set), Is.EqualTo("2.5 0.8"));
-            Assert.That(RunTransport(set[..^TramPassFrameTests.ConfigTail]), Is.EqualTo("2.5 0.8"), "a host from before what follows");
+            Assert.That(RunTransport(set[..^TramPassFrameTests.ToEnd]), Is.EqualTo("2.5 0.8"), "a host from before what follows");
             Assert.That(RunTransport(set[..^ToEnd]), Is.EqualTo("1.5 2"), "a host from before them: as by definition");
         });
 

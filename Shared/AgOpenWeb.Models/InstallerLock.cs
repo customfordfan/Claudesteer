@@ -137,6 +137,7 @@ public static class InstallerLock
                 return (InstallerLockItem.Profiles, true);
             case "extras.set":
             case "buttons.hide":
+            case "buttons.quick":
                 return (InstallerLockItem.ForkPages, true);
         }
         if (cmd.StartsWith("wizard.", StringComparison.Ordinal)) return (InstallerLockItem.SteerWizard, false);

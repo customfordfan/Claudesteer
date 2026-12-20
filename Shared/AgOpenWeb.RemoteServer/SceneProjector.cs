@@ -1012,7 +1012,7 @@ public sealed class SceneProjector : System.IDisposable
             new MachineConfigDto(m.HydraulicLiftEnabled, m.RaiseTime, m.LookAhead, m.LowerTime, m.InvertRelay,
                 m.User1Value, m.User2Value, m.User3Value, m.User4Value, pins),
             BuildDisplay(), BuildAutoSteer(), (uint)_config.ForkExtras.Off, (uint)_config.ForkExtras.HiddenButtons,
-            BuildMachinePictures());
+            BuildMachinePictures(), (uint)_config.ForkExtras.QuickButtons);
     }
 
     /// <summary>The machine pictures users imported (fork only), for the Config frame's tail; none on a host without
@@ -1196,6 +1196,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (int)_config.ForkExtras.HiddenButtons; // the Bar Buttons page (fork only)
         h = h * 31 + (_config.Tram.HighlightPasses ? 1 : 0); // the tram passes highlighted (fork only)
         h = h * 31 + _config.Tram.HighlightFirstPass;
+        h = h * 31 + (int)_config.ForkExtras.QuickButtons; // the quick buttons on the bottom bar (fork only)
         foreach (var d in new[] { gdc.GoalPointLookAheadHold, gdc.PurePursuitIntegralGain, gdc.StanleyDistanceErrorGain,
                                   gdc.StanleyHeadingErrorGain, asc.CountsPerDegree, asc.DeadzoneHeading,
                                   gdc.GoalPointLookAheadMult, gdc.GoalPointAcquireFactor, gdc.UTurnCompensation, asc.SideHillCompensation,
