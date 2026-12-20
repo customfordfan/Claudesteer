@@ -264,3 +264,11 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 .tc-tram-hint { margin: 4px 0 0; font-size: 13px; color: var(--text-2); max-width: 520px; }
 .tc-tram-hint.warn { color: #f59e0b; }
 #tc-tram [data-show][hidden] { display: none; } /* .cfg-grid's display: grid would show it while hidden */
+
+/* The quick buttons on the bottom bar (js/bar-buttons.js): each shown while picked on the Bar Buttons page (qb-on),
+   after a thin divider beside the AB line button; none, and no divider, with Fork Extras › Buttons hidden on the Bar
+   Buttons page off. */
+body.fx-off-barButtons [data-fx="barButtons"] { display: none !important; }
+#bottomnav .bn-qb:not(.qb-on), #bn-qsep:not(.qb-on) { display: none; }
+#bn-qsep { flex: none; width: 2px; align-self: stretch; margin: 6px 2px; border-radius: 1px; background: rgba(var(--ov), 0.35); }
+#bb-quick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 420px; }

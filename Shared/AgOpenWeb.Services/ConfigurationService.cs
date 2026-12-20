@@ -577,6 +577,7 @@ public class ConfigurationService(
         store.Display.FieldCardOpacity = settings.FieldCardOpacity; // fork only
         store.ForkExtras.Off = ForkExtras.FromSaved(settings.ForkExtrasOff, settings.ForkExtrasOn); // fork only
         store.ForkExtras.HiddenButtons = BarButtons.FromKeys(settings.BarButtonsHidden);
+        store.ForkExtras.QuickButtons = QuickButtons.FromKeys(settings.QuickButtons);
         store.Display.SvennArrowVisible = settings.SvennArrowVisible;
         store.Display.KeyboardEnabled = settings.KeyboardEnabled;
         store.Display.HeadlandDistanceVisible = settings.HeadlandDistanceVisible;
@@ -672,6 +673,7 @@ public class ConfigurationService(
         settings.ForkExtrasOff = ForkExtras.ToSavedOff(store.ForkExtras.Off); // fork only
         settings.ForkExtrasOn = ForkExtras.ToSavedOn(store.ForkExtras.Off);
         settings.BarButtonsHidden = BarButtons.ToKeys(store.ForkExtras.HiddenButtons);
+        settings.QuickButtons = QuickButtons.ToKeys(store.ForkExtras.QuickButtons);
         settings.SvennArrowVisible = store.Display.SvennArrowVisible;
         settings.KeyboardEnabled = store.Display.KeyboardEnabled;
         settings.HeadlandDistanceVisible = store.Display.HeadlandDistanceVisible;

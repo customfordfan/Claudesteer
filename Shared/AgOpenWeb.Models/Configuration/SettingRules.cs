@@ -275,6 +275,7 @@ public static class SettingRules
         // Fork Extras: bit sets, each held to the bits this build has.
         R<ForkExtrasConfig>(nameof(ForkExtrasConfig.Off), null, "Fork extras switched off", 0, Bits<ForkExtra>(), whole: true),
         R<ForkExtrasConfig>(nameof(ForkExtrasConfig.HiddenButtons), null, "Bar buttons hidden", 0, Bits<BarButton>(), whole: true),
+        R<ForkExtrasConfig>(nameof(ForkExtrasConfig.QuickButtons), null, "Quick buttons on the bottom bar", 0, Bits<QuickButton>(), whole: true),
     };
 
     private static readonly Dictionary<(Type, string), SettingRule> ByProperty = All.ToDictionary(r => (r.Owner, r.Property));

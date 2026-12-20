@@ -716,7 +716,9 @@ window.RemoteTransport = {
           if (o + 16 <= dv.byteLength) { autosteer.xteFilterMinCm = f64(); autosteer.xteFilterSeconds = f64(); }
           // The tram passes highlighted on the map (Tool > Tram) and the first of them, 1 = 1R.
           if (o + 5 <= dv.byteLength) { tram.highlight = !!u8(); tram.highlightFirst = i32(); }
-          handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures });
+          // The quick buttons on the bottom bar (QuickButton bits; none from a host from before them).
+          const quickButtons = o + 4 <= dv.byteLength ? i32() >>> 0 : 0;
+          handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures, quickButtons });
           break;
         }
         case TYPE.WIZARD: {

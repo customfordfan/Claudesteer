@@ -1953,8 +1953,12 @@
        this computer. AutoSteer, the section buttons, the U-turn button and this menu always show. -->
   <div id="barbuttons" class="ln-panel sa-panel">
     <div class="ln-hdr"><button class="ln-x fm-back" title="Back">←</button><span class="ln-hdr-title">Bar Buttons</span><button class="ln-x ln-closex" title="Close">✕</button></div>
+    <div id="bb-off" class="sa-hint bb-off">Fork Extras › Buttons hidden on the Bar Buttons page is off: every button shows, and no quick button.</div>
+    <div class="cfg-label bb-bar" id="bb-quick-head">Quick buttons on the bottom bar</div>
+    <div class="sa-hint">Up to 5, after the AB line button: one tap starts the line, as the button of the same name in Quick AB does, with the first pass on the right. Kept on this computer, for every screen.</div>
+    <div id="bb-quick"></div>
+    <div class="cfg-label bb-bar">Hide buttons</div>
     <div class="sa-hint">Hide the buttons you never use. AutoSteer, the section buttons, the U-turn button and the File / Application Menu always show. Kept on this computer, for every screen.</div>
-    <div id="bb-off" class="sa-hint bb-off">Fork Extras › Buttons hidden on the Bar Buttons page is off: every button shows.</div>
     <div id="bb-list"></div>
     <div class="fo-grid" style="margin-top:10px"><button class="fo-btn" id="bb-showall">Show All</button></div>
   </div>
@@ -2356,6 +2360,18 @@
         <button class="bn-btn bn-abdep" data-cmd="track.snapPivot" data-bb="snapToPivot" data-t2 title="Snap to pivot"><img class="bn-ic" src="/icons/SnapToPivot.png" alt="Snap pivot"></button>
         <button class="bn-btn" id="bn-tram" data-bb="tramLines" data-cmd="tram.cycle" title="Tram lines display mode"><img class="bn-ic" id="bn-tram-ic" alt="Tram"></button>
         <button class="bn-btn bn-menu" id="bn-abmenu" data-bb="abLineMenu" title="AB line options"><img class="bn-ic" src="/icons/TrackOn.png" alt="AB line"></button>
+        <!-- The quick buttons (fork only, js/bar-buttons.js): up to 5 the operator picks on the Bar Buttons page, after a
+             divider, each one tap from what the Quick AB dialog's button of the same name starts (startQuickTrack in
+             js/tracks.js), the first pass on the right; Tracks opens the Tracks manager. Shown while picked (qb-on) and
+             Fork Extras › Buttons hidden on the Bar Buttons page is on (data-fx). -->
+        <div class="bn-qsep" id="bn-qsep" data-fx="barButtons"></div>
+        <button class="bn-btn bn-qb" data-qb="driveAB" data-fx="barButtons" data-t2 title="Drive AB: drive to A and press Set Point A, then to B"><img class="bn-ic" src="/icons/ABTrackAB.png" alt="Drive AB"></button>
+        <button class="bn-btn bn-qb" data-qb="recordCurve" data-fx="barButtons" data-t2 title="Record a curve by driving it"><img class="bn-ic" src="/icons/ABTrackCurve.png" alt="Curve"></button>
+        <button class="bn-btn bn-qb" data-qb="boundaryCurve" data-fx="barButtons" data-t2 title="Curve along the boundary from A to B"><img class="bn-ic" src="/icons/ABTrackBoundaryCurve.png" alt="Bnd. Curve"></button>
+        <button class="bn-btn bn-qb" data-qb="boundaryEdge" data-fx="barButtons" data-t2 title="AB line along the longest boundary edge"><img class="bn-ic" src="/icons/ABTrackLongestEdge.png" alt="Longest Edge"></button>
+        <button class="bn-btn bn-qb" data-qb="drawStraight" data-fx="barButtons" data-t2 title="Tap 2 points on the map for a straight AB line"><img class="bn-ic" src="/icons/ABDrawStraight.png" alt="Draw straight"></button>
+        <button class="bn-btn bn-qb" data-qb="drawCurve" data-fx="barButtons" data-t2 title="Tap points on the map for a curve, then Finish"><img class="bn-ic" src="/icons/ABDraw.png" alt="Draw curve"></button>
+        <button class="bn-btn bn-qb" data-qb="tracks" data-fx="barButtons" title="Tracks — manage AB lines"><img class="bn-ic" src="/icons/ABTracks.png" alt="Tracks"></button>
       </div>
     </div>
   </div>
@@ -2551,8 +2567,8 @@
       </label>
       <div class="dlg-sub">From Field Boundary</div>
       <div class="dlg-modes">
-        <button class="dlg-mode" data-qab="boundaryEdge" title="AB line along the longest boundary edge"><span class="dlg-bigtxt">AB</span><span>Longest Edge</span></button>
-        <button class="dlg-mode" data-qab="boundaryCurve" title="Curve along the boundary from A to B, either way round"><img src="/icons/ABTrackCurve.png" alt=""><span>Bnd. Curve</span></button>
+        <button class="dlg-mode" data-qab="boundaryEdge" title="AB line along the longest boundary edge"><img src="/icons/ABTrackLongestEdge.png" alt=""><span>Longest Edge</span></button>
+        <button class="dlg-mode" data-qab="boundaryCurve" title="Curve along the boundary from A to B, either way round"><img src="/icons/ABTrackBoundaryCurve.png" alt=""><span>Bnd. Curve</span></button>
         <button class="dlg-mode" data-qab="allEdges" title="AB line for every boundary edge"><span class="dlg-bigtxt">All</span><span>All Edges</span></button>
       </div>
       <div class="dlg-sub">Draw on Map</div>

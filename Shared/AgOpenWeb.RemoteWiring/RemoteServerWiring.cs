@@ -182,6 +182,9 @@ public static partial class RemoteServerWiring
                                 case "buttons.hide": // the Bar Buttons page (fork only)
                                     forkExtras?.SetButton(arg);
                                     return;
+                                case "buttons.quick": // the quick buttons on the bottom bar, picked there (fork only)
+                                    if (forkExtras?.SetQuickButton(arg) is { } refused) server.ShowToast(refused);
+                                    return;
                             }
                             // A feature switched off (VT, web cards, AgShare) takes no
                             // commands: its controls are gone, and an old page can't reach it.

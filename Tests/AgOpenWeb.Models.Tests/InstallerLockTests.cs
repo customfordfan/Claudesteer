@@ -71,6 +71,7 @@ public class InstallerLockTests
     [TestCase("profile.delete", "", InstallerLockItem.Profiles, true)]
     [TestCase("extras.set", "diagLine|1", InstallerLockItem.ForkPages, true)]
     [TestCase("buttons.hide", "flags|1", InstallerLockItem.ForkPages, true)]
+    [TestCase("buttons.quick", "driveAB|1", InstallerLockItem.ForkPages, true)]
     public void A_command_belongs_to_its_part(string cmd, string arg, InstallerLockItem item, bool door)
     {
         Assert.That(InstallerLock.Owner(cmd, arg), Is.EqualTo((item, door)));

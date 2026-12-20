@@ -77,7 +77,8 @@ public class DebugDumpService
         try
         {
             forkExtras = ForkExtras.Describe(configStore.ForkExtras.Off)
-                + "; bar buttons hidden: " + BarButtons.Describe(configStore.ForkExtras.HiddenButtons);
+                + "; bar buttons hidden: " + BarButtons.Describe(configStore.ForkExtras.HiddenButtons)
+                + "; quick buttons: " + QuickButtons.Describe(configStore.ForkExtras.QuickButtons);
         }
         catch { }
         entries.Add(("system_info.txt", BuildSystemInfo(ntripSummary, browsersSummary, quality, secondLinks, dataQualityReport, forkExtras, controlLoop,

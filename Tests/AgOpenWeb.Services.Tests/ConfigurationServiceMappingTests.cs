@@ -233,6 +233,27 @@ public class ConfigurationServiceMappingTests
     }
 
     [Test]
+    public void QuickButtons_LoadAndSave_NameTheButtonsOnTheBar()
+    {
+        // The quick buttons on the bottom bar (fork): this computer's choice, in AppSettings by key, in the bar's order; a
+        // key no quick button has is left out, and so are those past the fifth (a file written by hand).
+        _settings.QuickButtons = new System.Collections.Generic.List<string> { "tracks", "driveAB", "aPlus", "gone" };
+        _service.LoadAppSettings();
+        Assert.That(_service.Store.ForkExtras.QuickButtons, Is.EqualTo(QuickButton.DriveAB | QuickButton.Tracks), "load");
+
+        _settings.QuickButtons = new System.Collections.Generic.List<string>
+            { "tracks", "drawCurve", "drawStraight", "boundaryEdge", "boundaryCurve", "recordCurve", "driveAB" };
+        _service.LoadAppSettings();
+        Assert.That(QuickButtons.Count(_service.Store.ForkExtras.QuickButtons), Is.EqualTo(QuickButtons.MostShown), "five at most");
+        Assert.That(_service.Store.ForkExtras.QuickButtons & QuickButton.Tracks, Is.EqualTo(QuickButton.None),
+            "the first five in the bar's order");
+
+        _service.Store.ForkExtras.QuickButtons = QuickButton.Tracks | QuickButton.BoundaryCurve;
+        _service.SaveAppSettings();
+        Assert.That(_settings.QuickButtons, Is.EqualTo(new[] { "boundaryCurve", "tracks" }), "save, in the bar's order");
+    }
+
+    [Test]
     public void RoundTrip_Connections_Preserved()
     {
         var c = _service.Store.Connections;

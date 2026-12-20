@@ -90,6 +90,55 @@ public class ForkExtrasServiceTests
     }
 
     [Test]
+    public void A_quick_button_picked_or_taken_off_is_saved_and_written_in_the_log_and_a_sixth_is_refused()
+    {
+        var s = Service();
+        s.Start();
+        foreach (var key in new[] { "driveAB", "recordCurve", "boundaryCurve", "boundaryEdge", "tracks" })
+            Assert.That(s.SetQuickButton(key + "|1"), Is.Null, key);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_config.ForkExtras.QuickButtons, Is.EqualTo(QuickButton.DriveAB | QuickButton.RecordCurve
+                | QuickButton.BoundaryCurve | QuickButton.LongestEdge | QuickButton.Tracks));
+            Assert.That(_log.Lines, Does.Contain("[Bar buttons] Quick buttons: Drive AB, Record a curve, Curve along the boundary, "
+                + "AB line on the longest edge, Tracks"));
+        });
+        _configService.Received(5).SaveAppSettings();
+
+        // A sixth: the bar shows five, so the operator is told and nothing changes.
+        Assert.That(s.SetQuickButton("drawCurve|1"), Is.EqualTo("Up to 5 quick buttons: take one off first"));
+        Assert.That(_config.ForkExtras.QuickButtons & QuickButton.DrawCurve, Is.EqualTo(QuickButton.None));
+        _configService.Received(5).SaveAppSettings();
+
+        Assert.That(s.SetQuickButton("recordCurve|0"), Is.Null);
+        Assert.That(s.SetQuickButton("drawCurve|1"), Is.Null, "taken off one first, it fits");
+        Assert.That(_config.ForkExtras.QuickButtons, Is.EqualTo(QuickButton.DriveAB | QuickButton.BoundaryCurve
+            | QuickButton.LongestEdge | QuickButton.DrawCurve | QuickButton.Tracks));
+        _configService.Received(7).SaveAppSettings();
+    }
+
+    [Test]
+    public void A_quick_button_command_that_names_no_quick_button_or_says_nothing_new_changes_nothing()
+    {
+        // A+ is no quick button (its B is put by itself, and an installer's customers made crooked lines with it), and a
+        // command sent twice (a double tap) or with a last field other than exactly 1 or 0 changes nothing.
+        var s = Service();
+        s.Start();
+        s.SetQuickButton("driveAB|1");
+        _configService.ClearReceivedCalls();
+        _log.Lines.Clear();
+        foreach (var arg in new[] { "aPlus|1", "allEdges|1", "driveAB|1", "recordCurve|x", "recordCurve|", "recordCurve|1|x",
+                     "recordCurve", "|1", "tracks|00" })
+            Assert.That(s.SetQuickButton(arg), Is.Null, arg);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_config.ForkExtras.QuickButtons, Is.EqualTo(QuickButton.DriveAB));
+            Assert.That(_log.Lines, Is.Empty);
+        });
+        _configService.DidNotReceive().SaveAppSettings();
+    }
+
+    [Test]
     public void A_button_that_is_not_on_the_page_can_not_be_hidden()
     {
         // AutoSteer, the sections, the U-turn button and the app menu are not in BarButtons.All: the page has no row for

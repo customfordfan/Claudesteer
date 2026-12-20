@@ -577,6 +577,8 @@ public static class WireCodec
         // TramConfigDto.HighlightPasses / HighlightFirstPass).
         w.Write((byte)(c.Tram.HighlightPasses ? 1 : 0));
         w.Write(c.Tram.HighlightFirstPass);
+        // The quick buttons on the bottom bar, picked on the Bar Buttons page (fork only): QuickButton bits (i32).
+        w.Write((int)c.QuickButtons);
         return ms.ToArray();
     }
 
