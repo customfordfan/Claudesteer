@@ -292,6 +292,129 @@ public class XteDisplayFilterTests
         });
     }
 
+    // ---- Sliders, not boxes (Derek, 20 Dec 2026: the boxes brought up Android's keyboard, hard to put away) ----
+
+    [Test]
+    public void Its_two_settings_are_sliders_with_their_value_beside_them_and_no_box_to_type_in()
+    {
+        var page = File.ReadAllText(Path.Combine(WwwRoot(), "index.html")).Replace("\r\n", "\n");
+        int from = page.IndexOf("<div id=\"xtefilter\"", StringComparison.Ordinal);
+        int to = page.IndexOf("<!-- Bar Buttons", from, StringComparison.Ordinal);
+        Assert.That(from, Is.GreaterThan(0));
+        Assert.That(to, Is.GreaterThan(from));
+        var panel = page[from..to];
+        Assert.Multiple(() =>
+        {
+            Assert.That(panel, Does.Not.Contain("cfg-num").And.Not.Contain("type=\"number\""),
+                "no number box in the panel: a tap on one brings up the tablet's keyboard");
+            foreach (var (id, key, fmt) in new[] { ("xf-min", "autosteer.xteFilterMinCm", "cm"), ("xf-sec", "autosteer.xteFilterSeconds", "f1") })
+            {
+                var rule = SettingRules.ByKey(key)!;
+                Assert.That(rule.Min, Is.Zero, key + ": 0 is no filtering, so the slider starts there");
+                var max = rule.Max.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                // In an as-valrow with its value box first: wireCfgControls gives it − and + and the box can be tapped
+                // to type a value (cfg-controls.js wireSliderNudge), as AutoSteer's Steer Response.
+                Assert.That(panel, Does.Contain("<div class=\"as-valrow\"><span class=\"as-valbox cfg-ro\" data-for=\"" + key
+                    + "\" data-fmt=\"" + fmt + "\">—</span><input id=\"" + id + "\" class=\"cfg-slider\" data-key=\"" + key
+                    + "\" data-fmt=\"" + fmt + "\" type=\"range\" min=\"0\" max=\"" + max + "\" step=\"0.1\""),
+                    key + ": a slider from 0 to the setting's most, with its value beside it");
+            }
+        });
+    }
+
+    [Test]
+    public void The_minimum_deviations_slider_shows_and_takes_cm_or_inches_as_the_units_are()
+    {
+        var r = RunControls("""
+            const lines = [];
+            lines.push('ro ' + fmtRo(1.5, 'cm') + ' ' + fmtRo(0, 'cm'));
+            statusBar.isMetric = false;
+            lines.push('ro in ' + fmtRo(1.5, 'cm') + ' ' + fmtRo(5, 'cm'));
+            statusBar.isMetric = true;
+            // Metric: − and + move it a step and send it on release; its value box typed in cm.
+            const s = slider('autosteer.xteFilterMinCm', 'cm', '1.5'), ro = new El();
+            wireSliderNudge(s, ro);
+            const plus = s.afterEl, minus = s.beforeEl;
+            plus.fire('pointerdown'); plus.fire('pointerup');
+            minus.fire('pointerdown'); minus.fire('pointerup'); minus.fire('pointerdown'); minus.fire('pointerup');
+            lines.push('nudge ' + sent.join(',') + ' ro=' + ro.textContent);
+            sent.length = 0;
+            ro.fire('pointerdown');
+            lines.push('typed shows ' + ro.afterEl.value);
+            ro.afterEl.value = '2'; ro.afterEl.fire('keydown', { key: 'Enter' });
+            lines.push('typed ' + sent.join(','));
+            // Imperial: the box shows inches and an inch typed is kept as its cm, on the slider's step.
+            sent.length = 0; statusBar.isMetric = false;
+            ro.fire('pointerdown');
+            lines.push('in shows ' + ro.afterEl.value);
+            ro.afterEl.value = '1'; ro.afterEl.fire('keydown', { key: 'Enter' });
+            lines.push('in typed ' + sent.join(',') + ' ro=' + ro.textContent);
+            // A percent slider is typed in percent, as before.
+            sent.length = 0; statusBar.isMetric = true;
+            const p = slider('display.fieldCardOpacity', 'p0', '0.25'), pro = new El();
+            p.min = '0'; p.max = '1'; p.step = '0.01';
+            wireSliderNudge(p, pro);
+            pro.fire('pointerdown');
+            lines.push('pct shows ' + pro.afterEl.value);
+            pro.afterEl.value = '30'; pro.afterEl.fire('keydown', { key: 'Enter' });
+            lines.push('pct typed ' + sent.join(','));
+            out(lines.join('|'));
+            """);
+        Assert.That(r.Split('|'), Is.EqualTo(new[]
+        {
+            "ro 1.5 0.0",
+            "ro in 0.6 2.0",
+            "nudge autosteer.xteFilterMinCm=1.6,autosteer.xteFilterMinCm=1.5,autosteer.xteFilterMinCm=1.4 ro=1.4",
+            "typed shows 1.4",
+            "typed autosteer.xteFilterMinCm=2",
+            "in shows 0.8",
+            "in typed autosteer.xteFilterMinCm=2.5 ro=1.0",
+            "pct shows 25",
+            "pct typed display.fieldCardOpacity=0.3",
+        }));
+    }
+
+    /// <summary>Runs <c>js/cfg-controls.js</c> with the page's own unit helpers from <c>js/core.js</c> over stand-in
+    /// elements, then <paramref name="body"/>. <c>slider(key, fmt, value)</c> makes a slider from 0 to 5 in steps of 0.1;
+    /// <c>sent</c> holds what <c>cfgSend</c> sent (key=value); <c>statusBar.isMetric</c> the units.</summary>
+    private static string RunControls(string body)
+    {
+        var core = File.ReadAllText(Path.Combine(WwwRoot(), "js", "core.js")).Replace("\r\n", "\n");
+        var units = new StringBuilder();
+        var defs = System.Text.RegularExpressions.Regex.Match(core, @"\nconst UNIT_DEFS = \{.*?\n\};", System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.That(defs.Success, Is.True, "UNIT_DEFS in js/core.js");
+        units.AppendLine(defs.Value);
+        foreach (var name in new[] { "isMetric", "unitLabel", "toDisplayUnit", "fromDisplayUnit", "roundDisplay" })
+        {
+            var f = System.Text.RegularExpressions.Regex.Match(core, @"\nfunction " + name + @"\(.*?(\n\}|\}\n)", System.Text.RegularExpressions.RegexOptions.Singleline);
+            Assert.That(f.Success, Is.True, name + " in js/core.js");
+            units.AppendLine(f.Value);
+        }
+        var script = new StringBuilder("""
+            class El {
+              constructor() { this.on = {}; this.dataset = {}; this.textContent = ''; this.hidden = false; this.value = '';
+                this.classList = { add() {}, remove() {}, contains() { return false; } }; }
+              addEventListener(type, f) { (this.on[type] = this.on[type] || []).push(f); }
+              fire(type, extra) { for (const f of this.on[type] || []) f(Object.assign({ type, pointerId: 1, preventDefault() {}, stopPropagation() {} }, extra || {})); }
+              before(e) { this.beforeEl = e; } after(e) { this.afterEl = e; }
+              remove() {} focus() {} select() {}
+            }
+            const document = { createElement: () => new El() };
+            const statusBar = { isMetric: true };
+            const sent = [];
+            const transport = { send: m => sent.push(m.replace(/^config\.set\|/, '').replace(':', '=')) }; // cfgSend's way out
+            const tr = s => s, makeNumericField = () => {};
+            const slider = (key, fmt, value) => { const s = new El(); s.dataset.key = key; s.dataset.fmt = fmt; s.value = value;
+              s.min = '0'; s.max = '5'; s.step = '0.1'; return s; };
+            const out = v => process.stdout.write(String(v));
+
+            """);
+        script.AppendLine(units.ToString());
+        script.AppendLine(File.ReadAllText(Path.Combine(WwwRoot(), "js", "cfg-controls.js")));
+        script.AppendLine(body);
+        return Node(script.ToString());
+    }
+
     /// <summary>Runs <c>js/xte-filter.js</c> as the page loads it, over stand-in elements (one made for each id asked for),
     /// then <paramref name="body"/>. <c>clock</c> is the page's time, <c>opened</c> the panels opened, <c>out(v)</c> writes.</summary>
     private static string RunPage(string body)

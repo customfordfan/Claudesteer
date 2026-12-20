@@ -2003,7 +2003,11 @@ pane's strip, read `XteFilter.shown(tick)` (each tick stepped once, by the first
 the XTE chart, the plough's side and everything on the host (steering, PGNs, the GPS log, the day's logs, a bug report)
 keep the real distance. Its panel (`#xtefilter`) opens from a tap on the light bar's number (a button only while the
 extra is on, `lb-core.xf-tap`, a finger's size by its `::before`, so the readout keeps its place) and from Screen & Alerts
-› Guidance Bar › *XTE Display Filter…* (`data-fx`), with a live line, real against shown. Off, every reader gets the
+› Guidance Bar › *XTE Display Filter…* (`data-fx`), with a live line, real against shown. Its two settings are sliders
+from 0 to 5 with − and + (`as-valrow`, `cfg-slider`, as AutoSteer's Steer Response), not number boxes: a tap on a box
+brought up the tablet's keyboard, which Android makes hard to put away (Derek, 20 Dec 2026). The value box beside each can
+still be tapped to type a value; the minimum's slider keeps cm and shows and takes cm or inches as the units are
+(`fmtRo`'s `cm`, `sliderTyped` / `sliderFromTyped` in `js/cfg-controls.js`). Off, every reader gets the
 tick's own distance and the number is no button, as official. Before the first Config frame the elements of an extra off
 by definition are hidden too (`fork-extras.js` adds their `fx-off-` classes as it loads). Tests: `XteDisplayFilterTests`
 (RemoteServer: the rule, the page and the frame in node), `XteFilterSettingTests` (Models), `XteFilterConfigSetTests`
