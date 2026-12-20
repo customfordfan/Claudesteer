@@ -2988,12 +2988,15 @@ function frontMowerPictureSk(canvas, tl, veh) {
 // A triple mower: two disc mowers on the rear 3-point hitch spread out either side, their cutter bars on the working
 // line, the tool's width over both (each 36 % of it, as made), on arms from a frame on the headstock; the third (a third
 // of the width) on the front linkage (Vehicle front hitch, ahead of the front wheels when it is not set), cutting the
-// middle the rear two leave.
+// middle the rear two leave. Each lays its swath behind it: three swaths in each pass, gathered later by a rake.
+const TRIPLE_MOWER_REAR = 0.36, TRIPLE_MOWER_FRONT = 0.34; // each rear mower's share of the tool's width, the front one's
+// Where a triple mower lays its three swaths across its pass (0 its left edge, 1 its right): one behind each mower.
+const TRIPLE_MOWER_SWATHS = [TRIPLE_MOWER_REAR / 2, 0.5, 1 - TRIPLE_MOWER_REAR / 2];
 function tripleMowerPictureSk(canvas, tl, veh) {
   const p = renderPose();
   if (!p) return null;
   const L = Math.abs(veh.threePointHitchLength), W = Math.max(3, tl.totalWidth || 9), cx = implSectionsMiddle(tl);
-  const wc = L + (tl.workingPointFromHitch || 0), wu = W * 0.36, wf = W * 0.34;
+  const wc = L + (tl.workingPointFromHitch || 0), wu = W * TRIPLE_MOWER_REAR, wf = W * TRIPLE_MOWER_FRONT;
   const F = Math.max(Math.abs(veh.frontHitchLength || 0), (veh.wheelbase || 2.5) + 0.9), yf = -F - 1.0;
   implTractorFrame(canvas, p);
   for (const s of [-1, 1]) iBar(canvas, s * 0.35, -F + 0.35, s * 0.45, -F, IC.dark, 0.08);       // the front linkage's arms
@@ -3093,7 +3096,8 @@ function subsoilerPictureSk(canvas, tl, veh) {
 // trailed disc harrow, the ploughs, the four-rotor rake, the air seeders and the trailed planter only so far (a tester, 24 and 25 Nov 2026). A new picture: a ToolPicture value, its icons or draw
 // function (returning the section strip) and a row here. swathSide: a rake that lays its swath to one side of it (its
 // left or right as it goes), so the raked texture has one windrow for two passes, where they meet, on that side of the
-// pass the rake is on (work-textures.js, coverageWayFlip in map-layers.js).
+// pass the rake is on (work-textures.js, coverageWayFlip in map-layers.js). swaths: where a mower that lays more than
+// one swath lays them across its pass (0 its left edge, 1 its right), so the mown texture has one behind each mower.
 const IMPLEMENT_PICTURES = [
   { id: 1, type: 3, vehicles: [0], work: 'seeded', draw: seedDrillPictureSk, photo: true,
     name: () => tr('Seed drill, semi-mounted (3 m, 19 rows)'),
@@ -3166,7 +3170,8 @@ const IMPLEMENT_PICTURES = [
     hint: () => tr('The toolbar on the lower links, a row unit on each section (or every 75 cm), the seed on the working line; the hopper on the front linkage (Vehicle front hitch).') },
   { id: 24, type: 3, vehicles: [0, 2], work: 'planted', draw: planterTrailedPictureSk,
     name: () => tr('Precision planter, trailed'),
-    hint: () => tr('On the drawbar pin (Vehicle hitch): the tanks on the centre frame, a row unit on each section (or every 75 cm), the seed on the working line.') },  { id: 25, type: 1, vehicles: [0], work: 'harrowed', draw: powerHarrowPictureSk,
+    hint: () => tr('On the drawbar pin (Vehicle hitch): the tanks on the centre frame, a row unit on each section (or every 75 cm), the seed on the working line.') },
+  { id: 25, type: 1, vehicles: [0], work: 'harrowed', draw: powerHarrowPictureSk,
     name: () => tr('Power harrow with packer roller'),
     hint: () => tr('On the rear 3-point hitch: the rotors on the working line, as wide as the tool, the packer roller behind.') },
   { id: 26, type: 1, vehicles: [0], work: 'seeded', draw: powerHarrowDrillPictureSk,
@@ -3178,9 +3183,9 @@ const IMPLEMENT_PICTURES = [
   { id: 28, type: 0, vehicles: [0], work: 'mown', draw: frontMowerPictureSk,
     name: () => tr('Disc mower, front'),
     hint: () => tr('On the front linkage (Vehicle front hitch), the cutter bar on the working line, as wide as the tool.') },
-  { id: 29, type: 1, vehicles: [0], work: 'mown', draw: tripleMowerPictureSk,
+  { id: 29, type: 1, vehicles: [0], work: 'mown', draw: tripleMowerPictureSk, swaths: TRIPLE_MOWER_SWATHS,
     name: () => tr('Triple mower (front + two rear)'),
-    hint: () => tr('Two mowers on the rear 3-point hitch, their cutter bars on the working line, the tool width over both; the third on the front linkage.') },
+    hint: () => tr('Two mowers on the rear 3-point hitch, their cutter bars on the working line, the tool width over both; the third on the front linkage. Three swaths, one behind each mower.') },
   { id: 30, type: 1, vehicles: [0], work: 'tedded', draw: tedderPictureSk,
     name: () => tr('Tedder'),
     hint: () => tr('On the rear 3-point hitch: a rotor every 1.3 m or so of the tool width, on the working line.') },

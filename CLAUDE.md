@@ -1539,7 +1539,8 @@ picture's row names the work it does (`work` in `IMPLEMENT_PICTURES`: ploughed, 
 sprayed, fertiliser, manure, mown, raked, tedded, subsoiled; none for a combine's header), and the painted area is drawn with that work's
 texture. `js/work-textures.js` makes the tile on a canvas once per work and pass width (the tool's width less the
 overlap): a pass wide (two for rolled) and 4 m along, its furrows, rows, tramline and swath fitted to the pass so tiles
-meet without a seam. `drawCoverageWorkSk` (`js/map-layers.js`) draws the coverage image through an SkSL RuntimeEffect
+meet without a seam (a triple mower's three swaths one behind each of its mowers: the row's `swaths`, `TRIPLE_MOWER_SWATHS`;
+Renato, 20 Dec 2026: they are gathered later by another implement). `drawCoverageWorkSk` (`js/map-layers.js`) draws the coverage image through an SkSL RuntimeEffect
 with two children, the coverage (its alpha; its colour for the pattern) and the tile (Repeat, mipmapped: zoomed out the
 field fades to the work's mean colour), laid along the passes of the line in use (`scene.toolPass`; on a curve from its
 first point to its furthest, so the pattern keeps one direction), its edge on a pass edge. The crisp edge along

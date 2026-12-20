@@ -41,7 +41,7 @@ const _wtFit = (L, s) => L / Math.max(1, Math.round(L / s));
 // Each work: `passes` (the tile's width in passes) and `rgb(x, y, W, H, px, o)`: the colour at (x, y) m of a tile W by
 // H m (W the passes' width), px a pixel's size in metres (for the speckles, which are a pixel or two), o what the
 // implement adds (workTile): the tractor's track for the sprayer's tramlines, `pair` for a rake that lays its swath
-// beside the next pass's.
+// beside the next pass's, `swaths` for a mower that lays more than one (where across the pass, 0 to 1).
 const WORK_TEXTURES = {
   // Turned furrow slices every 40 cm: the shadowed furrow wall, the bright crest, the back slope; clods along them.
   // The same in every pass, whichever way it was driven: a reversible plough turns over at each headland so that it
@@ -120,9 +120,14 @@ const WORK_TEXTURES = {
     if (c > 0.6) col = _wtMix(col, _wtMul([78, 54, 34], 0.85 + 0.4 * (_wtNoise(x, y, 0.03, 0.03, W, H, 95) - 0.5)), Math.min(1, (c - 0.6) / 0.06));
     return col;
   } },
-  // Cut stubble with the mower's marks across, and the swath down the middle of the pass.
-  mown: { passes: 1, rgb(x, y, W, H) {
-    const c = W / 2, half = Math.min(0.8, W / 4), e = (_wtNoise(x, y, 0.3, 0.25, W, H, 101) - 0.5) * 0.25 * half / 0.8;
+  // Cut stubble with the mower's marks across, and the swath down the middle of the pass; a mower that lays several
+  // (`swaths`: a triple mower, one behind each of its mowers) has each where it lays it, narrower.
+  mown: { passes: 1, rgb(x, y, W, H, px, o) {
+    const at = o && o.swaths && o.swaths.length ? o.swaths : null;
+    const half = at ? Math.min(0.7, W / (4 * at.length)) : Math.min(0.8, W / 4);
+    let c = W / 2;
+    if (at) { let best = Infinity; for (const f of at) { const q = f * W; if (Math.abs(x - q) < best) { best = Math.abs(x - q); c = q; } } }
+    const e = (_wtNoise(x, y, 0.3, 0.25, W, H, 101) - 0.5) * 0.25 * half / 0.8;
     const d = Math.abs(x - c);
     if (d < half + e) {
       const s = _wtFbm(x, y, 0.04, 0.4, W, H, 103, 3);
@@ -186,7 +191,8 @@ function workTile(work, width, o = {}) {
   const tex = WORK_TEXTURES[work];
   if (!tex || !(width > 0.05)) return null;
   const W = width, passes = o.pair ? 2 : tex.passes;
-  const key = work + '|' + W.toFixed(4) + '|' + (o.track > 0 ? o.track.toFixed(2) : '') + (o.pair ? '|pair' : '');
+  const key = work + '|' + W.toFixed(4) + '|' + (o.track > 0 ? o.track.toFixed(2) : '') + (o.pair ? '|pair' : '')
+    + (o.swaths && o.swaths.length ? '|' + o.swaths.join(',') : '');
   let t = _workTiles.get(key);
   if (t) return t;
   const TWm = W * passes, ppm = Math.min(WORK_TILE_PX_PER_M, WORK_TILE_MAX_PX / Math.max(TWm, WORK_TILE_M));

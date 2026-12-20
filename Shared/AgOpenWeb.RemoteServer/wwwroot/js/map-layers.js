@@ -407,7 +407,7 @@ function coverageWork() {
   const pic = IMPLEMENT_PICTURES.find(q => q.id === (tl.picture | 0));
   if (!pic || !pic.work || pic.type !== (tl.type | 0) || !pic.vehicles.includes(veh.type | 0)) return null;
   const tex = workTile(pic.work, toolWidthM() - (tl.overlap || 0),
-    { track: pic.work === 'sprayed' ? Number(veh.trackWidth) || 0 : 0, pair: !!pic.swathSide });
+    { track: pic.work === 'sprayed' ? Number(veh.trackWidth) || 0 : 0, pair: !!pic.swathSide, swaths: pic.swaths || null });
   const way = pic.work === 'rolled' ? 'rolled' : pic.swathSide || null;
   return tex ? { tex, mode: (tl.paintedArea | 0) === PAINTED_AREA.colourWithPattern ? 1 : 0, way } : null;
 }
