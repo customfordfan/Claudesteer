@@ -2087,6 +2087,16 @@ rather than ship an APK that would not install over the last one, and so does a 
 *The APK is the fork's own app*, and the beta's own build): the whole ID, read from the manifest's `package`
 (`Tools/apk-package-id.py`), never a piece of it (Sourcery on fork #694: `com.agopenweb.android.fork.debug` passed).
 
+**The fork's app icon** (20 Dec 2026; Renato: the fork's app, installed beside the official one, should be told apart at a
+glance, "com o pino vermelho, escusa ter o trator"): the logo with its pin turned Case red (#a6192e), the fields, the sun
+and the white as they are, on every head. The official side is official PR #1112 (branch `fix/app-icon-official`, merged
+here: the logo on Android, macOS, Linux and the web app, made by `Tools/app-icons.py` from the iOS icon); the fork's own is
+`Tools/fork-app-icon.py`, which takes the official logo (the iOS icon on `origin/develop`), turns its pin red, writes the iOS
+icon and Windows' `agopenweb.ico` (16 to 256 px) and runs `Tools/app-icons.py` for the rest. At a sync keep the fork's
+icon files and the fork's `AssertIsTheLogo` in `AppIconTests` (the official one asks for the green pin); if the official
+logo changes, run `Tools/fork-app-icon.py` again. The Android notification's small icon is left as official. Drawing only.
+Tests: `AppIconTests` (`Windows_and_iOS_icons_are_the_forks_logo` too).
+
 **A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
 bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the
 steer angle over that button), so the button was a grey square an installer could not find the steering settings by. It
