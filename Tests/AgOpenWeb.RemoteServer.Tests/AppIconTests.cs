@@ -19,7 +19,8 @@ namespace AgOpenWeb.RemoteServer.Tests;
 /// (<c>drawable/icon.xml</c>, "Simple GPS/tractor icon placeholder"), the macOS bundle no icon at all
 /// (the Dock showed the generic one), and the Linux launcher's menu entry and the web app the map's
 /// tractor (<c>TractorAoG.png</c>, from before the logo). <c>Tools/app-icons.py</c> makes them all from
-/// the iOS icon.
+/// the iOS icon. In this fork the logo's pin is Case red (<c>Tools/fork-app-icon.py</c>), so the fork's
+/// app, installed beside the official one, is told apart by its icon.
 /// </summary>
 [TestFixture]
 public class AppIconTests
@@ -163,21 +164,58 @@ public class AppIconTests
         AssertIsTheLogo(touch, "apple-touch-icon.png");
     }
 
-    /// <summary>The logo is green (its pin and fields); the map's tractor and the placeholder's arrows on
-    /// a picture are not: most of the coloured pixels (not white, not see-through) are green.</summary>
+    /// <summary>(Fork only.) Windows and iOS show the fork's logo too: the iOS icon is the picture every
+    /// other icon is made from (<c>Tools/app-icons.py</c>), and <c>agopenweb.ico</c> carries it at every size
+    /// Windows asks for. Both are made from the official logo by <c>Tools/fork-app-icon.py</c>.</summary>
+    [Test]
+    public void Windows_and_iOS_icons_are_the_forks_logo()
+    {
+        var root = RepoRoot();
+        using (var ios = Decode(Path.Combine(root, "Platforms", "AgOpenWeb.iOS", "Assets.xcassets", "AppIcon.appiconset", "appicon-1024.png")))
+        {
+            Assert.That((ios.Width, ios.Height), Is.EqualTo((1024, 1024)));
+            Assert.That(ios.GetPixel(0, 0).Alpha, Is.EqualTo(255), "the iOS icon is opaque, on its white square");
+            AssertIsTheLogo(ios, "appicon-1024.png");
+        }
+
+        var ico = File.ReadAllBytes(Path.Combine(root, "Platforms", "AgOpenWeb.Desktop", "Assets", "agopenweb.ico"));
+        Assert.That(BinaryPrimitives.ReadUInt16LittleEndian(ico.AsSpan(2)), Is.EqualTo(1), "an icon file");
+        int count = BinaryPrimitives.ReadUInt16LittleEndian(ico.AsSpan(4));
+        var sizes = new System.Collections.Generic.List<int>();
+        for (int i = 0; i < count; i++)
+        {
+            var entry = ico.AsSpan(6 + 16 * i, 16);
+            int size = entry[0] == 0 ? 256 : entry[0];
+            int length = (int)BinaryPrimitives.ReadUInt32LittleEndian(entry[8..]);
+            int offset = (int)BinaryPrimitives.ReadUInt32LittleEndian(entry[12..]);
+            using var image = SKBitmap.Decode(ico.AsSpan(offset, length).ToArray());
+            Assert.That(image, Is.Not.Null, $"agopenweb.ico's {size} px picture decodes");
+            Assert.That((image!.Width, image.Height), Is.EqualTo((size, size)), $"agopenweb.ico's {size} px picture");
+            AssertIsTheLogo(image, $"agopenweb.ico, {size} px");
+            sizes.Add(size);
+        }
+        Assert.That(sizes, Is.SupersetOf(new[] { 16, 24, 32, 48, 64, 128, 256 }), "every size Windows asks for");
+    }
+
+    /// <summary>The fork's logo (fork only; the official app's test asks for its green pin): the official logo
+    /// with its pin turned Case red by <c>Tools/fork-app-icon.py</c>, so most of the coloured pixels (not white,
+    /// not see-through) are red, and its fields are still green. The official green pin, the map's tractor, the
+    /// docs site's red tractor and the placeholder's arrows are not.</summary>
     private static void AssertIsTheLogo(SKBitmap icon, string what)
     {
-        int coloured = 0, green = 0;
+        int coloured = 0, red = 0, green = 0;
         for (int y = 0; y < icon.Height; y++)
             for (int x = 0; x < icon.Width; x++)
             {
                 var p = icon.GetPixel(x, y);
                 if (p.Alpha <= 200 || Math.Min(p.Red, Math.Min(p.Green, p.Blue)) >= 225) continue;
                 coloured++;
+                if (p.Red > p.Green + 30 && p.Red > p.Blue + 30) red++;
                 if (p.Green > p.Red + 30 && p.Green > p.Blue + 30) green++;
             }
         Assert.That(coloured, Is.GreaterThan(0), $"{what}: a picture");
-        Assert.That((double)green / coloured, Is.GreaterThan(0.6), $"{what}: the logo (green), not another picture");
+        Assert.That((double)red / coloured, Is.GreaterThan(0.5), $"{what}: the fork's logo (its pin red), not another picture");
+        Assert.That((double)green / coloured, Is.GreaterThan(0.05), $"{what}: the logo's fields (green) are still there");
     }
 
     private static SKBitmap Decode(string path)
