@@ -1365,7 +1365,11 @@ twin-disc fertiliser spreader, a semi-mounted reversible plough, a reversible di
 two one behind the other, four rotors, and finger wheels in a V; `iRakeRotor`), two air seeders (a tine bar with the cart
 between it and the tractor, a TBT tool, the cart from the tractor's hitch to the tank's axle; or the cart behind the bar,
 following it as a trailer in the page, `implCart`) and two precision planters (mounted with a hopper on the front linkage, and
-a wide trailed one; a row unit on each section when the sections are a row each, `iPlanterRows`) (`ToolPicture` 5 to 24), drawn in `js/map-draw.js` from rectangles, bars and paths like the
+a wide trailed one; a row unit on each section when the sections are a row each, `iPlanterRows`) (`ToolPicture` 5 to 24), and,
+asked by an installer (20 Dec 2026), a power harrow with its packer roller, a power harrow with a seed drill on it, a sprayer
+on the rear 3-point hitch, a disc mower on the front linkage, a triple mower (front and two rear), a rotary tedder and a
+subsoiler with its packer roller (`ToolPicture` 25 to 31: `powerHarrowPictureSk` and the rest; the harrow's own blades in
+`iPowerHarrow`, a mower's unit in `iMowerUnit`, a tedder's rotor in `iTedderRotor`), drawn in `js/map-draw.js` from rectangles, bars and paths like the
 headers, sized from the tool's width and hitch lengths, in metres with y backwards (`implTractorFrame`: what rides on the
 tractor, from the rear axle; `implTrailFrame`: a trailing tool from its pin). The part that works (bodies, discs, cutter
 bar, beaters, openers, seed tubes) is always on the line the map paints, frames, arms and wheels fitting round it: clamped to look right, the
@@ -1532,7 +1536,7 @@ for any other. A new tool profile, one saved without a colour and one saved with
 `PaintedAreaLook`: the work's texture (the default), the coverage colour with the work's pattern, or the plain colour;
 `tool.paintedArea`, saved with the tool profile, the Config frame's i32 after the picture's colour; fork only): each
 picture's row names the work it does (`work` in `IMPLEMENT_PICTURES`: ploughed, harrowed, rolled, seeded, planted,
-sprayed, fertiliser, manure, mown, raked; none for a combine's header), and the painted area is drawn with that work's
+sprayed, fertiliser, manure, mown, raked, tedded, subsoiled; none for a combine's header), and the painted area is drawn with that work's
 texture. `js/work-textures.js` makes the tile on a canvas once per work and pass width (the tool's width less the
 overlap): a pass wide (two for rolled) and 4 m along, its furrows, rows, tramline and swath fitted to the pass so tiles
 meet without a seam. `drawCoverageWorkSk` (`js/map-layers.js`) draws the coverage image through an SkSL RuntimeEffect

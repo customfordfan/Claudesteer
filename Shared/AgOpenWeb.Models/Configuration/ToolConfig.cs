@@ -704,4 +704,23 @@ public enum ToolPicture
     /// <summary>A wide trailed precision planter (trailing tool), its tanks on the centre frame; on a tractor or an
     /// articulated tractor.</summary>
     PlanterTrailed = 24,
+    /// <summary>A power harrow on the rear 3-point hitch: its rotors on the working line, a packer roller
+    /// behind.</summary>
+    PowerHarrow = 25,
+    /// <summary>A power harrow with a seed drill on it (rear 3-point hitch): the harrow, the packer roller, the hopper
+    /// and the coulters, the coulters on the working line.</summary>
+    PowerHarrowDrill = 26,
+    /// <summary>A sprayer on the rear 3-point hitch: its tank on the links, the boom on the working line.</summary>
+    MountedSprayer = 27,
+    /// <summary>A disc mower on the front linkage (front fixed), its cutter bar on the working line.</summary>
+    FrontMower = 28,
+    /// <summary>A triple mower: two disc mowers on the rear 3-point hitch spread out either side (their cutter bars on
+    /// the working line, the tool's width over both) and a third on the front linkage.</summary>
+    TripleMower = 29,
+    /// <summary>A rotary tedder on the rear 3-point hitch: a rotor every 1.3 m or so of the width on the working
+    /// line.</summary>
+    Tedder = 30,
+    /// <summary>A subsoiler on the rear 3-point hitch: a leg every 60 cm or so, the points on the working line, a
+    /// packer roller behind.</summary>
+    Subsoiler = 31,
 }
