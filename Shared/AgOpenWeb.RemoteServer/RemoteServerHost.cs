@@ -698,6 +698,8 @@ public sealed class RemoteServerHost
             _ = svc.CheckAsync();
             return "";
         })));
+        server.MapPost("/update/source", 0, req => Task.FromResult(UpdateCommand(req, authority, svc =>
+            svc.SetSource(req.Query.TryGetValue("id", out var sid) ? sid : ""))));
         server.MapPost("/update/install", 0, req => Task.FromResult(UpdateCommand(req, authority, svc =>
             Enum.TryParse<AgOpenWeb.Services.Update.UpdateChannel>(
                 req.Query.TryGetValue("channel", out var c) ? c : "", true, out var ch)
@@ -722,12 +724,14 @@ public sealed class RemoteServerHost
     {
         var u = Updates;
         if (u is null)
-            return "{\"supported\":false,\"state\":\"idle\",\"percent\":0,\"message\":\"\",\"version\":\"\",\"commit\":\"\",\"channels\":[]}";
+            return "{\"supported\":false,\"state\":\"idle\",\"percent\":0,\"message\":\"\",\"version\":\"\",\"commit\":\"\",\"channels\":[],\"source\":\"\",\"sources\":[]}";
         var s = u.Status;
         return System.Text.Json.JsonSerializer.Serialize(new
         {
             supported = s.Supported, state = s.State, percent = s.Percent, message = s.Message,
             version = s.CurrentVersion, commit = s.CurrentCommit,
+            source = s.Source,
+            sources = (s.Sources ?? Array.Empty<AgOpenWeb.Services.Update.UpdateSource>()).Select(x => new { id = x.Id, name = x.Name }),
             channels = s.Channels.Select(c => new
             {
                 channel = c.Channel.ToString().ToLowerInvariant(), relation = c.Relation.ToString(),
