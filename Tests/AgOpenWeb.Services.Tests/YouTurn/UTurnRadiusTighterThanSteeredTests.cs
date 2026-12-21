@@ -181,45 +181,20 @@ public class UTurnRadiusTighterThanSteeredTests
         Assert.That(YouTurnStateMachine.RadiusTighterThanSteered(vehicle, 4.3), Is.Null);
     }
 
-    // Sourcery on fork #572: 0° gave an infinite tightest turn, which was read as nothing to refuse. The guidance
-    // holds the wheels within Max Steer Angle, so at 0° they are never turned.
-    [TestCase(0.0, "0°", TestName = "A Max Steer Angle of 0° turns no wheels: no U-turn")]
-    [TestCase(-5.0, "-5°", TestName = "A Max Steer Angle under 0° turns no wheels: no U-turn")]
-    [TestCase(double.NaN, "NaN°", TestName = "A Max Steer Angle that is no number turns no wheels: no U-turn")]
-    public void A_steer_angle_that_turns_no_wheels_refuses_every_radius(double maxSteerAngle, string shown)
+    // Sourcery on fork #572: 0° gave an infinite tightest turn, which was read as nothing to refuse, and the U-turns
+    // refused every radius then. Since official #1099 the store refuses a Max Steer Angle that turns no wheels (10 to
+    // 90°), whoever sends it, and keeps the one before, so no turn is planned with one.
+    [TestCase(0.0)]
+    [TestCase(-5.0)]
+    [TestCase(double.NaN)]
+    public void A_steer_angle_that_turns_no_wheels_is_refused_and_the_angle_before_kept(double maxSteerAngle)
     {
-        var vehicle = new VehicleConfig { Wheelbase = 2.7, MaxSteerAngle = maxSteerAngle };
-        foreach (double radius in new[] { 4.3, 7.7, 50.0 })
-        {
-            string? why = YouTurnStateMachine.RadiusTighterThanSteered(vehicle, radius);
-            Assert.That(why, Does.StartWith($"No U-turn: Max Steer Angle is {shown}, so AutoSteer does not turn the wheels"),
-                $"radius {radius} m");
-        }
-    }
-
-    [Test]
-    public void With_Max_Steer_Angle_0_no_turn_is_planned_and_the_operator_is_told_once()
-    {
-        SetUp(maxSteerAngle: 0, uTurnRadius: 7.7);
-        var (guidance, turn) = OnPass0();
-
-        var first = _sm.Tick(Ctx(-58), guidance, turn);
-        Assert.Multiple(() =>
-        {
-            Assert.That(turn.TurnPath, Is.Null);
-            Assert.That(_creation.TurnPathBuilds, Is.EqualTo(0));
-            Assert.That(first.TellOperator, Is.True);
-            Assert.That(first.StatusMessage, Does.StartWith("No U-turn: Max Steer Angle is 0°"));
-        });
-        var next = _sm.Tick(Ctx(-58.3), guidance, turn);
-        Assert.That(next.TellOperator, Is.False, "told once");
-
-        var manual = _sm.TriggerManual(turnLeft: true, isAutoSteerEngaged: true, Ctx(-20), guidance, turn);
-        Assert.Multiple(() =>
-        {
-            Assert.That(turn.TurnPath, Is.Null, "nor a manual turn");
-            Assert.That(manual.StatusMessage, Does.StartWith("No U-turn: Max Steer Angle is 0°"));
-        });
+        var store = new ConfigurationStore();
+        store.Vehicle.MaxSteerAngle = 23;
+        using var sent = SettingSource.Command(store, "test");
+        store.Vehicle.MaxSteerAngle = maxSteerAngle;
+        Assert.That(store.Vehicle.MaxSteerAngle, Is.EqualTo(23));
+        Assert.That(sent.Refused, Has.Count.EqualTo(1));
     }
 
     // Sourcery on fork #572: a turn is planned up to 2 km before it is driven, and it was kept when the radius

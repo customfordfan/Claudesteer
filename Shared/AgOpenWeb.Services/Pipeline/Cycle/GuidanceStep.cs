@@ -421,9 +421,11 @@ internal sealed class GuidanceStep
         displayTrack = null;
         baseTrack = null;
         guideLines = null;
+        _tramPasses = null;
         (double Width, double Shift, bool Extend, int Count)? guideArgs = null;
         toolPass = null;
         (double Width, bool Extend)? toolPassArgs = null;
+        double tramShift = 0; // the tool's shift the tram passes were drawn with, for the pass nearest (fork only)
         shownLandingPass = null; // the pass a U-turn being driven lands on, while it is the one shown
 
         // Always compute the display track when we have a track (for map visualization)
@@ -516,6 +518,8 @@ internal sealed class GuidanceStep
                 guideLines = GuideLines(track, shownPass, widthMinusOverlap, nudgeOffset, toolShift, extendDisp,
                     config2.Display.ExtraGuidelinesCount, uTurn.TurnTargetPass());
             }
+            tramShift = toolShift;
+            _tramPasses = TramPasses(track, shownPass, widthMinusOverlap, nudgeOffset, toolShift, extendDisp, uTurn.TurnTargetPass());
         }
 
         diagPathAnchorA = 0;
@@ -758,6 +762,8 @@ internal sealed class GuidanceStep
                 // The guidelines go either side of the pass shown.
                 if (guideArgs is { } ga)
                     guideLines = GuideLines(track!, nearestPass, ga.Width, nudgeOffset, ga.Shift, ga.Extend, ga.Count, uTurn.TurnTargetPass());
+                if (toolPassArgs is { } tp)
+                    _tramPasses = TramPasses(track!, nearestPass, tp.Width, nudgeOffset, tramShift, tp.Extend, uTurn.TurnTargetPass());
                 if (toolPassArgs is { } ta)
                     toolPass = ToolPass(track!, nearestPass, ta.Width, nudgeOffset, ta.Extend, driftedEasting, driftedNorthing);
 
@@ -802,7 +808,7 @@ internal sealed class GuidanceStep
         BuildGuidanceSnapshot(
             WithLineLabel(_guidanceWorking, shownLandingPass), displayTrack, baseTrack, hasGuidance,
             diagPathAnchorA, diagPathAnchorB, diagTurnPathCount, diagAntiTangentGuardFired)
-            with { GuideLines = guideLines, ToolPass = toolPass, XteToPass = _xteToPass };
+            with { GuideLines = guideLines, ToolPass = toolPass, XteToPass = _xteToPass, TramPasses = _tramPasses };
 
     // This cycle's cross-track error is to the pass (GuidanceSnapshot.XteToPass); set by Run, read by Snapshot.
     private bool _xteToPass;
@@ -1385,33 +1391,77 @@ internal sealed class GuidanceStep
         var lines = new List<IReadOnlyList<Vec3>>(2 * count);
         for (int k = 1; k <= count; k++)
             foreach (int side in new[] { -1, 1 })
-            {
-                int q = pass + side * k;
-                double shift = Models.Track.PassGeometry.IsDrivenOtherWay(q, pass, turnTarget) ? -toolShift : toolShift;
-                double dist = Models.Track.PassGeometry.Offset(track, q, widthMinusOverlap, nudge, shift);
-                if (track.Points.Count == 2)
-                {
-                    // An AB line: A and B moved sideways; the map draws it across the field.
-                    var a = track.Points[0];
-                    var b = track.Points[1];
-                    double right = Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing) + Math.PI / 2;
-                    double de = Math.Sin(right) * dist, dn = Math.Cos(right) * dist;
-                    lines.Add(new List<Vec3> { new(a.Easting + de, a.Northing + dn, a.Heading), new(b.Easting + de, b.Northing + dn, b.Heading) });
-                    continue;
-                }
-                var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.Guidance.UTurnRadius);
-                if (made.Points.Count < 2) continue; // no pass there (#694)
-                // A closed track's pass is drawn only where it fits (CurveProcessing.PassUnfit).
-                if (track.IsClosed && PassUnfit(track, dist) is { } unfit
-                    && unfit.Length == made.Points.Count)
-                {
-                    lines.AddRange(CurveProcessing.FitPieces(made.Points, unfit));
-                    continue;
-                }
-                lines.Add(extend ? CurveProcessing.ExtendPass(made) : made.Points);
-            }
+                AddPassLines(lines, track, pass + side * k, pass, widthMinusOverlap, nudge, toolShift, extend, turnTarget);
         _guideKey = key;
         return _guideLines = lines;
+    }
+
+    /// <summary>
+    /// The line of pass <paramref name="q"/> as the map draws a pass beside the one shown (<paramref name="pass"/>),
+    /// added to <paramref name="lines"/>: an AB line's two points moved across, a curve's pass offset from the
+    /// reference with the collision test, a closed track's only where it fits. The extra guidelines and the tram passes
+    /// highlighted are drawn by it.
+    /// </summary>
+    private void AddPassLines(List<IReadOnlyList<Vec3>> lines, Models.Track.Track track, int q, int pass,
+        double widthMinusOverlap, double nudge, double toolShift, bool extend, int? turnTarget)
+    {
+        double shift = Models.Track.PassGeometry.IsDrivenOtherWay(q, pass, turnTarget) ? -toolShift : toolShift;
+        double dist = Models.Track.PassGeometry.Offset(track, q, widthMinusOverlap, nudge, shift);
+        if (track.Points.Count == 2)
+        {
+            // An AB line: A and B moved sideways; the map draws it across the field.
+            var a = track.Points[0];
+            var b = track.Points[1];
+            double right = Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing) + Math.PI / 2;
+            double de = Math.Sin(right) * dist, dn = Math.Cos(right) * dist;
+            lines.Add(new List<Vec3> { new(a.Easting + de, a.Northing + dn, a.Heading), new(b.Easting + de, b.Northing + dn, b.Heading) });
+            return;
+        }
+        var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.Guidance.UTurnRadius);
+        if (made.Points.Count < 2) return; // no pass there (#694)
+        // A closed track's pass is drawn only where it fits (CurveProcessing.PassUnfit).
+        if (track.IsClosed && PassUnfit(track, dist) is { } unfit
+            && unfit.Length == made.Points.Count)
+        {
+            lines.AddRange(CurveProcessing.FitPieces(made.Points, unfit));
+            return;
+        }
+        lines.Add(extend ? CurveProcessing.ExtendPass(made) : made.Points);
+    }
+
+    private (Models.Track.Track Track, List<Vec3> Points, int Pass, double Width, double Nudge, double Shift, bool Extend,
+        int? Target, int First, int Every) _tramKey;
+    private TramPassLines? _tramLines;
+    private readonly List<int> _tramNear = new();
+
+    // This cycle's tram passes highlighted (TramPasses): set by Run, read by Snapshot. Null when none.
+    private TramPassLines? _tramPasses;
+
+    /// <summary>
+    /// The tram passes the map highlights near the pass shown (fork only; Tool › Tram › <i>Highlight tram passes</i>,
+    /// <see cref="TramPassRule"/>): one pass in every tram width over the pass width, counted from the first highlighted
+    /// pass, within <see cref="TramPassRule.Reach"/> tram widths either side, drawn as the extra guidelines are
+    /// (<see cref="AddPassLines"/>), whether or not those are shown. Null with the setting off, no whole number of passes
+    /// of 2 or more in the tram width, or a water pivot (no passes beside its line). The same object until the pass or a
+    /// setting changes. Drawing only.
+    /// </summary>
+    private TramPassLines? TramPasses(Models.Track.Track track, int pass, double widthMinusOverlap, double nudge,
+        double toolShift, bool extend, int? turnTarget)
+    {
+        var tram = _configStore.Tram;
+        if (!tram.HighlightPasses || track.IsPivot) return null;
+        int every = TramPassRule.Every(tram.TramWidth, widthMinusOverlap);
+        if (every == 0) return null;
+        int first = tram.HighlightFirstPass;
+        var key = (track, track.Points, pass, widthMinusOverlap, nudge, toolShift, extend, turnTarget, first, every);
+        if (_tramLines != null && _tramKey.Equals(key)) return _tramLines;
+
+        TramPassRule.Near(pass, first, every, _tramNear);
+        var lines = new List<IReadOnlyList<Vec3>>(_tramNear.Count);
+        foreach (int q in _tramNear)
+            AddPassLines(lines, track, q, pass, widthMinusOverlap, nudge, toolShift, extend, turnTarget);
+        _tramKey = key;
+        return _tramLines = new TramPassLines(lines, TramPassRule.IsTramPass(pass, first, every), every);
     }
 
     // Passes of the active track wholly outside the hard outer boundary (HardFencePasses), worked out

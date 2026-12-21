@@ -207,7 +207,7 @@ public sealed class BadOperator
             case Mischief.GoAroundSettings:
             {
                 double at = Between(10, 40);
-                double radius = new[] { 2.0, 4.0, 10.0, 15.0 }[_rnd.Next(4)], margin = new[] { 0.0, 0.5, 2.0, 3.0 }[_rnd.Next(4)];
+                double radius = new[] { 2.0, 4.0, 10.0, 15.0 }[_rnd.Next(4)], margin = new[] { 0.3, 0.5, 2.0, 3.0 }[_rnd.Next(4)]; // 0.3: the least the setting takes
                 Add(m, () => DistanceToTarget() < at, () =>
                 {
                     var g = ConfigurationStore.Instance.Guidance;

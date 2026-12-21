@@ -97,6 +97,35 @@ public class ProfilePickerTests
         Assert.That(File.Exists(Path.Combine(_tools, "Sprayer 12 m.json")), Is.True);
     }
 
+    [Test]
+    public void New_tool_starts_with_sections_only_not_the_picture_of_the_tool_in_use()
+    {
+        // A manure spreader made new with the seed drill in use was drawn as the seed drill (both trailed).
+        _store.Tool.Picture = ToolPicture.SeedDrill;
+        _store.Tool.ImportedPicture = "0123456789abcdef";
+        _cfg.SaveProfiles(_store.ActiveVehicleProfileName, _store.ActiveToolProfileName);
+        Assume.That(_store.Tool.ImportedPicture, Is.EqualTo("0123456789abcdef"));
+
+        Assert.That(Send("profile.new", "tool\tManure spreader"), Is.Null);
+
+        Assert.That(_store.Tool.Picture, Is.EqualTo(ToolPicture.None));
+        Assert.That(_store.Tool.ImportedPicture, Is.Empty);
+        // Saved so, and the tool it was made from keeps its own picture.
+        Assume.That(_cfg.LoadProfiles("Puma", "Manure spreader"), Is.True);
+        Assert.That(_store.Tool.Picture, Is.EqualTo(ToolPicture.None));
+        Assume.That(_cfg.LoadProfiles("Puma", "Sprayer"), Is.True);
+        Assert.That(_store.Tool.Picture, Is.EqualTo(ToolPicture.SeedDrill));
+        Assert.That(_store.Tool.ImportedPicture, Is.EqualTo("0123456789abcdef"));
+    }
+
+    [Test]
+    public void New_vehicle_keeps_the_tool_s_picture()
+    {
+        _store.Tool.Picture = ToolPicture.SeedDrill;
+        Assert.That(Send("profile.new", "vehicle\tPuma copy"), Is.Null);
+        Assert.That(_store.Tool.Picture, Is.EqualTo(ToolPicture.SeedDrill));
+    }
+
     [TestCase("Puma 180/CVX")]
     [TestCase("../outside")]
     [TestCase("..\\outside")]

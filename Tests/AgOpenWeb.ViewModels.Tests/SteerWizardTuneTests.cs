@@ -876,21 +876,19 @@ public class SteerWizardTuneTests
         });
     }
 
+    // A Max Limit under the module's lowest (50: PGN 252 sends 50 or more whatever it is set to, Sourcery on fork #275)
+    // can no longer be in the settings: the store refuses it since official #1099 (Max PWM 50 to 255). The step's own
+    // refusal stays as a guard.
     [Test]
-    public async Task A_max_limit_under_the_modules_lowest_is_said_before_anything_moves()
+    public void A_max_limit_under_the_modules_lowest_is_refused_by_the_store()
     {
-        // PGN 252 sends Max Limit at 50 or more whatever it is set to, so the test's cap of 40 was not the module's: the
-        // speeds measured under it and the limit found were for a PWM the module never drove at (Sourcery on fork #275).
-        _store.AutoSteer.MaxPwm = 40;
-        var step = CreateStep();
-        await step.RunStopCheckAsync();
-
-        Assert.Multiple(() =>
+        _store.AutoSteer.MaxPwm = 120;
+        using (var sent = SettingSource.Command(_store, "test"))
         {
-            Assert.That(step.Stage, Is.EqualTo(TuneStage.Idle));
-            Assert.That(step.PhaseResult, Does.Contain("Max Limit is 40, and the module is sent at least 50"));
-            Assert.That(_fake.FreeDriveOn, Is.False, "the module was never asked to hold the wheels");
-        });
+            _store.AutoSteer.MaxPwm = 40;
+            Assert.That(sent.Refused, Has.Count.EqualTo(1));
+        }
+        Assert.That(_store.AutoSteer.MaxPwm, Is.EqualTo(120));
     }
 
     [Test]

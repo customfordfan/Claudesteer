@@ -63,8 +63,12 @@ public sealed record TractorRollTurnEnded(RollTurnNews News, string Say,
 /// front axle swings on its pin, so it is the rear wheels that go on the same marks, swapped: the spot compared is the
 /// rear axle's middle, the antenna less <i>Antenna pivot distance</i> ahead of it and <i>Antenna offset</i> right of the
 /// centre, within 0.5 m across and <see cref="RollTurnZero.TractorMaxApartAlongM"/> along. Every fix must be RTK fixed,
-/// carry a roll (the sentence's own or a fresh one of the steer module's IMU, <see cref="GpsData.RollRead"/>) and the
-/// antennas' heading (a dual receiver: without it the turn and the spot can't be checked), and stand still.
+/// carry a roll (the sentence's own or a fresh one of the steer module's IMU, <see cref="GpsData.RollRead"/>) and a
+/// heading, and stand still. The heading is the antennas' (a dual receiver); with one antenna (21 Dec 2026, the tester's
+/// question: a single antenna and an IMU deserve it too) it is that of the last 3 m driven straight onto the marks, and
+/// the IMU's own (<see cref="GpsData.ImuHeading"/>, a <c>$PANDA</c>'s or the steer module's) only shows the tractor went
+/// straight and did not turn after (<see cref="RollTurnZero.Track"/>, given every fix heard, the step or the card shown
+/// or not, so a drive made before either was opened counts).
 /// <para>The roll a fix carries is calibrated by the parser (<c>if Invert roll, -r; then - Roll zero</c>); it is taken
 /// back to the roll as sent with the settings the run started with, and the heading is the receiver's with the dual
 /// heading offset added, as the heading fusion adds it standing still. Those settings, the antenna's place and the vehicle
@@ -571,7 +575,20 @@ public sealed class TractorRollTurnZeroService
     {
         long now = NowMs();
         KeepRollSent(data, now);
+        TrackDrive(data, now);
         if (_watching) OnFix(data, now);
+    }
+
+    /// <summary>Every fix of the tractor's GPS heard at <paramref name="nowMs"/>, on the thread that receives it (the tests
+    /// call it): the drive onto the marks a way with one antenna takes its heading from (<see cref="RollTurnZero.Track"/>),
+    /// kept whether the step or the card is shown or not.</summary>
+    internal void TrackDrive(GpsData data, long nowMs)
+    {
+        lock (_gate)
+        {
+            if (_closed) return;
+            _rule.Track(FixOf(data, 0), nowMs);   // the dual heading offset: a fix with the antennas' heading starts the drive again
+        }
     }
 
     /// <summary>A fix of the tractor's GPS heard at <paramref name="nowMs"/>, on the thread that receives it (the tests
@@ -588,7 +605,7 @@ public sealed class TractorRollTurnZeroService
             if (_closed || !_watching || nowMs < _watchFromMs) return;
             news = StopIfSettingsChanged();
             var run = _run ?? Current(TractorRollTurnPlace.None);   // none under way: the settings in use, for the card
-            _live = FixOf(data, run);
+            _live = FixOf(data, run.DualOffsetDeg);
             _liveMs = nowMs;
             _hasLive = true;
             // a run started on the card goes on only while the card is taken as open: one not heard from for CardWatchMs
@@ -653,14 +670,16 @@ public sealed class TractorRollTurnZeroService
             _store.Connections.DualHeadingOffset, _store.ActiveVehicleProfileName ?? "", v.AntennaHeight, place);
     }
 
-    // The rule's fix from the tractor's: its heading the receiver's with the dual heading offset added (none without the
-    // antennas' heading), its roll as sent (GpsData.RollSent; none when not read). Taken back from the calibrated roll with
+    // The rule's fix from the tractor's: its heading the receiver's with the dual heading offset added, or with one antenna
+    // the IMU's as it came (its north is its own: it only shows the tractor did not turn; none without an IMU heading), its
+    // roll as sent (GpsData.RollSent; none when not read). Taken back from the calibrated roll with
     // the run's settings, a fix calibrated with the settings before a change and heard after the run started was counted
     // as another roll (Sourcery on fork #674).
-    private static RollTurnFix FixOf(GpsData d, Run run)
+    private static RollTurnFix FixOf(GpsData d, double dualOffsetDeg)
     {
         var p = d.CurrentPosition;
-        double heading = d.HasDualHeading ? Normalize(p.Heading + run.DualOffsetDeg) : double.NaN;
+        double heading = d.HasDualHeading ? Normalize(p.Heading + dualOffsetDeg)
+            : d.ImuValid && double.IsFinite(d.ImuHeading) ? Normalize(d.ImuHeading) : double.NaN;
         double roll = d.RollRead && double.IsFinite(d.RollSent) ? d.RollSent : double.NaN;
         return new RollTurnFix(p.Latitude, p.Longitude, d.FixQuality, p.Speed * MpsToKmh, heading, d.HasDualHeading, roll);
     }
@@ -716,7 +735,9 @@ public sealed class TractorRollTurnZeroService
         switch (n.End)
         {
             case RollTurnEnd.FirstWayDone:
-                say = $"First way: the roll reads {F(n.First!.Value.RollDeg, 2)}° as sent. Turn round and put the rear wheels on the marks, swapped (each wheel on the other's mark), stand still until the turn and the spot are green, and press Measure the second way.";
+                say = $"First way: the roll reads {F(n.First!.Value.RollDeg, 2)}° as sent. " + (n.First.Value.ByDrive
+                    ? $"Drive off, turn round and drive the last {F(RollTurnZero.ApproachM, 0)} m straight forwards onto the marks with the rear wheels swapped (each wheel on the other's mark), stand still until the turn and the spot are green, and press Measure the second way."
+                    : "Turn round and put the rear wheels on the marks, swapped (each wheel on the other's mark), stand still until the turn and the spot are green, and press Measure the second way.");
                 _logger.LogInformation("[{Where}] Roll zero by turning round: first way {R}° as sent ({N} fixes, sd {Sd}°, heading {H}°)",
                     Where(run.Place), F(n.First.Value.RollDeg, 2), n.First.Value.Count, F(n.First.Value.SdDeg, 3), F(n.First.Value.HeadingDeg, 1));
                 Ended?.Invoke(new TractorRollTurnEnded(n, say, run.Place));
@@ -843,6 +864,9 @@ public sealed class TractorRollTurnZeroService
             if (w is not { } v) return;
             rec.Value(name + "RollDeg", v.RollDeg).Value(name + "SdDeg", v.SdDeg).Value(name + "Count", v.Count)
                 .Value(name + "HeadingDeg", v.HeadingDeg);
+            // one antenna: the IMU's own heading, and the drive the way's heading was taken from
+            if (double.IsFinite(v.ImuHeadingDeg)) rec.Value(name + "ImuHeadingDeg", v.ImuHeadingDeg);
+            if (v.ByDrive) rec.Value(name + "DriveM", v.ApproachM).Value(name + "DriveImuStrayDeg", v.ApproachTurnDeg);
         }
         Way("firstWay", n.First);
         Way("secondWay", n.Second);
@@ -862,7 +886,9 @@ public sealed class TractorRollTurnZeroService
     {
         RollTurnZero.NotRtk => "the tractor's GPS is not RTK fixed",
         RollTurnZero.NoRoll => "the tractor's GPS sends no roll, and no IMU roll is heard",
-        RollTurnZero.NoHeading => "the tractor's GPS sends no dual heading (the antennas' heading checks the turn round)",
+        RollTurnZero.NoHeading => "the tractor's GPS sends neither the antennas' heading nor an IMU heading (one of them checks the turn round)",
+        RollTurnZero.NoApproach => $"with one antenna, the last {F(RollTurnZero.ApproachM, 0)} m must be driven forwards onto the marks just before (RTK fixed, with the IMU's heading, within {RollTurnZero.ApproachMaxAgeMs / 60_000} minutes of the press)",
+        RollTurnZero.NotStraight => $"with one antenna, the last {F(RollTurnZero.ApproachM, 0)} m onto the marks were not straight, or the tractor turned after them (the IMU turned more than {F(RollTurnZero.MaxApproachTurnDeg, 0)}°)",
         RollTurnZero.Moved => "the tractor moved",
         RollTurnZero.Silent => "the tractor's GPS went silent",
         RollTurnZero.TooFew => $"too few positions (fewer than {RollTurnZero.MinFixes} in {RollTurnZero.MeasureMs / 1000} s)",

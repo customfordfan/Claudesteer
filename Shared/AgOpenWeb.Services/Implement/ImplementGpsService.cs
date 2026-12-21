@@ -87,7 +87,9 @@ public sealed record ImplementGpsView(
 /// (<see cref="WorkSwitchHigh"/>, <see cref="ImplementWorkSwitch"/>).
 /// It also measures the implement's roll zero with no level ground, standing one way and then turned round on the same
 /// spot (<see cref="RollZeroTurn"/>, <see cref="RollTurnZero"/>): the zero kept in the setting, saved, told
-/// (<see cref="Notice"/>) and kept in the calibration history.
+/// (<see cref="Notice"/>) and kept in the calibration history. A board with one antenna and an IMU (<c>$PANDA</c>) can do
+/// it too (21 Dec 2026): each way's heading is that of the last 3 m driven straight onto the spot, given to the rule from
+/// every fix heard (<see cref="RollTurnZero.Track"/>), and the IMU's only shows the implement did not turn.
 ///
 /// <para>A service of its own (it was a part of the view model until the rules of the MainViewModel refactor came to
 /// the fork): registered in <c>BackendServices</c>, started and stopped by <c>WebBackend</c>. The view model keeps three
@@ -1005,6 +1007,8 @@ public sealed class ImplementGpsService : IDisposable
             _lastFixMs = arrived;
             _liveFix = fix; _liveFixMs = arrived;
             _rateCount++;
+            // the drive onto the spot a way with one antenna takes its heading from: every fix, measured or not
+            _turnZero.Track(fix, arrived);
             if (_turnZero.Step == RollTurnStep.Idle) continue;
             // Another board followed since the first way (the first silent for 5 s, the receiver's rule): two boards'
             // mounting errors are not one zero (Sourcery on fork #651). Each fix by the board it came from: a queue taken
@@ -1200,7 +1204,9 @@ public sealed class ImplementGpsService : IDisposable
         switch (n.End)
         {
             case RollTurnEnd.FirstWayDone:
-                say = $"Roll zero by turning round: first way {F(n.First!.Value.RollDeg, 2)}° as sent. Turn the implement round on the same spot (the card shows the turn and the spot), stand still and press again.";
+                say = $"Roll zero by turning round: first way {F(n.First!.Value.RollDeg, 2)}° as sent. " + (n.First.Value.ByDrive
+                    ? $"Turn the implement round and drive the last {F(RollTurnZero.ApproachM, 0)} m straight forwards onto the same spot (the card shows the turn and the spot), stand still and press again."
+                    : "Turn the implement round on the same spot (the card shows the turn and the spot), stand still and press again.");
                 _logger.LogInformation("[ImplementGps] {Say} ({N} fixes, sd {Sd}°, heading {H}°)", say, n.First.Value.Count,
                     F(n.First.Value.SdDeg, 3), F(n.First.Value.HeadingDeg, 1));
                 Notice?.Invoke(say);
@@ -1260,6 +1266,9 @@ public sealed class ImplementGpsService : IDisposable
             if (w is not { } v) return;
             rec.Value(name + "RollDeg", v.RollDeg).Value(name + "SdDeg", v.SdDeg).Value(name + "Count", v.Count)
                 .Value(name + "HeadingDeg", v.HeadingDeg);
+            // one antenna: the IMU's own heading, and the drive the way's heading was taken from
+            if (double.IsFinite(v.ImuHeadingDeg)) rec.Value(name + "ImuHeadingDeg", v.ImuHeadingDeg);
+            if (v.ByDrive) rec.Value(name + "DriveM", v.ApproachM).Value(name + "DriveImuStrayDeg", v.ApproachTurnDeg);
         }
         Way("firstWay", n.First);
         Way("secondWay", n.Second);
@@ -1286,7 +1295,9 @@ public sealed class ImplementGpsService : IDisposable
     {
         RollTurnZero.NotRtk => "the implement's GPS is not RTK fixed",
         RollTurnZero.NoRoll => "the implement's GPS sends no roll",
-        RollTurnZero.NoHeading => "the implement's GPS sends no dual heading ($PAOGI: the antennas' heading checks the turn round)",
+        RollTurnZero.NoHeading => "the implement's GPS sends neither the antennas' heading ($PAOGI) nor an IMU heading ($PANDA): one of them checks the turn round",
+        RollTurnZero.NoApproach => $"with one antenna, the last {f(RollTurnZero.ApproachM, 0)} m must be driven forwards onto the spot just before (RTK fixed, with the IMU's heading, within {RollTurnZero.ApproachMaxAgeMs / 60_000} minutes of the press)",
+        RollTurnZero.NotStraight => $"with one antenna, the last {f(RollTurnZero.ApproachM, 0)} m onto the spot were not straight, or the implement turned after them (the IMU turned more than {f(RollTurnZero.MaxApproachTurnDeg, 0)}°)",
         RollTurnZero.Moved => "the implement moved",
         RollTurnZero.Silent => "the implement's GPS went silent",
         RollTurnZero.TooFew => $"too few positions (fewer than {RollTurnZero.MinFixes} in {RollTurnZero.MeasureMs / 1000} s)",

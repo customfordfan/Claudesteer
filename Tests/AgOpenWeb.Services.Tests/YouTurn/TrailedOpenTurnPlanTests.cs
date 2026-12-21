@@ -354,19 +354,9 @@ public class TrailedOpenTurnPlanTests
         });
     }
 
-    [Test]
-    public void With_no_extension_set_the_legs_are_the_headland_s_and_the_turn_is_still_made()
-    {
-        var creation = NewCreation(For.WholeTurn);
-        ConfigurationStore.Instance.Guidance.UTurnExtension = 0;
-        var result = Turn(creation, 2);
-        Assert.That(result.Path, Is.Not.Null);
-        Assert.That(result.OpenShape, Is.Not.Null);
-        Assert.That(result.Path![^1].Easting, Is.EqualTo(NextPassX(2)).Within(0.05));
-    }
-
+    // An extension of 0 (no extension set, the legs worked out from the headland) is refused by the store since
+    // official #1099 (3 to 50 m), so its cases are gone.
     [TestCase(Extension)]
-    [TestCase(0.0, Description = "no extension set: the legs worked out from the headland")]
     public void The_open_turn_ends_where_the_turn_planned_for_the_tractor_does(double extension)
     {
         // The shape runs on along the next pass past the place abreast of its start, so its exit leg

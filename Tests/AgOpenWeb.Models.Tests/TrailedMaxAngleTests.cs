@@ -22,15 +22,22 @@ public class TrailedMaxAngleTests
     private const double Deg = Math.PI / 180;
 
     [Test]
-    public void The_setting_is_0_for_no_limit_or_10_to_100_degrees()
+    public void The_setting_is_0_for_no_limit_up_to_100_degrees_and_under_10_is_held_as_10()
     {
-        var t = new ToolConfig();
+        var store = new ConfigurationStore();
+        var t = store.Tool;
         Assert.That(t.TrailingMaxAngle, Is.EqualTo(0), "no limit by definition, as AgOpenGPS");
+        Assert.That(RigGeometry.TrailedMaxAngle(t), Is.EqualTo(0));
         t.TrailingMaxAngle = 75; Assert.That(t.TrailingMaxAngle, Is.EqualTo(75));
-        t.TrailingMaxAngle = 5; Assert.That(t.TrailingMaxAngle, Is.EqualTo(10));
-        t.TrailingMaxAngle = 150; Assert.That(t.TrailingMaxAngle, Is.EqualTo(100));
-        t.TrailingMaxAngle = -3; Assert.That(t.TrailingMaxAngle, Is.EqualTo(0));
-        t.TrailingMaxAngle = 60; t.TrailingMaxAngle = double.NaN; Assert.That(t.TrailingMaxAngle, Is.EqualTo(0));
+        // Under 10° from a file (an edit is refused, below): the geometry holds the implement at 10°.
+        t.TrailingMaxAngle = 5;
+        Assert.That(RigGeometry.TrailedMaxAngle(t), Is.EqualTo(10 * Deg).Within(1e-12));
+        // Over 100°, under 0 or no number: refused, the angle before kept (#1099's rule; it was held there before).
+        t.TrailingMaxAngle = 60;
+        using var sent = SettingSource.Command(store, "test");
+        t.TrailingMaxAngle = 150; t.TrailingMaxAngle = -3; t.TrailingMaxAngle = double.NaN;
+        Assert.That(t.TrailingMaxAngle, Is.EqualTo(60));
+        Assert.That(sent.Refused, Has.Count.EqualTo(3));
     }
 
     [Test]

@@ -88,7 +88,9 @@ function saveProfile() {
 // back to data-val) so name-valued buttons (tool type) can match an int field.
 // Slider readout formatter (data-fmt): f0/f1/f2 fixed decimals, p0 = value×100 %,
 // pct = value %, deg = value °, lr = a side and its value in words (Left 10, Right 10, 0 both
-// alike: the left / right balance). Used by generic .cfg-slider controls.
+// alike: the left / right balance), cm = a length kept in cm, shown in cm or inches as the units
+// are, one decimal (its caption names the unit: the XTE display filter's minimum deviation).
+// Used by generic .cfg-slider controls.
 function fmtRo(v, fmt) {
   const n = Number(v);
   switch (fmt) {
@@ -99,6 +101,7 @@ function fmtRo(v, fmt) {
     case 'pct': return Math.round(n) + '%';
     case 'deg': return Math.round(n) + '°';
     case 'lr': { const r = Math.round(n); return r < 0 ? tr('Left') + ' ' + -r : r > 0 ? tr('Right') + ' ' + r : '0'; }
+    case 'cm': return toDisplayUnit(n, 'cm').toFixed(1);
     default: return String(v);
   }
 }
@@ -198,8 +201,15 @@ function guardSliderTap(s, ro) {
 }
 // A slider is hard to set to one exact value with a finger, so each gets − / + buttons (one
 // step a tap, repeating while held; sent once on release) and its value box can be tapped to
-// type the value. Typed values are in the readout's terms (p0: percent) and are clamped and
-// snapped to the slider's range and step.
+// type the value. Typed values are in the readout's terms (p0: percent; cm: cm or inches, as the
+// units are) and are clamped and snapped to the slider's range and step.
+function sliderTyped(s) {
+  const v = Number(s.value);
+  return s.dataset.fmt === 'p0' ? Math.round(v * 100) : s.dataset.fmt === 'cm' ? roundDisplay(toDisplayUnit(v, 'cm'), 'cm') : s.value;
+}
+function sliderFromTyped(s, v) {
+  return s.dataset.fmt === 'p0' ? v / 100 : s.dataset.fmt === 'cm' ? fromDisplayUnit(v, 'cm') : v;
+}
 function sliderSnap(s, v) {
   const min = Number(s.min), max = Number(s.max), step = Number(s.step) || 1;
   const dec = (String(s.step).split('.')[1] || '').length;
@@ -236,10 +246,9 @@ function wireSliderNudge(s, ro) {
   ro.addEventListener('pointerdown', e => {
     e.preventDefault(); e.stopPropagation();
     if (ro.hidden) return;
-    const pct = s.dataset.fmt === 'p0';
     const input = document.createElement('input');
     input.className = 'as-valbox num-field';
-    input.value = pct ? Math.round(Number(s.value) * 100) : s.value;
+    input.value = sliderTyped(s);
     makeNumericField(input);
     ro.hidden = true; ro.after(input); input.focus(); input.select();
     input.addEventListener('click', () => input.select(), { once: true }); // the tap's release lands here and drops the selection
@@ -248,7 +257,7 @@ function wireSliderNudge(s, ro) {
       if (done) return;
       done = true;
       const v = parseFloat(input.value);
-      if (commit && Number.isFinite(v)) { set(pct ? v / 100 : v); cfgSend(s.dataset.key, s.value); }
+      if (commit && Number.isFinite(v)) { set(sliderFromTyped(s, v)); cfgSend(s.dataset.key, s.value); }
       input.remove(); ro.hidden = false;
     };
     input.addEventListener('keydown', ev => { ev.stopPropagation(); if (ev.key === 'Enter') close(true); else if (ev.key === 'Escape') close(false); });

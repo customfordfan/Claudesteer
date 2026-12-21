@@ -99,9 +99,7 @@ public class GpsSimulationProfileTests
 
     [TestCase(20, 20)]     // as Tune steering measured it
     [TestCase(45, 45)]
-    [TestCase(0, 15)]      // not measured: what the U-turn warning assumes
-    [TestCase(-3, 15)]
-    [TestCase(double.NaN, 15)]
+    [TestCase(0, 15)]      // not measured: what the U-turn warning assumes (under 0 or no number: refused by the store)
     public void The_wheels_turn_at_the_tractors_wheel_speed(double setting, double degreesASecond)
     {
         var sim = new GpsSimulationService(Tractor(2.7, 40, wheelSpeed: setting));
@@ -198,22 +196,20 @@ public class GpsSimulationProfileTests
         Assert.That(GpsSimulationService.Wheelbase(1e9), Is.EqualTo(20));
     }
 
+    // A profile file's wheelbase of next to nothing is refused by the store since official #1099 (the wheelbase
+    // before it kept), so the simulator never gets one from the store; the shortest tractor still turns a few
+    // degrees a step.
     [Test]
-    public void With_a_wheelbase_of_next_to_nothing_in_the_profile_a_step_turns_as_on_the_shortest_tractor()
+    public void The_shortest_tractor_turns_a_few_degrees_a_step()
     {
-        double Turn(double wheelbase)
-        {
-            var sim = new GpsSimulationService(Tractor(wheelbase, 30, wheelSpeed: 90));
-            sim.Initialize(Start);
-            sim.StepDistance = 5.0 / 40.0;
-            for (int i = 0; i < 60; i++) sim.Tick(30, Dt);
-            double before = sim.HeadingRadians;
-            sim.Tick(30, Dt);
-            return Math.IEEERemainder(sim.HeadingRadians - before, 2 * Math.PI);
-        }
-
-        Assert.That(Turn(0.001), Is.EqualTo(Turn(0.5)).Within(1e-12));
-        Assert.That(Turn(0.5), Is.GreaterThan(0).And.LessThan(0.1), "a few degrees a step, not turns");
+        var sim = new GpsSimulationService(Tractor(0.5, 30, wheelSpeed: 90));
+        sim.Initialize(Start);
+        sim.StepDistance = 5.0 / 40.0;
+        for (int i = 0; i < 60; i++) sim.Tick(30, Dt);
+        double before = sim.HeadingRadians;
+        sim.Tick(30, Dt);
+        double turn = Math.IEEERemainder(sim.HeadingRadians - before, 2 * Math.PI);
+        Assert.That(turn, Is.GreaterThan(0).And.LessThan(0.1), "a few degrees a step, not turns");
     }
 
     [TestCase(0.0, 0.0)]

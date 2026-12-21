@@ -46,6 +46,9 @@ public sealed class WebBackend
         // Slow-work reporting on the host loop (#169) once logging is available.
         if (sp.GetService<IUiDispatcher>() is AgOpenWeb.Services.Threading.HostLoopDispatcher hostLoop)
             hostLoop.Logger = sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()?.CreateLogger("HostLoop");
+        // Listening to the store before the first file is read into it: a value appsettings.json
+        // holds that the store refuses is logged and told too (#1098).
+        sp.GetRequiredService<Services.SettingRefusalReporter>();
         sp.GetRequiredService<ISettingsService>().Load();
         var configService = sp.GetRequiredService<IConfigurationService>();
         configService.LoadAppSettings();
@@ -186,9 +189,18 @@ public sealed class WebBackend
         // at each GPS cycle and hands AutoSteer the angle to add. A rig without it adds none.
         sp.GetService<Services.AutoSteer.SteerTrimService>()?.Start();
         sp.GetService<Services.HandTests.HandTestService>()?.Start(); // reads the hand test pack and results (fork only; a rig without it has none)
+        // The machine pictures users imported (fork only): read from the data folder before the web server lists them in
+        // its first Config frame. A rig without it has none.
+        sp.GetService<Services.MachinePictures.MachinePictureService>()?.Start();
         // The fork extras switched off on this computer (fork only): before the web server starts the virtual terminal
         // and greets a browser with the features it runs. A rig without it runs every extra.
         sp.GetService<Services.Extras.ForkExtrasService>()?.Start();
+        // The installer lock (fork only): its file read before a screen can send a command. A rig without it locks
+        // nothing.
+        sp.GetService<Services.InstallerLock.InstallerLockService>()?.Start();
+        // The restore points (fork only): read from the data folder, and the day's point made, after the settings and
+        // profiles are loaded. A rig without it keeps none.
+        sp.GetService<Services.RestorePoints.RestorePointService>()?.Start();
         // The calibration history of the vehicle profile in use, after the profiles are loaded (fork only; a rig
         // without it keeps none).
         sp.GetService<Services.Calibration.CalibrationHistoryService>()?.Start();
@@ -227,6 +239,7 @@ public sealed class WebBackend
         sp.GetService<Services.Calibration.CalibrationHistoryService>()?.Stop();
         sp.GetService<Services.AutoSteer.SteerTrimService>()?.Stop(); // nothing added any more (fork only)
         sp.GetService<Services.Extras.ForkExtrasService>()?.Stop(); // no longer follows the store's choice (fork only)
+        sp.GetService<Services.RestorePoints.RestorePointService>()?.Stop(); // no day's point looked for (fork only)
         sp.GetService<Services.Implement.ImplementModelTrainer>()?.Stop(); // a training left is answered with no model
         if (sp.GetService<Services.Implement.ImplementSteerService>() is { } implementSteer)
         {   // its timer stopped, what was learned saved, its toasts let go of this view model
@@ -280,6 +293,9 @@ public sealed class WebBackend
     /// here, where they are built, not by casts in the view model.</summary>
     public static void WireCrossServices(IServiceProvider sp)
     {
+        // Listening to the store before the view model's start loads the profiles (StartAsync
+        // already has it, before appsettings.json): a value refused at startup is logged and told (#1098).
+        sp.GetRequiredService<Services.SettingRefusalReporter>();
         var udp = sp.GetRequiredService<IUdpCommunicationService>() as UdpCommunicationService;
         udp?.SetAutoSteerService(sp.GetRequiredService<IAutoSteerService>());
         (sp.GetRequiredService<IAutoSteerService>() as Services.AutoSteer.AutoSteerService)?.SetTramLineService(sp.GetRequiredService<ITramLineService>());

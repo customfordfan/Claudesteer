@@ -99,7 +99,15 @@ public static class ProfilePicker
                 if (ProfileNames.Twin(Existing(kind), name) is { } twin)
                     return $"There is already a {kind} profile named '{twin}'";
                 if (kind == "vehicle") cfg.SaveProfilesAs(name, store.ActiveToolProfileName);
-                else cfg.SaveProfilesAs(store.ActiveVehicleProfileName, name);
+                else
+                {
+                    // A new tool profile is another implement: it keeps the measures in use as a start, but
+                    // not the picture drawn for the one before (fork only). A manure spreader made new with
+                    // the seed drill in use was drawn as the seed drill, both being trailed (12-21).
+                    store.Tool.Picture = ToolPicture.None;
+                    store.Tool.ImportedPicture = "";
+                    cfg.SaveProfilesAs(store.ActiveVehicleProfileName, name);
+                }
                 return null;
             }
             case "profile.delete": // <kind>\t<name>

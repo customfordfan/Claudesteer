@@ -4,8 +4,10 @@
 
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
+using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Pipeline;
 using AgOpenWeb.Services.YouTurn.Planner;
+using NSubstitute;
 
 namespace AgOpenWeb.Services.Tests.Planner;
 
@@ -442,5 +444,124 @@ public class PlannedGoAroundTests
         rig.Service.WaitIdle();
         rig.Fix();
         Assert.That(rig.Pipeline.GoAround.ByThePlanner, Is.True, "the planner made, it goes round the tree again");
+    }
+    // The tractor beside the tree, west of pass 0, steered back onto the pass across the tree's side, as after a turn
+    // lost far off its path (the beta robot on Couto da Ribeira, 17 Dec 2026: the official off-path net ended the turn
+    // and the line took the tractor 1.7 m into a soft Go around obstacle). The planner's look watches the pass ahead and
+    // stands aside once a turn is laid out at the end of the stretch; the hard obstacle guard watches hard obstacles
+    // only. Without this guard the pivot went 3.22, 1.03 and 0.89 m in with AutoSteer on.
+    [TestCase(-11.0, 4.0, 0.5)]
+    [TestCase(-10.0, 0.0, 0.6)]
+    [TestCase(-11.0, 2.0, 0.3)]
+    public void A_tractor_steered_back_onto_its_pass_across_a_soft_tree_has_autosteer_taken_off_as_it_gets_in(
+        double offE, double before, double heading)
+    {
+        var drive = DriveBackAcrossTree(offE, before, heading, ObstacleAction.GoRound);
+        Assert.Multiple(() =>
+        {
+            Assert.That(drive.Why, Is.EqualTo(GpsPipelineService.TractorInObstacleReason(0)));
+            // Off at the first fix more than 0.3 m in: none before it was (the rig drives 0.25 m a fix at 9 km/h, so
+            // the pivot gets in by less than that a fix), and not before the margin.
+            Assert.That(drive.DeepestBefore, Is.LessThanOrEqualTo(HardFenceGuard.ObstacleMargin), "no fix before the stop was past the margin");
+            Assert.That(drive.AtStop, Is.GreaterThan(HardFenceGuard.ObstacleMargin)
+                .And.LessThan(HardFenceGuard.ObstacleMargin + 0.25), "the fix that stopped it, just past the margin");
+        });
+    }
+
+    [Test]
+    public void An_alarm_that_cannot_be_played_does_not_keep_the_tractor_in_an_obstacle_stop_from_the_screens()
+    {
+        // The stop is told whatever the sound does: a sound that threw ended the cycle before its result was published,
+        // so AutoSteer was off in the pipeline and still on on every screen (Sourcery on fork #696, as on #686).
+        int alarms = 0;
+        var drive = DriveBackAcrossTree(-11.0, 2.0, 0.3, ObstacleAction.GoRound, rig =>
+            rig.Audio.When(a => a.Play(SoundEffect.UTurnTooClose)).Do(_ =>
+            {
+                alarms++;
+                throw new InvalidOperationException("no sound");
+            }));
+        Assert.Multiple(() =>
+        {
+            Assert.That(alarms, Is.EqualTo(1), "the alarm tried for the stop");
+            Assert.That(drive.Why, Is.EqualTo(GpsPipelineService.TractorInObstacleReason(0)), "the stop reached the result");
+            Assert.That(drive.Errors, Is.Zero, "no cycle ended by the sound");
+        });
+    }
+
+    [Test]
+    public void Autosteer_switched_off_and_on_again_by_a_screen_during_the_cycle_is_not_undone_and_the_next_fix_stops_it()
+    {
+        // The cycle began with the operator's first time on; a screen switched AutoSteer off and on again while it ran.
+        // The new time on is not undone by that cycle (Sourcery on fork #696); the next cycle finds the tractor in the
+        // obstacle and takes it off.
+        double toggledAt = double.NaN;
+        var drive = DriveBackAcrossTree(-11.0, 2.0, 0.3, ObstacleAction.GoRound, rig =>
+            rig.Pipeline.BeforeTractorInObstacleStop = () =>
+            {
+                toggledAt = Math.Max(0, -rig.ObstacleDistance);
+                rig.Pipeline.SetAutoSteerEngaged(false);
+                rig.Pipeline.SetAutoSteerEngaged(true);
+                rig.Pipeline.BeforeTractorInObstacleStop = null;
+            });
+        Assert.Multiple(() =>
+        {
+            Assert.That(toggledAt, Is.GreaterThan(HardFenceGuard.ObstacleMargin), "the cycle that found it in the obstacle");
+            Assert.That(drive.DeepestBefore, Is.EqualTo(toggledAt), "that cycle left the new time on");
+            Assert.That(drive.AtStop, Is.GreaterThan(toggledAt), "the next fix took it off");
+            Assert.That(drive.Why, Is.EqualTo(GpsPipelineService.TractorInObstacleReason(0)));
+        });
+    }
+
+    [Test]
+    public void Autosteer_switched_off_by_a_screen_during_the_cycle_is_the_operators_stop_told_nothing()
+    {
+        int alarms = 0;
+        var drive = DriveBackAcrossTree(-11.0, 2.0, 0.3, ObstacleAction.GoRound, rig =>
+        {
+            rig.Audio.When(a => a.Play(SoundEffect.UTurnTooClose)).Do(_ => alarms++);
+            rig.Pipeline.BeforeTractorInObstacleStop = () => rig.Pipeline.SetAutoSteerEngaged(false);
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(drive.AtStop, Is.GreaterThan(HardFenceGuard.ObstacleMargin), "off at the cycle that found it in the obstacle");
+            Assert.That(drive.Why, Is.Null, "no reason told for the operator's own stop");
+            Assert.That(alarms, Is.Zero, "no alarm");
+        });
+    }
+
+    [Test]
+    public void A_drive_through_tree_is_driven_across_with_autosteer_left_on()
+    {
+        var drive = DriveBackAcrossTree(-11.0, 4.0, 0.5, ObstacleAction.DriveThrough);
+        Assert.Multiple(() =>
+        {
+            Assert.That(drive.Why, Is.Null, "AutoSteer left on");
+            Assert.That(drive.DeepestBefore, Is.GreaterThan(1), "the tractor drove across it");
+        });
+    }
+
+    /// <param name="DeepestBefore">How far in the pivot was, at most, at the fixes before the one that took AutoSteer
+    /// off (all of them when none did), metres; 0 outside.</param>
+    /// <param name="AtStop">How far in it was at the fix that took AutoSteer off, NaN when none did.</param>
+    private sealed record BackAcross(double DeepestBefore, double AtStop, string? Why, int Errors);
+
+    private static BackAcross DriveBackAcrossTree(double offE, double before, double heading, ObstacleAction at,
+        Action<PlannedTurnRig>? setUp = null)
+    {
+        using var rig = new PlannedTurnRig(Case("6m-r6", 6.0));
+        setUp?.Invoke(rig);
+        Choose(rig, at);
+        rig.PutAt(0, new Vec3(PassEasting(rig) + offE, TreeN - before, heading));
+        double deepest = 0, atStop = double.NaN;
+        string? why = null;
+        for (int i = 0; i < 300; i++)
+        {
+            // The pose this fix's cycle judges: the rig moves the tractor on after the cycle.
+            double inNow = Math.Max(0, -rig.ObstacleDistance);
+            var r = rig.Fix();
+            if (!rig.AutoSteerOn) { why = r.DisengageReason; atStop = inNow; break; }
+            deepest = Math.Max(deepest, inNow);
+        }
+        return new BackAcross(deepest, atStop, why, rig.CycleErrors.Count);
     }
 }

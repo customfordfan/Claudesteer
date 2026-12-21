@@ -11,6 +11,7 @@ This file provides guidance to Claude Code when working with this repository.
 - **[Docs/WEB_CLIENT.md](Docs/WEB_CLIENT.md)** - The web client's files (`js/`, `css/`), how the scripts load, adding a panel
 - **[Docs/ADD_ON_CARDS.md](Docs/ADD_ON_CARDS.md)** - For add-on developers: web cards and VT cards, gateways, discovery
 - **[Docs/FIELD_FILE_FORMATS.md](Docs/FIELD_FILE_FORMATS.md)** - `field.geojson`, sidecars and coverage tiles: the spec for tools that read or write fields
+- **[Docs/MACHINE_PICTURES.md](Docs/MACHINE_PICTURES.md)** - Machine pictures the operator imports (fork only): the pack format (`picture.png` + `machine.json`), its limits, how to make one by hand
 
 ## Project Overview
 
@@ -123,7 +124,8 @@ The map is drawn by the web client with CanvasKit (Skia compiled to WebAssembly,
 `wwwroot/vendor` for offline cab use). The host sends state over a WebSocket as compact binary
 frames (`WireCodec` on the host, `transport.js` on the client): a 10 Hz `Tick` (pose, cross-track,
 sections), the `Scene` (tracks, boundary, imagery extent), `Config`, `Status`, coverage as an
-init + incremental cell deltas, and smaller frames for dialogs, prompts, sounds and toasts.
+init, a seed of runs along each row (one entry a cell made a 40 ha job one 77 MB frame, #1105) and
+incremental cell deltas, and smaller frames for dialogs, prompts, sounds and toasts.
 Position between ticks is extrapolated client-side (`RENDER_DELAY`); the pose estimator on the
 host does the same for the 100 Hz control loop.
 Long lines cost the most to draw: Skia strokes a bent, anti-aliased path through a CPU mask the
@@ -362,8 +364,10 @@ and spot (u8, f32, f32, f32), then where a trailed implement's sections are plac
 section on and its samples left out, not straight and for the GPS fix (f32, i32, i32), then the implement's own steer angle in
 work (u8, i32, f32, f32, i32, u8, f32: *Each implement's own steer angle in work*, below), then the ground painted and the
 work time since the app was opened (f64, f64: *The field card's Session row*, below), then the tractor's roll zero card
-(u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below). **The Config frame has a tail too**
-(5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
+(u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below), then the 100 Hz
+control loop's delivered rate (f32, f32, f32, u8: official #1074's fields, the dev line's TICK; official writes them right
+after `DataQuality`), then the installer lock (u8, u32, f32, f32: *The installer lock*, below). **The Config frame has a tail too**
+(5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64, then the machine pictures: the vehicle's and the tool's chosen pack, two strings, and the packs, i32 count and one entry each, then the XTE display filter's minimum deviation and deviation duration, f64 each, then Tool › Tram's tram passes highlighted and the first of them, u8 and i32, then the quick buttons on the bottom bar, u32): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
 first wrote those inside the field data block and the Display part, and a page from before it (a tab left open over an
 update of the host) read every field after them from the wrong place (Sourcery on fork #568; `FieldCardFrameTests`).
 
@@ -763,6 +767,29 @@ the checks, off round, across, along), shared with the wizard's box (`tractorTur
 each place its own), `TractorRollZeroCardWiringTests` (ViewModels: a whole run by the commands, *Zero Now* waiting, its record, not saved), `TractorRollZeroCommandHandlerTests` (the wiring's handler),
 `TractorRollTurnCardTests` (RemoteServer: the tail, `transport.js`, the card drawn and its buttons in node).
 
+**With one antenna and an IMU** (21 Dec 2026; Renato: "o zero by turning round só pode ser feito em sistemas de duas
+antenas? só com uma e imu não é viável?", and "sim, também merecem essa possibilidade"): the tractor's and the implement's
+zero by turning round also take a receiver with one antenna and an IMU (a `$PANDA`, or a fix with `GpsData.ImuValid` and
+`ImuHeading` and no dual heading). An IMU's heading drifts and has a north of its own, so it can't say how far round the
+tractor turned; the antenna's own travel can. Each way's heading is that of the **last 3 m driven straight forwards onto
+the spot** (`RollTurnZero.ApproachM`): the rule keeps a trail of the fixes heard (`RollTurnZero.Track`, every fix, measured
+or not, the card shown or not: `TractorRollTurnZeroService.TrackDrive` on the receive thread, `ImplementGpsService.Drain`;
+a point every 0.1 m, the last 64; a fix with the antennas' heading, not RTK fixed, with no IMU heading or a silence over 2 s
+starts it again) and the way's heading is the bearing from the newest trail point 3 m or more back to the way's mean place
+(`Approach`). The IMU only shows the tractor did not turn: its heading over those 3 m and through the 10 s standing within
+2° of where the drive ended (`MaxApproachTurnDeg`), and the drive no more than 2 minutes before the press
+(`ApproachMaxAgeMs`). A way's kind is its first fix's: one of the other kind refuses it (`NoHeading`). Refused, as any first
+way: no drive (`no_approach`: "the last 3 m must be driven forwards onto the marks just before"), not straight or turned
+after it (`not_straight`). The rest of the rule is the same (180 ± 5°, the same spot, sd 0.3°, 10 s each way). Reversing onto
+the spot reads the heading the wrong way round: one way reversed is refused as not turned round, both ways reversed as not
+the same spot when the antenna is ahead of the point compared (the tractor's rear axle). The checks byte
+has `ByDrive` (128, `RT_BYDRIVE`) and `Heading` (4, was `DualHeading`) set once the drive gives a heading; the card's second
+row and its hints say so (`drawRollTurnBox`, `implGpsTurnTexts`, `tractorTurnTexts`); the frames are unchanged. The record
+keeps each way's IMU heading, the drive's length and how far the IMU turned (`firstWayImuHeadingDeg`, `firstWayDriveM`,
+`firstWayDriveImuStrayDeg`). Official develop has no zero by turning round (issue #1059). Tests: `OneAntennaRollTurnZeroTests`
+(Models), `TractorRollTurnZeroTests` and `ImplementRollTurnZeroServiceTests` (`With_one_antenna_...`),
+`TractorRollTurnFrameTests` and `ImplementRollTurnZeroFrameTests` (the page in node).
+
 **The implement board's WORK input** (30 Nov 2026): a trailed drill moves differently in work (wheels off the ground)
 and lifted (on its wheels), so a sensor on the drill is wired to the WORK input of its own board, which sends it with
 each position as one more field after the yaw rate, `W1` closed to ground or `W0` open
@@ -1077,6 +1104,33 @@ it from the file (which lost a Reverse), as AgOpenGPS disables Pick and Record w
 (`btnPathGoStop_Click`). `SceneProjector`; tests: `RecordedPathOnMapTests` (RemoteServer), `RecordedPathMapStateTests`.
 Fork first, proposed to the official repo (25 Nov 2026).
 
+### Tram passes highlighted
+Tool › Tram › *Highlight tram passes* (`TramConfig.HighlightPasses`, `tram.highlight`, and *First highlighted pass*,
+`TramConfig.HighlightFirstPass`, `tram.highlightFirst`, 1 to 999 with 1 = 1R; saved with the tool profile as
+`tram.highlight` / `tram.highlightFirst`; **off by definition**, also in an older profile and an AgOpenGPS one; a normal
+setting, not a Fork Extra; fork only). Derek, an installer (20 Dec 2026): AgOpenGPS's tram lines are complicated, and the
+makers' way is to mark every Nth pass, the one the sprayer's tyres will follow (a 3 m drill and a 24 m sprayer: one pass in
+8). N is the tram width over the pass width (`TramPassRule.Every`: `TramConfig.TramWidth` over the implement's width less
+its overlap, rounded, from 2; a remainder over 2 % of a pass is said on the Tool page, the marked passes drifting off the
+tram tracks), counted from the first highlighted pass (`TramPassRule.IsTramPass`, pass index 0 = 1R, -1 = 1L). Not Tram ›
+*First tram pass* (`tram.line`), which counts in sprayer passes for the tram systems. The GPS cycle makes the lines of the
+tram passes within `TramPassRule.Reach` (3) tram widths either side of the pass shown, as it makes the extra guidelines
+(`GuidanceStep.TramPasses`, the shared `AddPassLines`: the pass's own line with the nudge, the implement's side shift and
+the pass offset, a curve's offset reference; cached by pass, track and settings, so nothing is made per fix), leaves the
+pass shown out of them and says whether it is one (`TramPassLines`, `GuidanceSnapshot.TramPasses`). The Scene gets them
+from the wiring, not the view model (`RemoteServerWiring`'s `TramPassesProvider`, the last cycle's, kept as each cycle
+ends; `SceneProjector` draws none while no pass is shown, a field closed or guidance stopped), and ends with them (the lines
+as the guidelines, then u8 on a tram pass, i32 N); the Config frame's tail ends with the two settings (u8, i32);
+`transport.js` reads each only when the frame has it. The page draws them orange over the extra guidelines
+(`drawTramPassesSk` in `js/map-draw.js`), an orange glow under the guidance line on a tram pass (`drawTramPassShownSk`) and
+*Tram pass* beside the pass label (`#pass-hud-tram`, `updatePassHud` in `js/overlays.js`). The Tram tab shows the setting,
+the first pass, *Use the pass shown* (sends the first highlighted pass that makes the pass shown one,
+`tramFirstFor` in `js/config-panels.js`) and a line saying one pass in N and which (`tcTramHint`). Drawing only: the tram
+systems, the tram lights and sections, the steering and the sections are as before. Official develop has nothing like it.
+Tests: `TramPassRuleTests` (Models), `TramPassHighlightTests` (the cycle), `ToolProfileUTurnTramTests` (the profile),
+`TramPassesWiringTests` (ViewModels: a real cycle through the wiring), `TramPassFrameTests` (RemoteServer: the frames,
+`transport.js` and the Tram tab's functions in node, the page).
+
 ### MainViewModel is the control brain
 `MainViewModel` has no view. It runs on the single `HostLoopDispatcher` thread (the "UI
 thread" stand-in, `IUiDispatcher`), coordinates services, and is driven only through
@@ -1172,6 +1226,17 @@ then drops the turn and the ways onto the line, as the rules do. At a sync keep 
 ### ConfigurationStore
 `ConfigurationStore` is a reactive singleton holding all runtime configuration (vehicle, tool, guidance, hotkeys, etc.). It syncs to/from `AppSettings` JSON via `ConfigurationService`.
 A new service takes it (and `ApplicationState`) by injection; `ConfigurationStore.Instance` is only for the code that already uses it.
+
+**The store checks every value it is given, whoever sends it** (#1098): the page is not a security
+boundary (a remixed UI, a hand-edited file or a bug can send anything). Each setting has one rule in
+`SettingRules` (finite, range, whole, choices); every setter calls `Set` (`SettingsObject`), and a value
+that is not good is refused: the setting keeps its value, nothing is clamped. Where it came from decides
+who is told (`SettingSource`): a file reader opens `SettingSource.File` (the operator gets one toast per
+file, `SettingRefusalReporter`, and the log), a web command is answered (every command runs in a
+`SettingSource.Command`), and the app's own code is a bug (logged; a debug build throws). A new setting
+needs its rule (`SettingRefusalTests` fails without one); a field edited before it reaches the store (a
+wizard step's) names its setting with `[SettingOf]`. Rules between two settings (overlap narrower than the
+implement) are `VehicleToolLimits`'s, for the operator's edits and before AutoSteer engages.
 
 ```csharp
 ConfigStore.Vehicle.AntennaHeight    // Vehicle config
@@ -1408,7 +1473,11 @@ a feeder house to the combine's body; a header left in the default red is drawn 
 as makers paint their headers, and its colour list names that red *The combine's colour*: asked 6 Dec 2026);
 an articulated tractor pulls big implements, the trailed disc harrow, the ploughs, the four-rotor rake, the air seeders
 and the trailed planter only so far.
-Tests: `ToolPictureProfileTests`, `ImplementPictureListTests` (one row per `ToolPicture` value, RemoteServer).
+A tool profile made with the picker's New starts with *Sections only* and no imported drawing (`ProfilePicker`'s
+`profile.new`): New copies the tool in use, and a manure spreader made with the seed drill in use was drawn as the
+drill, both trailed (Renato, 21 Dec 2026). Its other measures are still copied as a start.
+Tests: `ToolPictureProfileTests`, `ImplementPictureListTests` (one row per `ToolPicture` value, RemoteServer),
+`ProfilePickerTests` (`New_tool_starts_with_sections_only_...`).
 
 **Implements drawn from shapes** (fork only, 25 Nov 2026): a manure spreader, a centre-pivot mower conditioner, a quick
 disc harrow, a semi-mounted roller, a reversible plough, a trailed and a 3-point disc harrow, a rear side disc mower, a
@@ -1416,7 +1485,13 @@ twin-disc fertiliser spreader, a semi-mounted reversible plough, a reversible di
 two one behind the other, four rotors, and finger wheels in a V; `iRakeRotor`), two air seeders (a tine bar with the cart
 between it and the tractor, a TBT tool, the cart from the tractor's hitch to the tank's axle; or the cart behind the bar,
 following it as a trailer in the page, `implCart`) and two precision planters (mounted with a hopper on the front linkage, and
-a wide trailed one; a row unit on each section when the sections are a row each, `iPlanterRows`) and an NH3 toolbar whose two-tank cart follows behind it as a trailer (`iNh3Bar`, `iNh3Cart`; the cart followed as the air seeder's, `implCart`) (`ToolPicture` 5 to 25), drawn in `js/map-draw.js` from rectangles, bars and paths like the
+a wide trailed one; a row unit on each section when the sections are a row each, `iPlanterRows`) and an NH3 toolbar whose two-tank cart follows behind it as a trailer (`iNh3Bar`, `iNh3Cart`; the cart followed as the air seeder's, `implCart`) (`ToolPicture` 5 to 25), and,
+asked by an installer (20 Dec 2026), a power harrow with its packer roller, a power harrow with a seed drill on it, a sprayer
+on the rear 3-point hitch, a disc mower on the front linkage, a triple mower (front and two rear), a rotary tedder and a
+subsoiler with its packer roller (`ToolPicture` 26 to 32: `powerHarrowPictureSk` and the rest; the harrow's own blades in
+`iPowerHarrow`, a mower's unit in `iMowerUnit`, a front mower with its frame and drive in `iFrontMower`, the triple's front one
+too, a tedder's rotor in `iTedderRotor`; the lower links are the tractor's Rear 3-point hitch, so a new profile's 1.8 m draws
+them longer than the tester's 1.2 m), drawn in `js/map-draw.js` from rectangles, bars and paths like the
 headers, sized from the tool's width and hitch lengths, in metres with y backwards (`implTractorFrame`: what rides on the
 tractor, from the rear axle; `implTrailFrame`: a trailing tool from its pin). The part that works (bodies, discs, cutter
 bar, beaters, openers, seed tubes) is always on the line the map paints, frames, arms and wheels fitting round it: clamped to look right, the
@@ -1583,10 +1658,11 @@ for any other. A new tool profile, one saved without a colour and one saved with
 `PaintedAreaLook`: the work's texture (the default), the coverage colour with the work's pattern, or the plain colour;
 `tool.paintedArea`, saved with the tool profile, the Config frame's i32 after the picture's colour; fork only): each
 picture's row names the work it does (`work` in `IMPLEMENT_PICTURES`: ploughed, harrowed, rolled, seeded, planted,
-sprayed, fertiliser, manure, mown, raked; none for a combine's header), and the painted area is drawn with that work's
+sprayed, fertiliser, manure, mown, raked, tedded, subsoiled; none for a combine's header), and the painted area is drawn with that work's
 texture. `js/work-textures.js` makes the tile on a canvas once per work and pass width (the tool's width less the
 overlap): a pass wide (two for rolled) and 4 m along, its furrows, rows, tramline and swath fitted to the pass so tiles
-meet without a seam. `drawCoverageWorkSk` (`js/map-layers.js`) draws the coverage image through an SkSL RuntimeEffect
+meet without a seam (a triple mower's three swaths one behind each of its mowers: the row's `swaths`, `TRIPLE_MOWER_SWATHS`;
+Renato, 20 Dec 2026: they are gathered later by another implement). `drawCoverageWorkSk` (`js/map-layers.js`) draws the coverage image through an SkSL RuntimeEffect
 with two children, the coverage (its alpha; its colour for the pattern) and the tile (Repeat, mipmapped: zoomed out the
 field fades to the work's mean colour), laid along the passes of the line in use (`scene.toolPass`; on a curve from its
 first point to its furthest, so the pattern keeps one direction), its edge on a pass edge. The crisp edge along
@@ -2046,7 +2122,9 @@ It acted by itself with no way off (the audit of 5 Dec 2026, Renato's choice). T
 Screenshot and the field's background image always in (`app.bugReport`'s third field 1). Send Report still goes to Renato's
 version's own service (`brSend` in `js/app-menu.js`; `app.bugReport.sendFork` belongs to no extra): the official
 maintainers' service takes reports only from the official repository's builds (*Debugging Tips*, 5, *Who it goes to*).
-*Whole day's logs kept, and sent with a report to Renato* (`dayLogs`, the door in `DayLogService.Pass` and the page's
+*Whole day's logs kept, and sent with a report to Renato* (`dayLogs`, **off by default** since 19 Dec 2026: others run the
+fork now, and a whole day of their GPS positions kept on their computer and sent with a report is theirs to choose, Renato;
+a settings file from before that did not name it has it off too; the door in `DayLogService.Pass` and the page's
 `br-submit`): off, nothing is written to `DayLogs/` and a report has the last 5 minutes, as official (*Debugging Tips*, 5).
 *SIM button on the map only while the simulator is on* (`simButton`, the page only): the sim bar's launcher chip
 (`#sim-launch`, shown while the bar is closed) is hidden while the simulator is off; the bar is opened from File /
@@ -2074,6 +2152,69 @@ a bug report's `system_info.txt` names them. **AutoSteer, the section buttons (m
 button and File / Application Menu are never in the list**: what starts or stops the machine stays on the screen, and so
 does the way back to the page. Off, every button shows, as official, and the choice is kept. A tester asked for it
 (his tram lines, 1 Dec 2026).
+**Quick buttons on the bottom bar** (the same page and extra; an installer, 20 Dec 2026: his customers find a line three
+taps away in Quick AB, and his Claas screen has up to five buttons of his own): the page's first list picks up to five
+(`QuickButtons.MostShown`) of `QuickButtons.All` (`Shared/AgOpenWeb.Models/QuickButtons.cs`, one `QuickButton` bit and key
+each: Drive AB, Record a curve, Curve along the boundary, AB line on the longest edge, Draw a straight line, Draw a curve,
+Tracks; the page's `QUICK_BUTTONS` the same, `QuickButtonsPageTests`), none by definition. They stand on the bottom bar
+after the AB line button, past a thin divider (`data-qb="key"`, `#bn-qsep`, shown with `qb-on`, all hidden with the extra
+off by `data-fx`), and a press starts what the Quick AB dialog's button of the same name starts (`startQuickTrack` in
+`js/tracks.js`, which the dialog now calls too), the first pass on the right, as the dialog opens on Right; Tracks opens
+the Tracks manager. Not while a line is being made (`abFlow`: a hint says to finish or cancel it), and only from the screen
+in control. **No A+**: a line in one press takes the heading of that moment, and the installer's customers made crooked
+lines with it; the straight one is Drive AB, where the operator presses A and then B. `buttons.quick|key|1` or `|0`
+(`ForkExtrasService.SetQuickButton`: a sixth is refused with a toast, saved as `AppSettings.QuickButtons`, keys in the
+bar's order, five at most read, logged `[Bar buttons] Quick buttons: ...`; the installer lock's *Fork pages* part). The
+store's `ForkExtras.QuickButtons` ends the Config frame's tail (u32, `config.quickButtons`), and `system_info.txt` names
+them beside the buttons hidden. The Longest Edge and Bnd. Curve buttons, here and in Quick AB, got pictures of their own,
+and Draw straight a pencil drawing a straight line (`Tools/quick-button-icons.py`: `ABTrackLongestEdge.png`,
+`ABTrackBoundaryCurve.png`, `ABDrawStraight.png` from `ABDraw.png`). Official develop has nothing like it. Tests:
+`QuickButtonsTests` (Models), `ForkExtrasServiceTests` (`A_quick_button_...`), `ConfigurationServiceMappingTests`
+(`QuickButtons_...`), `QuickButtonsPageTests` (RemoteServer: the frame and `transport.js`, the press and each line's start
+in node).
+*XTE display filter* (`xteFilter`, **off by default**, the page only; 18 Dec 2026: an installer's customers read the
+light bar's distance wandering a centimetre or two either side of 0 as steering never still, and DaneR's AgOpenWeb has
+this filter, which he asked for): a dead band with a hold, not an average. A distance under AutoSteer's *Minimum
+deviation* (`AutoSteerConfig.XteFilterMinCm`, `autosteer.xteFilterMinCm`, 0 to 5 cm, 1.5 by definition) shows as 0 until
+it has stayed on one side of the line for *Deviation duration* (`XteFilterSeconds`, `autosteer.xteFilterSeconds`, 0 to 5 s,
+2 by definition); one over the minimum shows at once; once shown it is the real distance until it crosses the line (no
+3, 2, 0, 1 as it comes back); no tick for a second starts it again; 0 in either is no filtering (`XteFilter.step` in
+`js/xte-filter.js`, pure). Kept with the vehicle's AutoSteer settings beside the light bar's own and saved at once
+(`SaveAutoSteerDisplaySettings`), as how much the number wanders is that tractor's steering and receiver; the Config
+frame's tail ends with them (f64, f64). The light bar's number, its arrow and its lit cells, on the map and in the card
+pane's strip, read `XteFilter.shown(tick)` (each tick stepped once, by the first reader of a frame); the yellow average,
+the XTE chart, the plough's side and everything on the host (steering, PGNs, the GPS log, the day's logs, a bug report)
+keep the real distance. Its panel (`#xtefilter`) opens from a tap on the light bar's number (a button only while the
+extra is on, `lb-core.xf-tap`, a finger's size by its `::before`, so the readout keeps its place) and from Screen & Alerts
+› Guidance Bar › *XTE Display Filter…* (`data-fx`), with a live line, real against shown. Its two settings are sliders
+from 0 to 5 with − and + (`as-valrow`, `cfg-slider`, as AutoSteer's Steer Response), not number boxes: a tap on a box
+brought up the tablet's keyboard, which Android makes hard to put away (Derek, 20 Dec 2026). The value box beside each can
+still be tapped to type a value; the minimum's slider keeps cm and shows and takes cm or inches as the units are
+(`fmtRo`'s `cm`, `sliderTyped` / `sliderFromTyped` in `js/cfg-controls.js`). Off, every reader gets the
+tick's own distance and the number is no button, as official. Before the first Config frame the elements of an extra off
+by definition are hidden too (`fork-extras.js` adds their `fx-off-` classes as it loads). Tests: `XteDisplayFilterTests`
+(RemoteServer: the rule, the page and the frame in node), `XteFilterSettingTests` (Models), `XteFilterConfigSetTests`
+(ViewModels), `AutoSteerDisplaySaveTests` (`DisplaySave_WritesTheXteFilter_...`).
+*A background behind the light bar's number* and *The full screen button shows and hides Android's bars* were extras
+(19 Dec 2026, an installer's asks) until the official app took both (#1107, #1110, the sync of 20 Dec 2026): official
+draws the background always (`#lb .lb-core::after` in `css/map-hud.css`) and the Android app's ⛶ always shows and hides
+Android's bars (`inAndroidApp`, `androidBarsIcon` in `js/overlays.js`, `html.android-bars` in `css/base.css`,
+`MainActivity.ShowSystemBars`, `WebScreenBridge`), so their switches went. Their bits (`1u << 29`, `1u << 30`) are free,
+and a saved key of theirs is left out on reading. Tests: `XteReadoutBackgroundTests`, `AndroidBarsButtonTests` (official's),
+`ForkExtrasTests` (`The_extras_the_official_app_took_...`).
+*Colours on the Steer Response slider* (`steerResponseColours`, **off by default**, the page only; the same installer, 19 Dec
+2026: "numbers are often confusing to some"): AutoSteer Configuration's Steer Response (Pure Pursuit, `autosteer.steerResponseHold`,
+1 to 10) has a band under its slider, red from 1 to 2 (too aggressive), green from 2 to 3.5 (the values most used),
+orange from 3.5 to 10 (too slow), and a legend under the row (`.sr-bands`, `.sr-legend` in `index.html`, drawn by
+`css/fork-extras.css`). The slider sits in `.sr-slider`, a row with `.as-valrow`'s gap that `wireSliderNudge`'s − and +
+go in too, so the row is as official's (with the extra off, pixel for pixel); the band is placed 50 px in from each side
+of it, under the thumb's travel (the − button, the gap, the slider's margin and half the thumb: a change to those moves
+it). Fast and Slow above it lose their green and red while it shows. A guide only: the value stays the operator's,
+nothing is refused or moved. The bands are the installer's from AgOpenGPS, whose Look Ahead Hold is this same number
+(`GoalPointLookAheadHold`, 3 by definition in both): 0 to 1.5 too aggressive, 2 to 3.5 usable, 3.5 to 5 very slow. It is
+the **last of the 32 bits** (`1u << 31`): the next extra takes one of the two bits left free above (`1u << 29`, `1u << 30`),
+then `ForkExtra` and the Config frame's field are made wider. Official develop the same (the slider alone). Tests:
+`SteerResponseColoursTests`.
 *U-turns by the search planner* (`uTurnPlanner`, on by default, at the next start): off, the U-turn method before the
 official search planner, with its settings and the U-turn tab's extras (*Features switched off*, above). Its row says when
 the host runs another choice than the page's (`runs`, from the Hello frame), as the virtual terminal's does.
@@ -2113,12 +2254,158 @@ press, and on a click with no pointer, `detail` 0: Enter on the focused link, a 
 `css/fork-extras.css`), and *With changes not in the official version*. Every title says
 `AgOpenWeb (fork)`: the page's `<title>` (a browser tab on another device), the desktop window's
 (`LauncherEntry.WindowTitle`), the desktop supervisor page's title and heading (`ConsolePage`), the Android app's name under
-its icon and in the recent apps (`MainActivity`'s `Label`; the Android csproj's `ApplicationTitle` is left as official's, as
-it sits on the line beside the version a release bumps, and the daily sync would conflict there), the Android host's
-notification and its channel (`BackendService`), the iOS app's name
-(`ApplicationTitle` in `AgOpenWeb.iOS.csproj`, two lines from its version) and the installed page's names
+its icon and in the recent apps (`MainActivity`'s `Label`), its name in the app list and the installer (`ApplicationTitle`),
+the Android host's notification and its channel (`BackendService`), the iOS app's name
+(`ApplicationTitle` in `AgOpenWeb.iOS.csproj`, two lines from its version), the line under the logo while the app starts
+(`StartupSplash.StartingText`, "Starting AgOpenWeb (fork)…") and the installed page's names
 (`manifest.webmanifest`, read as JSON by the test). It has no Fork Extras switch:
 it says which build this is, whatever is switched off. At a sync keep the fork's on those lines. Tests: `ForkNameTests`.
+
+**About's version on Android and iOS** (19 Dec 2026; Renato's tablet: "Version" with nothing after it): About read the
+version from the process's entry assembly, which an Android app does not have (no managed `Main`), and the Android and iOS
+heads' assemblies were 1.0.0. `AppBuild` (`Shared/AgOpenWeb.RemoteServer`, from `SceneProjector.BuildAppInfo`) takes the
+entry assembly, or with none the loaded head by its name (`HeadNames`), and cuts a commit written whole (the 40 characters
+the .NET build adds) to 7; the two heads' csprojs give the assembly the app's version (`<Version>$(ApplicationDisplayVersion)</Version>`,
+in a group of its own). Official develop the same. Tests: `AppBuildTests`.
+
+**The Android app is an app of its own in Renato's fork** (17 Dec 2026; **not taken in customfordfan/claudesteer**, 21 Dec 2026: here the Android app keeps `com.agopenweb.android` and `AgOpenWeb`, so T's installed app and its data folder stay as they are; the About version group of the csproj is taken): `ApplicationId` `com.agopenweb.android.fork` and `ApplicationTitle`
+`AgOpenWeb (fork)`, in a `PropertyGroup` of their own after the official one in `AgOpenWeb.Android.csproj` (MSBuild takes
+the last value; the official lines sit beside the version a release bumps, so the daily sync merges them untouched). With
+the official app's ID, and signed with the runner's throwaway debug key (the fork had no `ANDROID_KEYSTORE_BASE64`
+secret), the fork's APK would not install over the official app, and a tester was told to uninstall it, which deletes its
+folder with every field; nor would one beta install over the one before. Now the fork's app installs beside the official
+one with its own folder (`Android/data/com.agopenweb.android.fork/files/AgOpenWeb`; fields come across by copying the
+folder from a computer), and the fork's beta is signed with the fork's own key (secrets `ANDROID_KEYSTORE_BASE64` and
+`ANDROID_KEYSTORE_PASSWORD`, alias `agopenweb`): `build-deploy-bundles.yml` stops in this repository when they are not set,
+rather than ship an APK that would not install over the last one, and so does a key that is not the fork's (the certificate's SHA-256 is pinned in the job, `FORK_CERT_SHA256`, and checked on the keystore before the build and on the APK after it; a key replaced on purpose is a change of that line: Sourcery on fork #694, another valid keystore in the secret would have shipped), and CI checks the APK's ID (`build-and-release.yml`,
+*The APK is the fork's own app*, and the beta's own build): the whole ID, read from the manifest's `package`
+(`Tools/apk-package-id.py`), never a piece of it (Sourcery on fork #694: `com.agopenweb.android.fork.debug` passed).
+
+**The fork's app icon** (20 Dec 2026; Renato: the fork's app, installed beside the official one, should be told apart at a
+glance, "com o pino vermelho, escusa ter o trator"): the logo with its pin turned Case red (#a6192e), the fields, the sun
+and the white as they are, on every head. The official side is official PR #1112 (branch `fix/app-icon-official`, merged
+here: the logo on Android, macOS, Linux and the web app, made by `Tools/app-icons.py` from the iOS icon); the fork's own is
+`Tools/fork-app-icon.py`, which takes the official logo (the iOS icon on `origin/develop`), turns its pin red, writes the iOS
+icon and Windows' `agopenweb.ico` (16 to 256 px) and runs `Tools/app-icons.py` for the rest. At a sync keep the fork's
+icon files and the fork's `AssertIsTheLogo` in `AppIconTests` (the official one asks for the green pin); if the official
+logo changes, run `Tools/fork-app-icon.py` again. The Android notification's small icon is left as official. Drawing only.
+Tests: `AppIconTests` (`Windows_and_iOS_icons_are_the_forks_logo` too).
+
+**The logo while the app starts** (20 Dec 2026; a tester: AgOpenGPS's Android app shows its logo while it loads): every head
+showed only "Starting AgOpenWeb…" on the dark blue until the page loaded (official develop the same). Now the app's logo,
+240 dp / pt / CSS px (180 looked small on a tablet: Renato), sits 24 above the text, "Starting AgOpenWeb (fork)…"
+(`StartupSplash.StartingText`, *The fork's name*), and above why it could not start, when it could not: `StartupSplash`
+(`Shared/AgOpenWeb.RemoteServer`) reads `wwwroot/icons/startup-logo.png` from its assembly: the app icon's logo, the fork's red
+pin here, **with the pin whole** (Renato, 20 Dec 2026: "usa o pino inteiro, não o cortes"). The icon's square cuts the pin's
+point off, so `Tools/app-icons.py` draws it on as it makes the icons (`whole_pin`: the pin's straight sides over its last 240
+rows carried on until they meet, the point rounded to 14 px, each row below coloured as the last rows are across the pin, its
+rim kept at its width) and writes it on a transparent square; made again with the icons, never drawn by hand.
+The desktop window's page is `StartupSplash.Html` (the logo inline as a data URI: no server is up yet); Android
+(`MainActivity.BuildContent`, a `LinearLayout` with an `ImageView` over the `TextView`) and iOS (`LauncherViewController`,
+a `UIStackView`) decode `StartupSplash.Logo` into their own views. A logo that can't be read or decoded leaves the text alone;
+the app starts as before. The iOS launch screen (`LaunchScreen.storyboard`) and Android 12's system splash (the launcher
+icon) are as they were. Drawing only. Tests: `StartupSplashTests`.
+
+**A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
+bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the
+steer angle over that button), so the button was a grey square an installer could not find the steering settings by. It
+is the Steer tab's wheel (`ST_SteerTab.png`) with the Settings button's small blue gear (`Settings48.png`), 64 × 64, a
+clear gap round the gear so it reads on the day and the night bar. Drawing only. At a sync keep the fork's file unless
+official gives the button a picture of its own (official develop has the same blank tile). Tests: `AutoSteerConfigIconTests`.
+
+**Icons sharp on big screens, and lit at night** (21 Dec 2026; Renato on a Windows screen at 150 %: blurred icons, the Steer
+Wizard button's squashed, dark ones on the night theme). The icons the page shows larger than their pixels (the steer
+wizard's 96 px cards, the 68 px edit bars, the tool and vehicle pages' diagrams) are drawn again 4 times larger, each with
+its original's ratio, so every place that sizes them is unchanged (`Tools/hires-icons.py`: 15 icons, `AutoSteerConf.png`
+now 256 px; and the AutoSteer page's four teal tabs, Hardware, Algorithm, Speed Limits and Display, in colours like
+the tabs beside them); the 72 × 48 wheels in square boxes are cropped, not squashed (`#bm-drivearound img`, `#as-wizard`'s inline
+style); icons drawn dark for AgOpenGPS's light buttons are lit up on the night theme only (`css/fork-extras.css`, by
+`img[src$=...]`); and the vehicles' side pictures say AgOpenWeb on the bonnet, not AgOpenGPS (`Tools/agopenweb-decals.py`,
+run once). Found by measuring every icon in headless Chromium at 150 % and 200 %. Drawing only. Tests: `IconSharpnessTests`,
+`AutoSteerConfigIconTests`.
+
+## The installer lock
+File / Application Menu › *Installer Lock* (fork only; Derek, an installer, 19 Dec 2026: "the amount of people that press
+the steer wizard after a well setup system and reset everything"; Renato chose a PIN, with the installer choosing what it
+locks). Not a Fork Extra (its 32 bits are used): it is off until a PIN is set. The parts are `InstallerLock.All`
+(`Shared/AgOpenWeb.Models/InstallerLock.cs`, one `InstallerLockItem` bit and key each: the steer wizard, AutoSteer
+Configuration with Smart WAS and Tune on Line, the roll (Roll Correction, Vehicle › Roll, its card by turning round), the
+resets (Reset All Settings, a profile's Reset, and putting back or deleting a restore point other than the installer's
+setup: *Restore points*, below), Vehicle and Tool Configuration, New / Rename / Delete of profiles, the Fork
+Extras and Bar Buttons pages); ticked by definition: the steer wizard, AutoSteer, the roll and the resets
+(`InstallerLock.ByDefinition`). **The host refuses, the page hides**: `InstallerLock.Owner(cmd, arg)` names the part a
+command belongs to and whether it is a door (`wizard.open`, `config.set` of the part's keys, a save, a zero, an Apply, a
+start, a reset) or what runs behind one (`wizard.cancel`, `linetune.stop`, Free Drive, `roll.turnRound|close`: always
+taken, so a run already going can be stopped); `config.set` goes by the key's first word (`autosteer.`, `roll.`,
+`vehicle.` and `gps.`, `tool.` `uturn.` and `machine.`), and the AutoSteer settings that are only how the guidance is
+shown (those `config.set` saves with `SaveAutoSteerDisplaySettings`: the light bar, the guidance bar, the nudge step, the
+XTE display filter, `InstallerLock.NotTheSteering`) are never locked, every other `autosteer.` key is, a new one too.
+Driving, loading a profile, the sections, the lines and every setting of no part are never locked.
+`InstallerLockService` (`Services/InstallerLock`, registered in `BackendServices`, its file read by
+`WebBackend.StartServices`; host loop, its class comment states its thread) keeps `<data folder>/InstallerLock.json`
+(`format` `agopenweb-installer-lock`, version 1, `locks` keys (a key of a later build kept), `pin` as a salt and a
+PBKDF2-SHA256 hash of 10 000 rounds: never the PIN, in the file or the log); a file that does not read is no PIN, said in
+the log (the lock is not a security boundary, and a fault must never lock an installer out). The PIN is 4 to 8 digits; set
+or given, the lock is open for 30 minutes after the last use of a part it holds (each command of such a part renews it,
+`Refusal`), locks again then, at every start and with *Lock Now*; 5 wrong PINs in a row make each next try wait 60 s. The
+door in `RemoteServerWiring` (`ApplyInstallerLock`, after the hand tests' and before every other, the Fork Extras page's
+included): the lock's own commands (`lock.setPin`, `lock.unlock`, `lock.lock`, `lock.removePin`, `lock.items|key|0|1`,
+the screen in control only: not in `ObserverIds`) answered with a toast, then a door of a part locked refused with "Locked
+by the installer: <part>. Unlock it in File › Installer Lock." (a `config.set` refused sends the Config again, so the box
+shows the value kept); the refusal is logged at most every 10 s a part. The Status frame ends with it (`InstallerLockDto`:
+u8 PIN set / locked / waiting, u32 the parts, f32 seconds to the lock, NaN while locked, f32 seconds to wait; 0, 0, NaN, 0
+from a host without it), after the control loop's fields; `transport.js` reads it only when the frame has it. The page
+(`js/installer-lock.js`, `IL_ITEMS` the same keys, bits and order): every button of a part locked is marked
+`data-il="key"` in `index.html` and hidden while it is locked (`il-hidden`; Vehicle › Roll keeps its IMU position open and
+shows a note, `data-il-note`), a panel of a part locked is refused by `lnOpen` and `openSteerWizard`
+(`installerLockRefuses`, `IL_PANELS`) and closed when the part locks; the lock's page lists the parts (Locked / Not locked,
+changed only while open), Set PIN (typed twice), Unlock (the button or Enter), Lock Now, Change PIN and Remove PIN. A new
+button of a locked part gets its `data-il` mark. A bug report's `system_info.txt` says `Installer lock: no PIN` or
+`locked|open, locks <keys>`. Official develop has no lock. Tests: `InstallerLockTests` (Models), `InstallerLockServiceTests`,
+`InstallerLockPageTests` (RemoteServer: the frame, `transport.js`, the page in node, the marks, the keys left open against
+the settings table, the door's place).
+
+## Restore points
+File / Application Menu › *Restore Settings* (fork only; Renato, 19 Dec 2026, after the installer lock: rather than only
+locking, warn and keep a way back, and "toda a configuração a ser guardada pelo instalador, de forma a poder ser
+recuperada em caso de necessidade", protected from being deleted or changed without leave). A restore point is a copy
+of the settings (`appsettings.json`), every vehicle profile with its AutoSteer settings, every tool profile and the NTRIP
+profiles (`*.json` at the top of `Vehicles/`, `Tools/`, `NtripProfiles/`; the `.bak` and `.corrupt.*` files, the fields
+and the jobs are not), in `<data folder>/RestorePoints/<id>/` with `restore-point.json` (`format`
+`agopenweb-restore-point`, version 1, the kind, the time, the profiles in use, each file's path, SHA-256 and size;
+`RestorePoint` in `Shared/AgOpenWeb.Models/RestorePoints`: a manifest of a later version is refused, and its paths may
+only be those files, so one written by hand puts nothing anywhere else). `RestorePointService` (`Services/RestorePoints`,
+registered in `BackendServices`, started by `WebBackend.StartServices` after the installer lock, stopped by
+`StopServices`; host loop, its class comment states its thread) keeps them. **The app makes one** before the Steer Wizard
+opens (`wizard.open`), before Reset All Settings and a profile's Reset (`KeepRestorePointBefore` in
+`RemoteServerWiring.RestorePoints.cs`, after the installer lock's door, so a refused command keeps none), before another
+is put back, and once a local day (at the start and an hourly look); one holding the same files as the newest automatic
+point is not made again; the newest 30 automatic and 20 made by hand are kept (`AutomaticKept`, `ByHandKept`). **Put
+back** (`restore.apply|id`): every file's size and SHA-256 checked first (a copy changed outside the app, or missing a
+file, is refused and shown so, `damaged`), the settings in use saved and kept as a point (*Before settings were put
+back*: so it can be undone), each file written aside (`.restoring`) and moved into place, the ones before put back if one
+can't be; then the settings, the profiles in use then (if their files are there, else the ones in use now) and the NTRIP
+profiles are read again and the Config is sent again (`Restored`). A file made since is left as it is. Refused with
+AutoSteer on or the Steer Wizard open. *Differences* (`restore.diff|id`) shows what putting a point back changes, setting
+by setting (`RestorePoint.AddDifferences`: at most 300 rows, a value cut at 80 characters, a password, secret, token, key
+or PIN shown only as differing). **The installer's setup** (id `installer`): saved or replaced (`restore.saveInstaller`)
+and deleted only with a PIN set and the installer lock open (`InstallerLockService.ViewAt`); put back by anyone, locked
+or not (`InstallerLock.Owner` gives it no part); never pruned. Putting back or deleting any other point is the lock's
+Resets part. The files can still be deleted from the computer's own file manager: the lock is not a security boundary.
+Commands `restore.make`, `restore.saveInstaller`, `restore.delete|id`, `restore.diff|id`, `restore.apply|id` (the screen
+in control only). The page gets the points as JSON in a frame of its own (`WireCodec.RestorePoints`, 104 here, 101 in Renato's fork where GPS_Out is not, in the seed and
+when its version changes, `MapBroadcaster.RestorePointsProvider`; `onRestorePoints` in `transport.js`). The page
+(`js/restore-points.js`, `#restore`): the installer's setup first, then the points newest first, the newest 10 until
+*Show All*. Kept simple (Renato, 19 Dec 2026: "é de simplificar o cartão?"): each point is one line with no buttons; a
+tap opens it, asks the host what putting it back changes (`restore.diff|id`; tapped again, `restore.diff|` lets it go)
+and shows that with Put Back and Delete under it (the box `#rsp-diff` moved there), one point open at a time. Put Back is
+hidden while the lock holds Resets (not for the installer's setup); Delete is offered for the installer's setup with the
+lock open and for a point made by hand, never for one the app made, which goes by itself (the host refuses it too,
+`RestorePointService.Delete`); both asked first. The installer's setup's Save or Replace shows only with the lock open. The Steer Wizard on a steering already set up (the
+WAS zero or counts per degree not the defaults the host sends, `restoreSteerSetUp`) asks first and says a restore point
+is kept; Reset All Settings says so too. A bug report's `system_info.txt` has a `Restore points:` line. Official develop
+keeps only the `.bak` of the last save (`MainViewModel.SettingsRecovery.cs`), no restore menu. Tests: `RestorePointTests`
+(Models), `RestorePointServiceTests`, `RestorePointsPageTests` (RemoteServer: the frame, `transport.js`, the page in node).
 
 ## ISOBUS virtual terminal (VT card)
 The VT cards show ISOBUS implements' own screens. `Shared/AgOpenWeb.VirtualTerminal`
@@ -2210,7 +2497,7 @@ and `untrack`). The map's area is set by `setMapArea(l, r)`; what that means for
 5. **Bug Report Dump** (main menu) zips settings, state, the device (`device_info.txt`: make and model, memory, disk, the network interfaces with an address, USB devices; on Android also the web view, power saving and how each network is carried; `DeviceReport`, a head's part in its `IDeviceInfoProvider`), the field (its background image only with *Include the field's background image* ticked, off by default; `field_background_left_out.txt` says it was left out; the image `field.geojson`'s background names is left out too, whatever its name, an AgOpenGPS `BackPic.png` for one: `DebugDumpService.BackgroundImageOf`, Sourcery on the copy of official #823; with a `field.geojson` that is not there or does not read every image of the folder is left out, and a name is matched as the disk matches it, `FileOnDisk`: Sourcery on fork #643), the active job's coverage tiles and the last 5 minutes of the GPS log (10 Hz; includes the sentence type, its pre-fusion heading and the receiver's differential age); with NTRIP in use, `ntrip_rtcm.txt` lists the RTCM messages the caster sent by type and `ntrip_session.txt` what the connection did and why it failed (no login in it; `system_info.txt` has an `NTRIP:` line with the same outcome). `system_info.txt` ends with each browser's GPU renderer, texture limit, canvas, frame rate, draw time and where the rest of a frame's time goes, for now and for the slowest stretch since the page loaded (`diag.client`, `ClientDiagnostics`; `js/alerts.js`), flagged `SOFTWARE RENDERING` when the renderer is the CPU (llvmpipe, SwiftShader): such a device will not draw the map smoothly whatever the app does. What the operator was told is in `logs.txt` as `[Screen]` lines (`OperatorMessageLog` in `Services/Logging`, set on `RemoteServerHost.OperatorLog` and `MainViewModel.OperatorLog`): each toast the host sends, alarm sound (not the section, lift and AutoSteer on/off clicks), module message (PGN 221) and host dialog with its title and the button pressed, the same line again within 30 s written once; a notice the page gives by itself and the menus' panels are not in it. After Sourcery's review of fork #282 and #310 (6 Dec 2026): one sent with no screen connected says so (`No screen connected:`, `RemoteServerHost.ScreenConnected`), the toast a screen without control is given is written (`RefusalFor`), the answer names its dialog and the caption the page showed (Yes and No when the dialog has none), a dialog already up when the log is joined is written then (the start-up recovery prompt, `RemoteServerWiring.LogDialogAlreadyUp`), writing is best-effort (a log or a listener that throws never stops the operator being told), and every control character is written as its escape (`OperatorMessageLog.OneLine`: ESC and the C1 controls too, which a terminal acts on). `calibrations.txt` has every value the calibrations measured on the vehicle profile in use (*Every value a calibration measures is kept*). With *Implement GPS* on, `implement_gps_log.csv` has the last 5 minutes of its rows as the day's file has them, every one this run of the app heard (`ImplementGpsService.RecentCsv`, `ImplementGpsRecentRows`: the implement's real place, its angle to the tractor, its board's WORK input; up to 50 fixes a second, aged by the monotonic clock, not the time of day; not read from the file, which the host loop never waits for; the fixes heard since the host loop's last look taken first, and room for every fix the receiver can take in five minutes, its one-second windows, its queue and the fixes waiting for their tractor fix counted, `ImplementGpsRecentRows.MaxRows`, Sourcery on fork #521), and `configuration.json`'s Tool has the trailed implement's largest angle to the tractor and the work switch's settings: a tester's report of his drill drawn round to 107° and sprung back behind the tractor could say neither (3 Dec 2026). The background image, the `[Screen]` lines, `calibrations.txt` and `implement_gps_log.csv` are fork only
    **Who it goes to** (fork only): official's *Send Report* queues the dump for the official bug report service (`BugReportOutbox.DefaultEndpoint`, `Tools/bugreport-worker`, `GITHUB_REPO` AgOpenGPS-Official/AgOpenWeb), which takes reports only from builds of the official repository's own commits (`BUILD_BRANCHES` "develop,main", 403 `UNKNOWN_BUILD` for any other, after the whole dump went up; Chris asked for reports from the official version only, 17 Dec 2026), and a report from this fork was about code only the fork has. So the fork's Send Report always sends to Renato's version's own service (`brSend` in `js/app-menu.js`: `app.bugReport.sendFork`, `BugReportRemote.ForkEndpoint`, `AGOPENWEB_FORK_BUGREPORT_URL` for a test run; the outbox keeps each report's service, `BugReportOutbox.Entry.Endpoint`, so a retry after a restart goes there too; taken with Fork Extras › *Bug report* off too), with the GitHub/email fields and no title or description needed (`brMissing`). The panel also offered the official maintainers until 17 Dec 2026 (`#br-to`); the host refuses `app.bugReport.send` (a page from before) and takes every report an earlier build queued for the official service out of the outbox, sending nothing (`BugReportRemote.NotForOfficial`, the outbox's `whyNotToOwnService`). After Sourcery's review of fork #693 (17 Dec 2026): the outbox writes and removes a sidecar under one lock (`Files`, every outbox in the process), and a pass removes or rewrites one only while it is still the one it read (`RemoveIfStill`, `SaveIfStill`: the same zip sent again to Renato as an earlier build's entry for the official service was refused was taken out with it, never sent; one whose text did not read as an entry is compared by its text, and one whose text could not be read goes only while it still cannot be); one pass at a time in each reports folder, whichever outbox runs it (`Gates`: on Android and iOS the next backend's outbox started its pass while the last one's was still sending, and both sent the report); an old page's refusal is told only of the report the panel shows, and leaves a send of it on its way or done as it is told (`SendUnderWayOrDone`); a report a pass is sending is not queued again until its entry is removed or holds its next try (`Sending`, `Enqueue` false: its contact.txt was written again under the upload, and the service, which tells a report by its zip's end, took the next try for another report), and the panel is told how that send went (which report it shows is asked on the host loop); an earlier build's entry for the official service is taken out at the first pass, due or not; and the test of a screen without control drives the web server's hub with the rule the wiring gives it. That service is `Tools/bugreport-worker/src/fork-reports.js` (`wrangler.fork.toml`, deployed to Renato's Cloudflare account by `.github/workflows/fork-bugreport-deploy.yml`, the worker's README "Renato's version"): the issue on renatorgr/AgOpenWeb, the dump a file of the month's release in the private repository renatorgr/AgOpenWeb-Reports (R2 and Cloudflare Access ask for a payment method even on the free plan), never on the public issue. The same zip sent again is the same report: its dump is not sent up again and the issue made for it, also one GitHub made without answering, is answered instead of a second one; a dump whose issue was not made stays up for the send again (it was taken back, and an issue made with its answer lost kept a dead link). An entry of the zip is inflated a piece at a time and given up past its limit, and a `meta` over 1 MB is not read (Sourcery on fork #510; the worker's README says what is not done). Below it, for a report that can't be sent (a build of one's own: the service takes only builds of commits on implements-extras), the panel hides Download (`#br-download` in `css/panels.css`) and shows *Save the Report* (POST `/bugreports/notes?zip=&title=&client=` with the description as the body: `BugReportNotes` rewrites the dump's `user_notes.txt` the way Create writes it, the screen holding control only; then the download; refused while an attachment is being added or the report is on its way, both of which use the zip; pressed again with nothing changed it opens the download in the press, as a browser outside the app may refuse a download opened after a wait, `brNotesWritten`); the Telegram chat it was sent in before is gone (Renato, 4 Dec 2026). Attachments go into the zip. At a sync keep the fork's send box, its strings, `/bugreports/notes`, `app.bugReport.sendFork`, the outbox's `Endpoint` and its refusal of the official service; the fork's worker files are its own (`fork-reports.js`, `wrangler.fork.toml`, `test/fork.test.js`) and use `reports.js`'s `cleanMeta` and `buildCommit` and `github.js`: a change to those is run by `test/fork.test.js`. Tests: `BugReportNotesTests`, `BugReportOutboxTests` (`OwnService_...`), `ForkExtrasTests`, `BugReportToRenatoCommandTests` and `OfficialReportRefusalTests` (ViewModels), `BugReportPanelPageTests` (RemoteServer: the press in node), `Tools/bugreport-worker/test/fork.test.js`.
    **Saved, not sent** (customfordfan/claudesteer only, 17 Dec 2026; T: bug reports are to reach T, with no server): the panel's Send Report controls (`#br-send`, the GitHub and email boxes, status, Open Issue) are hidden (`.br-nosend` in `css/panels.css`) and *Save the Report* is the main button; the tester emails or messages the saved zip to whoever gave them the build. Nothing else changed: `brSend`, `app.bugReport.sendFork`, `BugReportRemote.ForkEndpoint` and the outbox stay in the code, so Renato's way can be switched on again by removing that rule and the hidden wrapper in `index.html`; the descriptions of Send Report above are Renato's and no longer what the panel does here. With nothing sent, `DayLogs/sent.txt` never moves, so each report carries the newest day's logs again. Test: `BugReportPanelPageTests` (`The_send_controls_are_hidden_and_Save_the_Report_is_shown`). Never put T's email address in the app. At a sync with Renato keep this.
-   **The whole day's logs** (fork only; Renato, 7 Dec 2026: he does not always make his report within 5 minutes, nor in every job, and a job is looked at whole afterwards): `DayLogService` (`Services/Logging`, registered in `BackendServices`, started last of the fork's services by `WebBackend.StartServices` and stopped last by `StopServices`; its writer task owns the files) writes every GPS cycle to `<data folder>/DayLogs/gps_yyyy-MM-dd.csv` (the columns and rows of `gps_data_log.csv`, `GpsDataRecorder.Header` / `AppendRow`) and every log line to `DayLogs/log_yyyy-MM-dd.txt` (as `logs.txt`, `LogEntry.AppendTo`, Debug lines too), a file of each a local day. Nothing is added to the GPS cycle: once a second the writer copies what is new from the recorder's ring and the log store (`GpsDataRecorder.CopySince`, `LogStore.CopySince`: under their locks, into its own array made once; what a ring passed over is counted), formats it into one reused builder and flushes. A day's file stops at 256 MB, the folder is kept under 2 GB by deleting whole days (never today's), nothing is written under 512 MB free; a day begun with other columns goes on in `..._2`, a line cut by a stop is ended first. A report (every one goes to Renato; Fork Extras › *Whole day's logs kept, and sent with a report to Renato*, `dayLogs`, on by default: the page's `app.bugReport` fourth field 1) gets `day_logs/` (`DayLogService.AddToReport`, through `DebugDumpService.WriteDump`'s `moreParts`): the GPS rows, the log lines and the implement's GPS (`ImplementGps/`) written since the last report sent, each up to its last whole line, the newest 48 MB of each (96 MB of GPS rows, some 14 hours; a full report is some 40 MB zipped, the service takes 50), with `ranges.txt` and a README; with none sent yet, today's. When the outbox has sent it (`BugReportRemote.ReportSent` → `DayLogService.MarkSent`) `DayLogs/sent.txt` moves on to where it ended, never back (a report that waited in the outbox), so the next report starts there. No report goes to the official service (*Who it goes to*, above). The GPS rows end with `sats`, `hdop` and `rtk_hold_m` (the dump's too): a receiver with a long RTK timeout (Renato's UM982, 600 s) keeps fix 4 under trees on old corrections. Official develop has the same 5-minute ring and no day's file. After Sourcery's review of fork #645 (7 Dec 2026): the day's logs are measured in the zip as they go in (`moreParts` is told its size) and take it to 40 MB at most (`DefaultReportZipCap`, each kind's share by how it packs, the newest kept, the older left out for good, as a kind's room leaves it; whole lines only, never past the cap less `ZipTail` for the README, the ranges and the zip's directory: `Copy` flushes what it wrote into the zip and reads its size again whenever the next lines could take it past by `MostPacked`, the most they can take unpacked, so the lines that do not fit wait for the next report however they pack, the last read, a short part and a line longer than the room left too; `AddToReport` takes the zip's size always, Sourcery on fork #646), and an attachment that would take a report past 49 MB is refused (`BugReportAttachments.Refusal.ReportTooLarge`, near the limit by the size it packs to: the service refuses over 50 MB and the outbox drops it), and a report over 50 MB is refused before it is queued, for either service, measured again once the email is in it (`BugReportOutbox.MaxSentBytes`, the dump alone too: it went up whole and was turned away; official develop the same); a day's files go in the order they were written (`_10` after `_2`, `DayLogService.Place`); a file that can't be read ends its kind there and waits, with the ones after it, for the next report (skipped, a later one sent moved the mark past it); a writer starts only after the one before it on the same files has ended, from where that one got to (a stop waits 2 s, and one the disk held up longer went on beside the next backend's), and the first one in the process writes the cycles made before it was; a send under way when the backend stops still moves `sent.txt` on; the satellites and HDOP a sentence does not carry are empty (KSXT no HDOP, INSPVAX neither); every whole number of the row is written with the invariant culture (a pass left of the line took the language's minus sign; official develop the same). Two reports made before either is sent, and a stop between the service's answer and `MarkSent`, give the next report the same rows again, never fewer. A writer held up by the disk for good holds the next one back (a second writer on the same files would be held up too), and rows the disk refused are counted in the report's `Describe` line and not written again, by one writer or the next. After Sourcery's review of fork #646 (7 Dec 2026): a report queued for the official service is asked again before each try (`BugReportOutbox`'s `whyNotToOwnService`, `BugReportRemote.WhyNotOfficialAt`; since 17 Dec 2026 every one is taken out of the outbox, not sent); the lines in the writer's buffer when a write or its flush fails are counted as not written with it (one was), and what was not written is said in the app's log once a minute and as the writer ends (`[DayLog] N GPS rows not written to the day's file (...)`), so it outlasts a restart; a day's file is read only as far as its columns go (one filled with zeros by a power cut was read whole as its first line). Tests: `DayLogServiceTests`, `GpsDataRecorderTests`, `BugReportAttachmentsTests`, `OfficialReportRefusalTests` (ViewModels).
+   **The whole day's logs** (fork only; Renato, 7 Dec 2026: he does not always make his report within 5 minutes, nor in every job, and a job is looked at whole afterwards): `DayLogService` (`Services/Logging`, registered in `BackendServices`, started last of the fork's services by `WebBackend.StartServices` and stopped last by `StopServices`; its writer task owns the files) writes every GPS cycle to `<data folder>/DayLogs/gps_yyyy-MM-dd.csv` (the columns and rows of `gps_data_log.csv`, `GpsDataRecorder.Header` / `AppendRow`) and every log line to `DayLogs/log_yyyy-MM-dd.txt` (as `logs.txt`, `LogEntry.AppendTo`, Debug lines too), a file of each a local day. Nothing is added to the GPS cycle: once a second the writer copies what is new from the recorder's ring and the log store (`GpsDataRecorder.CopySince`, `LogStore.CopySince`: under their locks, into its own array made once; what a ring passed over is counted), formats it into one reused builder and flushes. A day's file stops at 256 MB, the folder is kept under 2 GB by deleting whole days (never today's), nothing is written under 512 MB free; a day begun with other columns goes on in `..._2`, a line cut by a stop is ended first. A report (every one goes to Renato; Fork Extras › *Whole day's logs kept, and sent with a report to Renato*, `dayLogs`, off by default since 19 Dec 2026, switched on: the page's `app.bugReport` fourth field 1) gets `day_logs/` (`DayLogService.AddToReport`, through `DebugDumpService.WriteDump`'s `moreParts`): the GPS rows, the log lines and the implement's GPS (`ImplementGps/`) written since the last report sent, each up to its last whole line, the newest 48 MB of each (96 MB of GPS rows, some 14 hours; a full report is some 40 MB zipped, the service takes 50), with `ranges.txt` and a README; with none sent yet, today's. When the outbox has sent it (`BugReportRemote.ReportSent` → `DayLogService.MarkSent`) `DayLogs/sent.txt` moves on to where it ended, never back (a report that waited in the outbox), so the next report starts there. No report goes to the official service (*Who it goes to*, above). The GPS rows end with `sats`, `hdop` and `rtk_hold_m` (the dump's too): a receiver with a long RTK timeout (Renato's UM982, 600 s) keeps fix 4 under trees on old corrections. Official develop has the same 5-minute ring and no day's file. After Sourcery's review of fork #645 (7 Dec 2026): the day's logs are measured in the zip as they go in (`moreParts` is told its size) and take it to 40 MB at most (`DefaultReportZipCap`, each kind's share by how it packs, the newest kept, the older left out for good, as a kind's room leaves it; whole lines only, never past the cap less `ZipTail` for the README, the ranges and the zip's directory: `Copy` flushes what it wrote into the zip and reads its size again whenever the next lines could take it past by `MostPacked`, the most they can take unpacked, so the lines that do not fit wait for the next report however they pack, the last read, a short part and a line longer than the room left too; `AddToReport` takes the zip's size always, Sourcery on fork #646), and an attachment that would take a report past 49 MB is refused (`BugReportAttachments.Refusal.ReportTooLarge`, near the limit by the size it packs to: the service refuses over 50 MB and the outbox drops it), and a report over 50 MB is refused before it is queued, for either service, measured again once the email is in it (`BugReportOutbox.MaxSentBytes`, the dump alone too: it went up whole and was turned away; official develop the same); a day's files go in the order they were written (`_10` after `_2`, `DayLogService.Place`); a file that can't be read ends its kind there and waits, with the ones after it, for the next report (skipped, a later one sent moved the mark past it); a writer starts only after the one before it on the same files has ended, from where that one got to (a stop waits 2 s, and one the disk held up longer went on beside the next backend's), and the first one in the process writes the cycles made before it was; a send under way when the backend stops still moves `sent.txt` on; the satellites and HDOP a sentence does not carry are empty (KSXT no HDOP, INSPVAX neither); every whole number of the row is written with the invariant culture (a pass left of the line took the language's minus sign; official develop the same). Two reports made before either is sent, and a stop between the service's answer and `MarkSent`, give the next report the same rows again, never fewer. A writer held up by the disk for good holds the next one back (a second writer on the same files would be held up too), and rows the disk refused are counted in the report's `Describe` line and not written again, by one writer or the next. After Sourcery's review of fork #646 (7 Dec 2026): a report queued for the official service is asked again before each try (`BugReportOutbox`'s `whyNotToOwnService`, `BugReportRemote.WhyNotOfficialAt`; since 17 Dec 2026 every one is taken out of the outbox, not sent); the lines in the writer's buffer when a write or its flush fails are counted as not written with it (one was), and what was not written is said in the app's log once a minute and as the writer ends (`[DayLog] N GPS rows not written to the day's file (...)`), so it outlasts a restart; a day's file is read only as far as its columns go (one filled with zeros by a power cut was read whole as its first line). Tests: `DayLogServiceTests`, `GpsDataRecorderTests`, `BugReportAttachmentsTests`, `OfficialReportRefusalTests` (ViewModels).
 6. **iOS Release builds hang in CI**: Use Debug configuration (Release triggers AOT compilation that hangs on runners). Simulator builds run on the interpreter (`MtouchInterpreter=all` in the csproj), so they skip AOT altogether; device builds keep it
 7. **The line moved to another pass, or nudged**: a lateral move (the blue arrows under the U-turn buttons, *Pass >* in the line menu) is logged (`[Guidance] Lateral move right: pass 19R -> 18R`, also refused or ignored mid-turn) and told as a toast (`GpsCycleResult.PassNotice`); so is every nudge and its reset, with the nudge after it as the pass label shows it (`[Guidance] Nudge right 20 cm: 1.000 -> 1.200 m (+ right of A to B), pass 50L`, "Line nudged 20 cm right: now 120 cm>"; `GuidanceStep.TellNudge`, the snap to the tractor too), and a line chosen anew is logged with the pass and nudge it opens with, told only when it opens nudged (`GuidanceStep.TrackChosen`, named by `GpsPipelineService.SetActiveTrack` when the track is another object, not pushed again). A tester's line ran 1 m right all day (3 Dec 2026) and nothing said so: a nudge read with another implement's width (fixed by #478). The dump's `runtime_state.json` has the pass, its label, the nudge and the track's `NudgeDistance`. The log keeps its last 2000 Debug lines apart from up to 10000 of the others (`LogStore`, two rings merged in the order the lines came in): in one ring of 2000 the U-turn planner's Debug lines pushed the rest out, and that tester's dumps reached back 19 to 35 minutes. The AB line's debug heading is logged only when it changes. After Sourcery's review of fork #479 (6 Dec 2026): every note of one cycle is told, joined in the order it came (`GuidanceStep.TellPassNotice`; one slot told only the last: a line chosen nudged and a lateral move, a nudge and a reset); a nudge in a note is the pass label's, from the driver's seat (the sides the other way round on a line driven B to A; a line chosen is worded when its notes are taken, with that cycle's way along it), in inches with the display imperial, rounded as the page rounds the float it is sent (`NudgeText`, `NudgeShown`); and `runtime_state.json`'s Guidance says the track its pass and nudge are for (`Track`: until the next fix, the line steered before `Field.ActiveTrack` was chosen). Fork only
 8. **A steering setting changed by itself**: every change of what goes to the steer module (PGN 251/252) and of Max Steer Angle is logged with the value before and after, whatever made it (`[Steer settings] Ackermann 90 -> 0`, `SteerSettingsLog`; a profile load too), and an AutoSteer card edit from a web screen says so just before (`[Config] From a web screen: autosteer.ackermann = 0`; a line break in it is written as `\n`, so a screen can't add lines of its own). A settings slider moves only by its thumb, the heading fusion slider too: a press on its bar changes nothing, and a release off the slider is heard (`guardSliderTap` in `js/cfg-controls.js`; one tap on the bar had set Ackermann 0 and Max Steer Angle 61 on a tractor), and Ackermann under 50 is asked first, and any lower value once under 50 (`cfgAskFirst`). Fork only
@@ -3008,6 +3295,24 @@ too near for a way round, a hard tree driven round, an obstacle changed under th
 the planner being made again, six trees driven through several turns), `GoAroundPassesTests` (`With_the_search_planner_no_open_pass_is_bent_and_a_closed_lap_still_is`),
 `FenceCornersTests` (`With_the_search_planner_a_corner_of_the_fence_is_not_gone_round`).
 
+**The tractor in an obstacle** (fork only; the beta robot on Couto da Ribeira, 17 Dec 2026). A planner turn driven too
+fast for the steering was lost, the official off-path net ended it ("Guidance reached end of turn path"), and the line
+took the tractor back onto the next pass across a soft Go around obstacle beside it, 1.7 m in with AutoSteer on: the
+planner's look watches the pass ahead and stands aside once a turn is laid out at the stretch's end, the Go around net
+is off with the planner's look, and the hard obstacle guard watches hard obstacles only. With AutoSteer on, in any state
+(a turn, a way onto a pass, reversing), the tractor's pivot more than 0.3 m inside an obstacle not driven through, of
+any level, takes AutoSteer off with the alarm: "AutoSteer off: the tractor is in Inner N. Steer by hand."
+(`GpsPipelineService.TractorInObstacle`, `HardFenceGuard.PointIn`, after the hard obstacle guard). The pivot, not the
+wheels: every turn and bend keeps at least the pivot out (the planner with a distance from boundary of 0 too). A state,
+not a look ahead, so it stops at the first fix past the margin (0.30 to 0.40 m in on the rig, 3.22 m without it).
+Official develop has no obstacle guard. After Sourcery's review of fork #696 (18 Dec 2026): a place, or a corner of an
+obstacle, that is not a number is counted as in, never as clear ("AutoSteer off: the tractor's place against Inner N
+can't be read ..."); the box and the inside are read from the obstacle's own index (`BoundaryPolygon.BoxOverlaps`,
+`IsFinite`), so a point outside walks no corners; and AutoSteer is taken off only for the time it was on when the cycle
+began (switched off and on again by a screen during the cycle, the next cycle stops it; switched off, it is the
+operator's stop, told nothing), the alarm best-effort. Tests: `TractorInObstacleTests`, `PlannedGoAroundTests`
+(`A_tractor_steered_back_onto_its_pass_across_a_soft_tree_...`, `A_drive_through_tree_...`, `Autosteer_switched_off_...`).
+
 **Round obstacles in the boundary menu** (*+ Circles*, *Move*, *Round*, the diameter box; `js/hud-tools.js`,
 `MainViewModel.ObstacleCircles.Remote.cs`, `ObstacleCircle`; fork only). A command names its obstacle by its row in the
 list, and an obstacle deleted shifts the rows after it. A *Move* armed for a circle ends when the list no longer has as
@@ -3752,6 +4057,38 @@ its place whole: one written aside and whole that a stop kept from its place is 
 stead (the newer), and both go once every rename is made. Tests: `CalibrationHistoryServiceTests` (the eight under
 *Sourcery on fork #530*).
 
+## Machine pictures imported by the operator
+Vehicle › Vehicle and Tool › Tool › Type › *Imported drawing* (fork only; Renato, 18 Dec 2026, for users who draw
+better pictures of their own machines; `Docs/MACHINE_PICTURES.md`, the format and how to make one by hand): a pack is
+one `.zip` with `picture.png` (a top view, front up, transparent, at most 2048 px and 4 MB) and `machine.json`
+(`MachinePictureInfo`, `Models/MachinePictures`: format `agopenweb-machine-picture` version 1, name, author, licence,
+kind tractor / combine / articulated / front / rear / trailed, `pixelsPerMetre`, the axles of a vehicle or the hitch,
+work line and width of an implement, in the picture's pixels; every field checked, an unknown or repeated one refuses
+the pack). **Drawing only**: guidance, sections, coverage and turns keep the profile's measures; the picture is drawn at
+its own scale, and the profile screen says when its wheelbase, working width or working line is more than 10 cm and a
+tenth off the profile's (`MachinePictures.differs`). `MachinePictureService` (`Services/MachinePictures`, registered in
+`BackendServices`, started by `WebBackend.StartServices`; its class comment states its thread) keeps the packs in
+`<data folder>/MachinePictures/<id>/` (the id: the first 8 bytes of the SHA-256 of `machine.json` and the picture, so a
+pack imported twice is one; a folder of any other name is never read or deleted), 50 packs and 100 MB at most. The zip
+(`ReadZip`): at most 5 MB, the two names at its top and nothing else, each counted as it is inflated (a zip bomb stops at
+the limit), never extracted to the disk; the PNG is decoded and encoded again from its pixels (`IPictureRecoder`,
+`SkiaPictureRecoder` in RemoteServer), so nothing else in the file is kept. `POST /machine-pictures/import?client=`
+(the screen in control only, as `/bugreports/attach`; refused with Fork Extras › *Map drawings* off), `GET
+/machine-pictures/<id>.png` and `.zip` (`RemoteServerHost.ImportMachinePicture`, `MachinePictureFile`),
+`machinePictures.delete|<id>` (`ForkExtras.OwnerOf`: Map drawings). The profile keeps the id (`VehicleConfig.ImportedPicture`,
+`ToolConfig.ImportedPicture`, `vehicle.importedPicture` / `tool.importedPicture`, "" the app's own picture; the setter
+keeps only an id), the Config frame's tail carries both and the packs (`SceneProjector.BuildMachinePictures`, its
+fingerprint holds the service's `Version`). The page: `js/machine-pictures.js` (the choice, import, save, delete, the
+notes; a pack's words always as text), drawn from `vehicleSk` and `implementPictureSk` in `js/map-draw.js` before the
+app's own pictures: a tractor by its rear axle on the pivot, a combine by its front axle, an articulated tractor by the
+middle; a front or rear implement by its hitch on the 3-point hitch, a trailed one on the drawbar pin. A pack missing,
+of another kind, or still loading leaves the app's own picture (with a note on the profile screen). Phase 1 is the whole
+picture still (no wheels turning, no lights); the pack maker in the app, moving parts and a shared folder on GitHub are
+later phases. A bug report's `system_info.txt` lists the packs (name, author, kind, size, id), never their pictures.
+Two example packs (made up, CC BY 4.0) and their generator: `Docs/machine-pictures/`, `Tools/machine-picture-examples.py`.
+Tests: `MachinePictureInfoTests` (Models), `MachinePictureServiceTests`, `MachinePictureFrameTests` (RemoteServer: the
+recoder, the routes, the frame and `transport.js`, the page in node, the example packs).
+
 ## Guided hand tests
 App menu › Simulator › *Hand Tests* (fork only; `Docs/HAND_TESTS.md`): the tester's list of tests still to do by hand,
 loaded as a pack file (`HandTestPack`, `Models/HandTests`: JSON, `format` `agopenweb-hand-tests`, version 1 words
@@ -3800,8 +4137,21 @@ standing (`start`, `SetSimulatorCoordinates`); nothing while AutoSteer is on or 
 (`handtest.byHand`). The steps are refused until it is prepared or set up by hand; the result says which (`setup` in
 `results.jsonl`). **Seen by the app**: while the steps are shown, every `[Screen]` line (`OperatorMessageLog.Told`) and
 AutoSteer on and off are noted with the test (`HandTestService.Seen`, posted to the host loop), shown under the step and
-kept in the result (`seen`), `hand_tests.txt` and a failed test's bug report. Tests: `HandTestPackTests`, `HandTestSetupTests`, `HandTestServiceTests`, `HandTestFieldCopyTests`,
-`HandTestsPageTests`.
+kept in the result (`seen`), `hand_tests.txt` and a failed test's bug report. **The window see-through and its groups
+folded** (Renato, 19 Dec 2026): ◐ on its top line (`#ht-see`) puts its ground and buttons at 25 % with the words outlined
+(`#ht-win.ht-see` in `map-hud.css`), in the list and during a test; each group's header (`.ht-group`) folds its tests
+(▸ / ▾); both are the browser's (`localStorage`, `agopenweb.handTestsSee`, `agopenweb.handTestsFolded`), never sent.
+**The shared folder** (the same day, "arranja maneira mais rápida de sincronizar os testes em falta e enviar os
+resultados"; he chose his Google Drive folder `Agopenweb` through Google Drive for desktop on the tablet): the window's
+*Find Drive Folder* (`handtest.findFolder`, `HandTestSharedFolder.Find` in the cloud drives' roots, never the app's own
+data folder of the same name), *Folder…* (`handtest.folder|<path>`, "" none) and *Sync Now* (`handtest.sync`, also sent
+when the list opens with no test being done); the choice is this computer's (`HandTests/sync.json`). A look
+(`HandTestService.Sync`, the file work in `HandTestSharedFolder.Look` on a worker, applied on the host loop, one at a
+time) loads the folder's newest `.json` with `hand-tests` in its name when it is not the pack in use (one made before it
+left; during a test it waits for the end, `End` looks again), and copies `results.jsonl` there whole as
+`hand-test-results-<computer>.jsonl` when not the same already; what it did is the snapshot's `sync` and a line under
+*Shared folder*. Tests: `HandTestPackTests`, `HandTestSetupTests`, `HandTestServiceTests`, `HandTestFieldCopyTests`,
+`HandTestSharedFolderTests`, `HandTestsPageTests`.
 
 ## CI/CD
 

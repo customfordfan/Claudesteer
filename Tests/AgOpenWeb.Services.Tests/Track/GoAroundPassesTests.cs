@@ -108,7 +108,7 @@ public class GoAroundPassesTests
         c.Vehicle.Wheelbase = 3;
         c.Vehicle.MaxSteerAngle = 35;
         c.Guidance.GoAroundRadius = 2;
-        c.Guidance.GoAroundMargin = 0;
+        c.Guidance.GoAroundMargin = 0.3; // the least the setting takes, under the floor for a 2 m bend
         Assert.That(passes.SafetyMargin, Is.EqualTo(GoAroundPasses.MinMarginFor(passes.Radius)).Within(1e-9), "the floor for the radius in force");
         c.Guidance.GoAroundMargin = 1;
         Assert.That(passes.SafetyMargin, Is.EqualTo(1));
@@ -123,8 +123,8 @@ public class GoAroundPassesTests
         {
             var (passes, field, track) = Setup();
             var c = ConfigurationStore.Instance;
-            c.Vehicle.HitchLength = -1.8;
-            c.Tool.TrailingHitchLength = -3.5;
+            c.Vehicle.HitchLength = 1.8;
+            c.Tool.TrailingHitchLength = 3.5;
             c.Tool.TrailingToolToPivotLength = 0;
             c.Tool.SetToolType(trailed ? "trailing" : "rear");
             var (dist, pass) = PassOf(track, 12);
@@ -434,7 +434,7 @@ public class GoAroundPassesTests
         // was taken with, so the line driven here is the one bent before the drill was hitched.)
         c.Tool.SetToolType("trailing");
         c.Vehicle.HitchLength = 1.5;
-        c.Tool.TrailingHitchLength = -4;
+        c.Tool.TrailingHitchLength = 4;
         c.Tool.TrailingToolToPivotLength = 0;
         Assert.That(passes.RigBehind, Is.EqualTo(5.5).Within(0.01));
         passes.Steered(track, d6, b6, EastingAt(b6.Points, 13), 13, travelHeading: 0);
