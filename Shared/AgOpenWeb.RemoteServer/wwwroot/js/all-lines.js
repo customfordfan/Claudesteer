@@ -18,7 +18,8 @@ const AllLines = {
 };
 const alEl = id => document.getElementById(id);
 let alSteering = false; // AutoSteer is on: lines can be looked at and picked out, but not used or deleted
-const alSteerToast = () => showToast(tr('Turn AutoSteer off to use or delete a line'));
+const alSteerToast = () => showToast(tr('Turn AutoSteer off to use a line'));
+const alEngagedToast = () => showToast(tr("Can't change the line you're steering on"));
 
 // The frame from the host (transport.js, core.js's handlers).
 function allLinesArrived(list) {
@@ -101,15 +102,23 @@ function allLinesPop() {
   if (!l) return;
   alEl('al-name').textContent = l.name;
   alEl('al-hidden').style.display = l.visible ? 'none' : '';
-  alEl('al-use').textContent = l.visible ? tr('Use line') : tr('Unhide and use');
-  for (const id of ['al-use', 'al-delete']) alEl(id).classList.toggle('al-off', alSteering);
+  alEl('al-use').textContent = alSteering ? (l.visible ? tr('Use line') : tr('Unhide line'))
+    : (l.visible ? tr('Use line') : tr('Unhide and use'));
+  alEl('al-use').classList.toggle('al-off', alSteering && (l.visible || l.active));
+  alEl('al-delete').classList.toggle('al-off', alSteering && !!l.active);
 }
 alEl('alllines-pop').addEventListener('pointerdown', e => e.stopPropagation()); // not a map tap or a pan
 alEl('al-use').addEventListener('pointerdown', e => {
   e.preventDefault();
   const l = AllLines.pick >= 0 ? AllLines.lines[AllLines.pick] : null;
   if (!l || !iHoldControl) return;
-  if (alSteering) { alSteerToast(); return; }
+  if (alSteering) {
+    if (l.visible) { alSteerToast(); return; }
+    if (l.active) { alEngagedToast(); return; }
+    transport.send('track.setVisible|' + l.index + ',1'); // unhide only: the line in use stays as it is
+    setTimeout(() => { if (AllLines.on) transport.send('lines.request'); }, 300);
+    return;
+  }
   transport.send('track.pickAny|' + l.index + (l.visible ? '' : ',1'));
   allLinesClose();
 });
@@ -118,7 +127,7 @@ alEl('al-delete').addEventListener('pointerdown', e => {
   e.preventDefault();
   const l = AllLines.pick >= 0 ? AllLines.lines[AllLines.pick] : null;
   if (!l || !iHoldControl) return;
-  if (alSteering) { alSteerToast(); return; }
+  if (alSteering && l.active) { alEngagedToast(); return; }
   showConfirm(tr('Delete Line'), tr("Delete '{name}'? This cannot be undone.", { name: l.name }), () => {
     transport.send('track.delete|' + l.index);
     AllLines.pick = -1; allLinesPop();

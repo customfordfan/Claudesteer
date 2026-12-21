@@ -2780,10 +2780,7 @@ path or contour strip, the index the field list's, as `track.select` takes) and 
 curves are three strokes; drawn from `drawnPts`' copy, an AB line from `extendAbLine`). A tap picks the nearest line within
 32 px on the screen (`allLinesTap`, hidden ones too), and a box names it: *Use line*, or *Unhide and use* for a hidden one, and
 *Cancel* (the highlight goes, the view stays). Use sends `track.pickAny|index[,1]`: the host shows a hidden line when asked, then
-chooses it as the Tracks list does (`SelectTrackAt`). **With AutoSteer on the view works for looking** (T, 21 Dec 2026): the lines
-are sent, drawn and picked out (highlighted) as always, but *Use line*, *Unhide and use* and *Delete line* are dimmed and say "Turn
-AutoSteer off to use or delete a line" (`alSteering`, `js/all-lines.js`), and the host still refuses `track.pickAny` with the toast
-"Turn AutoSteer off to pick a line"; the view closes only when the field changes or the screen loses control. **A far AB line can be
+chooses it as the Tracks list does (`SelectTrackAt`). **With AutoSteer on the view works for looking and tidying** (T, 21 Dec 2026): the lines are sent, drawn and picked out as always; *Use line* is dimmed and says "Turn AutoSteer off to use a line" (`alSteering`, `js/all-lines.js`), and the host still refuses `track.pickAny`. *Delete line* and *Unhide line* (a hidden line's button, sending `track.setVisible|index,1` only) work for any line but the one engaged on: the host refuses `track.delete` and `track.setVisible` for the active or selected line while AutoSteer is on, with the toast "Can't change the line you're steering on". The view closes only when the field changes or the screen loses control. **A far AB line can be
 picked from any view** (same day): `allLinesScreenDist` cuts each piece at the camera's near plane in the world before projecting;
 an AB line goes 3 km past its ends and, in a tilted view, one end is behind the camera, so the whole piece was dropped and the line
 could not be tapped. The button shows whenever a field is open, outside contour, even with no line (then it says so); the cycle and auto-track buttons the same, from the first frame (T, 17 Dec 2026).

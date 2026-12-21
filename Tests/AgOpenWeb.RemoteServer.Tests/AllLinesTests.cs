@@ -120,7 +120,8 @@ public class AllLinesTests
         Assert.Multiple(() =>
         {
             Assert.That(page, Does.Not.Contain("op.autoSteer ||"), "AutoSteer going on no longer closes the view");
-            Assert.That(Regex.Matches(page, @"if \(alSteering\) \{ alSteerToast\(\); return; \}").Count, Is.EqualTo(2), "Use and Delete");
+            Assert.That(page, Does.Contain("if (alSteering && l.active) { alEngagedToast(); return; }"), "Delete refuses the line steered on");
+            Assert.That(page, Does.Contain("track.setVisible|"), "unhide only while steering");
         });
     }
 
