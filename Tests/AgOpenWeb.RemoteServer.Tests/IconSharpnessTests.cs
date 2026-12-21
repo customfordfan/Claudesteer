@@ -24,6 +24,9 @@ public class IconSharpnessTests
         ("SnapLeft.png", 64, 64), ("SnapRight.png", 64, 64), ("SnapLeftHalf.png", 64, 64), ("SnapRightHalf.png", 64, 64),
         ("HeadlandSectionOff.png", 64, 64), ("TramLines.png", 80, 55), ("ConDa_InvertRoll.png", 112, 72),
         ("fileMenu.png", 47, 36),
+        // the AutoSteer page's four teal tabs, drawn again in colours like the tabs beside them
+        ("ConS_Pins.png", 50, 50), ("ConS_ModulesSteer.png", 50, 50), ("ConS_Alarm.png", 54, 46),
+        ("ConS_ImplementConfig.png", 50, 50),
     };
 
     [Test]
@@ -62,10 +65,12 @@ public class IconSharpnessTests
         // drawn for AgOpenGPS's light buttons, dark teal and black on the night theme's dark buttons (the AutoSteer
         // page's tabs, 21 Dec 2026); by day they are as drawn
         var css = File.ReadAllText(Path.Combine(WwwRoot(), "css", "fork-extras.css"));
-        foreach (var name in new[] { "ConS_Pins", "ConS_ModulesSteer", "ConS_ImplementConfig", "ConS_Alarm", "Con_UTurnMenu",
-                     "ConD_HeadlandDistance", "ConD_Grid", "BoundaryRecord", "RecPathRecord", "YouSkipOff" })
+        foreach (var name in new[] { "Con_UTurnMenu", "ConD_HeadlandDistance", "ConD_Grid", "BoundaryRecord", "RecPathRecord",
+                     "YouSkipOff" })
             Assert.That(css, Does.Contain("img[src$=\"/" + name + ".png\"]"), name);
         Assert.That(css, Does.Contain(":root:not([data-theme=\"day\"])"), "at night only");
+        // the AutoSteer tabs are in colours of their own now, not lit by a filter
+        Assert.That(css, Does.Not.Contain("ConS_Pins"));
     }
 
     private static string WwwRoot()

@@ -2170,7 +2170,8 @@ official gives the button a picture of its own (official develop has the same bl
 Wizard button's squashed, dark ones on the night theme). The icons the page shows larger than their pixels (the steer
 wizard's 96 px cards, the 68 px edit bars, the tool and vehicle pages' diagrams) are drawn again 4 times larger, each with
 its original's ratio, so every place that sizes them is unchanged (`Tools/hires-icons.py`: 15 icons, `AutoSteerConf.png`
-now 256 px); the 72 × 48 wheels in square boxes are cropped, not squashed (`#bm-drivearound img`, `#as-wizard`'s inline
+now 256 px; and the AutoSteer page's four teal tabs, Hardware, Algorithm, Speed Limits and Display, in colours like
+the tabs beside them); the 72 × 48 wheels in square boxes are cropped, not squashed (`#bm-drivearound img`, `#as-wizard`'s inline
 style); icons drawn dark for AgOpenGPS's light buttons are lit up on the night theme only (`css/fork-extras.css`, by
 `img[src$=...]`); and the vehicles' side pictures say AgOpenWeb on the bonnet, not AgOpenGPS (`Tools/agopenweb-decals.py`,
 run once). Found by measuring every icon in headless Chromium at 150 % and 200 %. Drawing only. Tests: `IconSharpnessTests`,

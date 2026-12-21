@@ -273,10 +273,10 @@ body.fx-off-barButtons [data-fx="barButtons"] { display: none !important; }
 #bn-qsep { flex: none; width: 2px; align-self: stretch; margin: 6px 2px; border-radius: 1px; background: rgba(var(--ov), 0.35); }
 #bb-quick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 420px; }
 /* Icons drawn for AgOpenGPS's light buttons, dark on the night theme's dark buttons (Renato, 21 Dec 2026; fork only):
-   lit up at night, as they are by day. The teal and blue ones brighter; the black ones turned light; those with
+   lit up at night, as they are by day (the AutoSteer page's four teal tabs are drawn again in colours instead,
+   Tools/hires-icons.py). The teal ones brighter; the black ones turned light; those with
    colours that must stay (a red dot, red crosses, the boundary's red) get a light halo instead. */
-:root:not([data-theme="day"]) :is(img[src$="/ConS_Pins.png"], img[src$="/ConS_ModulesSteer.png"],
-  img[src$="/ConS_ImplementConfig.png"], img[src$="/ConS_Alarm.png"], img[src$="/Con_UTurnMenu.png"]) {
+:root:not([data-theme="day"]) img[src$="/Con_UTurnMenu.png"] {
   filter: brightness(2.3) saturate(0.85);
 }
 :root:not([data-theme="day"]) :is(img[src$="/ConD_HeadlandDistance.png"], img[src$="/ConD_Grid.png"]) {
