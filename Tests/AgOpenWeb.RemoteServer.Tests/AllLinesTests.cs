@@ -98,21 +98,57 @@ public class AllLinesTests
     }
 
     [Test]
-    public void The_host_refuses_both_commands_with_AutoSteer_on_and_says_why()
+    public void The_host_answers_the_view_with_AutoSteer_on_but_refuses_to_change_the_line_then()
     {
         var host = File.ReadAllText(Path.Combine(RepoRoot(), "Shared", "AgOpenWeb.RemoteWiring", "RemoteServerWiring.cs"));
         var request = Regex.Match(host, @"case ""lines\.request"":.*?return;", RegexOptions.Singleline).Value;
         var pick = Regex.Match(host, @"case ""track\.pickAny"":.*?vm\.SelectTrackAt\(pi\);", RegexOptions.Singleline).Value;
         Assert.Multiple(() =>
         {
-            foreach (var body in new[] { request, pick })
-            {
-                Assert.That(body, Does.Contain("vm.IsAutoSteerEngaged"));
-                Assert.That(body, Does.Contain("Turn AutoSteer off to pick a line"));
-            }
+            Assert.That(request, Does.Not.Contain("IsAutoSteerEngaged"), "looking at the lines changes nothing, so it is allowed while steering");
+            Assert.That(pick, Does.Contain("vm.IsAutoSteerEngaged"));
+            Assert.That(pick, Does.Contain("Turn AutoSteer off to pick a line"));
             Assert.That(pick.IndexOf("IsAutoSteerEngaged", StringComparison.Ordinal),
                 Is.LessThan(pick.IndexOf("SelectTrackAt", StringComparison.Ordinal)), "checked before the line is changed");
         });
+    }
+
+    [Test]
+    public void The_page_keeps_the_view_open_while_steering_and_only_blocks_Use_and_Delete()
+    {
+        var page = Read("js", "all-lines.js");
+        Assert.Multiple(() =>
+        {
+            Assert.That(page, Does.Not.Contain("op.autoSteer ||"), "AutoSteer going on no longer closes the view");
+            Assert.That(page, Does.Contain("if (alSteering && l.active) { alEngagedToast(); return; }"), "Delete refuses the line steered on");
+            Assert.That(page, Does.Contain("track.setVisible|"), "unhide only while steering");
+        });
+    }
+
+    [Test]
+    public void A_far_AB_line_with_one_end_behind_the_camera_can_still_be_picked()
+    {
+        var js = Read("js", "all-lines.js");
+        var fn = Regex.Match(js, @"function allLinesScreenDist.*?\n\}\n", RegexOptions.Singleline).Value;
+        // A camera at the origin looking north: w is the way ahead, so a point south of it is behind (w < 1).
+        var script = "const pw = (e, n) => n;\n" +
+            "const w2s = (e, n) => [400 + 100 * e / n, 600 - 1000 / n];\n" + fn + "\n" +
+            "const ab = [{ e: 0, n: -3000 }, { e: 0, n: 3000 }];\n" +
+            "process.stdout.write(String(allLinesScreenDist(ab, 400, 500)));";
+        var file = Path.Combine(Path.GetTempPath(), "aow-alllines-" + Guid.NewGuid().ToString("N") + ".js");
+        File.WriteAllText(file, script);
+        try
+        {
+            System.Diagnostics.Process p;
+            try { p = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("node", file) { RedirectStandardOutput = true, RedirectStandardError = true })!; }
+            catch (System.ComponentModel.Win32Exception) { Assert.Ignore("node is not installed"); throw; }
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEnd();
+            Assert.That(p.WaitForExit(30_000), Is.True);
+            Assert.That(p.ExitCode, Is.Zero, stderr);
+            Assert.That(double.Parse(stdout.Result, System.Globalization.CultureInfo.InvariantCulture), Is.LessThan(1.0));
+        }
+        finally { File.Delete(file); }
     }
 
     private static string Read(params string[] path) =>

@@ -538,3 +538,4 @@ body.maptap #ck { cursor: crosshair; }
 #al-delete { background: #8b2e2e !important; border-color: #e66e6e !important; }
 #rn-alllines.on { box-shadow: 0 0 0 3px rgb(255,226,60); }
 #dlgc-ok.danger { background: #b02a2a !important; border-color: #e66e6e !important; color: #fff !important; }
+#al-use.al-off, #al-delete.al-off { opacity: 0.4; }
