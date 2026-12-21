@@ -973,7 +973,6 @@ function applySectionBarMinimized() {
   const h = sectionBar.querySelector('.sec-handle');
   if (h) {
     const t = _secMinimized ? tr('Show the section buttons') : tr('Minimize the section buttons');
-    h.textContent = _secMinimized ? '\u25B8' : '\u25BE'; // ▸ folded (open it), ▾ open (fold it)
     h.title = t; h.setAttribute('aria-label', t);
   }
 }

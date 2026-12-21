@@ -391,6 +391,10 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar .sec-handle { position: absolute; left: 4px; top: 0; bottom: 0; width: 28px; padding: 0; margin: 0;
   background: none; border: 0; cursor: pointer; color: var(--text-muted); font: 700 16px system-ui, sans-serif;
   display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+/* The arrow is drawn, not a character: a chevron down while open (fold them), up while folded (bring them back). */
+#sectionbar .sec-handle::before { content: ''; width: 9px; height: 9px; margin-top: -5px;
+  border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(45deg); }
+#sectionbar.minimized .sec-handle::before { margin-top: 5px; transform: rotate(-135deg); }
 #sectionbar .sec-btn { width: 46px; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
 /* Folded: each section button shrinks to a bar its own width and colour (the colour is set per button by
