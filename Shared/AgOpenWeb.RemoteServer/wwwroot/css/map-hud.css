@@ -385,6 +385,13 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar.open { display: flex; }
 #sectionbar.locked { opacity: 0.5; } /* dimmed when this client doesn't hold control */
 #sectionbar .sec-row { display: flex; gap: 3px; }
+/* The handle: a dotted line across the top of the strip; folded, it is all that shows. */
+#sectionbar .sec-handle { align-self: stretch; min-width: 120px; height: 20px; padding: 0; margin: -4px 0 0;
+  background: none; border: 0; cursor: pointer; display: flex; align-items: center; touch-action: manipulation; }
+#sectionbar .sec-handle span { flex: 1; border-top: 3px dotted var(--text-muted); }
+#sectionbar.minimized { padding: 2px 8px; gap: 0; }
+#sectionbar.minimized .sec-row, #sectionbar.minimized .sec-iso { display: none; }
+#sectionbar.minimized .sec-handle { margin: 0; height: 24px; }
 #sectionbar .sec-btn { width: 46px; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
 /* What the ISOBUS implement reports for its own sections, under the buttons (#312). */

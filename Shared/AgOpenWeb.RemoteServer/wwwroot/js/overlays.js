@@ -957,6 +957,34 @@ function buildZoneRow(zones) {
   }
   sectionBar.appendChild(row);
 }
+// The strip's handle: a dotted line across its top. A tap folds the strip down to that line and
+// a tap on the line opens it again; only the view changes (the master Auto / On buttons are on the
+// right bar and work either way). Kept in this browser (localStorage), shared by no other screen.
+const SEC_MIN_KEY = 'sectionBarMinimized';
+let _secMinimized = false;
+try { _secMinimized = localStorage.getItem(SEC_MIN_KEY) === '1'; } catch (_) {}
+function setSectionBarMinimized(min) {
+  _secMinimized = !!min;
+  try { localStorage.setItem(SEC_MIN_KEY, _secMinimized ? '1' : '0'); } catch (_) {}
+  applySectionBarMinimized();
+}
+function applySectionBarMinimized() {
+  sectionBar.classList.toggle('minimized', _secMinimized);
+  const h = sectionBar.querySelector('.sec-handle');
+  if (h) {
+    const t = _secMinimized ? tr('Show the section buttons') : tr('Minimize the section buttons');
+    h.title = t; h.setAttribute('aria-label', t);
+  }
+}
+function ensureSectionHandle() {
+  if (!sectionBar.querySelector('.sec-handle')) { // the rows are rebuilt when the section count changes
+    const h = document.createElement('button');
+    h.className = 'sec-handle';
+    h.appendChild(document.createElement('span'));
+    sectionBar.prepend(h);
+  }
+  applySectionBarMinimized();
+}
 function renderSectionBar() {
   // Whenever a field is open, as AgOpenGPS shows them once a job starts (#681): each section
   // runs by its own state (a tap cycles Off, Auto, On) and the master buttons set them all.
@@ -972,6 +1000,7 @@ function renderSectionBar() {
   for (const b of sectionBar.querySelectorAll('button[data-zone]')) // zone colour = its last section
     b.style.background = SECTION_COLORS[secs[+b.dataset.last]] || SECTION_COLORS[0];
   sectionBar.classList.toggle('locked', !iHoldControl); // dim when we can't actuate
+  ensureSectionHandle();
   renderIsobusSections();
 }
 // Under the section buttons: what the ISOBUS implement reports for its own sections

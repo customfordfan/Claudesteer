@@ -2074,6 +2074,7 @@ a bug report's `system_info.txt` names them. **AutoSteer, the section buttons (m
 button and File / Application Menu are never in the list**: what starts or stops the machine stays on the screen, and so
 does the way back to the page. Off, every button shows, as official, and the choice is kept. A tester asked for it
 (his tram lines, 1 Dec 2026).
+**The section strip folds down** (T asked 21 Dec 2026, instead of hiding it): a dotted-line handle (`.sec-handle`) on the strip's top; a tap folds the strip to that line and a tap on it opens it again (`setSectionBarMinimized` in `js/overlays.js`, kept in this browser's `localStorage`, nothing sent to the host). The master Auto / On buttons are on the right bar and work either way. Test: `SectionBarMinimizeTests`.
 *U-turns by the search planner* (`uTurnPlanner`, on by default, at the next start): off, the U-turn method before the
 official search planner, with its settings and the U-turn tab's extras (*Features switched off*, above). Its row says when
 the host runs another choice than the page's (`runs`, from the Hello frame), as the virtual terminal's does.
