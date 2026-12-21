@@ -385,15 +385,17 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar.open { display: flex; }
 #sectionbar.locked { opacity: 0.5; } /* dimmed when this client doesn't hold control */
 #sectionbar .sec-row { display: flex; gap: 3px; }
-/* The collapse button: a small arrow at the strip's top right (fold / open the section buttons). */
-#sectionbar .sec-handle { align-self: flex-end; width: 32px; height: 26px; padding: 0; margin: 0 0 2px;
+/* The collapse button: a small arrow in a gutter at the strip's left edge, out of the flow, so it adds no height
+   (fold / open the section buttons). */
+#sectionbar { position: relative; padding-left: 36px; }
+#sectionbar .sec-handle { position: absolute; left: 4px; top: 0; bottom: 0; width: 28px; padding: 0; margin: 0;
   background: none; border: 0; cursor: pointer; color: var(--text-muted); font: 700 16px system-ui, sans-serif;
   display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
 #sectionbar .sec-btn { width: 46px; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
 /* Folded: each section button shrinks to a bar its own width and colour (the colour is set per button by
    renderSectionBar), so the strip reads as the buttons shrunk to a line. The ISOBUS cells are left out. */
-#sectionbar.minimized { padding: 2px 8px; gap: 0; }
+#sectionbar.minimized { padding: 2px 8px 2px 36px; gap: 0; min-height: 28px; justify-content: center; }
 #sectionbar.minimized .sec-iso { display: none; }
 #sectionbar.minimized .sec-row { align-items: center; }
 #sectionbar.minimized .sec-btn { height: 5px; min-height: 0; padding: 0; border: 0; border-radius: 0;
