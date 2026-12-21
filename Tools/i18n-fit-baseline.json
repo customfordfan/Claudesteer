@@ -1,5 +1,6 @@
 {
  "bg": [
+  "Check for Updates",
   "Field Texture",
   "Right",
   "Steer Wizard"
@@ -51,6 +52,7 @@
   "First pass"
  ],
  "lv": [
+  "Check for Updates",
   "Coupling type",
   "First pass",
   "Latitude (−90 to 90)"
@@ -76,6 +78,9 @@
   "Coupling type",
   "First pass",
   "Latitude (−90 to 90)"
+ ],
+ "ro": [
+  "Check for Updates"
  ],
  "ru": [
   "App Settings",
