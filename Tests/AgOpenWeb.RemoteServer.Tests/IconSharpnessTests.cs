@@ -112,8 +112,7 @@ public class IconSharpnessTests
         // drawn for AgOpenGPS's light buttons, dark teal and black on the night theme's dark buttons (the AutoSteer
         // page's tabs, 21 Dec 2026); by day they are as drawn
         var css = File.ReadAllText(Path.Combine(WwwRoot(), "css", "fork-extras.css"));
-        foreach (var name in new[] { "Con_UTurnMenu", "ConD_HeadlandDistance", "ConD_Grid", "BoundaryRecord", "RecPathRecord",
-                     "YouSkipOff" })
+        foreach (var name in new[] { "Con_UTurnMenu", "ConD_HeadlandDistance", "ConD_Grid", "BoundaryRecord", "RecPathRecord" })
             Assert.That(css, Does.Contain("img[src$=\"/" + name + ".png\"]"), name);
         Assert.That(css, Does.Contain(":root:not([data-theme=\"day\"])"), "at night only");
         // the AutoSteer tabs are in colours of their own now, not lit by a filter
@@ -136,10 +135,18 @@ public class IconSharpnessTests
         foreach (var name in new[] { "SectionMasterOff", "SectionMasterOn", "YouTurnNo", "YouTurnYes", "ABLineCycle",
                      "ABLineCycleBk", "YouSkipOn", "TrashContourRef", "ABSmooth", "HeadlandSectionOn", "HeadlandSectionOff",
                      "IsobusSectionControlOn", "IsobusSectionControlOff", "APlusMinusB", "APlusPlusB", "ContourOn",
-                     "ContourOff", "TrackOn", "SnapToPivot", "FlagRed" })
+                     "ContourOff", "TrackOn", "SnapToPivot", "FlagRed", "ABSnapNudgeMenuRef", "AutoTrack", "ABTrackAB",
+                     "ABTrackAPlus", "ABTrackCurve", "ABTrackBoundaryCurve", "ABTrackLongestEdge", "AutoSteerOn" })
             Assert.That(rule, Does.Contain("img[src$=\"/" + name + ".png\"]"), name);
         // the grey wheel says AutoSteer can't be used: left as drawn
         Assert.That(rule, Does.Not.Contain("AutoSteerGray"));
+        // the skip button's grey lines brighter still, and none of the bars' icons with a halo, which blurs them
+        Assert.That(css, Does.Contain(":root:not([data-theme=\"day\"]) :is(img[src$=\"/YouSkipOff.png\"], "
+            + "img[src$=\"/YouSkipWorkedTracks.png\"]) {\n  filter: brightness(1.8) saturate(1.15);\n}"));
+        var halo = css.IndexOf("drop-shadow(0 0 1px", StringComparison.Ordinal);
+        var haloRule = css.Substring(css.LastIndexOf('{', halo) - 400, 400);
+        foreach (var name in new[] { "YouSkipOff", "YouSkipWorkedTracks", "ABSnapNudgeMenuRef" })
+            Assert.That(haloRule, Does.Not.Contain(name), name + " has no halo");
     }
 
     private static string WwwRoot()
