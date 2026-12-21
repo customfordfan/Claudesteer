@@ -20,9 +20,13 @@ namespace AgOpenWeb.Services.Update;
 public sealed record UpdateChannelStatus(UpdateChannel Channel, UpdateRelation Relation, string Name,
     string PublishedAt, long SizeBytes, string Error);
 
+/// <summary>One place releases can come from: the key the page sends, the name it shows, the GitHub repository.</summary>
+public sealed record UpdateSource(string Id, string Name, string Repo);
+
 /// <summary>Everything the page shows: a snapshot, replaced whole.</summary>
 public sealed record UpdateStatus(bool Supported, string State, int Percent, string Message,
-    string CurrentVersion, string CurrentCommit, IReadOnlyList<UpdateChannelStatus> Channels)
+    string CurrentVersion, string CurrentCommit, IReadOnlyList<UpdateChannelStatus> Channels,
+    string Source = "", IReadOnlyList<UpdateSource>? Sources = null)
 {
     /// <summary>The state names the page reads.</summary>
     public const string Idle = "idle", Checking = "checking", Downloading = "downloading",
@@ -49,8 +53,19 @@ public sealed class UpdateService
     /// <summary>The repository the releases are read from.</summary>
     public const string DefaultRepo = "customfordfan/claudesteer";
 
+    /// <summary>Where the operator may take updates from (fork only). The first is the default.</summary>
+    public static readonly IReadOnlyList<UpdateSource> Sources = new[]
+    {
+        new UpdateSource("claudesteer", "Claudesteer", DefaultRepo),
+        new UpdateSource("geministeer", "GeminiSteer", "customfordfan/GeminiSteer"),
+    };
+
+    private const string SourceFile = "source.txt";
+
     private readonly HttpClient _http;
-    private readonly string _repo;
+    private volatile string _repo;
+    private volatile string _sourceId;
+    private readonly bool _fixedRepo;
     private readonly string _work;
     private readonly ILogger? _log;
     private readonly object _gate = new();
@@ -91,14 +106,17 @@ public sealed class UpdateService
     /// <summary>Starts the helper (a test replaces it).</summary>
     public Func<ProcessStartInfo, bool> StartHelper { get; set; } = psi => Process.Start(psi) is not null;
 
-    public UpdateService(HttpClient? http = null, string repo = DefaultRepo, string? informationalVersion = null,
+    public UpdateService(HttpClient? http = null, string? repo = null, string? informationalVersion = null,
         string? workFolder = null, ILoggerFactory? logs = null)
     {
         _http = http ?? new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
         if (_http.DefaultRequestHeaders.UserAgent.Count == 0)
             _http.DefaultRequestHeaders.UserAgent.ParseAdd("AgOpenWeb-Updater");
-        _repo = repo;
         _work = workFolder ?? Path.Combine(AppDataRoot.Documents, "Updates");
+        _fixedRepo = repo is not null;   // a test's own repository: the saved choice is not used
+        var chosen = _fixedRepo ? Sources[0] : SavedSource();
+        _repo = repo ?? chosen.Repo;
+        _sourceId = _fixedRepo ? "" : chosen.Id;
         _log = logs?.CreateLogger("Update");
         var info = informationalVersion ?? typeof(UpdateService).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
@@ -106,6 +124,52 @@ public sealed class UpdateService
         int plus = info.IndexOf('+');
         CurrentVersion = plus > 0 ? info[..plus] : (info.Length > 0 ? info : "unknown");
         _status = Make(UpdateStatus.Idle, 0, "", Array.Empty<UpdateChannelStatus>());
+    }
+
+    /// <summary>The source updates come from now ("" when a test fixed its own repository).</summary>
+    public string SourceId => _sourceId;
+
+    private UpdateSource SavedSource()
+    {
+        try
+        {
+            var id = File.ReadAllText(Path.Combine(_work, SourceFile)).Trim();
+            foreach (var s in Sources) if (string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase)) return s;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return Sources[0];
+    }
+
+    /// <summary>Picks where updates come from. Returns "" when done, else why not. What an earlier check
+    /// found is forgotten, so an update of one source is never installed as another's. The choice is kept
+    /// in the Updates folder, so it stays after a restart (and after the program is updated).</summary>
+    public string SetSource(string id)
+    {
+        UpdateSource? src = null;
+        foreach (var s in Sources) if (string.Equals(s.Id, id, StringComparison.OrdinalIgnoreCase)) src = s;
+        if (src is null) return "That source is not known.";
+        if (_fixedRepo) return "The source cannot be changed here.";
+        lock (_gate)
+        {
+            if (_busy) return "An update is in progress. Try again when it is done.";
+            _repo = src.Repo;
+            _sourceId = src.Id;
+            _found.Clear();
+            _relation.Clear();
+            _status = Make(UpdateStatus.Idle, 0, "", Array.Empty<UpdateChannelStatus>());
+        }
+        try
+        {
+            Directory.CreateDirectory(_work);
+            File.WriteAllText(Path.Combine(_work, SourceFile), src.Id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log?.LogWarning("The update source could not be saved: {Message}", ex.Message);
+            return "Changed for now, but it could not be saved, so it will be forgotten at the next start.";
+        }
+        _log?.LogInformation("Updates now come from {Source}", src.Name);
+        return "";
     }
 
     /// <summary>True on a Windows program window that can close itself for the swap.</summary>
@@ -120,7 +184,7 @@ public sealed class UpdateService
     public UpdateStatus Status => _status with { Supported = IsSupported };
 
     private UpdateStatus Make(string state, int percent, string message, IReadOnlyList<UpdateChannelStatus> channels) =>
-        new(IsSupported, state, percent, message, CurrentVersion, CurrentCommit, channels);
+        new(IsSupported, state, percent, message, CurrentVersion, CurrentCommit, channels, _sourceId, Sources);
 
     private void Set(string state, int percent, string message, IReadOnlyList<UpdateChannelStatus>? channels = null)
     {

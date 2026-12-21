@@ -248,4 +248,56 @@ public class UpdateServiceTests
         Assert.That(svc.Status.Message, Does.Contain("No browser"));
         Assert.That(svc.Install(UpdateChannel.Beta), Is.EqualTo(""), "a failed try can be pressed again");
     }
+
+    // ---- Where updates come from (Claudesteer or GeminiSteer) ----
+
+    private UpdateService MakeChoosable(Fake f) =>
+        new(new HttpClient(f), null, "26.7.1+" + Current, Path.Combine(_dir, "work"))
+        { AppDir = _app, SupportedOverride = true, ExitHandler = () => { } };
+
+    [Test]
+    public async Task Updates_come_from_Claudesteer_until_another_source_is_picked_and_the_choice_is_asked_of_GitHub_by_name()
+    {
+        var f = new Fake();
+        var svc = MakeChoosable(f);
+        Assert.That(svc.SourceId, Is.EqualTo("claudesteer"));
+        await svc.CheckAsync();
+        Assert.That(f.Asked, Has.All.StartsWith("https://api.github.com/repos/customfordfan/claudesteer/"));
+
+        Assert.That(svc.SetSource("geministeer"), Is.EqualTo(""));
+        f.Asked.Clear();
+        await svc.CheckAsync();
+        Assert.That(f.Asked, Is.Not.Empty);
+        Assert.That(f.Asked, Has.All.StartsWith("https://api.github.com/repos/customfordfan/GeminiSteer/"));
+        Assert.That(svc.Status.Source, Is.EqualTo("geministeer"));
+        Assert.That(svc.Status.Sources!.Select(s => s.Name), Is.EqualTo(new[] { "Claudesteer", "GeminiSteer" }));
+    }
+
+    [Test]
+    public async Task The_choice_is_kept_for_the_next_start_and_an_unknown_one_is_refused()
+    {
+        var f = new Fake();
+        var a = MakeChoosable(f);
+        Assert.That(a.SetSource("nonsense"), Is.Not.EqualTo(""));
+        Assert.That(a.SourceId, Is.EqualTo("claudesteer"));
+        Assert.That(a.SetSource("GeminiSteer".ToLowerInvariant()), Is.EqualTo(""));
+        Assert.That(MakeChoosable(f).SourceId, Is.EqualTo("geministeer"));
+    }
+
+    [Test]
+    public async Task Changing_the_source_forgets_what_the_last_check_found_so_it_is_never_installed_from_the_wrong_place()
+    {
+        var (svc, _, started, _) = Make();
+        await svc.CheckAsync();
+        Assert.That(svc.Status.Channels, Is.Not.Empty);
+        // a test's own repository cannot be changed
+        Assert.That(svc.SetSource("geministeer"), Is.Not.EqualTo(""));
+
+        var f = new Fake();
+        var s2 = MakeChoosable(f);
+        s2.SetSource("geministeer");
+        Assert.That(s2.Status.Channels, Is.Empty);
+        Assert.That(s2.Install(UpdateChannel.Beta), Does.Contain("Check for updates first"));
+        Assert.That(started, Is.Empty);
+    }
 }
