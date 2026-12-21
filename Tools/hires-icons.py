@@ -186,27 +186,30 @@ def cancel64():
 
 
 def file_save():
+    """A solid state drive (the save button's): a dark 2.5 inch case with its label and pins, a green arrow into it."""
     ic = Icon(64, 64)
     k = ic.k
-    # the drive's front strip, dark, then its top, light
-    ic.rect(10, 46, 54, 57, (62, 64, 68, 255), radius=2.5)
-    ic.rect(11.5, 47.5, 52.5, 53, (130, 134, 138, 255), radius=1)
-    for x0, x1 in ((13, 22), (24, 28)):
-        ic.rect(x0, 49, x1, 51, (60, 62, 66, 255))
     m, md = ic.mask()
-    md.polygon([(17 * k, 22 * k), (47 * k, 22 * k), (54 * k, 47 * k), (10 * k, 47 * k)], fill=255)
-    ic.gradient(m, (244, 245, 246, 255), (200, 203, 206, 255), 22, 47)
-    ic.d.polygon(ic.p([(17, 22), (47, 22), (54, 47), (10, 47)]), outline=(150, 154, 158, 255), width=round(0.9 * k))
-    ic.d.ellipse([(32 - 13) * k, (34 - 11) * k, (32 + 13) * k, (34 + 11) * k], outline=(170, 174, 178, 255),
-                 width=round(1.1 * k))
-    ic.line([(45, 26), (41, 41)], 2.2, (150, 154, 158, 255))
-    # the green arrow down into it
+    md.rounded_rectangle([9 * k, 20 * k, 55 * k, 56 * k], radius=3.2 * k, fill=255)
+    ic.gradient(m, (78, 84, 92, 255), (38, 41, 46, 255), 20, 56)
+    ic.d.rounded_rectangle([9 * k, 20 * k, 55 * k, 56 * k], radius=3.2 * k, outline=(24, 26, 30, 255), width=round(0.9 * k))
+    ic.rect(10.5, 21.2, 53.5, 22.4, (130, 138, 148, 255), radius=0.6)  # the case's lit top edge
+    for x, y in ((12, 23.5), (52, 23.5), (12, 52.5), (52, 52.5)):  # its screws
+        ic.circle(x, y, 1.0, (24, 26, 30, 255))
+    m, md = ic.mask()
+    md.rounded_rectangle([14 * k, 25 * k, 50 * k, 46 * k], radius=1.6 * k, fill=255)
+    ic.gradient(m, (236, 238, 241, 255), (196, 200, 206, 255), 25, 46)
+    ic.rect(14, 41.5, 50, 46, (52, 140, 205, 255), radius=1.2)  # a blue band along the label
+    ic.text(28.2, 41.6, "SSD", 3.6, (255, 255, 255, 255))
+    for i in range(9):  # the connector's gold pins
+        x = 18 + i * 2.2
+        ic.rect(x, 51.5, x + 1.3, 55.2, (214, 168, 52, 255))
     green, green_d = (52, 150, 52, 255), (30, 110, 30, 255)
-    for y0, y1 in ((10.8, 12.6), (14.2, 16.4), (18, 20.6)):
+    for y0, y1 in ((8.8, 10.6), (12.2, 14.4), (16, 18.6)):
         ic.rect(29.2, y0, 34.8, y1, green)
-    ic.rect(29.2, 22, 34.8, 34.5, green)
-    ic.poly([(24.8, 33.6), (39.2, 33.6), (32, 41.5)], green_d)
-    ic.poly([(26, 33.6), (38, 33.6), (32, 40.2)], green)
+    ic.rect(29.2, 20, 34.8, 32.5, green)
+    ic.poly([(24.8, 31.6), (39.2, 31.6), (32, 39.5)], green_d)
+    ic.poly([(26, 31.6), (38, 31.6), (32, 38.2)], green)
     return ic
 
 
@@ -224,7 +227,7 @@ def blue_arrow(ic, tip_x, cy, direction, colour_top, colour_bottom, head=14, sha
     x = sx + s * dash_gap
     for _ in range(dashes):
         x0, x1 = sorted((x, x + s * dash_w))
-        md.rectangle([x0 * k, (cy - h_shaft + 0.8) * k, x1 * k, (cy + h_shaft - 0.8) * k], fill=255)
+        md.rectangle([x0 * k, (cy - h_shaft) * k, x1 * k, (cy + h_shaft) * k], fill=255)  # as tall as the shaft
         x += s * (dash_w + dash_gap)
     ic.gradient(m, colour_top, colour_bottom, cy - h_head, cy + h_head)
 
@@ -276,7 +279,11 @@ def headland_section_off():
                     (bx0 * k, 58.5 * k)], fill=255)
         ic.gradient(m, (88, 136, 178, 255), (52, 92, 130, 255), 14, 59)
     ic.line([(x0, y0), (x1, y1)], 1.9, (246, 196, 26, 255))
-    ic.line([(4.6, 30), (25, 4.5)], 2.1, (236, 20, 24, 255))
+    # the boundary: parallel to the headland line and as long, up and to the left of it
+    length = math.hypot(x1 - x0, y1 - y0)
+    nx, ny = -(y0 - y1) / length, -(x1 - x0) / length  # the normal towards up-left
+    off = 12.5
+    ic.line([(x0 + nx * off, y0 + ny * off), (x1 + nx * off, y1 + ny * off)], 2.1, (236, 20, 24, 255))
     return ic
 
 
