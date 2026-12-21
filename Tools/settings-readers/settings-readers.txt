@@ -1606,7 +1606,7 @@ tool.length
   page     SceneProjector.BuildConfig -> Length
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       length: alerts.js, app-menu.js, bar-buttons.js, bars.js, card-pane.js, core.js, field-builder.js, fields.js, fork-extras.js, fps-test.js, frame.js, hand-tests.js, hud-tools.js, installer-lock.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, restore-points.js, skia-setup.js, tracks.js, vt.js, web-cards.js, wizards.js; shown in cfg-controls.js, index.html
+  js       length: alerts.js, app-menu.js, bar-buttons.js, bars.js, card-pane.js, core.js, field-builder.js, fields.js, fork-extras.js, fps-test.js, frame.js, hand-tests.js, hud-tools.js, installer-lock.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, restore-points.js, skia-setup.js, tracks.js, vt.js, web-cards.js, wizards.js, work-textures.js; shown in cfg-controls.js, index.html
   save     ToolProfileJsonService
 
 tool.lookAheadOff

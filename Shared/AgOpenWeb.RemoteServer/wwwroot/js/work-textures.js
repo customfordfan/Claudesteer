@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // The textures of the painted area, one per kind of work (fork only): ploughed, harrowed, rolled, seeded,
-// planted, sprayed, fertiliser and manure spread, mown, raked. Each is a seamless tile the app draws once
+// planted, sprayed, fertiliser and manure spread, mown, raked, tedded, subsoiled. Each is a seamless tile the app draws once
 // (`workTile`): x across the pass, y along it, in metres, one pass wide (two where the passes alternate) and
 // WORK_TILE_M long, so it repeats with the passes and lines up with them on the map (`drawCoverageSk`). The
 // implement's picture says which work it does (`work` in IMPLEMENT_PICTURES).
@@ -41,7 +41,7 @@ const _wtFit = (L, s) => L / Math.max(1, Math.round(L / s));
 // Each work: `passes` (the tile's width in passes) and `rgb(x, y, W, H, px, o)`: the colour at (x, y) m of a tile W by
 // H m (W the passes' width), px a pixel's size in metres (for the speckles, which are a pixel or two), o what the
 // implement adds (workTile): the tractor's track for the sprayer's tramlines, `pair` for a rake that lays its swath
-// beside the next pass's.
+// beside the next pass's, `swaths` for a mower that lays more than one (where across the pass, 0 to 1).
 const WORK_TEXTURES = {
   // Turned furrow slices every 40 cm: the shadowed furrow wall, the bright crest, the back slope; clods along them.
   // The same in every pass, whichever way it was driven: a reversible plough turns over at each headland so that it
@@ -120,9 +120,14 @@ const WORK_TEXTURES = {
     if (c > 0.6) col = _wtMix(col, _wtMul([78, 54, 34], 0.85 + 0.4 * (_wtNoise(x, y, 0.03, 0.03, W, H, 95) - 0.5)), Math.min(1, (c - 0.6) / 0.06));
     return col;
   } },
-  // Cut stubble with the mower's marks across, and the swath down the middle of the pass.
-  mown: { passes: 1, rgb(x, y, W, H) {
-    const c = W / 2, half = Math.min(0.8, W / 4), e = (_wtNoise(x, y, 0.3, 0.25, W, H, 101) - 0.5) * 0.25 * half / 0.8;
+  // Cut stubble with the mower's marks across, and the swath down the middle of the pass; a mower that lays several
+  // (`swaths`: a triple mower, one behind each of its mowers) has each where it lays it, narrower.
+  mown: { passes: 1, rgb(x, y, W, H, px, o) {
+    const at = o && o.swaths && o.swaths.length ? o.swaths : null;
+    const half = at ? Math.min(0.7, W / (4 * at.length)) : Math.min(0.8, W / 4);
+    let c = W / 2;
+    if (at) { let best = Infinity; for (const f of at) { const q = f * W; if (Math.abs(x - q) < best) { best = Math.abs(x - q); c = q; } } }
+    const e = (_wtNoise(x, y, 0.3, 0.25, W, H, 101) - 0.5) * 0.25 * half / 0.8;
     const d = Math.abs(x - c);
     if (d < half + e) {
       const s = _wtFbm(x, y, 0.04, 0.4, W, H, 103, 3);
@@ -149,13 +154,33 @@ const WORK_TEXTURES = {
     if (d > half + e && d < half + 0.25) col = _wtMul(col, 0.88);
     return col;
   } },
+  // Tedded hay spread evenly over the whole pass, loose and fluffed up, the stubble showing through in gaps: no swath.
+  tedded: { passes: 1, rgb(x, y, W, H) {
+    const hay = _wtFbm(x, y, 0.05, 0.08, W, H, 121, 4), clump = _wtNoise(x, y, 0.35, 0.35, W, H, 123);
+    const strand = _wtNoise(x, y, 0.012, 0.09, W, H, 125), strand2 = _wtNoise(x, y, 0.09, 0.012, W, H, 127);
+    const cover = hay * 0.7 + clump * 0.3;
+    if (cover < 0.42) return _wtMul([150, 172, 104], 0.86 + 0.2 * (strand - 0.5));
+    const t = Math.max(strand, strand2);
+    return _wtMul([196, 186, 112], 0.8 + 0.3 * (cover - 0.5) + 0.22 * (t - 0.5));
+  } },
+  // Subsoiled ground: a crack along each leg's line every 60 cm or so, the soil heaved and broken up beside it, the
+  // ground between left as it was.
+  subsoiled: { passes: 1, rgb(x, y, W, H) {
+    const f = _wtFit(W, 0.6), w = (_wtNoise(x, y, 0.5, 0.6, W, H, 131) - 0.5) * 0.05;
+    const a = Math.abs((((x + w) % f) + f) % f - f / 2);
+    const crack = Math.exp(-Math.pow(a / 0.018, 2)), heave = Math.exp(-Math.pow(a / 0.16, 2));
+    const n = _wtFbm(x, y, 0.07, 0.07, W, H, 133, 3), clod = _wtNoise(x, y, 0.06, 0.06, W, H, 135);
+    const big = _wtNoise(x, y, 0.9, 0.9, W, H, 137);
+    return _wtMul([132, 98, 64], 0.86 + 0.2 * (n - 0.5) + 0.1 * (big - 0.5) + heave * (0.14 + 0.35 * (clod - 0.5)) - 0.45 * crack);
+  } },
 };
 
 // A work's name for the settings' note.
 function workName(work) {
   const n = { ploughed: () => tr('Ploughed'), harrowed: () => tr('Harrowed'), rolled: () => tr('Rolled'),
     seeded: () => tr('Seeded'), planted: () => tr('Planted'), sprayed: () => tr('Sprayed'),
-    fertiliser: () => tr('Fertiliser spread'), manure: () => tr('Manure spread'), mown: () => tr('Mown'), raked: () => tr('Raked') }[work];
+    fertiliser: () => tr('Fertiliser spread'), manure: () => tr('Manure spread'), mown: () => tr('Mown'), raked: () => tr('Raked'),
+    tedded: () => tr('Tedded'), subsoiled: () => tr('Subsoiled') }[work];
   return n ? n() : work;
 }
 
@@ -166,7 +191,8 @@ function workTile(work, width, o = {}) {
   const tex = WORK_TEXTURES[work];
   if (!tex || !(width > 0.05)) return null;
   const W = width, passes = o.pair ? 2 : tex.passes;
-  const key = work + '|' + W.toFixed(4) + '|' + (o.track > 0 ? o.track.toFixed(2) : '') + (o.pair ? '|pair' : '');
+  const key = work + '|' + W.toFixed(4) + '|' + (o.track > 0 ? o.track.toFixed(2) : '') + (o.pair ? '|pair' : '')
+    + (o.swaths && o.swaths.length ? '|' + o.swaths.join(',') : '');
   let t = _workTiles.get(key);
   if (t) return t;
   const TWm = W * passes, ppm = Math.min(WORK_TILE_PX_PER_M, WORK_TILE_MAX_PX / Math.max(TWm, WORK_TILE_M));
