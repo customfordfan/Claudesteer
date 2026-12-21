@@ -137,9 +137,9 @@ def navigation_settings():
 
 def settings48():
     ic = Icon(64, 64)
-    gear(ic, 40, 21.5, 14.5, 9, 7.6, (108, 112, 118, 255), phase=0.1)
-    gear(ic, 16.5, 45.5, 13, 9, 7, (247, 147, 30, 255), phase=0.25)
-    gear(ic, 41, 51, 9.5, 8, 5, (52, 140, 205, 255), phase=0.0)
+    gear(ic, 43, 21, 17, 9, 8.6, (108, 112, 118, 255), phase=0.1)
+    gear(ic, 19.5, 41.5, 14.6, 9, 7.6, (247, 147, 30, 255), phase=0.25)
+    gear(ic, 42.5, 49, 9.8, 8, 5.1, (52, 140, 205, 255), phase=0.0)
     return ic
 
 
@@ -298,10 +298,16 @@ def tram_lines():
 def con_da_invert_roll():
     ic = Icon(112, 72)
     orange, blue, black = (247, 147, 30, 255), (30, 160, 214, 255), (20, 20, 20, 255)
+    def ticked(a, b, colour, first_side):
+        """A line with a short tick square to it at each end, the two on opposite sides (as the original)."""
+        ic.line([a, b], 3.3, colour)
+        length = math.hypot(b[0] - a[0], b[1] - a[1])
+        nx, ny = -(b[1] - a[1]) / length, (b[0] - a[0]) / length
+        t = 3.4
+        for (px, py), side in ((a, first_side), (b, -first_side)):
+            ic.line([(px, py), (px + nx * t * side, py + ny * t * side)], 2.6, colour)
     # the line tilted one way: its ends ticked, a pivot ring in the middle, and -5
-    ic.line([(28.5, 29.5), (84, 3.5)], 3.3, orange)
-    ic.line([(27.8, 27), (29.4, 32.6)], 2.6, orange)
-    ic.line([(83, 1.5), (85.4, 7)], 2.6, orange)
+    ticked((28.5, 29.5), (84, 3.5), orange, 1)
     ic.circle(57, 16.8, 4.6, orange)
     ic.circle(57, 16.8, 2.9, (0, 0, 0, 0))
     ic.circle(57, 16.8, 1.4, orange)
@@ -312,9 +318,7 @@ def con_da_invert_roll():
     ic.rect(74.2, 28.2, 78.8, 37, orange)
     ic.poly([(68, 36.5), (85, 36.5), (76.5, 44)], orange)
     # the line tilted the other way, and +5
-    ic.line([(28, 41), (84.5, 67.5)], 3.3, blue)
-    ic.line([(27, 38.5), (28.6, 43.8)], 2.6, blue)
-    ic.line([(82.4, 63.8), (84.6, 69.5)], 2.6, blue)
+    ticked((28, 41), (84.5, 67.5), blue, -1)
     ic.circle(56.5, 54.8, 4.6, blue)
     ic.circle(56.5, 54.8, 2.9, (0, 0, 0, 0))
     ic.circle(56.5, 54.8, 1.4, blue)
