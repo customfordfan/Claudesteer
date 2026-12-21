@@ -957,8 +957,8 @@ function buildZoneRow(zones) {
   }
   sectionBar.appendChild(row);
 }
-// The strip's handle: a dotted line across its top. A tap folds the strip down to that line and
-// a tap on the line opens it again; only the view changes (the master Auto / On buttons are on the
+// The strip's collapse button: a small arrow at its top right. A tap folds the strip down to its
+// coloured bars and a tap opens it again; only the view changes (the master Auto / On buttons are on the
 // right bar and work either way). Kept in this browser (localStorage), shared by no other screen.
 const SEC_MIN_KEY = 'sectionBarMinimized';
 let _secMinimized = false;
@@ -973,6 +973,7 @@ function applySectionBarMinimized() {
   const h = sectionBar.querySelector('.sec-handle');
   if (h) {
     const t = _secMinimized ? tr('Show the section buttons') : tr('Minimize the section buttons');
+    h.textContent = _secMinimized ? '\u25B8' : '\u25BE'; // ▸ folded (open it), ▾ open (fold it)
     h.title = t; h.setAttribute('aria-label', t);
   }
 }
@@ -980,7 +981,6 @@ function ensureSectionHandle() {
   if (!sectionBar.querySelector('.sec-handle')) { // the rows are rebuilt when the section count changes
     const h = document.createElement('button');
     h.className = 'sec-handle';
-    h.appendChild(document.createElement('span'));
     sectionBar.prepend(h);
   }
   applySectionBarMinimized();

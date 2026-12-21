@@ -22,7 +22,7 @@ public class SectionBarMinimizeTests
         Assert.That(overlays, Does.Contain("sec-handle"));
         Assert.That(overlays, Does.Contain("localStorage.setItem(SEC_MIN_KEY"));
         Assert.That(css, Does.Contain("#sectionbar.minimized .sec-row"));
-        Assert.That(css, Does.Contain("dotted"));
+        Assert.That(css, Does.Not.Contain("dotted"), "a collapse arrow, not a dotted line");
         var handler = bars.Substring(bars.IndexOf("closest('.sec-handle')", StringComparison.Ordinal));
         handler = handler.Substring(0, handler.IndexOf('\n'));
         Assert.That(handler, Does.Contain("setSectionBarMinimized"));
