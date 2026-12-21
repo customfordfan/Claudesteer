@@ -2208,7 +2208,7 @@ corrected until a 4 × 4 average of the result gives back the original's pixels 
 is fetched from its release, checked by SHA-256, and is not in the repo; `IsobusSectionControlIdle.png` is left as it was,
 its letters' pixels on or off came out beaded), and the AutoSteer page's gauge tab with them; that page's three 72 × 48 tab
 pictures are cropped to their 38 px square (`.as-tabrow .cfg-tab img`, `css/fork-extras.css`), and the Steer Wizard button's
-is 30 px: fitted whole their drawings were some 20 px tall beside the 38 px bar icons. Drawing only. Tests: `IconSharpnessTests`, `AutoSteerConfigIconTests`.
+is 30 px: fitted whole their drawings were some 20 px tall beside the 38 px bar icons. The bar icons still dark on the night theme's buttons (dark greens, reds and blues, Contour off's greys: Section Master, the U-turn button, ISOBUS SC, Headland sections, B++ / B--, ...) are brighter at night only (`filter: brightness(1.45) saturate(1.15)` in `css/fork-extras.css`; no halo, which blurs their edges); the grey AutoSteer wheel is left as drawn, as grey says it can't be used. Drawing only. Tests: `IconSharpnessTests`, `AutoSteerConfigIconTests`.
 
 ## The installer lock
 File / Application Menu › *Installer Lock* (fork only; Derek, an installer, 19 Dec 2026: "the amount of people that press
