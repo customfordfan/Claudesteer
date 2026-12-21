@@ -757,8 +757,8 @@ public class ImplementGpsSectionsTests
         TractorFix(64, 12.8, 2);
         Assert.That(_service.SectionsView.Why, Is.EqualTo(ImplementSectionsWhy.None), "drained after a step");
 
-        Drive(65, slipM: -1.0, boardQuality: 5);   // the newest not RTK fixed: that one says why
-        TractorFix(66, 13.2, 2);
+        // the newest not RTK fixed: that one says why, once the last measure taken (6.2 s) is no longer fresh (1 s)
+        for (int t = 65; t <= 75; t++) Drive(t, slipM: -1.0, boardQuality: 5);
         Assert.That(_service.SectionsView.Why, Is.EqualTo(ImplementSectionsWhy.NotRtkFixed));
     }
 
