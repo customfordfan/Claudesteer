@@ -11,7 +11,8 @@ namespace AgOpenWeb.RemoteServer.Tests;
 /// The steer wizard's Antenna Position step has a box for the antenna's distance from the centre line
 /// (<c>vehicle.antennaOffset</c>), beside Left / Center / Right. With the buttons alone a centred antenna moved to a side
 /// was set 0.5 m out, whatever the tractor, and the step had no way to type the real distance (Renato, 21 Dec 2026).
-/// The page's own <c>buildWizardContent</c> is run in node.
+/// The motor test's and the maximum angle's Start buttons sit at the same place. The page's own
+/// <c>buildWizardContent</c> is run in node.
 /// </summary>
 [TestFixture]
 public class WizardAntennaOffsetTests
@@ -29,7 +30,20 @@ public class WizardAntennaOffsetTests
             Is.GreaterThan(html.IndexOf("vehicle.antennaSide:right", StringComparison.Ordinal)));
     }
 
-    private static string Run(string config)
+    [Test]
+    public void The_motor_test_and_the_maximum_angle_have_their_Start_button_at_the_same_place()
+    {
+        // centred in a column of text, the step with less text below had its button lower (Renato, 21 Dec 2026)
+        foreach (var kind in new[] { "motor", "maxangle" })
+        {
+            string html = Run("{ vehicle: { type: 0 } }", kind);
+            Assert.That(html, Does.Contain("<div class=\"wz-center wz-testcol\"><button class=\"wz-testbtn\" data-act=\"StartTest\">"), kind);
+        }
+        var css = File.ReadAllText(Path.Combine(WwwRoot(), "css", "panels.css"));
+        Assert.That(css, Does.Contain(".wz-center.wz-testcol { justify-content: flex-start; }"));
+    }
+
+    private static string Run(string config, string kind = "antenna")
     {
         var js = File.ReadAllText(Path.Combine(WwwRoot(), "js", "wizards.js"));
         string script = """
@@ -38,9 +52,9 @@ public class WizardAntennaOffsetTests
             const toDisplayUnit = v => v, roundDisplay = v => v, unitLabel = () => 'm', isMetric = () => true;
             """ + "\nlet config = " + config + ";\n" + """
             const cfgGet = k => k.split('.').reduce((o, p) => o == null ? undefined : o[p], config);
-            """ + Function(js, "function wzVal(", "\n") + Function(js, "function wzNum(", "\n}\n")
+            """ + Function(js, "function wzVal(", "\n") + Function(js, "function wzNum(", "\n}\n") + Function(js, "function wzLive(", "\n")
             + Function(js, "function buildWizardContent(", "\n}\n")
-            + "process.stdout.write(buildWizardContent({ stepKind: 'antenna', title: 'Antenna Position', description: '' }));\n";
+            + "process.stdout.write(buildWizardContent({ stepKind: '" + kind + "', title: 'Step', description: '' }));\n";
         return Node(script);
     }
 
