@@ -569,8 +569,7 @@ public static partial class RemoteServerWiring
                                     return;
                                 }
                                 case "lines.request": // "show all lines" (fork): every saved line goes to the screens.
-                                    if (vm.IsAutoSteerEngaged) server.ShowToast("Turn AutoSteer off to pick a line");
-                                    else server.SendAllLines();
+                                    server.SendAllLines(); // looking changes nothing, so also with AutoSteer on
                                     return;
                                 case "track.pickAny": // arg = "index,unhide": pick a line from the all-lines view.
                                 {                     // Only with AutoSteer off; a hidden line is shown first when asked.

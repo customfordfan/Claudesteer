@@ -2780,9 +2780,13 @@ path or contour strip, the index the field list's, as `track.select` takes) and 
 curves are three strokes; drawn from `drawnPts`' copy, an AB line from `extendAbLine`). A tap picks the nearest line within
 32 px on the screen (`allLinesTap`, hidden ones too), and a box names it: *Use line*, or *Unhide and use* for a hidden one, and
 *Cancel* (the highlight goes, the view stays). Use sends `track.pickAny|index[,1]`: the host shows a hidden line when asked, then
-chooses it as the Tracks list does (`SelectTrackAt`). **Only with AutoSteer off**: with it on, `lines.request` and
-`track.pickAny` are both refused with the toast "Turn AutoSteer off to pick a line" and nothing changes; the view also closes when
-AutoSteer goes on, the field changes or the screen loses control. The button shows whenever a field is open, outside contour, even with no line (then it says so); the cycle and auto-track buttons the same, from the first frame (T, 17 Dec 2026).
+chooses it as the Tracks list does (`SelectTrackAt`). **With AutoSteer on the view works for looking** (T, 21 Dec 2026): the lines
+are sent, drawn and picked out (highlighted) as always, but *Use line*, *Unhide and use* and *Delete line* are dimmed and say "Turn
+AutoSteer off to use or delete a line" (`alSteering`, `js/all-lines.js`), and the host still refuses `track.pickAny` with the toast
+"Turn AutoSteer off to pick a line"; the view closes only when the field changes or the screen loses control. **A far AB line can be
+picked from any view** (same day): `allLinesScreenDist` cuts each piece at the camera's near plane in the world before projecting;
+an AB line goes 3 km past its ends and, in a tilted view, one end is behind the camera, so the whole piece was dropped and the line
+could not be tapped. The button shows whenever a field is open, outside contour, even with no line (then it says so); the cycle and auto-track buttons the same, from the first frame (T, 17 Dec 2026).
 Speed (a field of 20 curves of 2,000 points and 6 AB lines, headless Chromium on SwiftShader, the CPU drawing worst case):
 24 frames a second with the view off, 21 on, 18 to 21 zoomed out. Tests: `AllLinesTests`, `BarButtonsPageTests`.
 
