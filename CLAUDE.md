@@ -2201,8 +2201,12 @@ now 256 px; and the AutoSteer page's four teal tabs, Hardware, Algorithm, Speed 
 the tabs beside them); the 72 × 48 wheels in square boxes are cropped, not squashed (`#bm-drivearound img`, `#as-wizard`'s inline
 style); icons drawn dark for AgOpenGPS's light buttons are lit up on the night theme only (`css/fork-extras.css`, by
 `img[src$=...]`); and the vehicles' side pictures say AgOpenWeb on the bonnet, not AgOpenGPS (`Tools/agopenweb-decals.py`,
-run once). Found by measuring every icon in headless Chromium at 150 % and 200 %. Drawing only. Tests: `IconSharpnessTests`,
-`AutoSteerConfigIconTests`.
+run once). Found by measuring every icon in headless Chromium at 150 % and 200 %. **The map bars' icons** (the same day; Renato:
+beside the ones drawn again they looked small, being only blurred) are made 4 times larger with the same drawing
+(`Tools/hires-bar-icons.py`: 50 icons of the left, right and bottom bars, Real-ESRGAN's anime video model on the CPU, then
+corrected until a 4 × 4 average of the result gives back the original's pixels within a third of a colour step; the model
+is fetched from its release, checked by SHA-256, and is not in the repo; `IsobusSectionControlIdle.png` is left as it was,
+its letters' pixels on or off came out beaded). Drawing only. Tests: `IconSharpnessTests`, `AutoSteerConfigIconTests`.
 
 ## The installer lock
 File / Application Menu › *Installer Lock* (fork only; Derek, an installer, 19 Dec 2026: "the amount of people that press
