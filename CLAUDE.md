@@ -2778,11 +2778,12 @@ zoomed out can pick any line by a tap. Pressing it sends `lines.request`; the ho
 path or contour strip, the index the field list's, as `track.select` takes) and the page then draws them
 (`drawAllLinesSk`: the shown ones in one path, hidden ones grey and dashed in another, the picked one thick yellow, so 20 long
 curves are three strokes; drawn from `drawnPts`' copy, an AB line from `extendAbLine`). A tap picks the nearest line within
-32 px on the screen (`allLinesTap`, hidden ones too), and a box names it: *Use line*, or *Unhide and use* for a hidden one, and
+32 px on the screen (`allLinesTap`, hidden ones too), and a box names it: *Use line*, or *Unhide* for a hidden one (it unhides and, with AutoSteer off, uses it), and
 *Cancel* (the highlight goes, the view stays). Use sends `track.pickAny|index[,1]`: the host shows a hidden line when asked, then
-chooses it as the Tracks list does (`SelectTrackAt`). **Only with AutoSteer off**: with it on, `lines.request` and
-`track.pickAny` are both refused with the toast "Turn AutoSteer off to pick a line" and nothing changes; the view also closes when
-AutoSteer goes on, the field changes or the screen loses control. The button shows whenever a field is open, outside contour, even with no line (then it says so); the cycle and auto-track buttons the same, from the first frame (T, 17 Dec 2026).
+chooses it as the Tracks list does (`SelectTrackAt`). **With AutoSteer on the view works for looking and tidying** (T, 21 Dec 2026): the lines are sent, drawn and picked out as always; *Use line* is dimmed and says "Turn AutoSteer off to use a line" (`alSteering`, `js/all-lines.js`), and the host still refuses `track.pickAny`. *Delete line* and *Unhide* (a hidden line's button, sending `track.setVisible|index,1` only) work for any line but the one engaged on: the host refuses `track.delete` and `track.setVisible` for the active or selected line while AutoSteer is on, with the toast "Can't change the line you're steering on". The view closes only when the field changes or the screen loses control. **A far AB line can be
+picked from any view** (same day): `allLinesScreenDist` cuts each piece at the camera's near plane in the world before projecting;
+an AB line goes 3 km past its ends and, in a tilted view, one end is behind the camera, so the whole piece was dropped and the line
+could not be tapped. The button shows whenever a field is open, outside contour, even with no line (then it says so); the cycle and auto-track buttons the same, from the first frame (T, 17 Dec 2026).
 Speed (a field of 20 curves of 2,000 points and 6 AB lines, headless Chromium on SwiftShader, the CPU drawing worst case):
 24 frames a second with the view off, 21 on, 18 to 21 zoomed out. Tests: `AllLinesTests`, `BarButtonsPageTests`.
 

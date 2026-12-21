@@ -569,8 +569,7 @@ public static partial class RemoteServerWiring
                                     return;
                                 }
                                 case "lines.request": // "show all lines" (fork): every saved line goes to the screens.
-                                    if (vm.IsAutoSteerEngaged) server.ShowToast("Turn AutoSteer off to pick a line");
-                                    else server.SendAllLines();
+                                    server.SendAllLines(); // looking changes nothing, so also with AutoSteer on
                                     return;
                                 case "track.pickAny": // arg = "index,unhide": pick a line from the all-lines view.
                                 {                     // Only with AutoSteer off; a hidden line is shown first when asked.
@@ -589,8 +588,14 @@ public static partial class RemoteServerWiring
                                     return;
                                 }
                                 case "track.delete": // Tracks manager / Field Builder. arg = highlighted index (#109).
-                                    vm.DeleteTrackAt(int.TryParse(arg, out var tdel) ? tdel : -1);
+                                {
+                                    var tdelI = int.TryParse(arg, out var tdel) ? tdel : -1;
+                                    if (vm.IsAutoSteerEngaged && tdelI >= 0 && tdelI < vm.SavedTracks.Count
+                                        && (vm.SavedTracks[tdelI].IsActive || ReferenceEquals(vm.SavedTracks[tdelI], vm.SelectedTrack)))
+                                    { server.ShowToast("Can't change the line you're steering on"); return; }
+                                    vm.DeleteTrackAt(tdelI);
                                     return;
+                                }
                                 case "track.swapAB": // Tracks manager. arg = highlighted index (#109).
                                     vm.SwapTrackABAt(int.TryParse(arg, out var tswi) ? tswi : -1);
                                     return;
@@ -603,6 +608,9 @@ public static partial class RemoteServerWiring
                                     if (vp.Length == 2 && int.TryParse(vp[0], out var tvi)
                                         && tvi >= 0 && tvi < vm.SavedTracks.Count)
                                     {
+                                        if (vm.IsAutoSteerEngaged
+                                            && (vm.SavedTracks[tvi].IsActive || ReferenceEquals(vm.SavedTracks[tvi], vm.SelectedTrack)))
+                                        { server.ShowToast("Can't change the line you're steering on"); return; }
                                         vm.SavedTracks[tvi].IsVisible = vp[1] == "1";
                                         vm.OnTrackVisibilityChanged();
                                     }

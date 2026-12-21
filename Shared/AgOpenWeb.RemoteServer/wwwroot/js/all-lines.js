@@ -17,6 +17,9 @@ const AllLines = {
   field: '',        // the field they belong to
 };
 const alEl = id => document.getElementById(id);
+let alSteering = false; // AutoSteer is on: lines can be looked at and picked out, but not used or deleted
+const alSteerToast = () => showToast(tr('Turn AutoSteer off to use a line'));
+const alEngagedToast = () => showToast(tr("Can't change the line you're steering on"));
 
 // The frame from the host (transport.js, core.js's handlers).
 function allLinesArrived(list) {
@@ -69,20 +72,29 @@ function allLinesTap(e, n) {
   allLinesPop();
 }
 function allLinesScreenDist(pts, px, py) {
-  let best = Infinity, prev = null;
+  // Each piece is cut at the camera's near plane in the world first: a far AB line has one end behind a tilted
+  // camera, and dropping the whole piece left a line that could not be picked.
+  let best = Infinity, prev = null, wPrev = 0;
   for (const p of pts) {
-    const q = pw(p.e, p.n) < 1 ? null : w2s(p.e, p.n); // not behind the camera
-    if (prev && q) {
-      const dx = q[0] - prev[0], dy = q[1] - prev[1], l2 = dx * dx + dy * dy;
-      const u = l2 ? Math.max(0, Math.min(1, ((px - prev[0]) * dx + (py - prev[1]) * dy) / l2)) : 0;
-      const d = Math.hypot(px - prev[0] - u * dx, py - prev[1] - u * dy);
-      if (d < best) best = d;
+    const w = pw(p.e, p.n);
+    if (prev) {
+      let a = prev, b = p, wa = wPrev, wb = w;
+      if (wa < 1 && wb < 1) { prev = p; wPrev = w; continue; }
+      if (wa < 1) { const t = (1 - wa) / (wb - wa); a = { e: a.e + (b.e - a.e) * t, n: a.n + (b.n - a.n) * t }; }
+      else if (wb < 1) { const t = (1 - wa) / (wb - wa); b = { e: a.e + (b.e - a.e) * t, n: a.n + (b.n - a.n) * t }; }
+      const qa = w2s(a.e, a.n), qb = w2s(b.e, b.n);
+      if (qa && qb) {
+        const dx = qb[0] - qa[0], dy = qb[1] - qa[1], l2 = dx * dx + dy * dy;
+        const u = l2 ? Math.max(0, Math.min(1, ((px - qa[0]) * dx + (py - qa[1]) * dy) / l2)) : 0;
+        const d = Math.hypot(px - qa[0] - u * dx, py - qa[1] - u * dy);
+        if (d < best) best = d;
+      }
     }
-    prev = q;
+    prev = p; wPrev = w;
   }
   return best;
 }
-// The box under the hint: the name, and Use (or Unhide and use for a hidden line) and Cancel.
+// The box under the hint: the name, and Use (or Unhide for a hidden line) and Cancel.
 function allLinesPop() {
   const pop = alEl('alllines-pop');
   const l = AllLines.on && AllLines.pick >= 0 ? AllLines.lines[AllLines.pick] : null;
@@ -90,13 +102,22 @@ function allLinesPop() {
   if (!l) return;
   alEl('al-name').textContent = l.name;
   alEl('al-hidden').style.display = l.visible ? 'none' : '';
-  alEl('al-use').textContent = l.visible ? tr('Use line') : tr('Unhide and use');
+  alEl('al-use').textContent = l.visible ? tr('Use line') : tr('Unhide');
+  alEl('al-use').classList.toggle('al-off', alSteering && (l.visible || l.active));
+  alEl('al-delete').classList.toggle('al-off', alSteering && !!l.active);
 }
 alEl('alllines-pop').addEventListener('pointerdown', e => e.stopPropagation()); // not a map tap or a pan
 alEl('al-use').addEventListener('pointerdown', e => {
   e.preventDefault();
   const l = AllLines.pick >= 0 ? AllLines.lines[AllLines.pick] : null;
   if (!l || !iHoldControl) return;
+  if (alSteering) {
+    if (l.visible) { alSteerToast(); return; }
+    if (l.active) { alEngagedToast(); return; }
+    transport.send('track.setVisible|' + l.index + ',1'); // unhide only: the line in use stays as it is
+    setTimeout(() => { if (AllLines.on) transport.send('lines.request'); }, 300);
+    return;
+  }
   transport.send('track.pickAny|' + l.index + (l.visible ? '' : ',1'));
   allLinesClose();
 });
@@ -105,6 +126,7 @@ alEl('al-delete').addEventListener('pointerdown', e => {
   e.preventDefault();
   const l = AllLines.pick >= 0 ? AllLines.lines[AllLines.pick] : null;
   if (!l || !iHoldControl) return;
+  if (alSteering && l.active) { alEngagedToast(); return; }
   showConfirm(tr('Delete Line'), tr("Delete '{name}'? This cannot be undone.", { name: l.name }), () => {
     transport.send('track.delete|' + l.index);
     AllLines.pick = -1; allLinesPop();
@@ -118,7 +140,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && AllLines.on) allLin
 // Each frame: the view ends when the field changes, AutoSteer goes on, or the screen loses control.
 function allLinesWatch(op) {
   if (!AllLines.on) return;
-  if (!iHoldControl || (op && op.autoSteer) || (scene && scene.fieldName !== AllLines.field)) allLinesClose();
+  const st = !!(op && op.autoSteer);
+  if (st !== alSteering) { alSteering = st; allLinesPop(); }
+  if (!iHoldControl || (scene && scene.fieldName !== AllLines.field)) allLinesClose();
 }
 
 // The lines, drawn under the vehicle: the ones in use or shown in one colour in one path, hidden ones grey and dashed
