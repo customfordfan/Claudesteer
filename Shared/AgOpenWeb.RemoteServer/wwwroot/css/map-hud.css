@@ -389,9 +389,14 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar .sec-handle { align-self: stretch; min-width: 120px; height: 20px; padding: 0; margin: -4px 0 0;
   background: none; border: 0; cursor: pointer; display: flex; align-items: center; touch-action: manipulation; }
 #sectionbar .sec-handle span { flex: 1; border-top: 3px dotted var(--text-muted); }
+/* Folded: each section button shrinks to a bar its own width and colour (the colour is set per button by
+   renderSectionBar), so the strip reads as the buttons shrunk to a line. The ISOBUS cells are left out. */
 #sectionbar.minimized { padding: 2px 8px; gap: 0; }
-#sectionbar.minimized .sec-row, #sectionbar.minimized .sec-iso { display: none; }
 #sectionbar.minimized .sec-handle { margin: 0; height: 24px; }
+#sectionbar.minimized .sec-iso { display: none; }
+#sectionbar.minimized .sec-row { align-items: center; }
+#sectionbar.minimized .sec-btn { height: 5px; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  font-size: 0; color: transparent; pointer-events: none; }
 #sectionbar .sec-btn { width: 46px; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
 /* What the ISOBUS implement reports for its own sections, under the buttons (#312). */
