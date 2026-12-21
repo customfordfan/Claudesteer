@@ -137,9 +137,14 @@ def navigation_settings():
 
 def settings48():
     ic = Icon(64, 64)
-    gear(ic, 43, 21, 17, 9, 8.6, (108, 112, 118, 255), phase=0.1)
-    gear(ic, 19.5, 41.5, 14.6, 9, 7.6, (247, 147, 30, 255), phase=0.25)
-    gear(ic, 42.5, 49, 9.8, 8, 5.1, (52, 140, 205, 255), phase=0.0)
+    grey_c, orange_c, blue_c = (43, 21), (19.5, 41.5), (42.5, 49)
+    # meshed: a tooth of the grey gear in a gap of the orange one, and of the blue one in a gap of the orange
+    to_orange = math.atan2(orange_c[1] - grey_c[1], orange_c[0] - grey_c[0])
+    blue_to_orange = math.atan2(orange_c[1] - blue_c[1], orange_c[0] - blue_c[0])
+    o_phase = to_orange + math.pi - math.pi / 9            # a gap of the orange gear faces the grey one
+    gear(ic, *grey_c, 17, 9, 8.6, (108, 112, 118, 255), phase=to_orange)
+    gear(ic, *orange_c, 14.6, 9, 7.6, (247, 147, 30, 255), phase=o_phase)
+    gear(ic, *blue_c, 9.8, 8, 5.1, (52, 140, 205, 255), phase=blue_to_orange)
     return ic
 
 
@@ -299,13 +304,13 @@ def con_da_invert_roll():
     ic = Icon(112, 72)
     orange, blue, black = (247, 147, 30, 255), (30, 160, 214, 255), (20, 20, 20, 255)
     def ticked(a, b, colour, first_side):
-        """A line with a short tick square to it at each end, the two on opposite sides (as the original)."""
+        """A line with a short bar square to it across each end, as the original."""
         ic.line([a, b], 3.3, colour)
         length = math.hypot(b[0] - a[0], b[1] - a[1])
         nx, ny = -(b[1] - a[1]) / length, (b[0] - a[0]) / length
         t = 3.4
-        for (px, py), side in ((a, first_side), (b, -first_side)):
-            ic.line([(px, py), (px + nx * t * side, py + ny * t * side)], 2.6, colour)
+        for px, py in (a, b):  # across the line, as far each side
+            ic.line([(px - nx * t, py - ny * t), (px + nx * t, py + ny * t)], 2.6, colour)
     # the line tilted one way: its ends ticked, a pivot ring in the middle, and -5
     ticked((28.5, 29.5), (84, 3.5), orange, 1)
     ic.circle(57, 16.8, 4.6, orange)
