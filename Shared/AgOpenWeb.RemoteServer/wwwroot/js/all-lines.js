@@ -94,7 +94,7 @@ function allLinesScreenDist(pts, px, py) {
   }
   return best;
 }
-// The box under the hint: the name, and Use (or Unhide and use for a hidden line) and Cancel.
+// The box under the hint: the name, and Use (or Unhide for a hidden line) and Cancel.
 function allLinesPop() {
   const pop = alEl('alllines-pop');
   const l = AllLines.on && AllLines.pick >= 0 ? AllLines.lines[AllLines.pick] : null;
@@ -102,8 +102,7 @@ function allLinesPop() {
   if (!l) return;
   alEl('al-name').textContent = l.name;
   alEl('al-hidden').style.display = l.visible ? 'none' : '';
-  alEl('al-use').textContent = alSteering ? (l.visible ? tr('Use line') : tr('Unhide line'))
-    : (l.visible ? tr('Use line') : tr('Unhide and use'));
+  alEl('al-use').textContent = l.visible ? tr('Use line') : tr('Unhide');
   alEl('al-use').classList.toggle('al-off', alSteering && (l.visible || l.active));
   alEl('al-delete').classList.toggle('al-off', alSteering && !!l.active);
 }
