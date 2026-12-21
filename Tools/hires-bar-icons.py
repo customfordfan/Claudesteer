@@ -16,7 +16,7 @@ colours and its margins are the original's and only the edges are sharper. A fil
 is left as it is, so the script can be run again. IsobusSectionControlIdle.png is left out: its edges have no
 anti-aliasing (every pixel fully on or off), and its letters came out beaded.
 
-The model comes from Real-ESRGAN's release (BSD-3-Clause, https://github.com/xinntao/Real-ESRGAN), checked against its
+The model comes from Real-ESRGAN's release (https://github.com/xinntao/Real-ESRGAN, under its own licence), checked against its
 SHA-256 and kept in ~/.cache/agopenweb-esrgan; nothing of it goes into the repository.
 icons_dir defaults to the web client's icons folder.
 """
