@@ -123,19 +123,24 @@ document.getElementById('nio-impl-zero').addEventListener('pointerdown', e => {
 // The roll zero by turning round (ImplementGpsService.RollZeroTurn) has its own card (#rollturn, below): this button
 // opens it, any screen (one that only looks sees the checks and the turn too).
 document.getElementById('nio-impl-turn').addEventListener('pointerdown', e => { e.stopPropagation(); openRollTurn(); });
-// The button's words and the hint under it, for each step.
+// The button's words and the hint under it, for each step. With one antenna (no antennas' heading on the last fix, the
+// checks' RT_BYDRIVE bit) the hints say to drive the last 3 m straight onto the spot: that drive gives each way's heading.
 function implGpsTurnTexts(g) {
   const num = (v, d) => Number.isFinite(v) ? v.toFixed(d) : '—';
   const left = Math.ceil(g.turnLeft || 0);
+  const one = ((g.turnChecks || 0) & RT_BYDRIVE) !== 0;
   switch (g.turnStep) {
     case 1: return { button: tr('Measuring the first way… {s} s', { s: left }),
       hint: tr('Keep still. The implement\'s GPS must stay RTK fixed.') };
     case 2: return { button: tr('Turned round: measure the second way'),
-      hint: tr('First way: roll {r}° as sent. Turn round on the same spot until the turn and the spot are green, stand still and press.', { r: num(g.turnFirst, 2) }) };
+      hint: one
+        ? tr('First way: roll {r}° as sent. Turn round and drive the last 3 m straight forwards onto the same spot until the turn and the spot are green, stand still and press.', { r: num(g.turnFirst, 2) })
+        : tr('First way: roll {r}° as sent. Turn round on the same spot until the turn and the spot are green, stand still and press.', { r: num(g.turnFirst, 2) }) };
     case 3: return { button: tr('Measuring the second way… {s} s', { s: left }),
       hint: tr('Keep still. First way: roll {r}° as sent.', { r: num(g.turnFirst, 2) }) };
     default: return { button: tr('Zero by turning round'),
-      hint: tr('No level ground: lift the implement and stand still with the checks above green, then press. Turn it round on the same spot, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.') };
+      hint: tr('No level ground: lift the implement and stand still with the checks above green, then press. Turn it round on the same spot, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.')
+        + (one ? ' ' + tr('With one antenna, drive the last 3 m straight forwards onto the spot each way: that drive gives the heading, and the IMU shows the implement did not turn.') : '') };
   }
 }
 // ---- The implement's roll zero by turning round: its own card (fork only; a tester asked for one, 8 Dec 2026: with no
@@ -143,7 +148,7 @@ function implGpsTurnTexts(g) {
 // map shows while the implement is turned round: the checks every fix of a way must pass, then the turn and the spot
 // against the first way as they are made (the Status frame's implementGps.turn*, RollTurnZero.Checks), one
 // button for both ways and Cancel. The host runs it; the limits are the host's (it sends whether each is met). ----
-const RT_HEARD = 1, RT_RTK = 2, RT_HEADING = 4, RT_STILL = 8, RT_ROUND = 16, RT_SPOT = 32, RT_ROLL = 64;
+const RT_HEARD = 1, RT_RTK = 2, RT_HEADING = 4, RT_STILL = 8, RT_ROUND = 16, RT_SPOT = 32, RT_ROLL = 64, RT_BYDRIVE = 128;
 const RT_BAR_DEG = 20;   // the bar's half width: 20° either side of turned round exactly
 const rtPanel = document.getElementById('rollturn');
 function openRollTurn() { lnOpen('rollturn', 'ln-network', () => renderRollTurn(statusBar)); }
@@ -200,7 +205,10 @@ function drawRollTurnBox(p, t) {
     // a fix with no roll in it is refused, RTK fixed or not (RollTurnZero.NoRoll): its row is red then too
     if ((c & RT_RTK) && !(c & RT_ROLL)) row('c1', 0, tr('RTK fixed, but no roll in its sentences'));
     else row('c1', RT_RTK, tr('RTK fixed'));
-    row('c2', RT_HEADING, tr('The antennas\' heading ($PAOGI, a dual receiver)'));
+    // one antenna (RollTurnChecks.ByDrive): the heading is that of the last 3 m driven straight onto the spot, the
+    // IMU's only showing it did not turn
+    if (c & RT_BYDRIVE) row('c2', RT_HEADING, tr('One antenna: the last 3 m driven straight onto the spot, with the IMU\'s heading'));
+    else row('c2', RT_HEADING, tr('The antennas\' heading ($PAOGI, a dual receiver)'));
     row('c3', RT_STILL, tr('Standing still'));
   }
   // the turn and the spot against the first way, once it is measured

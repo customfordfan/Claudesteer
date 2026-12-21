@@ -900,7 +900,7 @@ public class ImplementRollTurnZeroServiceTests
     {
         // the calibration card shows them as they are made (a tester with no marks on the ground asked how he would know
         // he was within 5°, 8 Dec 2026): on the last fix heard, not the paired one, which waits for the tractor's
-        const RollTurnChecks ready = RollTurnChecks.Heard | RollTurnChecks.RtkFixed | RollTurnChecks.RollRead | RollTurnChecks.DualHeading
+        const RollTurnChecks ready = RollTurnChecks.Heard | RollTurnChecks.RtkFixed | RollTurnChecks.RollRead | RollTurnChecks.Heading
             | RollTurnChecks.Still;
         long base1 = Environment.TickCount64;
         Stand(base1, roll: 3.3, heading: 10, fixes: 20);
@@ -939,6 +939,98 @@ public class ImplementRollTurnZeroServiceTests
             Assert.That(floating.TurnChecks, Is.EqualTo(ready & ~RollTurnChecks.RtkFixed | RollTurnChecks.TurnedRound | RollTurnChecks.SameSpot));
             Assert.That(_service.View.TurnChecks, Is.EqualTo(RollTurnChecks.None), "Implement GPS off");
             Assert.That(_service.View.TurnOffRoundDeg, Is.NaN);
+        });
+    }
+
+    // One antenna and an IMU (21 Dec 2026): the board sends $PANDA, the IMU's heading and roll in tenths of a degree (its
+    // north its own: ImuNorth on from the true one), no antennas' heading. One sentence at (e, n) metres from the board's
+    // place, heard at atMs.
+    private const double ImuNorth = 52;
+
+    private void Panda(long atMs, double e, double n, double heading, double roll, double knots)
+    {
+        int t = 10 * 36000 + _time++;
+        int h = t / 36000, m = t / 600 % 60;
+        double s = t % 600 / 10.0;
+        double lat = 40 + n / 6_371_000 * 180 / Math.PI;
+        double lon = 8 - e / (6_371_000 * Math.Cos(40 * Math.PI / 180)) * 180 / Math.PI;   // degrees west: east is less
+        int latD = (int)lat, lonD = (int)lon;
+        string body = string.Create(CultureInfo.InvariantCulture,
+            $"PANDA,{h:00}{m:00}{s:00.00},{latD:00}{(lat - latD) * 60:00.0000000},N,{lonD:000}{(lon - lonD) * 60:00.0000000},W,4,30,0.5,85.1,0.8,{knots:0.000},{(int)Math.Round((heading + ImuNorth) % 360 * 10)},{(int)Math.Round(roll * 10)},0,0,W0");
+        byte sum = 0;
+        foreach (char ch in body) sum ^= (byte)ch;
+        _service.Hear(Encoding.ASCII.GetBytes("$" + body + "*" + sum.ToString("X2", CultureInfo.InvariantCulture) + "\r\n"),
+            atMs, null);
+    }
+
+    // Driven forwards along heading onto (e, n) for 5 m at 1 m/s, then standing still 2 s, the last fix heard about now:
+    // the board's way onto the spot before the press.
+    private void DriveOnto(double e, double n, double heading, double roll)
+    {
+        long t0 = Environment.TickCount64 - 7000;
+        double hr = heading * Math.PI / 180;
+        for (int i = 0; i < 70; i++)
+        {
+            double back = Math.Max(0, (50 - i) / 10.0);
+            Panda(t0 + i * 100L, e - back * Math.Sin(hr), n - back * Math.Cos(hr), heading, roll, i < 50 ? 1.94 : 0.01);
+            if (i % 10 == 9) _service.StatusTick();
+        }
+    }
+
+    // The board standing: 10 s and a tenth of $PANDA at 10 Hz, heard from now.
+    private void StandPanda(double e, double n, double heading, double roll)
+    {
+        long t0 = Environment.TickCount64;
+        for (int i = 0; i < 101; i++)
+        {
+            Panda(t0 + i * 100L, e, n, heading, roll + 0.05 * Math.Sin(i * 1.7), 0.01);
+            if (i % 10 == 9) _service.StatusTick();
+        }
+        _service.StatusTick();
+    }
+
+    [Test]
+    public void With_one_antenna_and_an_IMU_each_way_takes_its_heading_from_the_drive_onto_the_spot()
+    {
+        DriveOnto(0, 0, 100, 3.3);
+        _service.RollZeroTurn("start");
+        StandPanda(0, 0, 100, 3.3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_service.View.TurnStep, Is.EqualTo(RollTurnStep.TurnRound), _notices.LastOrDefault());
+            Assert.That(_notices[^1], Does.Contain("drive the last 3 m straight forwards onto the same spot"));
+        });
+
+        DriveOnto(0.1, -0.2, 280, -1.7);
+        Assert.That(_service.View.TurnChecks.HasFlag(RollTurnChecks.ByDrive | RollTurnChecks.Heading
+            | RollTurnChecks.TurnedRound | RollTurnChecks.SameSpot), Is.True, _service.View.TurnChecks.ToString());
+        _service.RollZeroTurn("second");
+        StandPanda(0.1, -0.2, 280, -1.7);
+
+        var rec = _config.Calibrations.Latest(CalibrationKinds.ImplementRollZero);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_config.Connections.ImplementGpsRollZero, Is.EqualTo(0.8).Within(0.05), "the mean of the two ways");
+            Assert.That(_service.View.TurnStep, Is.EqualTo(RollTurnStep.Idle));
+            Assert.That(rec!.Outcome, Is.EqualTo(CalibrationOutcomes.Set));
+            Assert.That(rec.Get("firstWayHeadingDeg"), Is.EqualTo(100).Within(0.5), "the drive's, not the IMU's north");
+            Assert.That(rec.Get("secondWayHeadingDeg"), Is.EqualTo(280).Within(0.5));
+            Assert.That(rec.Get("firstWayImuHeadingDeg"), Is.EqualTo(100 + ImuNorth).Within(0.06));
+            Assert.That(rec.Get("firstWayDriveM"), Is.EqualTo(RollTurnZero.ApproachM).Within(0.15));
+            Assert.That(rec.Get("turnDeg"), Is.EqualTo(180).Within(0.5));
+        });
+    }
+
+    [Test]
+    public void With_one_antenna_and_no_drive_onto_the_spot_the_first_way_is_refused_saying_what_to_do()
+    {
+        _service.RollZeroTurn("start");
+        StandPanda(0, 0, 100, 3.3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_service.View.TurnStep, Is.EqualTo(RollTurnStep.Idle));
+            Assert.That(_notices[^1], Does.Contain("must be driven forwards onto the spot just before"));
+            Assert.That(_config.Connections.ImplementGpsRollZero, Is.EqualTo(0.13));
         });
     }
 }

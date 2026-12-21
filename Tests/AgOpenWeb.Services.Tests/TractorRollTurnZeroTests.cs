@@ -60,6 +60,8 @@ public class TractorRollTurnZeroTests
         _gps = Substitute.For<IGpsService>();
         _timer = new ManualUiTimer();
         _now = 1_000_000;
+        _oneAntenna = false;   // the fixture is one object for every test
+        _imuHeading = true;
         Build(new InlineUiDispatcher());
     }
 
@@ -103,6 +105,7 @@ public class TractorRollTurnZeroTests
         double ae = e + Right * Math.Cos(h) + Ahead * Math.Sin(h);
         double an = n - Right * Math.Sin(h) + Ahead * Math.Cos(h);
         double r = _store.Ahrs.IsRollInvert ? -sentRoll : sentRoll;
+        bool one = _oneAntenna && dual;   // one antenna: no antennas' heading, the IMU's own (north its own) when it has one
         return new GpsData
         {
             CurrentPosition = new Position
@@ -113,11 +116,32 @@ public class TractorRollTurnZeroTests
                 Speed = speedMps,
             },
             FixQuality = quality,
-            HasDualHeading = dual,
+            HasDualHeading = dual && !one,
+            ImuValid = one && _imuHeading,
+            ImuHeading = one && _imuHeading ? (headingDeg + ImuNorth) % 360 : 99999,
             ImuRoll = rollRead ? r - _store.Ahrs.RollZero : 0,
             RollRead = rollRead,
             RollSent = rollRead ? sentRoll : double.NaN,
         };
+    }
+
+    // One antenna and an IMU (21 Dec 2026): the fixes carry no antennas' heading, only the IMU's, whose north is its own
+    // (ImuNorth on from the true one); with no IMU heading, none.
+    private bool _oneAntenna, _imuHeading = true;
+    private const double ImuNorth = 37;
+
+    // The tractor driven forwards onto (e, n), its rear axle's middle, along headingDeg: the last metres at 1 m/s, fixes
+    // at 10 Hz, as the tractor is driven onto the marks before the press.
+    private void DriveOnto(double e, double n, double headingDeg, double metres = 5, double sentRoll = Ground + Mount)
+    {
+        double h = headingDeg * Math.PI / 180;
+        for (int i = (int)Math.Round(metres * 10); i > 0; i--)
+        {
+            double back = i / 10.0;
+            _gps.GpsDataUpdated += Raise.Event<EventHandler<GpsData>>(_gps,
+                Fix(e - back * Math.Sin(h), n - back * Math.Cos(h), headingDeg, sentRoll, speedMps: 1));
+            _now += 100;
+        }
     }
 
     // The tractor standing: fixes at 10 Hz for 10 s and a tenth, heard as the GPS service raises them.
@@ -284,7 +308,7 @@ public class TractorRollTurnZeroTests
         _gps.GpsDataUpdated += Raise.Event<EventHandler<GpsData>>(_gps, Fix(0, 0, 95, 2, rollRead: false));
         _timer.Fire();
         var c = _service.View.Checks;
-        Assert.That(c.HasFlag(RollTurnChecks.Heard | RollTurnChecks.RtkFixed | RollTurnChecks.DualHeading | RollTurnChecks.Still),
+        Assert.That(c.HasFlag(RollTurnChecks.Heard | RollTurnChecks.RtkFixed | RollTurnChecks.Heading | RollTurnChecks.Still),
             Is.True, c.ToString());
         Assert.That(c.HasFlag(RollTurnChecks.RollRead), Is.False, "the 0 a fix with no roll carries is no roll");
 
@@ -594,7 +618,7 @@ public class TractorRollTurnZeroTests
         _gps.GpsDataUpdated += Raise.Event<EventHandler<GpsData>>(_gps, Fix(0, 0, 95, 2));
         _timer.Fire();
         var c = _service.View.Checks;
-        Assert.That(c.HasFlag(RollTurnChecks.Heard | RollTurnChecks.RtkFixed | RollTurnChecks.DualHeading | RollTurnChecks.Still
+        Assert.That(c.HasFlag(RollTurnChecks.Heard | RollTurnChecks.RtkFixed | RollTurnChecks.Heading | RollTurnChecks.Still
             | RollTurnChecks.RollRead), Is.True, c.ToString());
 
         _service.CloseCard();
@@ -1247,6 +1271,101 @@ public class TractorRollTurnZeroTests
         {
             while (_waiting.TryDequeue(out var a)) a();
         }
+    }
+
+    [Test]
+    public void With_one_antenna_and_an_IMU_each_way_takes_its_heading_from_the_drive_onto_the_marks()
+    {
+        _oneAntenna = true;
+        DriveOnto(0, 0, 95);
+        Stand(Ground + Mount, 95, fixes: 20);   // stopped on the marks, then the press
+        Press("TurnRoundStart");
+        Stand(Ground + Mount, 95);
+        Assert.That(_step.TestResult, Does.Contain("drive the last 3 m straight forwards onto the marks"),
+            "the second way's words say how, with one antenna");
+
+        // turned round, driven forwards onto the marks the other way with the rear wheels swapped
+        _now += 25_000;
+        DriveOnto(0.05, -0.1, 275, sentRoll: -Ground + Mount);
+        Stand(-Ground + Mount, 275, 0.05, -0.1, fixes: 20);
+        _timer.Fire();
+        var v = _service.View;
+        Assert.That(v.Checks.HasFlag(RollTurnChecks.ByDrive | RollTurnChecks.Heading | RollTurnChecks.TurnedRound
+            | RollTurnChecks.SameSpot), Is.True, v.Checks.ToString());
+        Press("TurnRoundSecond");
+        Stand(-Ground + Mount, 275, 0.05, -0.1);
+
+        var rec = _store.Calibrations.Latest(CalibrationKinds.RollZeroTurned);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_store.Ahrs.RollZero, Is.EqualTo(Mount).Within(0.02), "the mean of the two ways");
+            Assert.That(_step.ZeroDone, Is.True);
+            Assert.That(rec!.Outcome, Is.EqualTo(CalibrationOutcomes.Set));
+            Assert.That(rec.Values["groundRollDeg"], Is.EqualTo(Ground).Within(0.02));
+            Assert.That(rec.Values["firstWayHeadingDeg"], Is.EqualTo(95).Within(0.5), "the drive's, not the IMU's north");
+            Assert.That(rec.Values["secondWayHeadingDeg"], Is.EqualTo(275).Within(0.5));
+            Assert.That(rec.Values["firstWayImuHeadingDeg"], Is.EqualTo(95 + ImuNorth).Within(0.01), "the IMU's, kept too");
+            Assert.That(rec.Values["firstWayDriveM"], Is.EqualTo(RollTurnZero.ApproachM).Within(0.15));
+            Assert.That(rec.Values["firstWayDriveImuStrayDeg"], Is.EqualTo(0).Within(0.01));
+            Assert.That(rec.Values.ContainsKey("secondWayDriveM"), Is.True);
+        });
+    }
+
+    [Test]
+    public void With_one_antenna_the_drive_heard_before_the_card_was_opened_counts()
+    {
+        _oneAntenna = true;
+        _step.IsActive = false;   // neither the wizard's step nor the card shown while the tractor is driven onto the marks
+        DriveOnto(0, 0, 95);
+        Stand(Ground + Mount, 95, fixes: 20);
+        var ended = new List<TractorRollTurnEnded>();
+        _service.Ended += ended.Add;
+        _service.WatchCard();
+        Assert.That(_service.Begin(TractorRollTurnPlace.RollCard), Does.StartWith("Measuring the first way"));
+        Stand(Ground + Mount, 95, card: true);
+        Assert.That(ended.Select(e => e.News.End), Is.EqualTo(new[] { RollTurnEnd.FirstWayDone }));
+        Assert.That(_service.View.Step, Is.EqualTo(RollTurnStep.TurnRound));
+    }
+
+    [Test]
+    public void With_one_antenna_and_no_drive_onto_the_marks_the_way_is_refused_at_once_saying_what_to_do()
+    {
+        _oneAntenna = true;
+        Press("TurnRoundStart");
+        Stand(Ground + Mount, 95, fixes: 3);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_step.TestResult, Does.Contain("must be driven forwards onto the marks just before"));
+            Assert.That(_service.View.Step, Is.EqualTo(RollTurnStep.Idle), "pressed again once driven onto the marks");
+            Assert.That(_store.Ahrs.RollZero, Is.EqualTo(-0.4), "nothing kept");
+        });
+    }
+
+    [Test]
+    public void With_one_antenna_and_no_IMU_heading_the_way_is_refused_as_no_heading()
+    {
+        _oneAntenna = true;
+        _imuHeading = false;
+        DriveOnto(0, 0, 95);
+        Press("TurnRoundStart");
+        Stand(Ground + Mount, 95, fixes: 3);
+        Assert.That(_step.TestResult, Does.Contain("neither the antennas' heading nor an IMU heading"));
+    }
+
+    [Test]
+    public void With_one_antenna_a_tractor_that_turned_on_the_spot_after_the_drive_is_refused_as_not_straight()
+    {
+        _oneAntenna = true;
+        DriveOnto(0, 0, 95);
+        Press("TurnRoundStart");
+        // standing, but the IMU says it turned 4° since the drive ended (the place and the roll as before)
+        Stand(Ground + Mount, 95, spoil: (_, f) => { f.ImuHeading = (95 + 4 + ImuNorth) % 360; return f; });
+        Assert.Multiple(() =>
+        {
+            Assert.That(_step.TestResult, Does.Contain("were not straight, or the tractor turned after them"));
+            Assert.That(_service.View.Step, Is.EqualTo(RollTurnStep.Idle));
+            Assert.That(_store.Ahrs.RollZero, Is.EqualTo(-0.4));
+        });
     }
 
     private sealed class Lines : ILogger<TractorRollTurnZeroService>
