@@ -2166,6 +2166,16 @@ is the Steer tab's wheel (`ST_SteerTab.png`) with the Settings button's small bl
 clear gap round the gear so it reads on the day and the night bar. Drawing only. At a sync keep the fork's file unless
 official gives the button a picture of its own (official develop has the same blank tile). Tests: `AutoSteerConfigIconTests`.
 
+**Icons sharp on big screens, and lit at night** (21 Dec 2026; Renato on a Windows screen at 150 %: blurred icons, the Steer
+Wizard button's squashed, dark ones on the night theme). The icons the page shows larger than their pixels (the steer
+wizard's 96 px cards, the 68 px edit bars, the tool and vehicle pages' diagrams) are drawn again 4 times larger, each with
+its original's ratio, so every place that sizes them is unchanged (`Tools/hires-icons.py`: 15 icons, `AutoSteerConf.png`
+now 256 px); the 72 × 48 wheels in square boxes are cropped, not squashed (`#bm-drivearound img`, `#as-wizard`'s inline
+style); icons drawn dark for AgOpenGPS's light buttons are lit up on the night theme only (`css/fork-extras.css`, by
+`img[src$=...]`); and the vehicles' side pictures say AgOpenWeb on the bonnet, not AgOpenGPS (`Tools/agopenweb-decals.py`,
+run once). Found by measuring every icon in headless Chromium at 150 % and 200 %. Drawing only. Tests: `IconSharpnessTests`,
+`AutoSteerConfigIconTests`.
+
 ## The installer lock
 File / Application Menu › *Installer Lock* (fork only; Derek, an installer, 19 Dec 2026: "the amount of people that press
 the steer wizard after a well setup system and reset everything"; Renato chose a PIN, with the installer choosing what it

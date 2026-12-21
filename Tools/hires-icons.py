@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+# AgOpenWeb
+# Copyright (C) 2024-2026 AgOpenWeb Contributors
+# SPDX-License-Identifier: Apache-2.0
+"""Draws again, four times larger, the icons the web client shows larger than their pixels (fork only).
+
+    python3 Tools/hires-icons.py [out_dir]
+
+The icons came from AgOpenGPS at 50 to 112 px, made for its own buttons. The page shows some of them much larger (the
+steer wizard's cards at 96 CSS px, the tool and vehicle pages' diagrams at 140 to 187, the edit bars' buttons at 68),
+and on a screen at 150 % or 200 % the browser stretched them 2 to 3.5 times: blurred (Renato, 21 Dec 2026). Each is
+drawn here in its own colours and layout, measured on the original, at 4 times its size (the same width and height
+ratio, so every place that sizes it is unchanged), drawn 4 times larger again and scaled down for smooth edges.
+out_dir defaults to the web client's icons folder.
+"""
+import math
+import os
+import sys
+
+from PIL import Image, ImageDraw, ImageFont
+
+OUT_SCALE, SS = 4, 4  # the file is 4x the original; drawn 4x larger again, then scaled down
+FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+
+
+class Icon:
+    """A canvas in the original icon's pixels: every coordinate is the original's, drawn at OUT_SCALE * SS."""
+
+    def __init__(self, w, h):
+        self.w, self.h, self.k = w, h, OUT_SCALE * SS
+        self.img = Image.new("RGBA", (w * self.k, h * self.k), (0, 0, 0, 0))
+        self.d = ImageDraw.Draw(self.img)
+
+    def p(self, pts):
+        return [(x * self.k, y * self.k) for x, y in pts]
+
+    def poly(self, pts, fill):
+        self.d.polygon(self.p(pts), fill=fill)
+
+    def line(self, pts, width, fill, round_ends=True):
+        k = self.k
+        self.d.line(self.p(pts), fill=fill, width=max(1, round(width * k)), joint="curve")
+        if round_ends:
+            for x, y in (pts[0], pts[-1]):
+                r = width / 2
+                self.d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=fill)
+
+    def circle(self, cx, cy, r, fill):
+        k = self.k
+        self.d.ellipse([(cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k], fill=fill)
+
+    def rect(self, x0, y0, x1, y1, fill, radius=0):
+        k = self.k
+        self.d.rounded_rectangle([x0 * k, y0 * k, x1 * k, y1 * k], radius=radius * k, fill=fill)
+
+    def mask(self):
+        m = Image.new("L", self.img.size, 0)
+        return m, ImageDraw.Draw(m)
+
+    def gradient(self, mask, top, bottom, y0, y1):
+        """Fills the mask with a vertical gradient from `top` at y0 to `bottom` at y1 (original pixels)."""
+        g = Image.new("RGBA", self.img.size)
+        gd = ImageDraw.Draw(g)
+        for yy in range(self.img.size[1]):
+            t = min(1.0, max(0.0, (yy / self.k - y0) / max(1e-6, y1 - y0)))
+            gd.line([(0, yy), (self.img.size[0], yy)], fill=tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)))
+        self.img.paste(g, (0, 0), mask)
+
+    def text(self, x, y, s, size, fill):
+        f = ImageFont.truetype(FONT, round(size * self.k))
+        self.d.text((x * self.k, y * self.k), s, font=f, fill=fill)
+
+    def save(self, path):
+        self.img.resize((self.w * OUT_SCALE, self.h * OUT_SCALE), Image.LANCZOS).save(path, optimize=True)
+
+
+def gear_points(cx, cy, r_out, r_in, teeth, phase=0.0):
+    pts = []
+    for i in range(teeth):
+        a = phase + 2 * math.pi * i / teeth
+        step = 2 * math.pi / teeth
+        for da, r in ((-0.30, r_in), (-0.17, r_out), (0.17, r_out), (0.30, r_in)):
+            ang = a + da * step
+            pts.append((cx + r * math.cos(ang), cy + r * math.sin(ang)))
+    return pts
+
+
+def gear(ic, cx, cy, r_out, teeth, hole, colour, phase=0.0):
+    ic.poly(gear_points(cx, cy, r_out, r_out * 0.76, teeth, phase), colour)
+    ic.circle(cx, cy, hole, (0, 0, 0, 0))
+
+
+def steering_wheel(ic, cx, cy, r):
+    """AgOpenGPS's steering wheel: a dark rim, orange grips left, right and below, grey spokes, an orange hub."""
+    k = ic.k
+    rim = (48, 50, 54, 255)
+    orange, orange_d = (247, 147, 30, 255), (214, 115, 10, 255)
+    grey, grey_d = (110, 112, 116, 255), (78, 80, 84, 255)
+    w = r * 0.12
+    box = [(cx - r) * k, (cy - r) * k, (cx + r) * k, (cy + r) * k]
+    ic.d.ellipse(box, outline=rim, width=round(w * k))
+    gw = r * 0.22  # the grips sit on the rim, a little wider than it
+    g = r - w / 2 + gw / 2
+    gbox = [(cx - g) * k, (cy - g) * k, (cx + g) * k, (cy + g) * k]
+    for a0, a1 in ((145, 215), (-35, 35), (65, 115)):
+        ic.d.arc(gbox, a0, a1, fill=orange_d, width=round(gw * k))
+        ic.d.arc([b + (gw * 0.18 * k if i < 2 else -gw * 0.18 * k) for i, b in enumerate(gbox)], a0 + 2, a1 - 2,
+                 fill=orange, width=round(gw * 0.64 * k))
+    # spokes: across the middle, and down from the hub to the bottom grip
+    sh = r * 0.34
+    ic.rect(cx - r * 0.9, cy - sh / 2, cx + r * 0.9, cy + sh / 2, grey, radius=sh * 0.25)
+    ic.rect(cx - r * 0.86, cy + sh * 0.18, cx + r * 0.86, cy + sh / 2, grey_d, radius=sh * 0.2)
+    vw = r * 0.32
+    ic.rect(cx - vw / 2, cy, cx + vw / 2, cy + r * 0.80, grey_d)
+    ic.rect(cx - vw / 2 + vw * 0.15, cy, cx + vw / 2 - vw * 0.15, cy + r * 0.78, grey)
+    hw, hh = r * 0.50, r * 0.44
+    ic.rect(cx - hw / 2, cy - hh / 2 - r * 0.04, cx + hw / 2, cy + hh / 2 - r * 0.04, orange_d, radius=hw * 0.18)
+    ic.rect(cx - hw / 2 + r * 0.05, cy - hh / 2, cx + hw / 2 - r * 0.05, cy + hh / 2 - r * 0.09, orange,
+            radius=hw * 0.14)
+
+
+def navigation_settings():
+    ic = Icon(64, 64)
+    ic.rect(6, 11.5, 58, 52, (86, 91, 98, 255), radius=3)
+    ic.rect(7.3, 12.8, 56.7, 48.5, (49, 112, 182, 255), radius=1.5)
+    m, md = ic.mask()
+    md.rectangle([9.5 * ic.k, 15 * ic.k, 54.5 * ic.k, 46 * ic.k], fill=255)
+    ic.gradient(m, (234, 246, 250, 255), (196, 226, 236, 255), 15, 46)
+    glare = Image.new("RGBA", ic.img.size, (0, 0, 0, 0))
+    gd = ImageDraw.Draw(glare)
+    for x0, wdt in ((24, 7), (34, 3)):  # the glass's glare, inside the screen only
+        gd.polygon(ic.p([(x0, 46), (x0 + wdt, 46), (x0 + wdt + 16, 15), (x0 + 16, 15)]), fill=(250, 254, 255, 255))
+    ic.img.paste(glare, (0, 0), Image.composite(glare.getchannel("A").point(lambda v: v * 3 // 5), Image.new("L", m.size, 0), m))
+    ic.rect(27, 49.3, 37, 51, (40, 42, 46, 255), radius=0.8)
+    return ic
+
+
+def settings48():
+    ic = Icon(64, 64)
+    gear(ic, 40, 21.5, 14.5, 9, 7.6, (108, 112, 118, 255), phase=0.1)
+    gear(ic, 16.5, 45.5, 13, 9, 7, (247, 147, 30, 255), phase=0.25)
+    gear(ic, 41, 51, 9.5, 8, 5, (52, 140, 205, 255), phase=0.0)
+    return ic
+
+
+def auto_steer_conf():
+    ic = Icon(64, 64)
+    steering_wheel(ic, 28, 28, 26.5)
+    ic.circle(50, 50, 13.6, (0, 0, 0, 0))  # a clear gap round the gear
+    gear(ic, 50, 50, 11.5, 8, 6, (52, 140, 205, 255))
+    return ic
+
+
+def st_steer_tab():
+    ic = Icon(72, 48)
+    steering_wheel(ic, 36, 24, 22.5)
+    return ic
+
+
+def round_button(face_top, face_bottom, rim_light, rim_dark):
+    ic = Icon(64, 64)
+    ic.circle(32.5, 32.5, 23.8, rim_light)
+    ic.circle(32.5, 32.5, 22.3, rim_dark)
+    m, md = ic.mask()
+    k = ic.k
+    md.ellipse([(32.5 - 20.6) * k, (32.5 - 20.6) * k, (32.5 + 20.6) * k, (32.5 + 20.6) * k], fill=255)
+    ic.gradient(m, face_top, face_bottom, 12, 53)
+    return ic
+
+
+def ok64():
+    ic = round_button((52, 160, 64, 255), (22, 100, 34, 255), (64, 170, 74, 255), (20, 84, 30, 255))
+    ic.line([(19.5, 34.5), (27.5, 42), (45.5, 23.5)], 6.6, (40, 60, 40, 120))  # shadow
+    ic.line([(19, 33.5), (27, 41), (45, 22.5)], 6.6, (255, 255, 255, 255))
+    return ic
+
+
+def cancel64():
+    ic = round_button((232, 62, 46, 255), (160, 22, 14, 255), (206, 50, 40, 255), (120, 18, 12, 255))
+    white = (255, 255, 255, 255)
+    for (a, b) in (((22, 22), (43, 43)), ((43, 22), (22, 43))):
+        ic.line([(a[0] + 0.5, a[1] + 0.8), (b[0] + 0.5, b[1] + 0.8)], 7.2, (60, 20, 20, 110), round_ends=False)
+    for (a, b) in (((22, 22), (43, 43)), ((43, 22), (22, 43))):
+        ic.line([a, b], 7.2, white, round_ends=False)
+    return ic
+
+
+def file_save():
+    ic = Icon(64, 64)
+    k = ic.k
+    # the drive's front strip, dark, then its top, light
+    ic.rect(10, 46, 54, 57, (62, 64, 68, 255), radius=2.5)
+    ic.rect(11.5, 47.5, 52.5, 53, (130, 134, 138, 255), radius=1)
+    for x0, x1 in ((13, 22), (24, 28)):
+        ic.rect(x0, 49, x1, 51, (60, 62, 66, 255))
+    m, md = ic.mask()
+    md.polygon([(17 * k, 22 * k), (47 * k, 22 * k), (54 * k, 47 * k), (10 * k, 47 * k)], fill=255)
+    ic.gradient(m, (244, 245, 246, 255), (200, 203, 206, 255), 22, 47)
+    ic.d.polygon(ic.p([(17, 22), (47, 22), (54, 47), (10, 47)]), outline=(150, 154, 158, 255), width=round(0.9 * k))
+    ic.d.ellipse([(32 - 13) * k, (34 - 11) * k, (32 + 13) * k, (34 + 11) * k], outline=(170, 174, 178, 255),
+                 width=round(1.1 * k))
+    ic.line([(45, 26), (41, 41)], 2.2, (150, 154, 158, 255))
+    # the green arrow down into it
+    green, green_d = (52, 150, 52, 255), (30, 110, 30, 255)
+    for y0, y1 in ((10.8, 12.6), (14.2, 16.4), (18, 20.6)):
+        ic.rect(29.2, y0, 34.8, y1, green)
+    ic.rect(29.2, 22, 34.8, 34.5, green)
+    ic.poly([(24.8, 33.6), (39.2, 33.6), (32, 41.5)], green_d)
+    ic.poly([(26, 33.6), (38, 33.6), (32, 40.2)], green)
+    return ic
+
+
+def blue_arrow(ic, tip_x, cy, direction, colour_top, colour_bottom, head=14, shaft=14, h_head=12, h_shaft=5.2,
+               dashes=3, dash_w=1.9, dash_gap=1.8):
+    """An arrow pointing left (direction -1) or right (+1) from tip_x, its shaft ending in dashes."""
+    s = -direction
+    hx = tip_x + s * head
+    sx = hx + s * shaft
+    m, md = ic.mask()
+    k = ic.k
+    pts = [(tip_x, cy), (hx, cy - h_head), (hx, cy - h_shaft), (sx, cy - h_shaft), (sx, cy + h_shaft),
+           (hx, cy + h_shaft), (hx, cy + h_head)]
+    md.polygon([(x * k, y * k) for x, y in pts], fill=255)
+    x = sx + s * dash_gap
+    for _ in range(dashes):
+        x0, x1 = sorted((x, x + s * dash_w))
+        md.rectangle([x0 * k, (cy - h_shaft + 0.8) * k, x1 * k, (cy + h_shaft - 0.8) * k], fill=255)
+        x += s * (dash_w + dash_gap)
+    ic.gradient(m, colour_top, colour_bottom, cy - h_head, cy + h_head)
+
+
+def snap(direction):
+    ic = Icon(64, 64)
+    red = (232, 20, 24, 255)
+    line_x = 10.5 if direction < 0 else 53.5
+    ic.rect(line_x - 1.2, 7, line_x + 1.2, 57.5, red)
+    tip = 12.5 if direction < 0 else 51.5
+    blue_arrow(ic, tip, 32, direction, (58, 182, 228, 255), (26, 110, 176, 255))
+    return ic
+
+
+def snap_half(direction):
+    ic = Icon(64, 64)
+    left, right = (9, 54)
+    light, dark = (62, 158, 216, 255), (35, 92, 124, 255)
+    if direction < 0:
+        ic.rect(left, 4, 32, 60, light)
+        ic.rect(32, 4, right, 60, dark)
+    else:
+        ic.rect(left, 4, 32, 60, dark)
+        ic.rect(32, 4, right, 60, light)
+    orange = (247, 147, 30, 255)
+    ic.rect(left, 4, left + 2.2, 60, orange)
+    ic.rect(right - 2.2, 4, right, 60, orange)
+    tip = 13 if direction < 0 else 50
+    blue_arrow(ic, tip, 32, direction, (72, 76, 82, 255), (44, 46, 50, 255), head=14, shaft=13, h_head=12.5,
+               h_shaft=5.4, dash_w=1.8, dash_gap=1.4)
+    return ic
+
+
+def headland_section_off():
+    ic = Icon(64, 64)
+    # the work: bars rising under the headland line
+    x0, y0, x1, y1 = 8.6, 59, 60, 14  # the yellow line
+    def line_y(x):
+        return y0 + (x - x0) * (y1 - y0) / (x1 - x0)
+    bar_l, bar_r, bars = 12, 51, 5
+    bw = (bar_r - bar_l) / bars
+    for i in range(bars):
+        bx0 = bar_l + i * bw + 0.5
+        bx1 = bar_l + (i + 1) * bw - 0.5
+        top = line_y(bx1) + 1.5
+        m, md = ic.mask()
+        k = ic.k
+        md.polygon([(bx0 * k, max(top, line_y(bx0) + 1.5) * k), (bx1 * k, top * k), (bx1 * k, 58.5 * k),
+                    (bx0 * k, 58.5 * k)], fill=255)
+        ic.gradient(m, (88, 136, 178, 255), (52, 92, 130, 255), 14, 59)
+    ic.line([(x0, y0), (x1, y1)], 1.9, (246, 196, 26, 255))
+    ic.line([(4.6, 30), (25, 4.5)], 2.1, (236, 20, 24, 255))
+    return ic
+
+
+def tram_lines():
+    ic = Icon(80, 55)
+    green = (139, 197, 63, 255)
+    for x in (18.2, 28.2, 51.6, 61.4):
+        ic.rect(x - 1.25, 2.6, x + 1.25, 52.8, green)
+    return ic
+
+
+def con_da_invert_roll():
+    ic = Icon(112, 72)
+    orange, blue, black = (247, 147, 30, 255), (30, 160, 214, 255), (20, 20, 20, 255)
+    # the line tilted one way: its ends ticked, a pivot ring in the middle, and -5
+    ic.line([(28.5, 29.5), (84, 3.5)], 3.3, orange)
+    ic.line([(27.8, 27), (29.4, 32.6)], 2.6, orange)
+    ic.line([(83, 1.5), (85.4, 7)], 2.6, orange)
+    ic.circle(57, 16.8, 4.6, orange)
+    ic.circle(57, 16.8, 2.9, (0, 0, 0, 0))
+    ic.circle(57, 16.8, 1.4, orange)
+    ic.text(27.5, 14.5, "-5", 8.6, black)
+    # the arrow: inverted
+    for y0, y1 in ((19.3, 20.6), (22.2, 23.5), (25.1, 26.4)):
+        ic.rect(74.2, y0, 78.8, y1, orange)
+    ic.rect(74.2, 28.2, 78.8, 37, orange)
+    ic.poly([(68, 36.5), (85, 36.5), (76.5, 44)], orange)
+    # the line tilted the other way, and +5
+    ic.line([(28, 41), (84.5, 67.5)], 3.3, blue)
+    ic.line([(27, 38.5), (28.6, 43.8)], 2.6, blue)
+    ic.line([(82.4, 63.8), (84.6, 69.5)], 2.6, blue)
+    ic.circle(56.5, 54.8, 4.6, blue)
+    ic.circle(56.5, 54.8, 2.9, (0, 0, 0, 0))
+    ic.circle(56.5, 54.8, 1.4, blue)
+    ic.text(71, 48.5, "+5", 8.6, black)
+    return ic
+
+
+def file_menu():
+    ic = Icon(47, 36)
+    for y in (5.5, 15.5, 25.5):
+        m, md = ic.mask()
+        k = ic.k
+        md.rounded_rectangle([3 * k, y * k, 44 * k, (y + 6) * k], radius=2.6 * k, fill=255)
+        g = Image.new("RGBA", ic.img.size)
+        gd = ImageDraw.Draw(g)
+        a, b = (232, 120, 90, 255), (150, 200, 30, 255)
+        for xx in range(ic.img.size[0]):
+            t = min(1.0, max(0.0, (xx / k - 3) / 41))
+            gd.line([(xx, 0), (xx, ic.img.size[1])], fill=tuple(round(p + (q - p) * t) for p, q in zip(a, b)))
+        ic.img.paste(g, (0, 0), m)
+        ic.rect(3.5, y + 4.6, 43.5, y + 6, (40, 40, 40, 140), radius=0.7)
+        ic.rect(5, y + 0.6, 42, y + 1.8, (255, 255, 255, 80), radius=0.6)
+    return ic
+
+
+ICONS = {
+    "NavigationSettings.png": navigation_settings,
+    "Settings48.png": settings48,
+    "AutoSteerConf.png": auto_steer_conf,
+    "ST_SteerTab.png": st_steer_tab,
+    "OK64.png": ok64,
+    "Cancel64.png": cancel64,
+    "FileSave.png": file_save,
+    "SnapLeft.png": lambda: snap(-1),
+    "SnapRight.png": lambda: snap(1),
+    "SnapLeftHalf.png": lambda: snap_half(-1),
+    "SnapRightHalf.png": lambda: snap_half(1),
+    "HeadlandSectionOff.png": headland_section_off,
+    "TramLines.png": tram_lines,
+    "ConDa_InvertRoll.png": con_da_invert_roll,
+    "fileMenu.png": file_menu,
+}
+
+
+def main():
+    here = os.path.dirname(os.path.abspath(__file__))
+    out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
+        here, "..", "Shared", "AgOpenWeb.RemoteServer", "wwwroot", "icons")
+    os.makedirs(out, exist_ok=True)
+    for name, make in ICONS.items():
+        make().save(os.path.join(out, name))
+        print(name)
+
+
+if __name__ == "__main__":
+    main()
