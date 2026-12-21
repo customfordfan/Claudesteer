@@ -130,7 +130,8 @@ public class ImplementSectionsFrameTests
             show({ sectionsSet: true, sectionsOn: false, sectionsByGps: false, sectionsAcross: 0, trailed: true });
             show({ sectionsSet: false, sectionsOn: true, sectionsByGps: true, sectionsAcross: 0 });
             """);
-        Assert.That(shown.Split('|', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
+        // every line ends with '|', so the last piece is empty; the empty lines in between are real (nothing said)
+        Assert.That(shown.Split('|')[..^1], Is.EqualTo(new[]
         {
             "",
             "Sections and painting by its GPS: 8 cm left of the model",
