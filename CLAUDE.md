@@ -2206,7 +2206,9 @@ beside the ones drawn again they looked small, being only blurred) are made 4 ti
 (`Tools/hires-bar-icons.py`: 50 icons of the left, right and bottom bars, Real-ESRGAN's anime video model on the CPU, then
 corrected until a 4 × 4 average of the result gives back the original's pixels within a third of a colour step; the model
 is fetched from its release, checked by SHA-256, and is not in the repo; `IsobusSectionControlIdle.png` is left as it was,
-its letters' pixels on or off came out beaded). Drawing only. Tests: `IconSharpnessTests`, `AutoSteerConfigIconTests`.
+its letters' pixels on or off came out beaded), and the AutoSteer page's gauge tab with them; that page's three 72 × 48 tab
+pictures are cropped to their 38 px square (`.as-tabrow .cfg-tab img`, `css/fork-extras.css`), and the Steer Wizard button's
+is 30 px: fitted whole their drawings were some 20 px tall beside the 38 px bar icons. Drawing only. Tests: `IconSharpnessTests`, `AutoSteerConfigIconTests`.
 
 ## The installer lock
 File / Application Menu › *Installer Lock* (fork only; Derek, an installer, 19 Dec 2026: "the amount of people that press

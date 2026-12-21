@@ -58,6 +58,8 @@ ICONS = {
     "TramAll.png": (80, 55), "TramOff.png": (80, 55), "TramOuter.png": (80, 55),
     "TrashContourRef.png": (64, 64), "YouSkipOff.png": (64, 64), "YouSkipOn.png": (64, 64),
     "YouSkipWorkedTracks.png": (64, 64), "YouTurnNo.png": (64, 64), "YouTurnYes.png": (64, 64),
+    # the AutoSteer page's gauge tab, shown larger once its tabs are cropped to the square
+    "ST_GainTab.png": (72, 48),
 }
 
 

@@ -68,6 +68,8 @@ public class IconSharpnessTests
         ("SectionMasterOn.png", 64, 64), ("SnapToPivot.png", 64, 64), ("TrackOn.png", 64, 64), ("TramAll.png", 80, 55),
         ("TramOff.png", 80, 55), ("TramOuter.png", 80, 55), ("TrashContourRef.png", 64, 64), ("YouSkipOff.png", 64, 64),
         ("YouSkipOn.png", 64, 64), ("YouSkipWorkedTracks.png", 64, 64), ("YouTurnNo.png", 64, 64), ("YouTurnYes.png", 64, 64),
+        // the AutoSteer page's gauge tab, shown larger since its tabs are cropped to the square
+        ("ST_GainTab.png", 72, 48),
     };
 
     [Test]
@@ -94,11 +96,14 @@ public class IconSharpnessTests
     {
         var html = File.ReadAllText(Path.Combine(WwwRoot(), "index.html"));
         var css = File.ReadAllText(Path.Combine(WwwRoot(), "css", "tool-panels.css"));
-        // the Steer Wizard button's 72 x 48 picture in a 22 px square
-        Assert.That(html, Does.Contain("src=\"/icons/ST_NerdAdv.png\" alt=\"\" style=\"width:22px;height:22px;object-fit:cover\""));
+        // the Steer Wizard button's 72 x 48 picture in a 30 px square
+        Assert.That(html, Does.Contain("src=\"/icons/ST_NerdAdv.png\" alt=\"\" style=\"width:30px;height:30px;object-fit:cover\""));
         // Drive round field's 72 x 48 wheel in the boundary menu's 32 px square
         Assert.That(html, Does.Contain("id=\"bm-drivearound\" class=\"bm-tbtn\""));
         Assert.That(css, Does.Contain("#bm-drivearound img { object-fit: cover; }"));
+        // the AutoSteer page's tabs: the 72 x 48 pictures fill the 38 px square at their height
+        var fork = File.ReadAllText(Path.Combine(WwwRoot(), "css", "fork-extras.css"));
+        Assert.That(fork, Does.Contain(".as-tabrow .cfg-tab img { object-fit: cover; }"));
     }
 
     [Test]
