@@ -69,7 +69,7 @@ namespace AgOpenWeb.Services
         /// times round in one step (Sourcery on fork #573).</summary>
         public static double Wheelbase(double wheelbase) =>
             double.IsFinite(wheelbase) && wheelbase > 0
-                ? VehicleToolLimits.Hold("vehicle.wheelbase", wheelbase, CsimWheelbase)
+                ? (SettingRules.ByKey("vehicle.wheelbase") is { } rule ? Math.Clamp(wheelbase, rule.Min, rule.Max) : wheelbase)
                 : CsimWheelbase;
 
         /// <summary>A heading in [0, 2π), by the remainder: taking 2π off in a loop never ended for a heading far

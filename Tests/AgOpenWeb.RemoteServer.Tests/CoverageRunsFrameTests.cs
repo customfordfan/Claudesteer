@@ -24,7 +24,7 @@ public class CoverageRunsFrameTests
     {
         var runs = new[] { 3, 4, 5, unchecked((int)0xFF102030), 0, 1, 2, unchecked((int)0x80FFFFFF) };
         var f = WireCodec.EncodeCoverageRuns(new CoverageRunsDto(runs));
-        Assert.That(f[0], Is.EqualTo(103).And.EqualTo(WireCodec.CoverageRuns));
+        Assert.That(f[0], Is.EqualTo(30).And.EqualTo(WireCodec.CoverageRuns));
         Assert.That(BitConverter.ToInt32(f, 1), Is.EqualTo(8));
         Assert.That(f.Length, Is.EqualTo(5 + 8 * 4));
         for (int i = 0; i < runs.Length; i++)

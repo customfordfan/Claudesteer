@@ -10,6 +10,7 @@ using AgOpenWeb.Models.Calibration;
 using AgOpenWeb.Services.Interfaces;
 
 using CommunityToolkit.Mvvm.Input;
+using AgOpenWeb.Models.Configuration;
 
 namespace AgOpenWeb.ViewModels.Wizards.SteerWizard;
 
@@ -50,6 +51,7 @@ public class CpdCircleTestStepViewModel : WizardStepViewModel
 
     private double _countsPerDegree;
     /// <summary>WAS counts per degree of steering angle.</summary>
+    [SettingOf(typeof(AutoSteerConfig), nameof(AutoSteerConfig.CountsPerDegree))]
     public double CountsPerDegree
     {
         get => _countsPerDegree;

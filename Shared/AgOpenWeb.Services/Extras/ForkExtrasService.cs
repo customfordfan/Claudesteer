@@ -194,6 +194,30 @@ public sealed class ForkExtrasService
         _logger.LogInformation("[Bar buttons] Hidden: {What}", BarButtons.Describe(now));
     }
 
+    /// <summary>
+    /// The *Bar Buttons* page's <c>buttons.quick</c>: <paramref name="arg"/> is <c>key|1</c> (put on the bottom bar) or
+    /// <c>key|0</c> (taken off). Saves and logs a change, and answers what the operator is to be told, or null: a sixth
+    /// is refused (the bar shows <see cref="QuickButtons.MostShown"/>), the choice kept as it was. The page draws the
+    /// buttons itself (the Config frame's <c>QuickButtons</c>); nothing on the host reads it.
+    /// </summary>
+    public string? SetQuickButton(string arg)
+    {
+        OwnerThread.Assert(_host, "The fork extras");
+        int bar = arg.IndexOf('|');
+        if (bar < 0) return null;
+        if (QuickButtons.Find(arg[..bar]) is not { } button) return null;
+        if (OnOrOff(arg[(bar + 1)..]) is not { } on) return null;
+        var shown = _config.ForkExtras.QuickButtons;
+        var now = on ? shown | button.Button : shown & ~button.Button;
+        if (now == shown) return null; // sent twice (a double tap): nothing to change
+        if (QuickButtons.Count(now) > QuickButtons.MostShown)
+            return $"Up to {QuickButtons.MostShown} quick buttons: take one off first";
+        _config.ForkExtras.QuickButtons = now;
+        _configService.SaveAppSettings();
+        _logger.LogInformation("[Bar buttons] Quick buttons: {What}", QuickButtons.Describe(now));
+        return null;
+    }
+
     // A command's last field: exactly 1 or 0. Anything else (a page of another build, a typing slip) changes nothing:
     // read as "not 1", it switched an extra off or showed a hidden button.
     private static bool? OnOrOff(string value) => value switch { "1" => true, "0" => false, _ => null };

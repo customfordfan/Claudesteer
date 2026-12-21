@@ -40,6 +40,29 @@ public sealed class CoverageProjector
         return list;
     }
 
+    /// <summary>Full current coverage — for seeding a newly-connected client / server re-init.
+    /// Enumerates ONLY painted display cells (O(painted area), not an O(whole-field) scan) so a
+    /// large field with little worked ground rebuilds cheaply. Non-draining; ignores the sent bitset.
+    /// Sent as runs along each row (#1105): one entry per cell made a job of 40 ha at 0.25 m cells
+    /// one 77 MB message, which nothing else got past; the screen dropped the link and lost control,
+    /// and was sent the same again on reconnecting. As runs it is about 1 MB.</summary>
+    public CoverageRunsDto? Snapshot()
+    {
+        var cells = _cov.GetPaintedDisplayCells();
+        if (cells.Count == 0) return null;
+        var runs = new List<int>();
+        int runX = 0, runY = 0, len = 0, argb = 0;
+        foreach (var (x, y, c, a) in cells)
+        {
+            int v = Argb(c, a);
+            if (len > 0 && y == runY && x == runX + len && v == argb) { len++; continue; }
+            if (len > 0) { runs.Add(runX); runs.Add(runY); runs.Add(len); runs.Add(argb); }
+            runX = x; runY = y; len = 1; argb = v;
+        }
+        runs.Add(runX); runs.Add(runY); runs.Add(len); runs.Add(argb);
+        return new CoverageRunsDto(runs.ToArray());
+    }
+
     /// <summary>
     /// Cells painted since the last broadcast — diffed from the NON-draining
     /// snapshot against a sent-bitset, so the app's own delta drain is untouched.
@@ -101,6 +124,8 @@ public sealed class CoverageProjector
     {
         flat.Add(x);
         flat.Add(y);
-        flat.Add((a << 24) | (c.R << 16) | (c.G << 8) | c.B);
+        flat.Add(Argb(c, a));
     }
+
+    private static int Argb(CoverageColor c, int a) => (a << 24) | (c.R << 16) | (c.G << 8) | c.B;
 }

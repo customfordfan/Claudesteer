@@ -46,7 +46,7 @@ public class ImplementPictureListTests
         var works = Rows(js).Where(r => r.Work != null).Select(r => r.Work!).Distinct().ToList();
         Assert.Multiple(() =>
         {
-            Assert.That(textures, Has.Count.EqualTo(10), "the ten textures of the mock-up");
+            Assert.That(textures, Has.Count.EqualTo(12), "the ten textures of the mock-up, tedded and subsoiled");
             Assert.That(works, Is.EquivalentTo(textures), "each texture is a picture's work, each work a texture");
             foreach (var w in textures)
                 Assert.That(names, Does.Match(Regex.Escape(w + ": () => tr('") + "[^']+'\\)"), w + " has a name");

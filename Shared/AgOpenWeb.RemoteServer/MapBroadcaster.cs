@@ -60,6 +60,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
     /// <summary>The VT card's frames for a new client (see RemoteServerHost).</summary>
     public Func<IReadOnlyList<byte[]>>? VtSeedProvider { get; set; }
 
+    /// <summary>Toasts raised while no screen was connected, drained by the first that does (RemoteServerHost.ShowToastOrHold).</summary>
+    public Func<IReadOnlyList<byte[]>>? HeldToastsProvider { get; set; }
+
     /// <summary>The VT card's frames since the last tick, drained (see RemoteServerHost).</summary>
     public Func<IReadOnlyList<byte[]>?>? VtFramesProvider { get; set; }
     private PromptDto _lastPrompt = PromptDto.None;
@@ -72,6 +75,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
     // GPS_Out started with the app (fork only): the same, from GpsOutService.
     public Func<(long Version, string Json)?>? GpsOutProvider { get; set; }
     private long _lastGpsOutVersion = long.MinValue;
+    // The restore points (fork only): as the hand tests, a version and the state as JSON made on the host loop.
+    public Func<(long Version, string Json)?>? RestorePointsProvider { get; set; }
+    private long _lastRestorePointsVersion = long.MinValue;
     private long _lastBoundaryFp = long.MinValue;
     // Host-supplied persisted web-camera view (pitch radians, zoom px/m). Read once
     // per connection and sent in the seed so the client restores its last tilt+zoom.
@@ -129,6 +135,10 @@ public sealed class MapBroadcaster : IAsyncDisposable
             frames.Add(WireCodec.EncodeHandTests(ht.Json));
         if (GpsOutProvider?.Invoke() is { } go)
             frames.Add(WireCodec.EncodeGpsOut(go.Json));
+        if (RestorePointsProvider?.Invoke() is { } rp)
+            frames.Add(WireCodec.EncodeRestorePoints(rp.Json));
+        if (HeldToastsProvider?.Invoke() is { } held)
+            frames.AddRange(held);
         if (ViewPrefsProvider?.Invoke() is { } vp)
             frames.Add(WireCodec.EncodeViewPrefs(vp.Pitch, vp.Zoom, vp.CameraMode));
         // A screen that comes back (its link dropped) with the wizard on it: the host closed it.
@@ -302,6 +312,13 @@ public sealed class MapBroadcaster : IAsyncDisposable
         {
             _lastGpsOutVersion = gos.Version;
             await _ws.BroadcastAsync(WireCodec.EncodeGpsOut(gos.Json), ct).ConfigureAwait(false);
+        }
+
+        // Restore points (fork only): a point made, deleted or put back, the differences asked for.
+        if (RestorePointsProvider?.Invoke() is { } rps && rps.Version != _lastRestorePointsVersion)
+        {
+            _lastRestorePointsVersion = rps.Version;
+            await _ws.BroadcastAsync(WireCodec.EncodeRestorePoints(rps.Json), ct).ConfigureAwait(false);
         }
 
         // Field Operations read-frame: field/job add / delete / open.

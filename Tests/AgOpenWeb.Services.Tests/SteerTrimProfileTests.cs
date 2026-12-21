@@ -47,7 +47,7 @@ public class SteerTrimProfileTests
     }
 
     [Test]
-    public void A_profile_saved_before_the_setting_or_edited_by_hand_reads_in_range()
+    public void A_profile_saved_before_the_setting_adds_nothing_and_one_out_of_range_is_refused()
     {
         var drill = new ConfigurationStore();
         drill.Tool.SteerTrimInWork = 1.4;
@@ -66,8 +66,9 @@ public class SteerTrimProfileTests
 
         tool["steerTrimInWork"] = 40;
         File.WriteAllText(path, node.ToJsonString());
+        d.Tool.SteerTrimInWork = 0.8; // the implement open before
         Assert.That(ToolProfileJsonService.Load(_dir, "Old", d), Is.True);
-        Assert.That(d.Tool.SteerTrimInWork, Is.EqualTo(ToolConfig.MaxSteerTrimInWork), "held to the range");
+        Assert.That(d.Tool.SteerTrimInWork, Is.EqualTo(0.8), "out of the range: refused, the value before kept (official #1099)");
     }
 
     [Test]

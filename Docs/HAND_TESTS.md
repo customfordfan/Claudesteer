@@ -49,6 +49,10 @@ drives and does every step himself.
   described as the test before (tests 61 and 62, 6 Dec 2026).
 - The window is not a menu panel: tapping the map or opening a menu (a step may need the Boundary menu) leaves it
   where it is. ▾ folds it to its top line.
+- **◐** on the top line makes the window see-through (its ground and buttons at 25 %, the words outlined so they read
+  over the map) or solid again, in the list and during a test. A group's header (**▾ Simulator 12**) folds its tests
+  (**▸**) and unfolds them. Both are this screen's choices, kept by the browser for the next time (Renato, 19 Dec 2026:
+  the list was long, and the window hid the map he was testing).
 - **Done today** is one line for the tester's chat (`Hand tests 30 Nov: 73 ✅, 60 ❌ (the U-turn was 6 m off)`),
   with **Copy**. A test stopped has no result, so it leaves a verdict given earlier that day.
 - The note typed is sent before the step changes and before its box closes (**Note…** again), so it is never left in
@@ -143,6 +147,7 @@ In the data folder, `HandTests/`:
 
 - `pack.json`: the pack last loaded, as it was written.
 - `putback.json`: while a test that loaded other profiles runs, the pair in use before it (deleted when it ends).
+- `sync.json`: the shared folder chosen on this computer (`{"folder": "G:\\My Drive\\Agopenweb"}`), when there is one.
 - `results.jsonl`: one line per test ended, never rewritten:
 
 ```json
@@ -166,6 +171,34 @@ The log has a `[HandTest]` line for each test started, step shown, step said, no
 results, and, with no test being done, the steps of the last test ended (a failed test's report is made just after it).
 
 A test being done is not saved: an app restarted in the middle of one shows the list again.
+
+## The shared folder (a cloud drive)
+
+So that neither the pack nor the results go by hand from one computer to the other (Renato, 19 Dec 2026: "arranja
+maneira mais rápida de sincronizar os testes em falta e enviar os resultados"), the window can use a folder that a
+cloud drive keeps in step: on the tester's tablet, his Google Drive folder **Agopenweb**, through Google Drive for
+desktop (installed once and signed in; a folder shared from another account is reached by a shortcut to it in My
+Drive). Under **Shared folder** in the list:
+
+- **Find Drive Folder** looks for a folder named `Agopenweb` (any case) in this computer's Google Drive: a drive
+  letter it mounts (its label, or a `My Drive` / `O meu disco` / shortcuts / shared drives folder in its root), or the
+  folder it keeps in the home folder (`Google Drive`, `My Drive`; on a Mac `Library/CloudStorage/GoogleDrive-*`), in
+  it or one or two folders down. One with a pack in it comes first; the others are named. Never the app's own data
+  folder, whose name is the same but for its case. **Folder…** takes a path typed in full instead (`G:\My
+  Drive\Agopenweb`), and **No Folder** stops using one. The choice is this computer's: `HandTests/sync.json`.
+- The folder is looked at when the list opens with no test being done, after each test ends, when it is chosen, at the
+  start, and on **Sync Now**. A look reads the newest `.json` file with `hand-tests` in its name (by the time it was
+  last written) and loads it when it is not the pack in use, as **Load Tests…** would; a pack made before the one in
+  use (both `made` dates) is left; while a test is being done it waits until it ends. Then this computer's
+  `results.jsonl` is copied there whole as `hand-test-results-<computer>.jsonl` (written aside and moved into place,
+  only when not the same already: each write is an upload). Nothing else in the folder is read or written.
+- The line under the title says the folder, when it was last looked at and what that did (*pack loaded from
+  hand-tests.json: 67 tests; 12 results written to hand-test-results-SURFACE.jsonl*), or why not (the folder not there
+  with the cloud drive stopped, a pack that does not read). The look runs on a worker: a cloud drive's folder can hold
+  a read up while it downloads, and the window and the app never wait for it.
+
+The tester puts the pack in the folder from any computer (or Claude puts it in his Drive), and reads the results
+there.
 
 ## The pack file
 
@@ -282,11 +315,12 @@ nothing to do, or too much*), so a pack is used as written or not at all. A refu
 | `RemoteWiring/HandTestSetupRunner.cs` | Prepare: the checks, the profiles, the copy, the field opened (with a new job), the U-turn skip, the track chosen, the simulator put at the start; the profiles (and the skip, when not kept per field) put back when the test ends. Host loop, by the paths a screen uses (`ProfilePicker`, `field.openOnly`, `field.startJob`, the skip buttons' commands, `SelectTrackAt`, `SetSimulatorCoordinates`) |
 | `Services/Logging/OperatorMessageLog.cs` (`Told`), `RemoteServerWiring.WireHandTests` | Seen by the app: each `[Screen]` line and AutoSteer on and off, posted to the host loop and noted with the test (`HandTestService.Seen`) |
 | `Services/HandTests/HandTestService.cs` | The pack in use, the test being done, the results file, the log lines, `hand_tests.txt`; owned by the host loop, its `Snapshot` read by the broadcaster |
-| `RemoteWiring/RemoteServerWiring.HandTests.cs` | The `handtest.*` commands: `load`, `start`, `step`, `mark`, `note`, `finish`, `stop`, `prepare`, `byHand` |
+| `Services/HandTests/HandTestSharedFolder.cs` | The shared folder's file work, with no state: the newest pack read, the results copied there, the folder found in the cloud drives (run on a worker by the service, applied on the host loop) |
+| `RemoteWiring/RemoteServerWiring.HandTests.cs` | The `handtest.*` commands: `load`, `start`, `step`, `mark`, `note`, `finish`, `stop`, `prepare`, `byHand`, `sync`, `findFolder`, `folder` |
 | `WireCodec.EncodeHandTests`, `MapBroadcaster.HandTestsProvider` | The HandTests frame (type 100, fork only): the service's state as one JSON object, in the seed and again when it changes |
 | `wwwroot/js/hand-tests.js`, `#ht-win` in `index.html`, `map-hud.css` | The window |
 
 Tests: `HandTestPackTests`, `HandTestSetupTests`, `HandTestSetupRulesTests` (Models), `HandTestServiceTests`,
-`HandTestFieldCopyTests` (Services), `HandTestsPageTests` (RemoteServer: also that the setup reads AutoSteer and the
+`HandTestFieldCopyTests`, `HandTestSharedFolderTests` (Services), `HandTestsPageTests` (RemoteServer: also that the setup reads AutoSteer and the
 simulator and never switches them, waits for the field to finish opening and asks again before each change),
 `OperatorMessageLogTests` (its `Told` event).

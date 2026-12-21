@@ -142,6 +142,26 @@ public class ImplementRollTurnZeroFrameTests
     }
 
     [Test]
+    public void With_one_antenna_the_card_says_each_way_is_driven_onto_the_spot()
+    {
+        // one antenna and an IMU (21 Dec 2026): the checks carry bit 128
+        string said = RunTexts("""
+            for (const g of [{ turnStep: 0, turnChecks: 128 }, { turnStep: 2, turnFirst: 3.314, turnChecks: 128 },
+                             { turnStep: 2, turnFirst: 3.314, turnChecks: 0 }]) {
+              const t = implGpsTurnTexts(g);
+              out(t.hint + '|');
+            }
+            """);
+        var lines = said.Split('|', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines[0], Does.EndWith("With one antenna, drive the last 3 m straight forwards onto the spot each way: that drive gives the heading, and the IMU shows the implement did not turn."));
+            Assert.That(lines[1], Does.Contain("Turn round and drive the last 3 m straight forwards onto the same spot"));
+            Assert.That(lines[2], Does.Not.Contain("drive the last 3 m"), "two antennas: as before");
+        });
+    }
+
+    [Test]
     public void The_card_shows_each_step_on_its_buttons_and_hint()
     {
         // renderRollTurn and Network IO's line, renderImplementGps, themselves (Sourcery on fork #651: the words were tested,
@@ -343,6 +363,10 @@ public class ImplementRollTurnZeroFrameTests
             const out = v => process.stdout.write(String(v));
 
             """);
+        // the checks' bits it reads (RT_BYDRIVE: one antenna)
+        int bits = js.IndexOf("const RT_HEARD = ", StringComparison.Ordinal);
+        Assert.That(bits, Is.GreaterThanOrEqualTo(0), "network.js has no RT_HEARD");
+        script.AppendLine(js[bits..(js.IndexOf(";\n", bits, StringComparison.Ordinal) + 1)]);
         script.AppendLine(js[fn..(i + 1)]);
         script.AppendLine(body);
         return Node(script.ToString());

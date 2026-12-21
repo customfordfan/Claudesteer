@@ -125,6 +125,17 @@ public static partial class RemoteServerWiring
                     if (gpsOut is not null) server.GpsOutProvider = () => gpsOut.Snapshot;
                     // The Fork Extras page's switches (fork only): their own service, not the view model.
                     var forkExtras = services.GetService<AgOpenWeb.Services.Extras.ForkExtrasService>();
+                    // The installer lock (fork only): its commands, its gate (below) and its state in the Status frame.
+                    var installerLock = services.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>();
+                    if (installerLock is not null) server.InstallerLockProvider = () => InstallerLockDtoOf(installerLock.ViewAt());
+                    // Restore points (fork only, File › Restore Settings): their commands, the points kept before the
+                    // commands that change many settings at once (below), and their frame.
+                    var restorePoints = services.GetService<AgOpenWeb.Services.RestorePoints.RestorePointService>();
+                    WireRestorePoints(server, restorePoints);
+                    // The machine pictures users imported (fork only): the web host imports and serves them, lists them in
+                    // the Config frame, and the delete command comes here. A rig without the service has none.
+                    var machinePictures = services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>();
+                    server.MachinePictures = machinePictures;
                     // The ground left to paint, the job's pace and the area looked at (fork only).
                     var fieldProgress = services.GetRequiredService<AgOpenWeb.Services.Fields.FieldProgressService>();
                     // A GPS on a trailed implement, UDP 9990 (fork only): Network IO's numbers, the Tick's implement and
@@ -143,14 +154,34 @@ public static partial class RemoteServerWiring
                         };
                         server.TractorRollTurnProvider = () => TractorRollTurnDtoOf(tractorRollTurn.View);
                     }
+                    var commandStore = services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>();
                     server.CommandHandler = (cmd, arg) =>
                         dispatcher.Post(() =>
                         {
+                            // Whatever a command writes to the store is held to the settings' rules
+                            // (SettingRules, #1098): a value refused is said to the operator, and the
+                            // setting keeps its value. config.set answers for its own (below).
+                            using var sent = AgOpenWeb.Models.Configuration.SettingSource.Command(commandStore, cmd,
+                                refused => vm.ReportFailure(string.Join(". ", refused.Select(r => r.Reason))));
                             if (cmd.StartsWith("handtest.", StringComparison.Ordinal))
                             {
                                 if (handTests is not null) HandTestCommand(handTests, handTestSetup, server, cmd, arg);
                                 return;
                             }
+                            // The installer lock's own commands, then its gate: a part the installer locked takes no
+                            // command that changes it, whatever screen sends it (its doors are hidden on the page too).
+                            // Before every other door, the Fork Extras page's included (fork only).
+                            if (installerLock is not null && ApplyInstallerLock(installerLock, server, cmd, arg)) return;
+                            if (cmd.StartsWith("restore.", StringComparison.Ordinal))
+                            {
+                                if (restorePoints is not null)
+                                    RestorePointCommand(restorePoints, server, cmd, arg, vm.IsAutoSteerEngaged, wizardActive);
+                                else server.ShowToast("No restore points on this host.");
+                                return;
+                            }
+                            // A restore point before the Steer Wizard or a reset (fork only): after the lock's gate, so a
+                            // command it refuses keeps none.
+                            if (restorePoints is not null) KeepRestorePointBefore(restorePoints, cmd);
                             if (cmd.StartsWith("gpsout.", StringComparison.Ordinal))
                             {
                                 if (gpsOut is not null) GpsOutCommand(gpsOut, cmd, arg);
@@ -180,12 +211,28 @@ public static partial class RemoteServerWiring
                                 case "buttons.hide": // the Bar Buttons page (fork only)
                                     forkExtras?.SetButton(arg);
                                     return;
+                                case "buttons.quick": // the quick buttons on the bottom bar, picked there (fork only)
+                                    if (forkExtras?.SetQuickButton(arg) is { } refused) server.ShowToast(refused);
+                                    return;
                             }
                             // A feature switched off (VT, web cards, AgShare) takes no
                             // commands: its controls are gone, and an old page can't reach it.
                             if (!AgOpenWeb.Models.FeatureSwitches.Allows(cmd, arg, AgOpenWeb.Models.FeatureSwitches.Enabled)) return;
                             // Nor does an extra switched off on the Fork Extras page (ForkExtras.OwnerOf).
                             if (forkExtras?.Takes(cmd, arg) == false) return;
+                            // a machine picture a user imported, deleted (fork only; after the gates: Fork Extras › Map
+                            // drawings off takes it no more, ForkExtras.OwnerOf)
+                            switch (cmd)
+                            {
+                                case "machinePictures.delete":
+                                    if (machinePictures is not null)
+                                    {
+                                        machinePictures.Delete(arg, out var said);
+                                        server.ShowToast(said);
+                                        server.ResendConfig();
+                                    }
+                                    return;
+                            }
                             // the implement GPS's roll zero by turning round, and the settings it goes by refused while
                             // it is under way (fork only); after the two gates, so a gate given to them holds them
                             // (Sourcery on fork #651)
@@ -947,12 +994,15 @@ public static partial class RemoteServerWiring
                                     wizardActive = false;
                                     return;
                                 case "wizard.hw": // arg = hardware level 0/1/2
-                                    SetWizardProp(vm.SteerWizardViewModel, "HardwareLevel", arg);
+                                    SetWizardProp(services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+                                        vm.SteerWizardViewModel, "HardwareLevel", arg);
                                     return;
                                 case "wizard.set": // arg = "Property:value" on the current step
                                 {
                                     var wi = arg.IndexOf(':');
-                                    if (wi > 0) SetWizardProp(vm.SteerWizardViewModel, arg[..wi], arg[(wi + 1)..]);
+                                    if (wi > 0 && SetWizardProp(services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+                                            vm.SteerWizardViewModel, arg[..wi], arg[(wi + 1)..]) is { } wizardRefused)
+                                        vm.ReportFailure(wizardRefused); // the field keeps its value
                                     return;
                                 }
                                 case "wizard.action": // arg = command base name on the current step
@@ -1233,6 +1283,9 @@ public static partial class RemoteServerWiring
 
                     // Refusals and failures (#109): shown as a short notification on the web.
                     vm.FailureReported += msg => server.ShowToast(msg);
+                    // A file's settings the store refused (a profile, appsettings.json): told once,
+                    // to the first screen when none is connected yet (#1098).
+                    services.GetRequiredService<AgOpenWeb.Services.SettingRefusalReporter>().Tell(server.ShowToastOrHold);
                     vm.NtripNoticeReported += msg => server.ShowToast(msg);
 
                     // AiO board messages (PGN 221), when "AiO Board Msgs" is on (#110).
@@ -1422,6 +1475,14 @@ public static partial class RemoteServerWiring
                     // the steering and the angle added. A rig without the service shows "not told apart".
                     if (services.GetService<AgOpenWeb.Services.AutoSteer.SteerTrimService>() is { } steerTrim)
                         server.SteerTrimProvider = () => ((int)steerTrim.Work, steerTrim.AppliedDeg);
+                    // The tram passes highlighted near the pass shown (fork only): the last GPS cycle's, kept as each cycle
+                    // ends (the cycle's thread) and read by the Scene's projector, not mirrored through the view model.
+                    if (services.GetService<IGpsPipelineService>() is { } tramPipeline)
+                    {
+                        var lastTram = new TramPassesHeld();
+                        tramPipeline.CycleCompleted += r => lastTram.Lines = r.Guidance?.TramPasses;
+                        server.TramPassesProvider = () => lastTram.Lines;
+                    }
                     // A GPS on a trailed implement (implementGps, above): Network IO's numbers and the Tick's implement.
                     server.ImplementGpsProvider = () =>
                     {
@@ -1564,5 +1625,16 @@ public static partial class RemoteServerWiring
                         if (par) foreach (var line in tramSvc.ParallelTramLines) Add(line);
                         return outLines;
                     };
+    }
+
+    // The last GPS cycle's tram passes highlighted (fork only): written on the cycle's thread, read on the broadcaster's.
+    private sealed class TramPassesHeld
+    {
+        private AgOpenWeb.Models.Guidance.TramPassLines? _lines;
+        public AgOpenWeb.Models.Guidance.TramPassLines? Lines
+        {
+            get => System.Threading.Volatile.Read(ref _lines);
+            set => System.Threading.Volatile.Write(ref _lines, value);
+        }
     }
 }

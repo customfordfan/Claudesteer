@@ -191,6 +191,7 @@ public static class BackendServices
 
         // Configuration service (single source of truth)
         services.AddSingleton<IConfigurationService, ConfigurationService>();
+        services.AddSingleton<AgOpenWeb.Services.SettingRefusalReporter>(); // what the store refuses (#1098)
 
         // Elevation log service (#120)
         services.AddSingleton<IElevationLogService, ElevationLogService>();
@@ -254,9 +255,33 @@ public static class BackendServices
         // files (Windows launcher only; fork only).
         services.AddSingleton(sp => new AgOpenWeb.Services.Update.UpdateService(
             logs: sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+        // Machine pictures users draw themselves, imported from a screen and drawn on the map in place of the app's own
+        // (fork only; started by WebBackend, its routes in RemoteServerHost, its delete command in RemoteServerWiring).
+        services.AddSingleton<IPictureRecoder, AgOpenWeb.RemoteServer.SkiaPictureRecoder>();
+        services.AddSingleton(sp => new AgOpenWeb.Services.MachinePictures.MachinePictureService(
+            sp.GetRequiredService<IPictureRecoder>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
 
         // The Fork Extras page's switches: saved per computer, put in force at the start (fork only).
         services.AddSingleton<AgOpenWeb.Services.Extras.ForkExtrasService>();
+
+        // The installer lock: a PIN that locks the parts the installer chose (fork only; started by WebBackend, its
+        // commands and its gate at RemoteServerWiring's command door).
+        services.AddSingleton(sp => new AgOpenWeb.Services.InstallerLock.InstallerLockService(
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+
+        // Restore points: copies of the settings and profiles, made before the Steer Wizard, a reset and once a day, by
+        // hand, and the installer's own setup kept with the lock's PIN (fork only; started and stopped by WebBackend,
+        // its commands at RemoteServerWiring's command door).
+        services.AddSingleton(sp => new AgOpenWeb.Services.RestorePoints.RestorePointService(
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+            sp.GetRequiredService<IConfigurationService>(),
+            sp.GetService<INtripProfileService>(),
+            sp.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>(),
+            sp.GetService<IUiTimerFactory>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
 
         // Each vehicle profile's calibration history: every value a calibration measured, with the date (fork only).
         services.AddSingleton(sp => new AgOpenWeb.Services.Calibration.CalibrationHistoryService(

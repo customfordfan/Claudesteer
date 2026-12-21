@@ -575,9 +575,144 @@ public class HandTestsPageTests
         return slug.Length > 60 ? slug.Substring(0, 60) : slug;
     }
 
+    // Renato, 19 Dec 2026: "cria um triangulo à frente de cada grupo de testes para permitir simplificar o menu. cria um
+    // botão para que a janela tenha 25 ou 100 % de opacidade, mesmo durante os testes. arranja maneira mais rápida de
+    // sincronizar os testes em falta e enviar os resultados" (the shared folder: a Google Drive folder on the tablet).
+
+    private const string TwoGroups = """
+        const twoGroups = { name: 'Hand tests', made: '19 Dec', tests: [
+          { id: 61, title: 'Vehicle and tool picked', group: 'Profiles', steps },
+          { id: 62, title: 'Drill on the map', group: 'Profiles', steps },
+          { id: 70, title: 'Opacity', group: 'Window', steps }] };
+        const listOf = () => $('ht-list').children.map(c => c.className === 'ht-group'
+          ? c.children[0].textContent + ' ' + c.children[1].textContent + ' ' + c.children[2].textContent
+          : String(c.children[0].textContent));
+        """;
+
+    [Test]
+    public void A_group_folds_on_its_triangle_and_stays_folded_in_this_browser()
+    {
+        var r = RunPage(TwoGroups + """
+            HandTests.set({ pack: twoGroups, run: null, results: [] });
+            press('fm-handtests');
+            const before = listOf();
+            $('ht-list').children[0].click();                 // the Profiles group's header
+            const folded = listOf();
+            const kept = localStorage.getItem('agopenweb.handTestsFolded');
+            HandTests.set({ pack: twoGroups, run: null, results: [] });
+            const again = listOf();
+            $('ht-list').children[0].click();
+            out({ before, folded, kept, again, open: listOf(), sent });
+            """);
+        Assert.That(r, Does.Contain("\"before\":[\"▾ Profiles 2\",\"61\",\"62\",\"▾ Window 1\",\"70\"]"));
+        Assert.That(r, Does.Contain("\"folded\":[\"▸ Profiles 2\",\"▾ Window 1\",\"70\"]"));
+        Assert.That(r, Does.Contain("\"kept\":\"[\\\"Profiles\\\"]\""));
+        Assert.That(r, Does.Contain("\"again\":[\"▸ Profiles 2\",\"▾ Window 1\",\"70\"]"), "a new frame keeps it folded");
+        Assert.That(r, Does.Contain("\"open\":[\"▾ Profiles 2\",\"61\",\"62\",\"▾ Window 1\",\"70\"]"));
+        Assert.That(r, Does.Contain("\"sent\":[]"), "folding sends nothing: it is this screen's");
+    }
+
+    [Test]
+    public void A_group_folded_before_the_page_loaded_starts_folded()
+    {
+        var r = RunPage(TwoGroups + """
+            HandTests.set({ pack: twoGroups, run: null, results: [] });
+            press('fm-handtests');
+            out(listOf());
+            """, "localStorage.setItem('agopenweb.handTestsFolded', JSON.stringify(['Window']));");
+        Assert.That(r, Is.EqualTo("[\"▾ Profiles 2\",\"61\",\"62\",\"▸ Window 1\"]"));
+    }
+
+    [Test]
+    public void The_window_is_see_through_or_solid_on_its_button_during_a_test_too_and_kept()
+    {
+        var r = RunPage("""
+            HandTests.set(frame(null));
+            press('fm-handtests');
+            const solid = $('ht-win').classList.contains('ht-see');
+            $('ht-see').click();
+            const see = [$('ht-win').classList.contains('ht-see'), $('ht-see').getAttribute('aria-pressed'), localStorage.getItem('agopenweb.handTestsSee')];
+            HandTests.set(frame(run(62, 0, [], '')));          // a test starts: still see-through
+            const inTest = $('ht-win').classList.contains('ht-see');
+            $('ht-see').click();                               // and solid again during it
+            const solidInTest = $('ht-win').classList.contains('ht-see');
+            out({ solid, see, inTest, solidInTest, stored: localStorage.getItem('agopenweb.handTestsSee'), sent });
+            """);
+        Assert.That(r, Is.EqualTo("{\"solid\":false,\"see\":[true,\"true\",\"1\"],\"inTest\":true,\"solidInTest\":false,\"stored\":\"0\",\"sent\":[]}"));
+    }
+
+    [Test]
+    public void The_window_starts_see_through_when_it_was_left_so()
+    {
+        var r = RunPage("""
+            HandTests.set(frame(run(62, 0, [], '')));
+            out($('ht-win').classList.contains('ht-see'));
+            """, "localStorage.setItem('agopenweb.handTestsSee', '1');");
+        Assert.That(r, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void The_window_starts_solid_where_the_browser_keeps_nothing()
+    {
+        // Private mode: the storage throws; the window works and keeps the choice for the page only.
+        var r = RunPage("""
+            HandTests.set(frame(null));
+            press('fm-handtests');
+            $('ht-see').click();
+            out($('ht-win').classList.contains('ht-see'));
+            """, "globalThis.localStorage = { getItem() { throw new Error('denied'); }, setItem() { throw new Error('denied'); } };");
+        Assert.That(r, Is.EqualTo("true"));
+    }
+
+    [Test]
+    public void The_shared_folder_is_looked_at_when_the_list_opens_and_on_its_buttons()
+    {
+        var r = RunPage("""
+            const sync = { folder: 'G:\\My Drive\\Agopenweb', status: 'pack up to date; 12 results already in hand-test-results-SURFACE.jsonl',
+              at: '2026-12-19T17:30:00Z', busy: false, results: 'hand-test-results-SURFACE.jsonl' };
+            HandTests.set({ pack, run: null, results: [], sync });
+            press('fm-handtests');
+            const onOpen = sent.splice(0);
+            const line = $('ht-syncline').textContent;
+            $('ht-syncnow').click();
+            $('ht-syncfind').click();
+            $('ht-syncset').click();
+            const box = [$('ht-syncedit').hidden, $('ht-syncpath').value];
+            $('ht-syncpath').value = '  D:\\Drive\\Agopenweb\n';
+            $('ht-syncuse').click();
+            $('ht-syncset').click();
+            $('ht-syncnone').click();
+            const buttons = sent.splice(0);
+            HandTests.set({ pack, run: run(62, 0, [], ''), results: [], sync });
+            press('fm-handtests');                             // a test being done: its steps are the pack's, no look
+            out({ onOpen, line, box, buttons, inTest: sent });
+            """);
+        Assert.Multiple(() =>
+        {
+            Assert.That(r, Does.Contain("\"onOpen\":[\"handtest.sync\"]"));
+            Assert.That(r, Does.Contain("G:\\\\My Drive\\\\Agopenweb\\n"), "the folder");
+            Assert.That(r, Does.Contain("pack up to date"));
+            Assert.That(r, Does.Contain("Your results go there as hand-test-results-SURFACE.jsonl"));
+            Assert.That(r, Does.Contain("\"box\":[false,\"G:\\\\My Drive\\\\Agopenweb\"]"), "the path box opens with the folder in use");
+            Assert.That(r, Does.Contain("\"buttons\":[\"handtest.sync\",\"handtest.findFolder\",\"handtest.folder|D:\\\\Drive\\\\Agopenweb\",\"handtest.folder|\"]"));
+            Assert.That(r, Does.Contain("\"inTest\":[]"));
+        });
+    }
+
+    [Test]
+    public void With_no_shared_folder_the_list_opens_without_a_look_and_says_how_the_tests_come()
+    {
+        var r = RunPage("""
+            HandTests.set({ pack, run: null, results: [], sync: { folder: '', status: '', at: null, busy: false, results: 'hand-test-results-PC.jsonl' } });
+            press('fm-handtests');
+            out({ sent, line: $('ht-syncline').textContent, now: $('ht-syncnow').disabled });
+            """);
+        Assert.That(r, Is.EqualTo("{\"sent\":[],\"line\":\"No shared folder: the tests are loaded from a file (Load Tests…) and the results stay on this computer.\",\"now\":true}"));
+    }
+
     // hand-tests.js, as the page loads it, over stand-in elements made as they are asked for; app-menu.js's listener
     // on the menu's button (it opens the panel) is in before it, as the page loads the two.
-    private static string RunPage(string body)
+    private static string RunPage(string body, string beforeLoad = "")
     {
         var js = File.ReadAllText(Path.Combine(WwwRoot(), "js", "hand-tests.js"));
         var script = new StringBuilder("""
@@ -589,7 +724,8 @@ public class HandTestsPageTests
               toggle(c, on) { if (on === undefined) on = !this.s.has(c); if (on) this.s.add(c); else this.s.delete(c); return on; }
             }
             class El {
-              constructor() { this.value = ''; this.textContent = ''; this.hidden = false; this.className = ''; this.disabled = false; this.classList = new Classes(); this.on = {}; this.files = []; }
+              constructor() { this.value = ''; this.textContent = ''; this.hidden = false; this.className = ''; this.disabled = false; this.classList = new Classes(); this.on = {}; this.files = []; this.children = []; this.attrs = {}; this.title = ''; }
+              setAttribute(k, v) { this.attrs[k] = String(v); } getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
               addEventListener(type, f) { (this.on[type] = this.on[type] || []).push(f); }
               // The document's capture listeners first, then the element's own unless one stopped it there.
               dispatchEvent(e) {
@@ -599,7 +735,7 @@ public class HandTestsPageTests
                 for (const f of this.on[e.type] || []) f(e);
                 return true;
               }
-              appendChild(c) { return c; } replaceChildren() {} focus() {} select() {}
+              appendChild(c) { this.children.push(c); return c; } replaceChildren(...c) { this.children = c; } focus() {} select() {}
               click() { this.dispatchEvent(new Ev('click')); }
             }
             const els = new Map(), capture = {};
@@ -619,8 +755,12 @@ public class HandTestsPageTests
             // The panel's Create (js/app-menu.js): the report asked for from the boxes.
             document.getElementById('br-submit').addEventListener('pointerdown',
               () => sent.push('app.bugReport|' + document.getElementById('br-title').value));
+            // The browser's storage, this screen's choices (the groups folded, see-through).
+            const stash = new Map();
+            globalThis.localStorage = { getItem: k => stash.has(k) ? stash.get(k) : null, setItem: (k, v) => stash.set(k, String(v)) };
 
             """);
+        script.AppendLine(beforeLoad);
         script.AppendLine(js);
         script.AppendLine("""
             const $ = id => document.getElementById(id);

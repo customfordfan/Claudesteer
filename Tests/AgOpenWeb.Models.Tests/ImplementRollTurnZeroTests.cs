@@ -178,10 +178,17 @@ public class ImplementRollTurnZeroTests
             Is.EqualTo(RollTurnZero.NoHeading));
         Assert.That(z2.Step, Is.EqualTo(RollTurnStep.TurnRound));
 
-        // an IMU's heading ($PANDA) drifts: it checks no turn round (Sourcery on fork #651)
+        // an IMU's heading ($PANDA) drifts and points to a north of its own: alone it checks no turn round (Sourcery on
+        // fork #651); with one antenna the way's heading is the drive onto the spot's, and with no drive seen the way is
+        // refused at its first fix (fork, 21 Dec 2026: OneAntennaRollTurnZeroTests)
         var z3 = new RollTurnZero();
         z3.Begin(0);
         Assert.That(Way(z3, 0, Ground + Mount, 10, badAt: 0, spoil: (_, f) => f with { HasDualHeading = false, IsPaogi = false })?.Why,
+            Is.EqualTo(RollTurnZero.NoApproach));
+        // a way's fixes are of one kind: a dual receiver losing its heading mid-way is refused
+        var z4 = new RollTurnZero();
+        z4.Begin(0);
+        Assert.That(Way(z4, 0, Ground + Mount, 10, badAt: 30, spoil: (_, f) => f with { HasDualHeading = false, IsPaogi = false })?.Why,
             Is.EqualTo(RollTurnZero.NoHeading));
     }
 
@@ -409,7 +416,7 @@ public class ImplementRollTurnZeroTests
     }
 
     private const RollTurnChecks Ready = RollTurnChecks.Heard | RollTurnChecks.RtkFixed | RollTurnChecks.RollRead
-        | RollTurnChecks.DualHeading | RollTurnChecks.Still;
+        | RollTurnChecks.Heading | RollTurnChecks.Still;
 
     [Test]
     public void The_card_sees_the_checks_every_fix_of_a_way_must_pass_on_the_last_fix_heard()
@@ -428,8 +435,11 @@ public class ImplementRollTurnZeroTests
             Assert.That(Look(At(0, 0, 10), heard: false), Is.EqualTo(RollTurnChecks.None), "the board silent 2 s");
             Assert.That(Look(At(0, 0, 10)), Is.EqualTo(Ready));
             Assert.That(Look(At(0, 0, 10, quality: 5)), Is.EqualTo(Ready & ~RollTurnChecks.RtkFixed), "RTK float");
-            Assert.That(Look(At(0, 0, 10, dual: false)), Is.EqualTo(Ready & ~RollTurnChecks.DualHeading), "a $PANDA");
-            Assert.That(Look(At(0, 0, double.NaN)), Is.EqualTo(Ready & ~RollTurnChecks.DualHeading), "no heading in it");
+            // one antenna: the heading is the drive onto the spot's, and none was driven
+            Assert.That(Look(At(0, 0, 10, dual: false)), Is.EqualTo(Ready & ~RollTurnChecks.Heading | RollTurnChecks.ByDrive),
+                "a $PANDA, nothing driven");
+            Assert.That(Look(At(0, 0, double.NaN)), Is.EqualTo(Ready & ~RollTurnChecks.Heading | RollTurnChecks.ByDrive),
+                "no heading in it");
             Assert.That(Look(At(0, 0, 10, speedKmh: 0.6)), Is.EqualTo(Ready & ~RollTurnChecks.Still), "moving");
             Assert.That(Look(At(0, 0, 10, speedKmh: -1)), Is.EqualTo(Ready & ~RollTurnChecks.Still), "a speed below 0");
             // Sourcery on fork #653: green with no roll, and the way refused at the press

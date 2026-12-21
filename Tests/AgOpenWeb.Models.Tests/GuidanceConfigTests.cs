@@ -27,16 +27,19 @@ public class GuidanceConfigTests
     public void The_distance_from_the_boundary_is_never_negative_and_always_a_number()
     {
         // A negative distance (the settings box takes one) put the turn line outside the fence.
-        var g = new GuidanceConfig { UTurnDistanceFromBoundary = -3 };
-        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(0));
-
+        var store = new ConfigurationStore();
+        var g = store.Guidance;
         g.UTurnDistanceFromBoundary = 4.5;
         Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(4.5));
 
-        g.UTurnDistanceFromBoundary = double.NaN;
-        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(GuidanceConfig.DefaultUTurnDistanceFromBoundary));
-        g.UTurnDistanceFromBoundary = double.NegativeInfinity;
-        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(GuidanceConfig.DefaultUTurnDistanceFromBoundary));
+        using (var sent = SettingSource.Command(store, "test"))
+        {
+            g.UTurnDistanceFromBoundary = -3;
+            g.UTurnDistanceFromBoundary = double.NaN;
+            g.UTurnDistanceFromBoundary = double.NegativeInfinity;
+            Assert.That(sent.Refused, Has.Count.EqualTo(3));
+        }
+        Assert.That(g.UTurnDistanceFromBoundary, Is.EqualTo(4.5), "the value before is kept");
     }
 
     [Test]
@@ -69,17 +72,21 @@ public class GuidanceConfigTests
         });
     }
 
-    // "NaN" parses as a number and passes Math.Max(0, x); every "gap longer than the setting"
-    // test is then false, so a headland gap of any length was driven across.
+    // "NaN" parses as a number; every "gap longer than the setting" test is then false, so a
+    // headland gap of any length was driven across. Such a value, or a negative one, is refused and
+    // the setting keeps its length (#1099's rule; it was put at 0 before, fork only).
     [TestCase(double.NaN)]
     [TestCase(double.PositiveInfinity)]
     [TestCase(double.NegativeInfinity)]
     [TestCase(-5.0)]
-    public void A_gap_setting_that_is_no_length_is_off(double value)
+    public void A_gap_setting_that_is_no_length_is_refused(double value)
     {
-        var g = new GuidanceConfig { UTurnCrossGap = 12 };
-        g.UTurnCrossGap = value;
-        Assert.That(g.UTurnCrossGap, Is.EqualTo(0.0));
+        var store = new ConfigurationStore();
+        store.Guidance.UTurnCrossGap = 12;
+        using var sent = SettingSource.Command(store, "test");
+        store.Guidance.UTurnCrossGap = value;
+        Assert.That(store.Guidance.UTurnCrossGap, Is.EqualTo(12.0));
+        Assert.That(sent.Refused, Has.Count.EqualTo(1));
     }
 
     [Test]

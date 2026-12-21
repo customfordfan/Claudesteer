@@ -42,8 +42,10 @@ public enum RollTurnEnd
 /// <param name="Latitude">The antenna's place.</param>
 /// <param name="FixQuality">The GGA quality: 4 RTK fixed.</param>
 /// <param name="SpeedKmh">Speed over ground, km/h; NaN with none.</param>
-/// <param name="Heading">The vehicle's heading from the antennas, degrees (an implement's board sends it so; the tractor's
-/// is the receiver's with the dual heading offset added, as the heading fusion adds it).</param>
+/// <param name="Heading">The vehicle's heading, degrees: the antennas' with a dual receiver (an implement's board sends it so;
+/// the tractor's is the receiver's with the dual heading offset added, as the heading fusion adds it), else an IMU's (a
+/// <c>$PANDA</c>'s, the steer module's), whose north may be anywhere: with one antenna it only says the vehicle did not
+/// turn; NaN with none.</param>
 /// <param name="HasDualHeading">The heading is the antennas' (a dual receiver), not an IMU's or none.</param>
 /// <param name="Roll">The roll as the board sends it (no invert, no zero), degrees; NaN when the fix carries none.</param>
 public readonly record struct RollTurnFix(double Latitude, double Longitude, int FixQuality, double SpeedKmh,
@@ -60,10 +62,24 @@ public readonly record struct RollTurnFix(double Latitude, double Longitude, int
 /// <param name="RollDeg">The mean roll, degrees, as sent.</param>
 /// <param name="SdDeg">Its standard deviation over the measure.</param>
 /// <param name="Count">The fixes taken.</param>
-/// <param name="HeadingDeg">The receiver's own heading (the antennas'), their circular mean; NaN with none.</param>
+/// <param name="HeadingDeg">The vehicle's heading: the antennas' (their circular mean) or, with one antenna, that of the
+/// last metres driven onto the spot (<see cref="ApproachM"/>); NaN with none (a way by the drive not yet ended).</param>
 /// <param name="Latitude">The antenna's mean place.</param>
 public readonly record struct RollTurnWay(double RollDeg, double SdDeg, int Count, double HeadingDeg, double Latitude,
-    double Longitude);
+    double Longitude)
+{
+    /// <summary>With one antenna: the IMU's own heading over the way, its circular mean (its north is the IMU's, not the
+    /// ground's); NaN with the antennas' heading.</summary>
+    public double ImuHeadingDeg { get; init; } = double.NaN;
+    /// <summary>With one antenna: how far back along the drive onto the spot its heading was taken from (metres, at least
+    /// <see cref="RollTurnZero.ApproachM"/>); NaN with the antennas' heading.</summary>
+    public double ApproachM { get; init; } = double.NaN;
+    /// <summary>With one antenna: how far the IMU's heading strayed over those metres and from their end to the way's end
+    /// (degrees, at most <see cref="RollTurnZero.MaxApproachTurnDeg"/>); NaN with the antennas' heading.</summary>
+    public double ApproachTurnDeg { get; init; } = double.NaN;
+    /// <summary>The way's heading was taken from the drive onto the spot (one antenna), not from the antennas.</summary>
+    public bool ByDrive => double.IsFinite(ApproachM);
+}
 
 /// <summary>What happened, for the operator, the log and the calibration history.</summary>
 /// <param name="Why">A refusal's short name (<see cref="RollTurnZero"/>'s constants); null otherwise.</param>
@@ -90,8 +106,9 @@ public enum RollTurnChecks : byte
     Heard = 1,
     /// <summary>RTK fixed.</summary>
     RtkFixed = 2,
-    /// <summary>With the antennas' heading.</summary>
-    DualHeading = 4,
+    /// <summary>A heading the way can be measured by: the antennas' or, with one antenna (<see cref="ByDrive"/>), an IMU's
+    /// with the last <see cref="RollTurnZero.ApproachM"/> driven straight onto the spot.</summary>
+    Heading = 4,
     /// <summary>Standing still: under <see cref="RollTurnZero.MaxSpeedKmh"/> and, while a way is measured, within
     /// <see cref="RollTurnZero.MaxHeadingSpreadDeg"/> of its first fix's heading (both refuse it as
     /// <see cref="RollTurnZero.Moved"/>).</summary>
@@ -103,6 +120,9 @@ public enum RollTurnChecks : byte
     /// <summary>Its roll read (a number in the sentence): a fix without it is refused as
     /// <see cref="RollTurnZero.NoRoll"/>, RTK fixed or not.</summary>
     RollRead = 64,
+    /// <summary>No antennas' heading in the fix (one antenna): the way's heading is taken from the drive onto the spot, so
+    /// <see cref="Heading"/> says that drive was seen (fork, 21 Dec 2026).</summary>
+    ByDrive = 128,
 }
 
 /// <summary>Where the implement or tractor stands now against its first way, for the card while it is turned round
@@ -137,6 +157,16 @@ public readonly record struct RollTurnLive(double TurnDeg, double OffRoundDeg, d
 /// same spots, swapped: the point compared is the rear axle's middle, the antenna less its place ahead of the axle and right
 /// of the centre (<c>antennaAheadM</c>, <c>antennaRightM</c>; an implement gives only the second), within
 /// <see cref="TractorMaxApartAlongM"/> along. Pure: the service gives it every fix heard and looks at it on its timer.
+/// <para><b>With one antenna and an IMU</b> (21 Dec 2026; the tester asked whether a single antenna could do it, and agreed
+/// to this): standing, one antenna gives no heading, and an IMU's drifts and points to a north of its own, so neither can
+/// check the turn round or put the antenna's place back to the rear axle. A way's heading is then that of the last
+/// <see cref="ApproachM"/> or more driven onto the spot (<see cref="Track"/>: every fix heard, a point kept every
+/// <see cref="TrailStepM"/>; RTK fixed, each with the IMU's heading), driven within <see cref="ApproachMaxAgeMs"/> of the
+/// press, and the IMU only has to show the vehicle went straight over them and did not turn after: its heading within
+/// <see cref="MaxApproachTurnDeg"/> of where the drive ended, over the drive and over the way (a gyro's drift over a few
+/// minutes is a fraction of that). The rest is the antennas' rule: 180 ± 5°, the same spot, sd 0.3°. RTK fixed, the
+/// position over 3 m gives the heading within a degree. Driven backwards onto the spot both ways, the turn reads the same
+/// and the zero is right; one way backwards reads no turn, and the spot is then off by four times the antenna's place.</para>
 /// </summary>
 public sealed class RollTurnZero
 {
@@ -171,6 +201,21 @@ public sealed class RollTurnZero
     public const long WaitMs = 30 * 60_000;
     /// <summary>The setting's own limit (degrees, <c>ConnectionConfig.ImplementGpsRollZero</c>).</summary>
     public const double MaxZeroDeg = 20.0;
+    /// <summary>With one antenna, a way's heading is that of at least this many metres driven onto the spot: RTK fixed
+    /// (a centimetre or two), 3 m give it within a degree.</summary>
+    public const double ApproachM = 3.0;
+    /// <summary>With one antenna, the IMU's heading may stray this far (degrees) from where the drive onto the spot ended,
+    /// over the drive and over the way: more, the drive was not straight (its heading is not the vehicle's) or the vehicle
+    /// turned after it. Within 2° each way, the turn is told within 4°.</summary>
+    public const double MaxApproachTurnDeg = 2.0;
+    /// <summary>With one antenna, the drive onto the spot must have started at most this long (ms) before the way's press:
+    /// the IMU's drift standing is a fraction of a degree in it.</summary>
+    public const long ApproachMaxAgeMs = 120_000;
+    /// <summary>A point of the drive is kept once this far (metres) from the last one kept: a standing vehicle's noise adds
+    /// none.</summary>
+    public const double TrailStepM = 0.1;
+    /// <summary>The points of the drive kept: at least 6.4 m, over twice <see cref="ApproachM"/>.</summary>
+    internal const int TrailPoints = 64;
 
     // a refusal's short name: the page and the log put it into words
     public const string NotRtk = "not_rtk";
@@ -183,6 +228,12 @@ public sealed class RollTurnZero
     public const string NotTurned = "not_turned";
     public const string NotSamePlace = "not_same_place";
     public const string ZeroTooBig = "zero_too_big";
+    /// <summary>One antenna: no <see cref="ApproachM"/> driven onto the spot, RTK fixed and with the IMU's heading, in the
+    /// <see cref="ApproachMaxAgeMs"/> before the press.</summary>
+    public const string NoApproach = "no_approach";
+    /// <summary>One antenna: the IMU turned more than <see cref="MaxApproachTurnDeg"/> over the drive onto the spot or after
+    /// it.</summary>
+    public const string NotStraight = "not_straight";
 
     private const double EarthRadiusM = 6_371_000;
 
@@ -190,8 +241,8 @@ public sealed class RollTurnZero
     // first fix that is not).
     /// <summary>RTK fixed: a dual receiver's roll reads 0 without it.</summary>
     public static bool IsRtkFixed(in RollTurnFix fix) => fix.FixQuality == 4;
-    /// <summary>With the antennas' heading (a dual receiver's <c>$PAOGI</c>): without it the turn and the spot can't be
-    /// checked.</summary>
+    /// <summary>With the antennas' heading (a dual receiver's <c>$PAOGI</c>); without it, the way's heading is taken from
+    /// the drive onto the spot and the fix's own (an IMU's) only says the vehicle did not turn.</summary>
     public static bool HasDualHeading(in RollTurnFix fix) => fix.HasDualHeading && double.IsFinite(fix.Heading);
     /// <summary>Standing still: under <see cref="MaxSpeedKmh"/>; a speed below 0, or no number, is not (Sourcery on
     /// fork #651).</summary>
@@ -210,6 +261,14 @@ public sealed class RollTurnZero
     private double _sinSum, _cosSum, _headingFirst = double.NaN;
     private int _headingCount;
     private double _latSum, _lonSum, _lon0;   // the longitudes from the way's first, across ±180
+    private bool _wayByAntennas;              // the way's first fix had the antennas' heading; else one antenna
+
+    // The drive onto the spot (one antenna, Track): a point kept every TrailStepM, the newest at _trailNext - 1.
+    private readonly long[] _trailMs = new long[TrailPoints];
+    private readonly double[] _trailLat = new double[TrailPoints], _trailLon = new double[TrailPoints],
+        _trailYaw = new double[TrailPoints];
+    private int _trailCount, _trailNext;
+    private long _trailHeardMs = long.MinValue / 2;   // the last fix heard, kept or not
 
     /// <summary>Where it is.</summary>
     public RollTurnStep Step { get; private set; }
@@ -273,8 +332,11 @@ public sealed class RollTurnZero
     /// <paramref name="antennaAheadM"/> are the settings (<i>Antenna right of centre</i>, <i>Invert roll</i>; a tractor's
     /// antenna ahead of its rear axle) the run started with, put on both ways alike when both are
     /// in (the service stops the run when they change: Sourcery on fork #651): each way keeps the antenna's place and the
-    /// roll as sent. Every fix must have the antennas' heading (a dual receiver's
-    /// <c>$PAOGI</c>; an IMU's on a <c>$PANDA</c> drifts): without it the turn round and the spot can't be checked, and a
+    /// roll as sent. Every fix must have a heading: the antennas' (a dual receiver's <c>$PAOGI</c>), or with one antenna an
+    /// IMU's (a <c>$PANDA</c>'s, the steer module's), and then the way's heading is that of the drive onto the spot, which
+    /// must be there at the way's first fix and at its end (<see cref="Track"/>, <see cref="NoApproach"/>,
+    /// <see cref="NotStraight"/>); a way's fixes are all of one kind (a dual receiver losing its heading mid-way is refused
+    /// as <see cref="NoHeading"/>). Without either the turn round and the spot can't be checked, and a
     /// zero would be kept unchecked. Fixes more than <see cref="SilentMs"/> apart refuse the way, as the look does when
     /// it comes in time: a host loop held up across the gap did not (Sourcery on fork #651); so does a first fix more
     /// than that after the press, as the look would have (the same rule, <c>Math.Max(_lastAtMs, _fromMs)</c>).</summary>
@@ -285,15 +347,22 @@ public sealed class RollTurnZero
         if (arrivedMs - Math.Max(_lastAtMs, _fromMs) > SilentMs) return Refuse(Silent);
         if (!IsRtkFixed(fix)) return Refuse(NotRtk);
         if (!double.IsFinite(fix.Roll)) return Refuse(NoRoll);
-        if (!HasDualHeading(fix)) return Refuse(NoHeading);
+        bool byAntennas = HasDualHeading(fix);
+        // neither the antennas' heading nor an IMU's; or not the kind the way started with
+        if (!double.IsFinite(fix.Heading) || _count > 0 && byAntennas != _wayByAntennas) return Refuse(NoHeading);
         if (!IsStill(fix)) return Refuse(Moved);
+        // one antenna: the way's heading is the drive's, so with none there is nothing to measure it by; told at its first
+        // fix, not 10 s later
+        if (_count == 0 && !byAntennas
+            && Approach(fix.Latitude, fix.Longitude, fix.Heading, _fromMs, out _, out _, out _) is { } noDrive)
+            return Refuse(noDrive);
         if (double.IsNaN(_headingFirst)) _headingFirst = fix.Heading;
         else if (Math.Abs(AngleDiff(fix.Heading, _headingFirst)) > MaxHeadingSpreadDeg) return Refuse(Moved);
         double h = fix.Heading * Math.PI / 180;
         _sinSum += Math.Sin(h); _cosSum += Math.Cos(h); _headingCount++;
         if (_firstAtMs < 0) _firstAtMs = arrivedMs;
         _lastAtMs = Math.Max(_lastAtMs, arrivedMs);
-        if (_count == 0) _lon0 = fix.Longitude;
+        if (_count == 0) { _lon0 = fix.Longitude; _wayByAntennas = byAntennas; }
         _count++;
         double d = fix.Roll - _mean;
         _mean += d / _count;
@@ -304,6 +373,14 @@ public sealed class RollTurnZero
         var way = WaySoFar();
         if (way.Count < MinFixes) return Refuse(TooFew);
         if (way.SdDeg > MaxSdDeg) return Refuse(Unsteady);
+        if (!_wayByAntennas)
+        {
+            // one antenna: the heading of the drive onto the way's mean place, the IMU straight over it and over the way
+            if (Approach(way.Latitude, way.Longitude, way.ImuHeadingDeg, _fromMs, out double drive, out double backM,
+                    out double strayDeg) is { } why)
+                return Refuse(why);
+            way = way with { HeadingDeg = drive, ApproachM = backM, ApproachTurnDeg = strayDeg };
+        }
         if (Step == RollTurnStep.FirstWay)
         {
             First = way;
@@ -352,14 +429,25 @@ public sealed class RollTurnZero
 
     /// <summary>Where the implement or tractor stands now against its first way, from <paramref name="fix"/>, for the card
     /// while it is turned round (the end's own sums, with this fix in place of the second way's means); null before the
-    /// first way is measured, or with no place or no antennas' heading in the fix. <paramref name="antennaRightM"/> and
-    /// <paramref name="antennaAheadM"/> as for <see cref="Add"/>.</summary>
+    /// first way is measured, or with no place or no heading: the antennas', or with one antenna the drive onto where the
+    /// fix stands (<see cref="Track"/>, by the last fix heard: the card follows it as the vehicle is driven onto the
+    /// marks). <paramref name="antennaRightM"/> and <paramref name="antennaAheadM"/> as for <see cref="Add"/>.</summary>
     public RollTurnLive? Live(in RollTurnFix fix, double antennaRightM, double antennaAheadM = 0)
     {
-        if (First is not { } first || !HasDualHeading(fix) || !double.IsFinite(fix.Latitude) || !double.IsFinite(fix.Longitude))
+        if (First is not { } first || !double.IsFinite(fix.Latitude) || !double.IsFinite(fix.Longitude)
+            || HeadingNow(fix) is not { } heading)
             return null;
-        var (turn, across, along) = Apart(first, fix.Latitude, fix.Longitude, fix.Heading, antennaRightM, antennaAheadM);
-        return new RollTurnLive(turn, AngleDiff(fix.Heading, first.HeadingDeg + 180), across, along) { MaxAlongM = MaxAlongM };
+        var (turn, across, along) = Apart(first, fix.Latitude, fix.Longitude, heading, antennaRightM, antennaAheadM);
+        return new RollTurnLive(turn, AngleDiff(heading, first.HeadingDeg + 180), across, along) { MaxAlongM = MaxAlongM };
+    }
+
+    // The heading a fix stands with: the antennas', or with one antenna the drive's onto where it stands (null with none).
+    private double? HeadingNow(in RollTurnFix fix)
+    {
+        if (HasDualHeading(fix)) return fix.Heading;
+        if (!double.IsFinite(fix.Heading)) return null;
+        return Approach(fix.Latitude, fix.Longitude, fix.Heading, _trailHeardMs, out double drive, out _, out _) == null
+            ? drive : null;
     }
 
     /// <summary>What the card shows live of <paramref name="fix"/>, the last heard (<paramref name="heard"/>: in the
@@ -373,7 +461,8 @@ public sealed class RollTurnZero
         var c = RollTurnChecks.Heard;
         if (IsRtkFixed(fix)) c |= RollTurnChecks.RtkFixed;
         if (double.IsFinite(fix.Roll)) c |= RollTurnChecks.RollRead;
-        if (HasDualHeading(fix)) c |= RollTurnChecks.DualHeading;
+        if (!HasDualHeading(fix)) c |= RollTurnChecks.ByDrive;   // one antenna: Heading says the drive onto the spot was seen
+        if (HeadingNow(fix) != null) c |= RollTurnChecks.Heading;
         if (IsStill(fix) && !TurnedSinceTheWaysFirstFix(fix)) c |= RollTurnChecks.Still;
         live = Live(fix, antennaRightM, antennaAheadM);
         if (live is { TurnedRound: true }) c |= RollTurnChecks.TurnedRound;
@@ -384,8 +473,72 @@ public sealed class RollTurnZero
     // A way being measured refuses a fix more than MaxHeadingSpreadDeg from its first fix's heading as moved (Add): the
     // card's Still is red then too (Sourcery on fork #653).
     private bool TurnedSinceTheWaysFirstFix(in RollTurnFix fix) =>
-        Measuring && !double.IsNaN(_headingFirst) && HasDualHeading(fix)
+        Measuring && !double.IsNaN(_headingFirst) && double.IsFinite(fix.Heading)
         && Math.Abs(AngleDiff(fix.Heading, _headingFirst)) > MaxHeadingSpreadDeg;
+
+    /// <summary>Every fix heard at <paramref name="arrivedMs"/>, measured or not, in the order heard (the service gives it
+    /// each before <see cref="Add"/>): the drive onto the spot a way with one antenna takes its heading from. A point is
+    /// kept every <see cref="TrailStepM"/>, with the IMU's heading; a fix that can't be one (the antennas' heading, not
+    /// RTK fixed, no IMU heading, no place) or a silence of <see cref="SilentMs"/> starts the drive again, so it is RTK
+    /// fixed and with the IMU's heading all along.</summary>
+    public void Track(in RollTurnFix fix, long arrivedMs)
+    {
+        if (arrivedMs - _trailHeardMs > SilentMs) _trailCount = 0;
+        _trailHeardMs = arrivedMs;
+        if (HasDualHeading(fix) || !IsRtkFixed(fix) || !double.IsFinite(fix.Heading)
+            || !double.IsFinite(fix.Latitude) || !double.IsFinite(fix.Longitude))
+        {
+            _trailCount = 0;
+            return;
+        }
+        if (_trailCount > 0)
+        {
+            int newest = (_trailNext + TrailPoints - 1) % TrailPoints;
+            if (MetresApart(_trailLat[newest], _trailLon[newest], fix.Latitude, fix.Longitude) < TrailStepM) return;
+        }
+        _trailMs[_trailNext] = arrivedMs;
+        _trailLat[_trailNext] = fix.Latitude;
+        _trailLon[_trailNext] = fix.Longitude;
+        _trailYaw[_trailNext] = fix.Heading;
+        _trailNext = (_trailNext + 1) % TrailPoints;
+        if (_trailCount < TrailPoints) _trailCount++;
+    }
+
+    // One antenna: the heading of the drive onto (lat, lon), from the newest point kept at least ApproachM from it, which
+    // must have been driven at most ApproachMaxAgeMs before atMs; the IMU's heading over the drive and yawNow (the
+    // vehicle's IMU heading there now) within MaxApproachTurnDeg of where the drive ended. Null when it holds; else why.
+    private string? Approach(double lat, double lon, double yawNow, long atMs, out double headingDeg, out double backM,
+        out double strayDeg)
+    {
+        headingDeg = double.NaN; backM = double.NaN; strayDeg = double.NaN;
+        if (_trailCount == 0 || !double.IsFinite(yawNow)) return NoApproach;
+        int newest = (_trailNext + TrailPoints - 1) % TrailPoints;
+        double yawEnd = _trailYaw[newest];
+        double stray = Math.Abs(AngleDiff(yawNow, yawEnd));
+        for (int k = 0; k < _trailCount; k++)
+        {
+            int i = (newest - k + TrailPoints) % TrailPoints;
+            if (atMs - _trailMs[i] > ApproachMaxAgeMs) return NoApproach;
+            stray = Math.Max(stray, Math.Abs(AngleDiff(_trailYaw[i], yawEnd)));
+            double d = MetresApart(_trailLat[i], _trailLon[i], lat, lon);
+            if (d < ApproachM) continue;
+            backM = d;
+            strayDeg = stray;
+            if (stray > MaxApproachTurnDeg) return NotStraight;
+            double dn = (lat - _trailLat[i]) * Math.PI / 180 * EarthRadiusM;
+            double de = WrapLongitude(lon - _trailLon[i]) * Math.PI / 180 * EarthRadiusM * Math.Cos(_trailLat[i] * Math.PI / 180);
+            headingDeg = Normalize(Math.Atan2(de, dn) * 180 / Math.PI);
+            return null;
+        }
+        return NoApproach;
+    }
+
+    private static double MetresApart(double lat1, double lon1, double lat2, double lon2)
+    {
+        double dn = (lat2 - lat1) * Math.PI / 180 * EarthRadiusM;
+        double de = WrapLongitude(lon2 - lon1) * Math.PI / 180 * EarthRadiusM * Math.Cos(lat1 * Math.PI / 180);
+        return Math.Sqrt(dn * dn + de * de);
+    }
 
     // How far a place and heading are from the first way's: the turn (0 to 180) and the point compared (the antenna moved
     // left by its place right of the centre, along each way's right, and back by its place ahead, along each way's heading:
@@ -418,13 +571,21 @@ public sealed class RollTurnZero
     private RollTurnNews News(RollTurnEnd end, string? why, RollTurnWay? partial) =>
         new(end, why, First, null, partial, double.NaN, double.NaN, double.NaN, double.NaN, double.NaN);
 
-    private RollTurnWay WaySoFar() => new(
-        _count > 0 ? _mean : double.NaN,
-        _count > 1 ? Math.Sqrt(_m2 / (_count - 1)) : double.NaN,
-        _count,
-        _headingCount > 0 ? Normalize(Math.Atan2(_sinSum, _cosSum) * 180 / Math.PI) : double.NaN,
-        _count > 0 ? _latSum / _count : double.NaN,
-        _count > 0 ? WrapLongitude(_lon0 + _lonSum / _count) : double.NaN);
+    // The way so far: its headings' mean is the antennas' heading, or with one antenna the IMU's (the way's own heading is
+    // then the drive's, set at its end).
+    private RollTurnWay WaySoFar()
+    {
+        double headings = _headingCount > 0 ? Normalize(Math.Atan2(_sinSum, _cosSum) * 180 / Math.PI) : double.NaN;
+        bool byAntennas = _count == 0 || _wayByAntennas;
+        return new RollTurnWay(
+            _count > 0 ? _mean : double.NaN,
+            _count > 1 ? Math.Sqrt(_m2 / (_count - 1)) : double.NaN,
+            _count,
+            byAntennas ? headings : double.NaN,
+            _count > 0 ? _latSum / _count : double.NaN,
+            _count > 0 ? WrapLongitude(_lon0 + _lonSum / _count) : double.NaN)
+        { ImuHeadingDeg = byAntennas ? double.NaN : headings };
+    }
 
     // b to a, -180 to 180
     private static double AngleDiff(double a, double b)

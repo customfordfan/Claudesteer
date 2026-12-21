@@ -26,13 +26,31 @@ public class ForkExtrasTests
     }
 
     [Test]
-    public void Every_extra_is_on_by_default_but_the_diagnostics_line()
+    public void The_extras_the_official_app_took_have_no_switch_and_their_saved_keys_are_left_out()
+    {
+        // The background behind the light bar's number and the Android app's full screen button: official since #1107 and
+        // #1110 (20 Dec 2026), always on there, so their switches went at that sync. A settings file that named them off
+        // reads as nothing switched off.
+        Assert.Multiple(() =>
+        {
+            Assert.That(ForkExtras.Find("xteBackground"), Is.Null);
+            Assert.That(ForkExtras.Find("androidBars"), Is.Null);
+            Assert.That(ForkExtras.FromKeys(new[] { "xteBackground", "androidBars" }), Is.EqualTo(ForkExtra.None));
+            Assert.That(Enum.GetValues<ForkExtra>().Select(x => (uint)x), Does.Not.Contain(536870912u).And.Not.Contain(1073741824u),
+                "their bits are free");
+        });
+    }
+
+    [Test]
+    public void Every_extra_is_on_by_default_but_the_diagnostics_line_the_XTE_filter_the_Steer_Response_colours_and_the_day_logs()
     {
         var c = new ForkExtrasConfig();
         Assert.Multiple(() =>
         {
-            Assert.That(ForkExtras.OffByDefault, Is.EqualTo(ForkExtra.DiagnosticsLine),
-                "the official app shows the line only with its marker file; its U-turns are the search planner's, as here");
+            Assert.That(ForkExtras.OffByDefault, Is.EqualTo(ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours
+                    | ForkExtra.DayLogs),
+                "the official app shows the line only with its marker file, the real distance on the light bar and the slider alone, and keeps "
+                + "5 minutes of GPS positions; its U-turns are the search planner's, as here");
             Assert.That(c.Off, Is.EqualTo(ForkExtras.OffByDefault));
             foreach (var x in ForkExtras.All) Assert.That(c.IsOn(x.Extra), Is.EqualTo(!x.OffByDefault), x.Key);
             Assert.That(new AppSettings().ForkExtrasOff, Is.Empty);
@@ -45,8 +63,9 @@ public class ForkExtrasTests
     [Test]
     public void A_settings_file_names_only_what_was_switched_away_from_its_default()
     {
-        // Speeds in kph (on by default, switched off) and the diagnostics line shown (off by default, switched on).
-        var off = ForkExtra.KmPerHour;
+        // Speeds in kph (on by default, switched off) and the diagnostics line shown (off by default, switched on); the
+        // XTE filter, the Steer Response colours and the day logs left off, as by default.
+        var off = ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours | ForkExtra.DayLogs;
         Assert.Multiple(() =>
         {
             Assert.That(ForkExtras.ToSavedOff(off), Is.EqualTo(new[] { "kmh" }));
@@ -57,9 +76,18 @@ public class ForkExtrasTests
             // As by default: nothing named either way.
             Assert.That(ForkExtras.ToSavedOff(ForkExtras.OffByDefault), Is.Empty);
             Assert.That(ForkExtras.ToSavedOn(ForkExtras.OffByDefault), Is.Empty);
-            // A settings file from before the diagnostics line had a switch: it is off, as it was.
+            // A settings file from before the diagnostics line and the XTE filter had a switch: they are off, as the
+            // official app is.
             Assert.That(ForkExtras.FromSaved(new[] { "rate" }, null),
-                Is.EqualTo(ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine));
+                Is.EqualTo(ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours
+                    | ForkExtra.DayLogs));
+            // One from before the day logs were off by definition, which did not name them: off now, as a new one
+            // (Renato, 19 Dec 2026: the operator's choice). One that named them off keeps them off.
+            Assert.That(ForkExtras.FromSaved(null, null) & ForkExtra.DayLogs, Is.EqualTo(ForkExtra.DayLogs));
+            Assert.That(ForkExtras.FromSaved(new[] { "dayLogs" }, null) & ForkExtra.DayLogs, Is.EqualTo(ForkExtra.DayLogs));
+            Assert.That(ForkExtras.FromSaved(null, new[] { "dayLogs" }) & ForkExtra.DayLogs, Is.EqualTo(ForkExtra.None), "switched on");
+            // All switched on, in the page's order.
+            Assert.That(ForkExtras.ToSavedOn(ForkExtra.None), Is.EqualTo(new[] { "steerResponseColours", "xteFilter", "dayLogs", "diagLine" }));
             // One from when the planner was off by default: on now, whether it named the planner on or not (the fork
             // follows the official app, Renato 12 Dec 2026).
             Assert.That(ForkExtras.FromSaved(null, new[] { "uTurnPlanner" }), Is.EqualTo(ForkExtras.OffByDefault));
@@ -104,11 +132,13 @@ public class ForkExtrasTests
         Assert.That(ForkExtras.Describe(ForkExtras.OffByDefault), Is.EqualTo("as by default"));
         Assert.That(ForkExtras.Describe(ForkExtra.GoAroundSlowDownWarning | ForkExtra.FieldCardBesideButtons | ForkExtras.OffByDefault),
             Is.EqualTo("off: Slow down before a Go around bend, Field card beside the buttons"), "in the page's order");
-        Assert.That(ForkExtras.Describe(ForkExtra.KmPerHour),
+        Assert.That(ForkExtras.Describe(ForkExtra.KmPerHour | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours | ForkExtra.DayLogs),
             Is.EqualTo("off: Speeds in km/h; on: Diagnostics line (FPS, LINK, CTRL)"));
         Assert.That(ForkExtras.Describe(ForkExtra.UTurnPlanner | ForkExtras.OffByDefault),
             Is.EqualTo("off: U-turns by the search planner"));
-        Assert.That(ForkExtras.Describe(ForkExtra.None), Is.EqualTo("on: Diagnostics line (FPS, LINK, CTRL)"));
+        Assert.That(ForkExtras.Describe(ForkExtra.None),
+            Is.EqualTo("on: Colours on the Steer Response slider, XTE display filter, Whole day's logs kept, and sent with a report to Renato, "
+                + "Diagnostics line (FPS, LINK, CTRL)"));
     }
 
     [Test]

@@ -41,7 +41,7 @@ public class FallbackTurnInsideBoundaryTests
         _config.Tool.Overlap = 0;
         _config.Guidance.UTurnRadius = 8;
         _config.Guidance.UTurnDistanceFromBoundary = 1;
-        _config.Guidance.UTurnSmoothing = 0;
+        _config.Guidance.UTurnSmoothing = 1; // 1 is no smoothing (TurnPathSmoothing.Smooth), the least the setting takes
         _creation = new YouTurnCreationService(NullLogger<YouTurnCreationService>.Instance,
             Substitute.For<AgOpenWeb.Services.Geometry.IPolygonOffsetService>(), _config);
     }
@@ -139,7 +139,7 @@ public class FallbackTurnInsideBoundaryTests
                 Points = tight.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList(),
             },
         };
-        _config.Guidance.UTurnExtension = 2;
+        _config.Guidance.UTurnExtension = 3; // the shortest the setting takes (official #1099)
         var g = new GuidanceWorkingState { HowManyPathsAway = 0, IsHeadingSameWay = true };
         var turn = new YouTurnWorkingState { DistanceToHeadland = 14, NextTrackTurnOffset = 12 };
         var path = _creation.SimpleFallback(new Position { Easting = 6, Northing = 6, Heading = 0 }, 0, false, boundary,
@@ -172,7 +172,7 @@ public class FallbackTurnInsideBoundaryTests
                 Points = tight.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList(),
             },
         };
-        _config.Guidance.UTurnExtension = 2;
+        _config.Guidance.UTurnExtension = 3; // the shortest the setting takes (official #1099)
         var g = new GuidanceWorkingState { HowManyPathsAway = 0, IsHeadingSameWay = true };
         var turn = new YouTurnWorkingState { DistanceToHeadland = 10, NextTrackTurnOffset = 12 };
         var path = _creation.SimpleFallback(new Position { Easting = 6, Northing = 10, Heading = 0 }, 0, false, boundary,
@@ -193,7 +193,7 @@ public class FallbackTurnInsideBoundaryTests
                 Points = narrow.Select(p => new BoundaryPoint(p.Easting, p.Northing, 0)).ToList(),
             },
         };
-        _config.Guidance.UTurnExtension = 2;
+        _config.Guidance.UTurnExtension = 3; // the shortest the setting takes (official #1099)
         var g = new GuidanceWorkingState { HowManyPathsAway = 0, IsHeadingSameWay = true };
         var turn = new YouTurnWorkingState { DistanceToHeadland = 10, NextTrackTurnOffset = 12 };
         var path = _creation.SimpleFallback(new Position { Easting = 6, Northing = 10, Heading = 0 }, 0, false, boundary,
