@@ -1358,7 +1358,11 @@ a feeder house to the combine's body; a header left in the default red is drawn 
 as makers paint their headers, and its colour list names that red *The combine's colour*: asked 6 Dec 2026);
 an articulated tractor pulls big implements, the trailed disc harrow, the ploughs, the four-rotor rake, the air seeders
 and the trailed planter only so far.
-Tests: `ToolPictureProfileTests`, `ImplementPictureListTests` (one row per `ToolPicture` value, RemoteServer).
+A tool profile made with the picker's New starts with *Sections only* and no imported drawing (`ProfilePicker`'s
+`profile.new`): New copies the tool in use, and a manure spreader made with the seed drill in use was drawn as the
+drill, both trailed (Renato, 21 Dec 2026). Its other measures are still copied as a start.
+Tests: `ToolPictureProfileTests`, `ImplementPictureListTests` (one row per `ToolPicture` value, RemoteServer),
+`ProfilePickerTests` (`New_tool_starts_with_sections_only_...`).
 
 **Implements drawn from shapes** (fork only, 25 Nov 2026): a manure spreader, a centre-pivot mower conditioner, a quick
 disc harrow, a semi-mounted roller, a reversible plough, a trailed and a 3-point disc harrow, a rear side disc mower, a
