@@ -153,9 +153,11 @@ function wzRenderRollTurn(t) {
 }
 // The words of the tractor's roll zero by turning round for its step (t.step, t.left, t.first), shared by the steer
 // wizard's Roll step and the Tractor Roll Zero card (renderTractorTurn in js/hud-tools.js): the step's line, the button
-// for both ways and the hint under it.
+// for both ways and the hint under it. With one antenna (t.checks' RT_BYDRIVE, js/network.js) the hints say to drive the
+// last 3 m straight onto the marks: that drive gives each way's heading.
 function tractorTurnTexts(t) {
   const step = t.step || 0, num = (v, d) => Number.isFinite(v) ? v.toFixed(d) : '—', left = Math.ceil(t.left || 0);
+  const one = ((t.checks || 0) & RT_BYDRIVE) !== 0;
   return {
     step: [tr('Not started'), tr('Measuring the first way'), tr('First way measured: turn round'), tr('Measuring the second way')][step] || '',
     button: step === 1 ? tr('Measuring the first way… {s} s', { s: left })
@@ -163,9 +165,12 @@ function tractorTurnTexts(t) {
       : step === 3 ? tr('Measuring the second way… {s} s', { s: left })
       : tr('Zero by turning round'),
     hint: step === 2
-      ? tr('First way: roll {r}° as sent. Turn round and put the rear wheels on the marks, swapped (each wheel on the other\'s mark), until the turn and the spot are green, stand still and press.', { r: num(t.first, 2) })
+      ? (one
+        ? tr('First way: roll {r}° as sent. Turn round and drive the last 3 m straight forwards onto the marks, the rear wheels swapped (each wheel on the other\'s mark), until the turn and the spot are green, stand still and press.', { r: num(t.first, 2) })
+        : tr('First way: roll {r}° as sent. Turn round and put the rear wheels on the marks, swapped (each wheel on the other\'s mark), until the turn and the spot are green, stand still and press.', { r: num(t.first, 2) }))
       : step === 1 || step === 3 ? tr('Keep still. The tractor\'s GPS must stay RTK fixed.')
-      : tr('Ground that looks level may not be. Stand still with the checks above green, mark where the rear wheels stand and press. Turn round, put the rear wheels on the marks swapped, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.'),
+      : tr('Ground that looks level may not be. Stand still with the checks above green, mark where the rear wheels stand and press. Turn round, put the rear wheels on the marks swapped, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.')
+        + (one ? ' ' + tr('With one antenna, drive the last 3 m straight forwards onto the marks each way: that drive gives the heading, and the IMU shows the tractor did not turn.') : ''),
   };
 }
 // What drawRollTurnBox draws of the tractor's (the rear axle's spot, 1 m along at most), from the wizard's frame or the

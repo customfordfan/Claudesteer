@@ -106,6 +106,26 @@ public class TractorRollTurnFrameTests
     }
 
     [Test]
+    public void With_one_antenna_the_box_and_the_hint_say_the_heading_is_the_drive_onto_the_marks()
+    {
+        // one antenna and an IMU (21 Dec 2026): bit 128, the checks without the antennas' heading
+        string drawn = RunBox("""
+            show('one antenna, no drive yet', { step: 0, checks: 1 | 2 | 8 | 64 | 128, off: NaN, across: NaN, along: NaN });
+            show('one antenna, driven', { step: 0, checks: 1 | 2 | 4 | 8 | 64 | 128, off: NaN, across: NaN, along: NaN });
+            for (const t of [{ step: 0 }, { step: 2, first: -0.456 }])
+              { wzRenderRollTurn({ checks: 1 | 2 | 8 | 64 | 128, off: NaN, across: NaN, along: NaN, ...t }); out(text('wz-rt-hint') + '\n'); }
+            """);
+        var lines = drawn.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines[0], Does.Contain("c2-bad=One antenna: the last 3 m driven straight onto the spot, with the IMU's heading"));
+            Assert.That(lines[1], Does.Contain("c2-ok=One antenna: the last 3 m driven straight onto the spot, with the IMU's heading"));
+            Assert.That(lines[2], Does.EndWith("With one antenna, drive the last 3 m straight forwards onto the marks each way: that drive gives the heading, and the IMU shows the tractor did not turn."));
+            Assert.That(lines[3], Does.StartWith("First way: roll -0.46° as sent. Turn round and drive the last 3 m straight forwards onto the marks"));
+        });
+    }
+
+    [Test]
     public void The_Roll_step_holds_the_box()
     {
         var wizards = File.ReadAllText(Path.Combine(WwwRoot(), "js", "wizards.js"));

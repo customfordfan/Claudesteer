@@ -648,6 +648,29 @@ the checks, off round, across, along), shared with the wizard's box (`tractorTur
 each place its own), `TractorRollZeroCardWiringTests` (ViewModels: a whole run by the commands, *Zero Now* waiting, its record, not saved), `TractorRollZeroCommandHandlerTests` (the wiring's handler),
 `TractorRollTurnCardTests` (RemoteServer: the tail, `transport.js`, the card drawn and its buttons in node).
 
+**With one antenna and an IMU** (21 Dec 2026; Renato: "o zero by turning round só pode ser feito em sistemas de duas
+antenas? só com uma e imu não é viável?", and "sim, também merecem essa possibilidade"): the tractor's and the implement's
+zero by turning round also take a receiver with one antenna and an IMU (a `$PANDA`, or a fix with `GpsData.ImuValid` and
+`ImuHeading` and no dual heading). An IMU's heading drifts and has a north of its own, so it can't say how far round the
+tractor turned; the antenna's own travel can. Each way's heading is that of the **last 3 m driven straight forwards onto
+the spot** (`RollTurnZero.ApproachM`): the rule keeps a trail of the fixes heard (`RollTurnZero.Track`, every fix, measured
+or not, the card shown or not: `TractorRollTurnZeroService.TrackDrive` on the receive thread, `ImplementGpsService.Drain`;
+a point every 0.1 m, the last 64; a fix with the antennas' heading, not RTK fixed, with no IMU heading or a silence over 2 s
+starts it again) and the way's heading is the bearing from the newest trail point 3 m or more back to the way's mean place
+(`Approach`). The IMU only shows the tractor did not turn: its heading over those 3 m and through the 10 s standing within
+2° of where the drive ended (`MaxApproachTurnDeg`), and the drive no more than 2 minutes before the press
+(`ApproachMaxAgeMs`). A way's kind is its first fix's: one of the other kind refuses it (`NoHeading`). Refused, as any first
+way: no drive (`no_approach`: "the last 3 m must be driven forwards onto the marks just before"), not straight or turned
+after it (`not_straight`). The rest of the rule is the same (180 ± 5°, the same spot, sd 0.3°, 10 s each way). Reversing onto
+the spot reads the heading the wrong way round: one way reversed is refused as not turned round, both ways reversed as not
+the same spot when the antenna is ahead of the point compared (the tractor's rear axle). The checks byte
+has `ByDrive` (128, `RT_BYDRIVE`) and `Heading` (4, was `DualHeading`) set once the drive gives a heading; the card's second
+row and its hints say so (`drawRollTurnBox`, `implGpsTurnTexts`, `tractorTurnTexts`); the frames are unchanged. The record
+keeps each way's IMU heading, the drive's length and how far the IMU turned (`firstWayImuHeadingDeg`, `firstWayDriveM`,
+`firstWayDriveImuStrayDeg`). Official develop has no zero by turning round (issue #1059). Tests: `OneAntennaRollTurnZeroTests`
+(Models), `TractorRollTurnZeroTests` and `ImplementRollTurnZeroServiceTests` (`With_one_antenna_...`),
+`TractorRollTurnFrameTests` and `ImplementRollTurnZeroFrameTests` (the page in node).
+
 **The implement board's WORK input** (30 Nov 2026): a trailed drill moves differently in work (wheels off the ground)
 and lifted (on its wheels), so a sensor on the drill is wired to the WORK input of its own board, which sends it with
 each position as one more field after the yaw rate, `W1` closed to ground or `W0` open
