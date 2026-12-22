@@ -453,6 +453,20 @@ public sealed class RemoteServerHost
     }
     private Func<bool>? _autoPathRecordingProvider;
 
+    public Func<long>? AutoPathGuidanceFingerprintProvider
+    {
+        get => _broadcaster?.Projector.AutoPathGuidanceFingerprintProvider;
+        set { _autoPathGuidanceFingerprintProvider = value; if (_broadcaster is not null) _broadcaster.Projector.AutoPathGuidanceFingerprintProvider = value; }
+    }
+    private Func<long>? _autoPathGuidanceFingerprintProvider;
+
+    public Func<AutoPathGuidanceSceneDto>? AutoPathGuidanceProvider
+    {
+        get => _broadcaster?.Projector.AutoPathGuidanceProvider;
+        set { _autoPathGuidanceProvider = value; if (_broadcaster is not null) _broadcaster.Projector.AutoPathGuidanceProvider = value; }
+    }
+    private Func<AutoPathGuidanceSceneDto>? _autoPathGuidanceProvider;
+
     /// <summary>Host-supplied projector for the generated tram lines (rides the Scene frame).
     /// Set after <see cref="StartAsync"/>.</summary>
     public Func<IReadOnlyList<IReadOnlyList<Vec2Dto>>>? TramLinesProvider
@@ -540,6 +554,8 @@ public sealed class RemoteServerHost
         _broadcaster.Projector.HeadlandSegsProvider = _headlandSegsProvider;
         _broadcaster.Projector.HeadlandCanUndoProvider = _headlandCanUndoProvider;
         _broadcaster.Projector.AutoPathRecordingProvider = _autoPathRecordingProvider;
+        _broadcaster.Projector.AutoPathGuidanceFingerprintProvider = _autoPathGuidanceFingerprintProvider;
+        _broadcaster.Projector.AutoPathGuidanceProvider = _autoPathGuidanceProvider;
         _broadcaster.Projector.HeadingChartProvider = _headingChartProvider;
         _broadcaster.Projector.GpsSourceProvider = _gpsSourceProvider;
         _broadcaster.Projector.IsobusProvider = _isobusProvider;

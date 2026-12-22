@@ -24,6 +24,9 @@ public class QuickButtonsPageTests
     /// <summary>Its bytes at the end of the Config frame's tail: the quick buttons on the bar (u32).</summary>
     public const int ConfigTail = 4;
 
+    /// <summary>Its bytes and what the Config frame's tail holds after them, to the frame's end: AutoPath's settings.</summary>
+    public const int ToEnd = ConfigTail + AutoPathFrameTests.ConfigTail;
+
     // ---- The Config frame ----
 
     [Test]
@@ -38,17 +41,20 @@ public class QuickButtonsPageTests
         byte[] set = WireCodec.EncodeConfig(p.BuildConfig());
         Assert.Multiple(() =>
         {
-            Assert.That(BitConverter.ToUInt32(byDefinition, byDefinition.Length - ConfigTail), Is.EqualTo(0u), "none by definition");
-            Assert.That(BitConverter.ToUInt32(set, set.Length - ConfigTail), Is.EqualTo(1u + 4u + 64u));
-            Assert.That(set[..^ConfigTail], Is.EqualTo(byDefinition[..^ConfigTail]), "every byte but its own as before");
+            Assert.That(BitConverter.ToUInt32(byDefinition, byDefinition.Length - ToEnd), Is.EqualTo(0u), "none by definition");
+            Assert.That(BitConverter.ToUInt32(set, set.Length - ToEnd), Is.EqualTo(1u + 4u + 64u));
+            Assert.That(set[..^ToEnd], Is.EqualTo(byDefinition[..^ToEnd]), "every byte before its own as before");
+            Assert.That(set[^AutoPathFrameTests.ConfigTail..], Is.EqualTo(byDefinition[^AutoPathFrameTests.ConfigTail..]), "every byte after its own as before");
             Assert.That(RunTransport(set), Is.EqualTo("69"));
-            Assert.That(RunTransport(set[..^ConfigTail]), Is.EqualTo("0"), "a host from before it: none");
+            Assert.That(RunTransport(set[..^AutoPathFrameTests.ConfigTail]), Is.EqualTo("69"), "a host from before what follows");
+            Assert.That(RunTransport(set[..^ToEnd]), Is.EqualTo("0"), "a host from before it: none");
         });
 
         var codec = File.ReadAllText(Path.Combine(WwwRoot(), "..", "WireCodec.cs")).Replace("\r\n", "\n");
         var encode = codec[codec.IndexOf("public static byte[] EncodeConfig(", StringComparison.Ordinal)..];
         encode = encode[..encode.IndexOf("return ms.ToArray();", StringComparison.Ordinal)].TrimEnd();
-        Assert.That(encode, Does.EndWith("w.Write((int)c.QuickButtons);"), "last in the frame's tail (a setting added later goes after it)");
+        encode = encode[..encode.IndexOf("// AutoPath rows (from GeminiSteer)", StringComparison.Ordinal)].TrimEnd();
+        Assert.That(encode, Does.EndWith("w.Write((int)c.QuickButtons);"), "in the frame's tail, AutoPath's settings only after it");
     }
 
     // ---- The page's list and the bar ----

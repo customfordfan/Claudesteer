@@ -585,7 +585,7 @@ public class ToolConfig : SettingsObject
     public int AutoPathRowCount
     {
         get => _autoPathRowCount;
-        set => SetProperty(ref _autoPathRowCount, Math.Clamp(value, 1, 96));
+        set => Set(ref _autoPathRowCount, value);
     }
 
     private double _autoPathRowSpacing = DefaultAutoPathRowSpacing;
@@ -593,8 +593,7 @@ public class ToolConfig : SettingsObject
     public double AutoPathRowSpacing
     {
         get => _autoPathRowSpacing;
-        set => SetProperty(ref _autoPathRowSpacing,
-            double.IsFinite(value) ? Math.Clamp(value, 0.1, 5.0) : DefaultAutoPathRowSpacing);
+        set => Set(ref _autoPathRowSpacing, value);
     }
 
     private double _autoPathRowLateralOffset;
@@ -602,8 +601,7 @@ public class ToolConfig : SettingsObject
     public double AutoPathRowLateralOffset
     {
         get => _autoPathRowLateralOffset;
-        set => SetProperty(ref _autoPathRowLateralOffset,
-            double.IsFinite(value) ? Math.Clamp(value, -5.0, 5.0) : 0.0);
+        set => Set(ref _autoPathRowLateralOffset, value);
     }
 
     private double _autoPathRowLongitudinalOffset;
@@ -611,8 +609,41 @@ public class ToolConfig : SettingsObject
     public double AutoPathRowLongitudinalOffset
     {
         get => _autoPathRowLongitudinalOffset;
-        set => SetProperty(ref _autoPathRowLongitudinalOffset,
-            double.IsFinite(value) ? Math.Clamp(value, -10.0, 10.0) : 0.0);
+        set => Set(ref _autoPathRowLongitudinalOffset, value);
+    }
+
+    // AutoPath downstream cross-width guidance (Phase 4 of PR #292 / Issue #954)
+    private int _autoPathAlignmentMode; // AutoPathAlignmentMode: 0 Auto, 1 BetweenRows, 2 OnRow
+    /// <summary>How the downstream implement's centreline aligns to crop rows (0 Auto, 1 BetweenRows, 2 OnRow).</summary>
+    public int AutoPathAlignmentMode
+    {
+        get => _autoPathAlignmentMode;
+        set => Set(ref _autoPathAlignmentMode, value);
+    }
+
+    private bool _autoPathAvoidGuessRows;
+    /// <summary>When true, downstream passes stay strictly within each source planter pass
+    /// instead of straddling guess rows between adjacent planter passes (ideal for corn heads).</summary>
+    public bool AutoPathAvoidGuessRows
+    {
+        get => _autoPathAvoidGuessRows;
+        set => SetProperty(ref _autoPathAvoidGuessRows, value);
+    }
+
+    private int _autoPathRowPhaseShift;
+    /// <summary>Whole-row lateral shift (0 .. AutoPathRowCount - 1) applied to continuous cross-width pass tiling.</summary>
+    public int AutoPathRowPhaseShift
+    {
+        get => _autoPathRowPhaseShift;
+        set => Set(ref _autoPathRowPhaseShift, value);
+    }
+
+    private bool _autoPathShowGuessRows = true;
+    /// <summary>When true, highlights guess-row seams between adjacent source planter passes on the map.</summary>
+    public bool AutoPathShowGuessRows
+    {
+        get => _autoPathShowGuessRows;
+        set => SetProperty(ref _autoPathShowGuessRows, value);
     }
 
     /// <summary>

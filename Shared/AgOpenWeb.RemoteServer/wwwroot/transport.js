@@ -172,11 +172,27 @@ window.RemoteTransport = {
               }
             }
           }
+          // AutoPath cross-width guidance, read only when the frame has it: the active row set, the passes made from
+          // it and the one steered, the passes not steered, the guess-row seams and the field's row sets.
+          let autoPathActiveRowSetId = '', autoPathPassCount = 0, autoPathActivePassNumber = 0;
+          let autoPathPasses = [], guessRowLines = [], rowSets = [];
+          if (o + 4 <= dv.byteLength) {
+            autoPathActiveRowSetId = str();
+            autoPathPassCount = i32(); autoPathActivePassNumber = i32();
+            const appc = i32(); autoPathPasses = new Array(appc);
+            for (let k = 0; k < appc; k++) autoPathPasses[k] = pts();
+            const grlc = i32(); guessRowLines = new Array(grlc);
+            for (let k = 0; k < grlc; k++) guessRowLines[k] = pts();
+            const rsetc = i32(); rowSets = new Array(rsetc);
+            for (let k = 0; k < rsetc; k++)
+              rowSets[k] = { id: str(), name: str(), rowCount: i32(), sourcePassCount: i32(), spacingMeters: f64() };
+          }
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, boundaryKind, boundaryLow, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
             guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery, rowPaths, isAutoPathRecording,
+            autoPathActiveRowSetId, autoPathPassCount, autoPathActivePassNumber, autoPathPasses, guessRowLines, rowSets,
           });
           break;
         }
@@ -740,10 +756,17 @@ window.RemoteTransport = {
             manualTurnsEnabled: !!u8(), manualTurnsSpeed: f64(), minSteerSpeed: f64(), maxSteerSpeed: f64(),
             lineWidth: i32(), nudgeDistance: i32(), nextGuidanceTime: f64(), cmPerPixel: i32(),
             lightbarEnabled: !!u8(), steerBarEnabled: !!u8(), guidanceBarOn: !!u8(), refNudgeDistance: i32(),
-            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery,
+            // fork: the left / right balance (PGN 251 bytes 10, 11)
+            sideBalance: i32(), sideMinExtra: i32(),
+            // fork: how fast the steering turns the wheels, °/s (0 = not measured; the U-turn slow-down warning)
+            wheelSpeed: f64(),
+            // fork: the XTE display filter, cm and s, from the frame's tail (below); as by default from a host before it
+            xteFilterMinCm: 1.5,
+            xteFilterSeconds: 2,
             // AutoPath rows (from GeminiSteer): defaults until the frame's tail says otherwise (below)
             isAutoSelectRowEnabled: false, rowCaptureDistance: 1.5, rowCaptureHeadingDegrees: 30,
             autoPathRowCount: 12, autoPathRowSpacing: 0.762, autoPathRowLateralOffset: 0, autoPathRowLongitudinalOffset: 0,
+            autoPathAlignmentMode: 0, autoPathAvoidGuessRows: false, autoPathRowPhaseShift: 0, autoPathShowGuessRows: true,
           };
           // fork: the extras switched off on the Fork Extras page (ForkExtra bits), then the buttons hidden on the Bar
           // Buttons page (BarButton bits), the last bytes before the frame's tail
@@ -781,6 +804,10 @@ window.RemoteTransport = {
             autosteer.isAutoSelectRowEnabled = !!u8(); autosteer.rowCaptureDistance = f64(); autosteer.rowCaptureHeadingDegrees = f64();
             autosteer.autoPathRowCount = i32(); autosteer.autoPathRowSpacing = f64();
             autosteer.autoPathRowLateralOffset = f64(); autosteer.autoPathRowLongitudinalOffset = f64();
+          }
+          if (o + 10 <= dv.byteLength) {
+            autosteer.autoPathAlignmentMode = i32(); autosteer.autoPathAvoidGuessRows = !!u8();
+            autosteer.autoPathRowPhaseShift = i32(); autosteer.autoPathShowGuessRows = !!u8();
           }
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures, quickButtons });
           break;

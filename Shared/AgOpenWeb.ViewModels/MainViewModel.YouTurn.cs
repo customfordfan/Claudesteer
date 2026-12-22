@@ -92,11 +92,10 @@ public partial class MainViewModel
     /// True when the active track is a closed loop (polygon / boundary curve /
     /// water pivot). U-turns make no sense on a closed track — there's no field
     /// end to turn at, you just drive the loop continuously — so they're disabled
-    /// and the U-turn button is hidden in that case (#421).
+    /// and the U-turn button is hidden in that case (#421). An AutoPath row is one too: it ends, and
+    /// AutoSteer goes off there, with no next pass to turn onto.
     /// </summary>
-    public bool IsActiveTrackClosed => SelectedTrack?.IsClosed == true;
-    public bool IsActiveTrackRow => SelectedTrack?.IsRow == true;
-    public bool IsYouTurnDisallowed => IsActiveTrackClosed || IsActiveTrackRow;
+    public bool IsActiveTrackClosed => SelectedTrack?.IsClosed == true || SelectedTrack?.IsRow == true;
 
     private int _uTurnSkipRows;
     /// <summary>The row count the operator picked (skip cycle); the skip modes raise it to 1 while on.</summary>
@@ -294,16 +293,14 @@ public partial class MainViewModel
 
     public void TriggerManualYouTurnLeft()
     {
-        if (IsActiveTrackClosed) { ReportFailure("U-turns aren't available on a closed (polygon) track"); return; }
-        if (IsActiveTrackRow) { ReportFailure("U-turns aren't available on individual row paths"); return; }
+        if (IsActiveTrackClosed) { ReportFailure(SelectedTrack?.IsRow == true ? "U-turns aren't available on a row" : "U-turns aren't available on a closed (polygon) track"); return; }
         if (ManualTurnTooFast()) return;
         _intents.RequestManualYouTurn(turnLeft: true);
     }
 
     public void TriggerManualYouTurnRight()
     {
-        if (IsActiveTrackClosed) { ReportFailure("U-turns aren't available on a closed (polygon) track"); return; }
-        if (IsActiveTrackRow) { ReportFailure("U-turns aren't available on individual row paths"); return; }
+        if (IsActiveTrackClosed) { ReportFailure(SelectedTrack?.IsRow == true ? "U-turns aren't available on a row" : "U-turns aren't available on a closed (polygon) track"); return; }
         if (ManualTurnTooFast()) return;
         _intents.RequestManualYouTurn(turnLeft: false);
     }

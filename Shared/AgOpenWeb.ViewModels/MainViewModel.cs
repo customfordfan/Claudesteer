@@ -152,8 +152,6 @@ public partial class MainViewModel : ObservableObject
 
     // Field properties
     private string _fieldsRootDirectory = string.Empty;
-    private readonly IRowSelectionService _rowSelectionService;
-    private readonly IAutoPathRecorderService _autoPathRecorder;
 
     public MainViewModel(
         IUdpCommunicationService udpService,
@@ -199,19 +197,12 @@ public partial class MainViewModel : ObservableObject
         IUiTimerFactory uiTimerFactory,
         Services.Implement.ImplementGpsService implementGps,
         Services.Fields.FieldProgressService fieldProgress,
-        IIsobusTaskControllerService? isobus = null,
-        IRowSelectionService? rowSelectionService = null,
-        IAutoPathRecorderService? autoPathRecorder = null)
+        IIsobusTaskControllerService? isobus = null)
     {
         _isobus = isobus;
         _fieldProgress = fieldProgress;
         _implementGps = implementGps;
         _implementGps.FailureReported += ReportFailure; // the implement's WORK input lost while in work (fork only)
-        _rowSelectionService = rowSelectionService ?? new Services.Track.RowSelectionService();
-        _autoPathRecorder = autoPathRecorder ?? new Services.Track.AutoPathRecorderService(
-            configStore,
-            new Services.Track.ToolPositionImplementPoseSource(toolPositionService),
-            sectionControlService);
         _logger = logger;
         _configStore = configStore;
         _persistentStateService = persistentStateService;
@@ -982,7 +973,7 @@ public partial class MainViewModel : ObservableObject
         {
             if (SetProperty(ref _isAutoSteerEngaged, value))
             {
-                State.Operation.IsAutoSteerEngaged = value; // mirror for web-UI projection
+                State.Operation.IsAutoSteerEngaged = _isAutoSteerEngaged; // mirror for web-UI projection (as it is after a listener's change)
                 OnPropertyChanged(nameof(IsManualUTurnVisible));
             }
         }
@@ -1905,18 +1896,12 @@ public partial class MainViewModel : ObservableObject
                 SaveLastUsedTrack(); // reopen the field on the same track (#148)
 
                 // No U-turns on a closed/polygon track — turn the toggle off and
-                // refresh the dependent UI (button visibility) (#421); none on an individual
-                // finite row either (#954).
+                // refresh the dependent UI (button visibility) (#421).
                 if (IsActiveTrackClosed)
                     TurnYouTurnsOffForClosedTrack();
-                else if (IsActiveTrackRow)
-                {
-                    if (IsYouTurnEnabled) IsYouTurnEnabled = false;
-                }
                 else
                     TurnYouTurnsBackOnAfterClosedTrack(value);
                 OnPropertyChanged(nameof(IsActiveTrackClosed));
-                OnPropertyChanged(nameof(IsActiveTrackRow));
                 OnPropertyChanged(nameof(IsManualUTurnVisible));
                 RaiseUTurnButtonVisibleChanged();
                 RaiseStatusStripChanged();
@@ -2327,7 +2312,7 @@ public partial class MainViewModel : ObservableObject
     /// line, and a delete or rename of one left its tram system on the other. A+ and drawn
     /// tracks are named after the time or the heading, so two in one minute shared a name.
     /// </summary>
-    private void AddSavedTrack(Track track)
+    internal void AddSavedTrack(Track track)
     {
         track.Name = UniqueTrackName(track.Name);
         SavedTracks.Add(track);
@@ -3317,13 +3302,6 @@ public partial class MainViewModel : ObservableObject
     // AB Line Guidance Commands - Bottom Bar (always visible)
     public ICommand? SnapLeftCommand { get; private set; }
     public ICommand? StartPivotRecordingCommand { get; private set; }
-    public ICommand? StartRowRecordingCommand { get; private set; }
-    public ICommand? SelectNearestRowCommand { get; private set; }
-    public ICommand? StartAutoPathRecordingCommand { get; private set; }
-    public ICommand? StopAutoPathRecordingCommand { get; private set; }
-    public ICommand? SetRowSetVisibleCommand { get; private set; }
-    public ICommand? DeleteRowSetCommand { get; private set; }
-    public bool IsAutoPathRecording => _autoPathRecorder.IsRecording;
     public ICommand? SnapRightCommand { get; private set; }
     public ICommand? UTurnCommand { get; private set; }
 

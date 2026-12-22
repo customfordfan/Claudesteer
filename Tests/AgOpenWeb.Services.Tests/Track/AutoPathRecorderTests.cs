@@ -36,6 +36,7 @@ public class AutoPathRecorderTests
         public int NumSections => _states.Length;
         public bool IsReversing { get; set; }
         public bool HoldPainting { get; set; }
+        public double WorkSideShift { get; set; }
         public event EventHandler<SectionStateChangedEventArgs>? SectionStateChanged { add { } remove { } }
         public void Update(Vec3 toolPosition, double toolHeading, double vehicleHeading, double speed) { }
         public void SetFieldContext(AgOpenWeb.Models.Sections.SectionFieldContext context) { }

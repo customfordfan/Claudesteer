@@ -146,6 +146,9 @@ public static class VehicleProfileJsonService
             UTurnCompensation = store.Guidance.UTurnCompensation,
             MinLookAheadDistance = store.Guidance.MinLookAheadDistance,
             StanleyIntegralDistanceAwayTriggerAB = store.Guidance.StanleyIntegralDistanceAwayTriggerAB,
+            IsAutoSelectRowEnabled = store.Guidance.IsAutoSelectRowEnabled,
+            RowCaptureDistance = store.Guidance.RowCaptureDistance,
+            RowCaptureHeadingDegrees = store.Guidance.RowCaptureHeadingDegrees,
         },
         Gps = new GpsDto
         {
@@ -227,6 +230,10 @@ public static class VehicleProfileJsonService
         store.Guidance.UTurnCompensation = dto.Guidance?.UTurnCompensation ?? 1.0;
         store.Guidance.MinLookAheadDistance = dto.Guidance?.MinLookAheadDistance ?? 2.0;
         store.Guidance.StanleyIntegralDistanceAwayTriggerAB = dto.Guidance?.StanleyIntegralDistanceAwayTriggerAB ?? 0.3;
+        // AutoPath rows: picked by the tractor's place, and how near it must be (missing = off and the defaults).
+        store.Guidance.IsAutoSelectRowEnabled = dto.Guidance?.IsAutoSelectRowEnabled ?? false;
+        store.Guidance.RowCaptureDistance = dto.Guidance?.RowCaptureDistance ?? GuidanceConfig.DefaultRowCaptureDistance;
+        store.Guidance.RowCaptureHeadingDegrees = dto.Guidance?.RowCaptureHeadingDegrees ?? GuidanceConfig.DefaultRowCaptureHeadingDegrees;
 
         // GPS / heading (AgOpenGPS keeps these per vehicle). Missing in profiles saved
         // before #112, when they weren't saved at all → defaults.
@@ -329,6 +336,9 @@ public static class VehicleProfileJsonService
         public double UTurnCompensation { get; set; }
         public double? MinLookAheadDistance { get; set; }
         public double? StanleyIntegralDistanceAwayTriggerAB { get; set; }
+        public bool? IsAutoSelectRowEnabled { get; set; }
+        public double? RowCaptureDistance { get; set; }
+        public double? RowCaptureHeadingDegrees { get; set; }
     }
 
     internal class GpsDto

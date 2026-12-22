@@ -254,100 +254,7 @@ public partial class MainViewModel
         {
             StartCurveRecordingCommand!.Execute(null);
             _recordingPivot = true;
-            _recordingRow = false;
             StatusMessage = "Pivot: drive part of the way round it, then Finish";
-        });
-
-        // Individual finite row path (#292 / #954): drive along the row recording canonical pivot positions,
-        // then Finish to save as a finite TrackType.Row without pass offset or boundary extension.
-        StartRowRecordingCommand = new RelayCommand(() =>
-        {
-            StartCurveRecordingCommand!.Execute(null);
-            _recordingPivot = false;
-            _recordingRow = true;
-            StatusMessage = "Row: drive along the row, then Finish";
-        });
-
-        SelectNearestRowCommand = new RelayCommand(() =>
-        {
-            var v = State.Vehicle;
-            var match = _rowSelectionService.FindNearestRow(
-                SavedTracks,
-                new Vec2(v.Easting, v.Northing),
-                v.Heading * Math.PI / 180.0,
-                ConfigStore.Guidance.RowCaptureDistance,
-                ConfigStore.Guidance.RowCaptureHeadingDegrees);
-            if (match is not { } found)
-            {
-                ReportFailure("No row within capture distance");
-                return;
-            }
-            SelectedTrack = found.Track;
-            StatusMessage = $"Selected {found.Track.Name} ({found.DistanceMeters:F2} m)";
-        });
-
-        StartAutoPathRecordingCommand = new RelayCommand<string?>(rowSetName =>
-        {
-            if (State.Field.ActiveField == null)
-            {
-                ReportFailure("Open a field before recording AutoPath rows");
-                return;
-            }
-            if (_autoPathRecorder.IsRecording)
-            {
-                StatusMessage = $"AutoPath recording already active ({_autoPathRecorder.ActiveRowSetName})";
-                return;
-            }
-            _autoPathRecorder.Start(rowSetName);
-            OnPropertyChanged(nameof(IsAutoPathRecording));
-            StatusMessage = $"AutoPath recording started: {_autoPathRecorder.ActiveRowSetName}";
-        });
-
-        StopAutoPathRecordingCommand = new RelayCommand(() =>
-        {
-            if (!_autoPathRecorder.IsRecording) return;
-            string setName = _autoPathRecorder.ActiveRowSetName ?? "AutoPath";
-            var flushed = _autoPathRecorder.Stop();
-            CommitAutoPathRows(flushed);
-            OnPropertyChanged(nameof(IsAutoPathRecording));
-            StatusMessage = $"AutoPath stopped: {setName} ({_autoPathRecorder.CompletedRowCount} rows)";
-        });
-
-        SetRowSetVisibleCommand = new RelayCommand<(string RowSetId, bool Visible)>(arg =>
-        {
-            if (string.IsNullOrWhiteSpace(arg.RowSetId)) return;
-            bool changed = false;
-            foreach (var t in SavedTracks)
-            {
-                if (t.IsRow && string.Equals(t.RowMeta?.RowSetId, arg.RowSetId, StringComparison.Ordinal))
-                {
-                    t.IsVisible = arg.Visible;
-                    changed = true;
-                }
-            }
-            if (changed)
-            {
-                _rowSelectionService.Invalidate();
-                SaveTracksToFile();
-            }
-        });
-
-        DeleteRowSetCommand = new RelayCommand<string?>(rowSetId =>
-        {
-            if (string.IsNullOrWhiteSpace(rowSetId)) return;
-            var toRemove = SavedTracks
-                .Where(t => t.IsRow && string.Equals(t.RowMeta?.RowSetId, rowSetId, StringComparison.Ordinal))
-                .ToList();
-            if (toRemove.Count == 0) return;
-
-            if (SelectedTrack != null && toRemove.Contains(SelectedTrack))
-                SelectedTrack = null;
-            foreach (var t in toRemove)
-                SavedTracks.Remove(t);
-
-            _rowSelectionService.Invalidate();
-            SaveTracksToFile();
-            StatusMessage = $"Deleted {toRemove.Count} AutoPath rows";
         });
 
         StartCurveRecordingCommand = new RelayCommand(() =>
@@ -356,7 +263,6 @@ public partial class MainViewModel
             var v0 = State.Vehicle; // the cycle's pivot, as the points that follow (AgOpenGPS ptAa = pivotAxlePos)
             if (!_implementGps.TryRecordingPoint(_toolPositionService.Pose, v0.Easting, v0.Northing, v0.Heading, out var first)) return; // implement chosen, not known
             _recordingPivot = false;
-            _recordingRow = false;
             CurrentABCreationMode = ABCreationMode.Curve;
             _recordedCurvePoints.Clear();
             _lastCurvePoint = null;
@@ -380,7 +286,8 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(ABCreationInstructions));
         });
 
-        FinishCurveRecordingCommand = new RelayCommand(() =>
+        // A row (AutoPath) is finished with its maker as the parameter: its points as driven go there.
+        FinishCurveRecordingCommand = new RelayCommand<Action<List<Vec3>>?>(rowDone =>
         {
             if (CurrentABCreationMode != ABCreationMode.Curve)
             {
@@ -397,49 +304,20 @@ public partial class MainViewModel
                     _recordedCurvePoints.Add(new Vec3(end.Easting, end.Northing, end.HeadingDeg * Math.PI / 180.0));
             }
 
-            // Need at least 2 points for a finite row, 3 points for a curve/pivot
-            int minPoints = _recordingRow ? 2 : 3;
-            if (_recordedCurvePoints.Count < minPoints)
+            // Need at least 3 points for a valid curve (2 for a row, which is a line as driven)
+            if (_recordedCurvePoints.Count < (rowDone != null ? 2 : 3))
             {
-                ReportFailure($"Need at least {minPoints} points (have {_recordedCurvePoints.Count})");
+                ReportFailure($"Need at least {(rowDone != null ? 2 : 3)} points (have {_recordedCurvePoints.Count})");
                 return;
             }
+
+            // A row (AutoPath): its points as driven go to AutoPathController, which makes the track.
+            if (rowDone != null) { var rowPoints = new List<Vec3>(_recordedCurvePoints); EndCurveRecording(); rowDone(rowPoints); return; }
 
             if (_recordingPivot)
             {
                 AddPivotFromRecording(); // reports a failure; the recording ends either way, as the map's does
-                _mapService.ClearRecordingPoints();
-                _recordingPivot = false;
-                CurrentABCreationMode = ABCreationMode.None;
-                _recordedCurvePoints.Clear();
-                _lastCurvePoint = null;
-                OnPropertyChanged(nameof(IsRecordingCurve));
-                OnPropertyChanged(nameof(RecordedCurvePointCount));
-                return;
-            }
-
-            if (_recordingRow)
-            {
-                var rowPoints = Models.Guidance.CurveProcessing.CalculateHeadings(_recordedCurvePoints);
-                var rowTrack = Track.FromRow(NextRowName(), rowPoints);
-                foreach (var existingTrack in SavedTracks)
-                    existingTrack.IsActive = false;
-
-                AddSavedTrack(rowTrack);
-                _rowSelectionService.Invalidate();
-                SelectedTrack = rowTrack;
-                SaveTracksToFile();
-
-                StatusMessage = $"Created row with {rowPoints.Count} points: {rowTrack.Name}";
-                _logger.LogDebug($"[Row] Created finite row track: {rowTrack.Name} with {rowPoints.Count} points");
-
-                _mapService.ClearRecordingPoints();
-                _recordingRow = false;
-                CurrentABCreationMode = ABCreationMode.None;
-                _recordedCurvePoints.Clear();
-                _lastCurvePoint = null;
-                OnPropertyChanged(nameof(IsRecordingCurve));
-                OnPropertyChanged(nameof(RecordedCurvePointCount));
+                EndCurveRecording();
                 return;
             }
 
@@ -482,15 +360,7 @@ public partial class MainViewModel
             StatusMessage = $"Created curve with {_recordedCurvePoints.Count} points: {newTrack.Name}";
             _logger.LogDebug($"[Curve] Created curve track: {newTrack.Name} with {_recordedCurvePoints.Count} points");
 
-            // Clear recording display from map
-            _mapService.ClearRecordingPoints();
-
-            // Reset state
-            CurrentABCreationMode = ABCreationMode.None;
-            _recordedCurvePoints.Clear();
-            _lastCurvePoint = null;
-            OnPropertyChanged(nameof(IsRecordingCurve));
-            OnPropertyChanged(nameof(RecordedCurvePointCount));
+            EndCurveRecording(); // the recording display cleared from the map, the state reset
         });
 
         StartDrawABModeCommand = new RelayCommand(() =>
@@ -739,15 +609,9 @@ public partial class MainViewModel
 
         CancelABCreationCommand = new RelayCommand(() =>
         {
-            // Clean up curve recording state if active
+            // Clean up curve recording state if active (its display cleared from the map)
             if (CurrentABCreationMode == ABCreationMode.Curve)
-            {
-                _mapService.ClearRecordingPoints(); // Clear recording display from map
-                _recordedCurvePoints.Clear();
-                _lastCurvePoint = null;
-                OnPropertyChanged(nameof(IsRecordingCurve));
-                OnPropertyChanged(nameof(RecordedCurvePointCount));
-            }
+                EndCurveRecording();
 
             // Clean up draw curve state if active
             if (CurrentABCreationMode == ABCreationMode.DrawCurve)
@@ -975,17 +839,11 @@ public partial class MainViewModel
 
         ToggleYouTurnCommand = new RelayCommand(() =>
         {
-            // No U-turns on a closed/polygon track or an individual finite row (#421, #954).
+            // No U-turns on a closed/polygon track — there's no field end to turn at (#421).
             if (IsActiveTrackClosed)
             {
                 SwitchYouTurn(false, "closed track");
-                StatusMessage = "U-turns aren't available on a closed (polygon) track";
-                return;
-            }
-            if (IsActiveTrackRow)
-            {
-                IsYouTurnEnabled = false;
-                StatusMessage = "U-turns aren't available on individual row paths";
+                StatusMessage = SelectedTrack?.IsRow == true ? "U-turns aren't available on a row" : "U-turns aren't available on a closed (polygon) track";
                 return;
             }
 
@@ -1009,26 +867,6 @@ public partial class MainViewModel
             // Disengage is always allowed — the user must be able to stop the
             // tractor even after the track/field has been cleared. Engagement
             // is the only path with preconditions.
-            if (!IsAutoSteerEngaged && !IsContourModeOn && ConfigStore.Guidance.IsAutoSelectRowEnabled
-                && (SelectedTrack == null || SelectedTrack.IsRow)
-                && SavedTracks.Any(t => t.IsRow && t.IsVisible && t.Points.Count >= 2))
-            {
-                var v = State.Vehicle;
-                var match = _rowSelectionService.FindNearestRow(
-                    SavedTracks,
-                    new Vec2(v.Easting, v.Northing),
-                    v.Heading * Math.PI / 180.0,
-                    ConfigStore.Guidance.RowCaptureDistance,
-                    ConfigStore.Guidance.RowCaptureHeadingDegrees);
-                if (match is not { } found)
-                {
-                    ReportFailure("AutoSteer not available - no row within capture distance");
-                    return;
-                }
-                if (!ReferenceEquals(SelectedTrack, found.Track))
-                    SelectedTrack = found.Track;
-            }
-
             if (!IsAutoSteerEngaged && !IsAutoSteerAvailable)
             {
                 ReportFailure("AutoSteer not available - no active track");
@@ -1102,12 +940,6 @@ public partial class MainViewModel
         {
             IsAutoTrackEnabled = false;
             IsContourModeOn = !IsContourModeOn;
-            if (IsContourModeOn && IsAutoSteerEngaged && IsActiveTrackRow)
-            {
-                ToggleAutoSteerCommand?.Execute("contour mode turned on");
-                ReportFailure("Guidance stopped - switched to contour mode");
-                return;
-            }
             if (!IsContourModeOn && IsAutoSteerEngaged)
             {
                 ToggleAutoSteerCommand?.Execute("contour mode turned off");
@@ -1729,30 +1561,14 @@ public partial class MainViewModel
     /// the given point, along <paramref name="headingDeg"/> (degrees true) (#335).
     /// </summary>
     private bool _recordingPivot;
-    private bool _recordingRow;
-
-    internal void SampleAutoPathSourcePass()
+    private void EndCurveRecording()
     {
-        var completed = _autoPathRecorder.Sample();
-        if (completed.Count > 0)
-            CommitAutoPathRows(completed);
-    }
-
-    private void CommitAutoPathRows(IReadOnlyList<Track> rows)
-    {
-        if (rows.Count == 0) return;
-        for (int i = 0; i < rows.Count; i++)
-            AddSavedTrack(rows[i]);
-        _rowSelectionService.Invalidate();
-        SaveTracksToFile();
-    }
-
-    private string NextRowName()
-    {
-        int n = 1;
-        while (SavedTracks.Any(t => string.Equals(t.Name, $"Row {n}", StringComparison.OrdinalIgnoreCase)))
-            n++;
-        return $"Row {n}";
+        _mapService.ClearRecordingPoints();
+        _recordingPivot = false;
+        CurrentABCreationMode = ABCreationMode.None;
+        _recordedCurvePoints.Clear(); _lastCurvePoint = null;
+        OnPropertyChanged(nameof(IsRecordingCurve));
+        OnPropertyChanged(nameof(RecordedCurvePointCount));
     }
 
     /// <summary>

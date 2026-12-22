@@ -621,6 +621,12 @@ public static class WireCodec
         w.Write(a.AutoPathRowSpacing);
         w.Write(a.AutoPathRowLateralOffset);
         w.Write(a.AutoPathRowLongitudinalOffset);
+        // AutoPath cross-width guidance: alignment mode (i32: 0 auto, 1 between rows, 2 on a row), avoid the guess rows
+        // (u8), the phase shift in rows (i32) and show the guess rows (u8).
+        w.Write(a.AutoPathAlignmentMode);
+        DB(a.AutoPathAvoidGuessRows);
+        w.Write(a.AutoPathRowPhaseShift);
+        DB(a.AutoPathShowGuessRows);
         return ms.ToArray();
     }
 
@@ -802,6 +808,29 @@ public static class WireCodec
         {
             WriteStr(w, ti.RowSetId ?? "");
             WriteStr(w, ti.RowSetName ?? "");
+        }
+        // AutoPath cross-width guidance: the active row set (str, "" off), the passes made from it (i32) and the one
+        // steered (i32, 1-based, 0 none), the passes not steered (i32 count, each its points), the guess-row seams
+        // (the same), then the row sets of the field (i32 count; str id, str name, i32 rows, i32 source passes,
+        // f64 spacing each).
+        WriteStr(w, s.AutoPathActiveRowSetId ?? "");
+        w.Write(s.AutoPathPassCount);
+        w.Write(s.AutoPathActivePassNumber);
+        var apPasses = s.AutoPathPasses ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
+        w.Write(apPasses.Count);
+        foreach (var line in apPasses) WritePts(w, line);
+        var guess = s.GuessRowLines ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
+        w.Write(guess.Count);
+        foreach (var line in guess) WritePts(w, line);
+        var sets = s.RowSets ?? Array.Empty<RowSetSummaryDto>();
+        w.Write(sets.Count);
+        foreach (var rs in sets)
+        {
+            WriteStr(w, rs.Id);
+            WriteStr(w, rs.Name);
+            w.Write(rs.RowCount);
+            w.Write(rs.SourcePassCount);
+            w.Write(rs.SpacingMeters);
         }
 
         return ms.ToArray();
