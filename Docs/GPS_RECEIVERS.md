@@ -247,8 +247,9 @@ nothing, switches nothing off and shows nothing yet**: later phases read it. The
 - **A map gone wrong is put right for the next job** (`MapHealing`, `Models/ImplementSteer`; T, 22 Dec 2026). Ground
   regraded or a terrace rebuilt since it was logged, and a tractor whose roll is set up wrong, look the same to the live
   check, so today's points of a stretch taken out wait until the tractor's own readings are proved on this job: they
-  agreed with the map over 100 m of ground sloping 1.5° or more across the tractor, or the RTK heights of today's passes
-  side by side (3 to 20 m apart, 30 pairs) rise by what the roll and pitch say, the roll reading to neither side by more
+  agreed with the map over 100 m of ground sloping 1.5° or more across the tractor, or the RTK heights of today's own
+  driving (places 3 to 20 m apart, 30 pairs) rise by what the roll and pitch say, on passes side by side or where passes
+  far apart cross a headland pass (fields of terraces are driven a pass here and a pass there), the roll reading to neither side by more
   than 1°. Then the old points within 6 m go and today's take their place, in the map 20 s after they were driven and in
   the field's `elevation.csv`, elevation recording on or not (`ElevationLogService.ReplaceGround`: at most once a minute,
   and as the field closes or the app stops; the rows taken out are kept in `elevation-replaced.csv`). A roll the wrong way
@@ -394,19 +395,20 @@ phase 5's to the bit (`Solve`'s `mapTrust` 0).
   under the tractor over the last 20 m of travel. None until 10 m are checked; full while its spread is at most 0.6°,
   none from 1.2°, none while it is over 3° (a map that far off is not this ground). The planner blends from the ground
   held to the map's by the trust. Another field's map is never trusted; a map set up 15 m off is trusted about two
-  thirds of the time and is still 3 % better than phase 5 on the whole. A stretch regraded since the map was logged is
-  only found when the tractor gets there, too late for the plan made on the way to it, which is why the map is not taken
-  on trust ahead:
-- **Used only where it was checked today** (`CheckedGround`; T, 22 Dec 2026: "Don't let it affect our steering
-  adversely"). The map ahead is planned with only where a pass within 20 m of it was driven on this job with the tractor's
-  roll and pitch agreeing with the map (2 m cells; the last look counts, a turn tighter than 15 m checks nothing). So the
-  first pass of a job is steered exactly as with no map, and each pass after it uses the map where the one beside it found
-  it right. While the ground under the tractor itself is unchecked nothing of the map is used, further ahead either: the
-  map is lined up with the roll felt there, and without that a map tilted as a whole went in with its whole tilt.
-  A pass along a terrace's bank or channel checks it too, by the slope logged nearest there (`TerrainSurface.TryCheckSlope`,
-  within 2.5 m): no plane tells the ground there, so the planner has no use for those cells, and with 40 ft passes and
-  120 ft terraces the pass beside runs along one, so a right map was never used on the terraced field.
-  Forgotten when another field opens. It costs the first pass what the map would have gained it.
+  thirds of the time and is still 3 % better than phase 5 on the whole.
+- **Dropped at once** (`MapPreviewTrust.Stopped`; T, 22 Dec 2026: "the tractor can be used to tell if the map is bad.
+  And the instant that as soon as it tells it it's bad, it begins to stop using it"). Averaged over 20 m the trust went on
+  into ground changed since the map was logged. So the difference is also followed over the last 1.5 m, and where that
+  leaves what it was by more than 1.0° nothing more of the map is used from that fix on, until the two have agreed as
+  before for 5 m running: past the changed stretch the map is right again. Parted for 300 m, the new difference is taken
+  as the map's own and judged afresh. It asks nothing of any other pass: fields of terraces are driven a pass here and a
+  pass there, and the map is used from the first one. Nor is the map used where it has no slope under the tractor
+  itself: it is lined up with the roll felt there, and without that a map tilted as a whole went in with its whole tilt. A
+  terrace's bank or channel, which no plane fits, is still checked by the slope logged nearest there
+  (`TerrainSurface.TryCheckSlope`, within 2.5 m). What it costs: a changed stretch ahead can't be known before the tractor
+  is on it, so the plan coming to one is made for what the map promised, for a few metres, until the stretch is repaired.
+  T took that (the same day): "If a bad map makes the steering worse for a short period, that's ok, because most of the
+  time we should be dealing with good maps".
 
 The gate (`MapPreviewGateTests`, category `MapPreview`, run by `slide-hardening.yml`, about an hour; the planner reads
 only the simulated receivers, IMU, wheel angle sensor and a map logged as the elevation log logs it: passes 3 m apart,

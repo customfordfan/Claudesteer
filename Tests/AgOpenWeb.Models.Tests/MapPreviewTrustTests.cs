@@ -15,13 +15,13 @@ public class MapPreviewTrustTests
     private const double Deg = Math.PI / 180;
 
     /// <summary>A plane falling <paramref name="slopeDeg"/> towards the east, logged on passes north and south.</summary>
-    private static TerrainSurface EastFallingPlane(double slopeDeg)
+    private static TerrainSurface EastFallingPlane(double slopeDeg, double toNorth = 120)
     {
         var b = new TerrainSurfaceBuilder();
         double t = Math.Tan(slopeDeg * Deg);
         var g = new GroundGradient(-t, 0);
         for (double e = -10; e <= 10; e += 3)
-            for (double n = -5; n <= 120; n += 1)
+            for (double n = -5; n <= toNorth; n += 1)
             {
                 double h = ((int)Math.Round(e / 3) & 1) == 0 ? 0 : Math.PI;
                 b.Add(new TerrainPoint(e, n, 100 - t * e, h, g.RollDeg(h), g.PitchDeg(h), 1));
@@ -84,6 +84,59 @@ public class MapPreviewTrustTests
         Assert.That(seen.Skip(60).Max(), Is.EqualTo(0));
     }
 
+    /// <summary>The ground changed since it was logged from 50 to 80 m, with nothing in the map to show it: the first pass
+    /// over it tells, by the tractor's own tilt (T, 22 Dec 2026), and past it the map is used again.</summary>
+    [TestCase(3)]
+    [TestCase(-3)]
+    public void A_map_that_parts_from_the_tractor_is_dropped_at_once_and_used_again_past_it(double changedDeg)
+    {
+        var map = EastFallingPlane(5);
+        var t = new MapPreviewTrust();
+        double droppedAt = double.NaN, backAt = double.NaN;
+        for (double n = 0; n <= 100; n += 0.3)
+        {
+            double mid = n + 1.25;   // where the tractor's tilt is read
+            var g = new GroundGradient(-Math.Tan((5 + (mid is >= 50 and < 80 ? changedDeg : 0)) * Deg), 0);
+            t.Look(map, 0, n, 0, g.RollDeg(0), g.PitchDeg(0), 3, 2.5);
+            if (mid < 50 && mid > 20) Assert.That(t.Trust, Is.EqualTo(1).Within(1e-9), $"at {mid:0.0} m");
+            if (mid >= 50 && double.IsNaN(droppedAt) && t.Trust == 0) droppedAt = mid;
+            if (mid > 51 && mid < 80) Assert.That(t.Trust, Is.Zero, $"at {mid:0.0} m");
+            if (mid >= 80 && double.IsNaN(backAt) && t.Trust > 0.99) backAt = mid;
+        }
+        Assert.That(droppedAt, Is.LessThan(51), "within a metre");
+        Assert.That(backAt, Is.InRange(80 + MapPreviewTrust.BackM, 80 + MapPreviewTrust.BackM + 4));
+    }
+
+    [Test]
+    public void A_bump_and_a_noisy_sensor_do_not_drop_a_right_map()
+    {
+        var map = EastFallingPlane(5);
+        var rng = new Random(3);
+        var t = new MapPreviewTrust();
+        for (double n = 0; n <= 120; n += 0.3)
+        {
+            double bump = n is > 60 and < 60.8 ? 2 : 0;
+            t.Look(map, 0, n, 0, 5 + bump + rng.NextDouble() - 0.5, rng.NextDouble() - 0.5, 3, 2.5);
+            if (n > 20) Assert.That(t.Stopped, Is.False, $"at {n:0.0} m");
+        }
+        Assert.That(t.Trust, Is.GreaterThan(0.9));
+    }
+
+    [Test]
+    public void A_map_that_stays_parted_is_judged_afresh()
+    {
+        // from 50 m on the map is 2° off for good: a whole tilt, which the planner takes out
+        var map = EastFallingPlane(5, 600);
+        var t = new MapPreviewTrust();
+        double backAt = double.NaN;
+        for (double n = 0; n <= 500; n += 0.5)
+        {
+            t.Look(map, 0, n, 0, n < 50 ? 5 : 7, 0, 3, 2.5);
+            if (n > 60 && double.IsNaN(backAt) && t.Trust > 0.99) backAt = n;
+        }
+        Assert.That(backAt, Is.InRange(350, 375));
+    }
+
     [Test]
     public void Standing_still_nothing_is_learnt()
     {
@@ -106,5 +159,25 @@ public class MapPreviewTrustTests
         Assert.That(line.GroundAt(50, out var g), Is.True);
         Assert.That(g.RollDeg(0), Is.EqualTo(5).Within(0.05), "+ right side down: the ground falls east");
         Assert.That(line.GroundAt(180, out _), Is.False, "past the map's end");
+    }
+
+    /// <summary>On a terrace's bank no plane tells the ground, so the planner has no use for the map there; a pass driven
+    /// along it can still say whether the map is this ground, by the slope logged there.</summary>
+    [TestCase(0, true)]
+    [TestCase(6, false)]
+    public void A_pass_along_a_terraces_bank_checks_the_map(double regradedDeg, bool agrees)
+    {
+        static double Bank(double e) => 0.5 * Math.Exp(-e * e / 8);
+        static double Roll(double e) => -Math.Atan(-e / 4 * Bank(e)) * 180 / Math.PI;
+        var b = new TerrainSurfaceBuilder();
+        for (int k = -6; k <= 6; k++)
+            for (double n = 0; n <= 120; n += 2.9)
+                b.Add(new TerrainPoint(k * 3.05, n, 100 + Bank(k * 3.05), 0, Roll(k * 3.05), 0, 0));
+        var map = b.Build();
+        Assert.That(map.CellAt(0.2, 60).State, Is.EqualTo(TerrainCellState.PoorFit), "the bank");
+        var trust = new MapPreviewTrust();
+        for (double n = 10; n <= 100; n += 0.5) trust.Look(map, 0.2, n, 0, Roll(0.2) + regradedDeg, 0, 3, 3);
+        Assert.That(trust.Trust >= 0.5, Is.EqualTo(agrees));
+        Assert.That(map.TryAttitude(0.2, 60, 0, out _), Is.False, "the planner still reads nothing there");
     }
 }

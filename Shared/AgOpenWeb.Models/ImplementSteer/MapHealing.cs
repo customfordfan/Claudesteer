@@ -12,8 +12,9 @@ namespace AgOpenWeb.Models.ImplementSteer;
 /// <list type="bullet">
 /// <item>they agreed with the map over <see cref="ProofM"/> metres of ground sloping at least <see cref="ProofSlopeDeg"/>
 /// across the tractor (a roll the wrong way round agrees with a map on level ground only);</item>
-/// <item>or the heights of today's own passes say the same as they do: between two passes side by side the ground rises by
-/// what the readings on both of them give, and neither reads to one side of it by more than <see cref="MaxBiasDeg"/> (a roll
+/// <item>or the heights of today's own driving say the same as they do: between two places near each other, on passes side
+/// by side or where one way crosses another (a headland pass and the passes that run out onto it: fields of terraces are
+/// driven a pass here and a pass there, T, 22 Dec 2026), the ground rises by what the readings at both of them give, and neither reads to one side of it by more than <see cref="MaxBiasDeg"/> (a roll
 /// zero set wrong: passes driven both ways would hide it) (RTK heights, no map needed: the whole field may have
 /// changed).</item>
 /// </list>
@@ -26,7 +27,7 @@ public sealed class MapHealing
 {
     public const double ProofM = 100, ProofSlopeDeg = 1.5;
     public const double SampleM = 3.0;
-    /// <summary>Two samples are of passes side by side: this far apart across the tractor, and no more than
+    /// <summary>Two samples are compared, of passes side by side or crossing: this far apart across the tractor, and no more than
     /// <see cref="AlongM"/> along it, the other driven at least <see cref="ApartSeconds"/> before.</summary>
     public const double MinAcrossM = 3, MaxAcrossM = 20, AlongM = 1.6, ApartSeconds = 20;
     /// <summary>Pairs needed, and the slope between them (root mean square, degrees) that shows anything.</summary>

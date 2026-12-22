@@ -115,11 +115,6 @@ public sealed class ImplementSteerCore
     /// <summary>How much the map is trusted: a fixed share (null: the live trust).</summary>
     public double? FixedMapTrust { get; set; }
     public MapPreviewTrust MapTrust { get; } = new();
-    /// <summary>Where the map has been checked on this job: only there is it used ahead. The app keeps one across cores.</summary>
-    public CheckedGround Checked { get; init; } = new();
-    /// <summary>The map counts as ahead from this far past the tractor's middle, metres: nearer is the ground this pass
-    /// itself is checking.</summary>
-    public const double MapAheadFromM = 2 * CheckedGround.CellM;
     /// <summary>The trust given to the planner at the last fix.</summary>
     public double LastMapTrust { get; private set; }
     /// <summary>For looks only: called before the ground's update with the pivot (t, e, n, heading).</summary>
@@ -225,8 +220,6 @@ public sealed class ImplementSteerCore
                     Map = Map.WithNotUsed(new System.Collections.Generic.HashSet<long>(_notUsed));
             }
             MapTrust.Look(Map, pe, pn, h, f.RollDeg, f.PitchDeg, f.SpeedMs, _wheelbase);
-            Checked.Look(pe + Math.Sin(h) * _wheelbase / 2, pn + Math.Cos(h) * _wheelbase / 2, h,
-                MapTrust.Trust >= CheckedGround.AgreesFrom);
         }
     }
 
@@ -276,20 +269,18 @@ public sealed class ImplementSteerCore
             Ground.Fill(line, pivotStation, fix.T);
             Ground.FillLearned(line, Estimator, pivotStation, fix.T, MayLearnAt(fix.T));
         }
-        // the map ahead only where a pass beside this one has checked it on this job; none there: no map, phase 5's plan.
-        // Nor with the ground under the tractor not checked: the planner puts the map ahead right by what the tractor
-        // feels against the map there, and with none there a map tilted as a whole went in with its whole tilt
-        bool mapAhead = true;
+        // no map with the ground under the tractor not in it: the planner puts the map ahead right by what the tractor feels
+        // against the map there, and with none there a map tilted as a whole went in with its whole tilt
+        bool mapHere = true;
         if (Map is not null)
         {
-            int ahead = line.AnchorHint;
-            double middle = line.Project(e, n, ref ahead, out _) + _wheelbase / 2;
-            mapAhead = line.TakeGroundFrom(Map, FixedMapTrust is null ? Checked : null, middle + MapAheadFromM)
-                && line.GroundAt(middle, out _);
+            line.TakeGroundFrom(Map);
+            int here = line.AnchorHint;
+            mapHere = line.GroundAt(line.Project(e, n, ref here, out _) + _wheelbase / 2, out _);
         }
         else if (TrueGround is not null)
             for (int i = 0; i < line.Count; i++) line.SetGround(i, TrueGround(line.E(i), line.N(i)));
-        double mapTrust = !mapAhead ? 0 : Map is not null ? FixedMapTrust ?? MapTrust.Trust : TrueGround is not null ? FixedMapTrust ?? 1 : 0;
+        double mapTrust = !mapHere ? 0 : Map is not null ? FixedMapTrust ?? MapTrust.Trust : TrueGround is not null ? FixedMapTrust ?? 1 : 0;
         LastMapTrust = mapTrust;
         _hint = 0;
         double arrived = double.IsFinite(arrivedAt) ? arrivedAt : fix.T;

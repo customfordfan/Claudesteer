@@ -202,23 +202,16 @@ public sealed class LinePreview
     /// <summary>The map preview (phase 6): each point gets the slope of the map's cell it lies in, where the map has a
     /// plane fitted there and in use (<see cref="TerrainSurface.TryRead"/>); NaN elsewhere. The ground the tractor and the
     /// implement come to over the whole horizon, where the field was driven before (earlier years' elevation logs, or
-    /// today's passes). With <paramref name="onlyWhere"/>, only where the map has been checked on this job.</summary>
-    /// <returns>Whether any point from station <paramref name="aheadFrom"/> on has the map's slope.</returns>
-    public bool TakeGroundFrom(TerrainSurface map, CheckedGround? onlyWhere = null, double aheadFrom = double.NegativeInfinity)
+    /// today's passes).</summary>
+    public void TakeGroundFrom(TerrainSurface map)
     {
         int n = 0;
-        bool ahead = false;
         for (int i = 0; i < _count; i++)
         {
-            if ((onlyWhere is null || onlyWhere.Contains(_e[i], _n[i])) && map.TryRead(_e[i], _n[i], out var c))
-            {
-                _gE[i] = c.Gradient.East; _gN[i] = c.Gradient.North; n++;
-                ahead |= Start + i * Spacing >= aheadFrom;
-            }
+            if (map.TryRead(_e[i], _n[i], out var c)) { _gE[i] = c.Gradient.East; _gN[i] = c.Gradient.North; n++; }
             else { _gE[i] = double.NaN; _gN[i] = double.NaN; }
         }
         GroundPoints = n;
-        return ahead;
     }
 
     /// <summary>Sets point <paramref name="i"/>'s ground slope (NaN: none): for a map read another way (the simulator's

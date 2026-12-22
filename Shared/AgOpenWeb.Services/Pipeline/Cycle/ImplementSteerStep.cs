@@ -176,7 +176,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             _line.LearnedSeconds = _tune.LookAheadSeconds;
             Restart();
         }
-        if (!ReferenceEquals(plane, _plane)) { _plane = plane; _checked.Clear(); Restart(); }
+        if (!ReferenceEquals(plane, _plane)) { _plane = plane; Restart(); }
         if (plane is null) return;
 
         _driftE = driftE; _driftN = driftN;
@@ -434,16 +434,12 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         return stop;
     }
 
-    /// <summary>Where the ground map has been checked on this job: the field's, kept when the core is made again.</summary>
-    private readonly CheckedGround _checked = new();
-
     private void Build(ImplementSteerSettings s, int resets)
     {
         var c = s.Chain!;
         _core = new ImplementSteerCore(c.Geometry, c.Steering, c.Tuning, c.MaxSteerDeg, c.MaxJointDeg)
         {
             ChecksMap = false,
-            Checked = _checked,
             // the stronger learning (phase 11) trains on the link's trainer, away from the cycle
             Ground = new GroundLearning { StartFrom = s.Learned, Slip = new LearnedSlip { Trainer = _link.Trainer } },
         };
