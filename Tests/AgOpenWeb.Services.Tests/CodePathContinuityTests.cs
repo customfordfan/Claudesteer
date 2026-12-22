@@ -328,6 +328,9 @@ public class CodePathContinuityTests
         "sync.json", // the hand tests' shared folder, a cloud drive's folder where the pack is put and the results written back (fork only)
         "renames-not-made.json", // a vehicle's calibration history the disk refused to move at a profile rename, tried again at the next start (fork only, Sourcery on #492)
         "picture.png", "machine.json", // a machine picture pack's two files, in <data>/MachinePictures/<id>/ and in its .zip (fork only, Docs/MACHINE_PICTURES.md)
+        "agopenweb-win-x64.zip", // the Windows release file Check for Updates downloads, in a temporary folder (fork only, Docs/UPDATES.md)
+        "source.txt", // where Check for Updates takes its releases from, Claudesteer or GeminiSteer (fork only, Docs/UPDATES.md)
+        "update.log", // what the update script did, kept in the update's temporary folder (fork only, Docs/UPDATES.md)
         "restore-point.json", // a restore point's manifest: what it holds and each file's SHA-256, in <data>/RestorePoints/<id>/ (fork only, CLAUDE.md "Restore points")
         "InstallerLock.json", // the installer lock: the parts it locks and the PIN's salt and hash, never the PIN, in the data folder (fork only, CLAUDE.md "The installer lock")
         ".AutoSteer.json", ".tool.xml", ".env.xml",

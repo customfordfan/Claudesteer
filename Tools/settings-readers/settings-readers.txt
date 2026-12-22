@@ -5,6 +5,78 @@
 
 # Settings no app or page code reads (0):
 
+autopath.alignment
+  writes   ToolConfig.AutoPathAlignmentMode
+  app      AutoPathGuidanceService.ComputeInputFingerprint
+  app      AutoPathGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> AutoPathAlignmentMode
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathAlignmentMode: tracks.js
+  save     ToolProfileJsonService
+
+autopath.avoidGuessRows
+  writes   ToolConfig.AutoPathAvoidGuessRows
+  app      AutoPathGuidanceService.ComputeInputFingerprint
+  app      AutoPathGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> AutoPathAvoidGuessRows
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathAvoidGuessRows: tracks.js
+  save     ToolProfileJsonService
+
+autopath.lateralOffset
+  writes   ToolConfig.AutoPathRowLateralOffset
+  app      AutoPathRecorderService.Start
+  page     SceneProjector.BuildAutoSteer -> AutoPathRowLateralOffset
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathRowLateralOffset: used by no script
+  save     ToolProfileJsonService
+
+autopath.longitudinalOffset
+  writes   ToolConfig.AutoPathRowLongitudinalOffset
+  app      AutoPathRecorderService.Start
+  page     SceneProjector.BuildAutoSteer -> AutoPathRowLongitudinalOffset
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathRowLongitudinalOffset: used by no script
+  save     ToolProfileJsonService
+
+autopath.rowCount
+  writes   ToolConfig.AutoPathRowCount
+  app      AutoPathGuidanceService.ComputeInputFingerprint
+  app      AutoPathGuidanceService.RebuildLocked
+  app      AutoPathRecorderService.Start
+  page     SceneProjector.BuildAutoSteer -> AutoPathRowCount
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathRowCount: tracks.js
+  save     ToolProfileJsonService
+
+autopath.rowPhaseShift
+  writes   ToolConfig.AutoPathRowPhaseShift
+  app      AutoPathGuidanceService.ComputeInputFingerprint
+  app      AutoPathGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> AutoPathRowPhaseShift
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathRowPhaseShift: tracks.js
+  save     ToolProfileJsonService
+
+autopath.rowSpacing
+  writes   ToolConfig.AutoPathRowSpacing
+  app      AutoPathGuidanceService.ComputeInputFingerprint
+  app      AutoPathGuidanceService.DefaultNominalSpacing
+  app      AutoPathRecorderService.Start
+  page     SceneProjector.BuildAutoSteer -> AutoPathRowSpacing
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathRowSpacing: tracks.js
+  save     ToolProfileJsonService
+
+autopath.showGuessRows
+  writes   ToolConfig.AutoPathShowGuessRows
+  app      AutoPathGuidanceService.ComputeInputFingerprint
+  app      AutoPathGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> AutoPathShowGuessRows
+  page     SceneProjector.ConfigFingerprint
+  js       autoPathShowGuessRows: tracks.js
+  save     ToolProfileJsonService
+
 autosteer.ackermann
   writes   AutoSteerConfig.Ackermann
   app      AckermannTestStepViewModel.AckermannBefore
@@ -1302,6 +1374,35 @@ roll.setZero
   js       rollZero: hud-tools.js, network.js, wizards.js; shown in index.html
   save     VehicleProfileJsonService
 
+row.autoSelect
+  writes   GuidanceConfig.IsAutoSelectRowEnabled
+  app      AutoPathController.AfterCycle
+  app      AutoPathController.BeforeEngage
+  app      GuidanceStep.Run
+  page     SceneProjector.BuildAutoSteer -> IsAutoSelectRowEnabled
+  page     SceneProjector.ConfigFingerprint
+  js       isAutoSelectRowEnabled: tracks.js
+  save     VehicleProfileJsonService
+
+row.captureDistance
+  writes   GuidanceConfig.RowCaptureDistance
+  app      AutoPathController.AfterCycle
+  app      AutoPathController.TryNearest
+  app      GuidanceStep.Run
+  page     SceneProjector.BuildAutoSteer -> RowCaptureDistance
+  page     SceneProjector.ConfigFingerprint
+  js       rowCaptureDistance: tracks.js
+  save     VehicleProfileJsonService
+
+row.captureHeading
+  writes   GuidanceConfig.RowCaptureHeadingDegrees
+  app      AutoPathController.AfterCycle
+  app      AutoPathController.TryNearest
+  page     SceneProjector.BuildAutoSteer -> RowCaptureHeadingDegrees
+  page     SceneProjector.ConfigFingerprint
+  js       rowCaptureHeadingDegrees: tracks.js
+  save     VehicleProfileJsonService
+
 tool.coverageMargin
   writes   ToolConfig.CoverageMargin
   app      CoverageMapService.RasterizeQuadToBitmap  (via ToolConfig._coverageMargin > ToolConfig.CoverageMarginMeters)
@@ -1314,6 +1415,10 @@ tool.coverageMargin
 
 tool.defaultSectionWidth
   writes   ToolConfig.DefaultSectionWidth, ToolConfig.SectionWidths
+  app      AutoPathController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      AutoSteerService.SendSectionDimensions  (via ConfigurationStore.NumSections)
   app      ConfigurationViewModel.CalculatedSectionTotal
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ConfigurationStore.NumSections)
@@ -1647,7 +1752,7 @@ tool.length
   page     SceneProjector.BuildConfig -> Length
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       length: alerts.js, all-lines.js, app-menu.js, bar-buttons.js, bars.js, card-pane.js, core.js, field-builder.js, fields.js, fork-extras.js, fps-test.js, frame.js, gl-lost.js, hand-tests.js, hud-tools.js, installer-lock.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, restore-points.js, skia-setup.js, tracks.js, vt.js, web-cards.js, wizards.js, work-textures.js; shown in cfg-controls.js, index.html
+  js       length: alerts.js, all-lines.js, app-menu.js, bar-buttons.js, bars.js, card-pane.js, core.js, field-builder.js, fields.js, fork-extras.js, fps-test.js, frame.js, gl-lost.js, hand-tests.js, hud-tools.js, installer-lock.js, map-draw.js, map-input.js, map-layers.js, network.js, operator-text.js, osk.js, overlays.js, restore-points.js, skia-setup.js, tracks.js, updates.js, vt.js, web-cards.js, wizards.js, work-textures.js; shown in cfg-controls.js, index.html
   save     ToolProfileJsonService
 
 tool.lookAheadOff
@@ -1683,6 +1788,10 @@ tool.minCoverage
 
 tool.numSections
   writes   ConfigurationStore.NumSections, ToolConfig.SectionWidths
+  app      AutoPathController.AfterCycle  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      AutoPathController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      AutoSteerService.SendSectionDimensions
   app      ConfigurationViewModel.CalculatedSectionTotal
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
@@ -2173,6 +2282,8 @@ tool.sectionColor
 
 tool.sectionWidth
   writes   ToolConfig._sectionWidths
+  app      AutoPathController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ToolConfig.GetSectionWidth)
   app      ContourStep.ContourParamsFor  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ContourStep.ProcessContour  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
