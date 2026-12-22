@@ -32,12 +32,11 @@ public class TractorRollTurnCardTests
     /// <summary>The bytes written after it: the 100 Hz control loop's delivered rate (f32, f32, f32, u8; official #1074).</summary>
     public const int ControlLoopBytes = 4 + 4 + 4 + 1;
 
-    /// <summary>The installer lock (u8, u32, f32, f32), after the control loop's: the last of the fork's tail
-    /// (<see cref="InstallerLockPageTests"/>).</summary>
+    /// <summary>The installer lock (u8, u32, f32, f32), after the control loop's (<see cref="InstallerLockPageTests"/>).</summary>
     public const int InstallerLockBytes = InstallerLockPageTests.TailBytes;
 
     /// <summary>Every byte written after this card's.</summary>
-    public const int AfterTractorTurn = ControlLoopBytes + InstallerLockBytes;
+    public const int AfterTractorTurn = ControlLoopBytes + InstallerLockBytes + InstallerLockPageTests.After;
 
     private static readonly StatusDto Base = Projector().BuildStatus();
 
@@ -123,7 +122,7 @@ public class TractorRollTurnCardTests
             + " + ' stalled=' + s.controlLoopStalled + ' card=' + (t ? t.step : 'none') + '|');";
         Assert.Multiple(() =>
         {
-            var upToLock = frame[..^InstallerLockBytes];
+            var upToLock = frame[..^(InstallerLockBytes + InstallerLockPageTests.After)];
             Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 13)), Is.EqualTo(99.5f));
             Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 9)), Is.EqualTo(100f));
             Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 5)), Is.EqualTo(23.25f));

@@ -454,7 +454,7 @@ window.RemoteTransport = {
             controlLoopHz = f32(); controlLoopTargetHz = f32(); controlLoopWorstMs = f32();
             controlLoopStalled = !!u8();
           }
-          // The installer lock (fork only; after the control loop's fields, last): a PIN set, locked now, waiting after
+          // The installer lock (fork only; after the control loop's fields): a PIN set, locked now, waiting after
           // wrong PINs (bits 1, 2, 4), the parts the installer chose (InstallerLockItem bits), the seconds until it locks
           // again (NaN while locked) and the seconds to wait; null from a host from before it (nothing locked).
           let installerLock = null;
@@ -463,6 +463,10 @@ window.RemoteTransport = {
             const relockS = f32(), waitS = f32();
             installerLock = { pinSet: !!(flags & 1), locked: !!(flags & 2), waiting: !!(flags & 4), items, relockS, waitS };
           }
+          // The distance to the corrections' base (m; NaN while not known) and whether it is a virtual one, worked out by
+          // the network near the tractor (fork only; the frame's tail, last); NaN from a host from before it.
+          let baseDistanceM = NaN, baseIsVirtual = false;
+          if (installerLock && o + 5 <= dv.byteLength) { baseDistanceM = f32(); baseIsVirtual = !!u8(); }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -477,6 +481,7 @@ window.RemoteTransport = {
             gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, simDrivesSteering, sprayer,
             lineTune, onTwoLinks, secondLinks, dataQuality, implementGps,
             controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled, installerLock,
+            baseDistanceM, baseIsVirtual,
           });
           break;
         }

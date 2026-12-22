@@ -401,7 +401,7 @@ public record StatusDto(
     // "not measured yet", which is not a fault at all.
     bool ControlLoopStalled = false,
     // The installer lock (fork only): whether a PIN is set, which parts it locks and whether they are locked now. After
-    // the control loop's fields, the frame's tail last.
+    // the control loop's fields; the distance to the base (NtripRtcm) ends the frame's tail.
     InstallerLockDto? InstallerLock = null);
 
 /// <summary>The installer lock (fork only; File › Installer Lock, <c>InstallerLockService</c>): the Status frame's tail,
@@ -582,6 +582,9 @@ public record GpsSentenceDto(string Type, string Text, double AgeSeconds);
 /// <summary>The caster's RTCM stream this session: totals, and each message type with how
 /// often it comes and how long ago the last one came. The client turns this into the
 /// message table and the "no base position" / "no observations" warnings.</summary>
+/// <param name="BaseDistanceM">From the tractor to the base (fork only; the Status frame's tail, last); NaN while the
+/// base's position or the tractor's is not known.</param>
+/// <param name="BaseIsVirtual">The network worked the base out near the tractor: there is no station there.</param>
 public record NtripRtcmDto(
     double SessionSeconds,
     long Messages,
@@ -589,7 +592,9 @@ public record NtripRtcmDto(
     long BytesSkipped,
     long NotSent,        // replaced by a newer message before sending, or dropped by the memory guard
     bool Unframed,       // the stream is not RTCM 3 and is forwarded as it comes
-    IReadOnlyList<NtripRtcmTypeDto> Types);
+    IReadOnlyList<NtripRtcmTypeDto> Types,
+    double BaseDistanceM = double.NaN,
+    bool BaseIsVirtual = false);
 
 /// <param name="EverySeconds">Mean spacing; NaN after a single message.</param>
 public record NtripRtcmTypeDto(int Type, long Count, double EverySeconds, double LastSeconds);

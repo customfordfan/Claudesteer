@@ -560,6 +560,14 @@ function rtcmDescribe(t) {
     default: return '';
   }
 }
+// How far the base of the corrections is (System Data and the GPS card), or a dash while it is not known: no NTRIP, or
+// the base has not said where it is. A virtual one is worked out by the network near the tractor, so it is said.
+function baseDistanceText(s) {
+  const m = s.baseDistanceM;
+  if (!Number.isFinite(m)) return '—';
+  const far = m >= 1000, text = far ? fmtUnit(m / 1000, 'km', m < 100000 ? 1 : 0) : fmtUnit(m, 'm', 0);
+  return s.baseIsVirtual ? tr('{distance} (virtual)', { distance: text }) : text;
+}
 // The one thing wrong with the stream that the operator should know about, or ''.
 function ntripRtcmWarning(r) {
   if (r.unframed) return tr('This mount point does not send RTCM 3. Its data is forwarded as it comes.');
@@ -610,7 +618,7 @@ document.getElementById('nio-rtcm').addEventListener('toggle', () => { if (statu
 // (~2 Hz) while open.
 const sdPanel = document.getElementById('systemdata');
 const SD = {};
-for (const id of ['lat', 'lon', 'e', 'n', 'alt', 'fix', 'sats', 'hdop', 'age', 'hz', 'missed', 'rej', 'joined', 'dropped', 'src', 'incomplete',
+for (const id of ['lat', 'lon', 'e', 'n', 'alt', 'fix', 'sats', 'hdop', 'age', 'base', 'hz', 'missed', 'rej', 'joined', 'dropped', 'src', 'incomplete',
   'speed', 'roll', 'pitch', 'yaw', 'hdual', 'himu', 'hf2f', 'hused', 'sentences'])
   SD[id] = document.getElementById('sd-' + id);
 document.getElementById('nio-gps-more').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('systemdata', 'ln-network', renderSystemData); });
@@ -676,6 +684,7 @@ function renderSystemData() {
   set(SD.hdop, num(s.hdop, 2));
   set(SD.age, num(s.age, 1, ' s'));
   SD.age.classList.toggle('sd-bad', s.age > 5);
+  set(SD.base, baseDistanceText(s));
   set(SD.speed, t ? toDisplayUnit(t.speed * 3.6, 'kmh').toFixed(1) + ' ' + unitLabel('kmh') : '—');
   set(SD.roll, tick && typeof tick.roll === 'number' ? tick.roll.toFixed(1) + '°' : '—');
   set(SD.hused, t ? deg(t.heading * 180 / Math.PI) : '—');

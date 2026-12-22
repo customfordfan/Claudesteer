@@ -17,16 +17,19 @@ using NUnit.Framework;
 namespace AgOpenWeb.RemoteServer.Tests;
 
 /// <summary>
-/// The installer lock on the page (fork only; Derek, an installer, 19 Dec 2026): its state ends the Status frame's tail
-/// (u8, u32, f32, f32), read by <c>transport.js</c> only when the frame has it; the page's list of parts is the host's;
+/// The installer lock on the page (fork only; Derek, an installer, 19 Dec 2026): its state is in the Status frame's tail
+/// (u8, u32, f32, f32), before the distance to the base, read by <c>transport.js</c> only when the frame has it; the page's list of parts is the host's;
 /// the buttons of a part locked are hidden (<c>data-il</c>) and its panels refused and closed; the lock's own page sends
 /// the lock's commands. <c>js/installer-lock.js</c> is run in node, the page's elements stood in for.
 /// </summary>
 [TestFixture]
 public class InstallerLockPageTests
 {
-    /// <summary>The Status frame's tail bytes this adds, last of all.</summary>
+    /// <summary>The Status frame's tail bytes this adds.</summary>
     public const int TailBytes = 1 + 4 + 4 + 4;
+
+    /// <summary>The bytes written after it: the distance to the base (<see cref="DistanceToBaseTests"/>).</summary>
+    public const int After = DistanceToBaseTests.TailBytes;
 
     private static readonly StatusDto Base = Projector().BuildStatus();
 
@@ -53,7 +56,7 @@ public class InstallerLockPageTests
     // ── the frame ────────────────────────────────────────────────────────────────────────────────────────────────────
 
     [Test]
-    public void It_ends_the_Status_frame_s_tail_always_written()
+    public void It_is_in_the_Status_frame_s_tail_always_written()
     {
         byte[] none = WireCodec.EncodeStatus(Base),
             locked = WireCodec.EncodeStatus(Base with { InstallerLock = Locked }),
@@ -62,7 +65,7 @@ public class InstallerLockPageTests
                 InstallerLock = new InstallerLockDto(InstallerLockDto.PinSetBit | InstallerLockDto.LockedBit | InstallerLockDto.WaitingBit,
                     15, float.NaN, 42.5f),
             });
-        int at = locked.Length - TailBytes;
+        int at = locked.Length - After - TailBytes;
         Assert.Multiple(() =>
         {
             Assert.That(locked.Length, Is.EqualTo(none.Length), "always written");
@@ -92,8 +95,8 @@ public class InstallerLockPageTests
         {
             Assert.That(RunTransport(frame), Is.EqualTo("pin=true locked=false waiting=false items=15 relock=1700.5 wait=0 loop=0|"));
             Assert.That(RunTransport(locked), Is.EqualTo("pin=true locked=true waiting=false items=7 relock=NaN wait=0 loop=0|"));
-            Assert.That(RunTransport(frame[..^TailBytes]), Is.EqualTo("none loop=0|"), "a host from before it");
-            Assert.That(RunTransport(frame[..^5]), Is.EqualTo("none loop=0|"), "a frame cut short is not read as it");
+            Assert.That(RunTransport(frame[..^(After + TailBytes)]), Is.EqualTo("none loop=0|"), "a host from before it");
+            Assert.That(RunTransport(frame[..^(After + 5)]), Is.EqualTo("none loop=0|"), "a frame cut short is not read as it");
         });
     }
 
