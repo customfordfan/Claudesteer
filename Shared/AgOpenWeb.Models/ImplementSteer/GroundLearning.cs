@@ -74,6 +74,16 @@ public sealed class GroundLearning
     public LearnedSlip Slip { get; init; } = new();
 
 
+    private TemporaryTuning _set = TemporaryTuning.Default;
+
+    /// <summary>TEMPORARY (TemporaryTuning): the numbers as set, given to the learners.</summary>
+    public void Retune(TemporaryTuning set)
+    {
+        _set = set;
+        Slip.Set = set;
+        if (Learner is not null) { Learner.Beats = set.BeatShare; Learner.BeatsFor = set.BeatSeconds; }
+    }
+
     /// <summary>For looks only: off, the memory is written by its owner (the simulator's truth), not read.</summary>
     public bool ReadsTractor { get; set; } = true;
     /// <summary>The gain used when it is not learned.</summary>
@@ -94,7 +104,10 @@ public sealed class GroundLearning
         {
             if (Learner is null)
             {
-                Learner = new MemoryGainLearner(g, estimator.Slips) { Slip = LearnsSlip ? Slip : null };
+                Learner = new MemoryGainLearner(g, estimator.Slips)
+                {
+                    Slip = LearnsSlip ? Slip : null, Beats = _set.BeatShare, BeatsFor = _set.BeatSeconds,
+                };
                 if (StartFrom is not null) Learner.Restore(StartFrom);
             }
             double pt = double.NaN, pi = double.NaN;

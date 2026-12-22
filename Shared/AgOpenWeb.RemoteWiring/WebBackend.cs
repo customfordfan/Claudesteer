@@ -178,6 +178,11 @@ public sealed class WebBackend
             implementSteer.Notice += vm.ReportFailure;
             implementSteer.Start();
         }
+        if (sp.GetService<Services.Implement.TemporaryTuningService>() is { } tuning)
+        {   // TEMPORARY (Docs/TEMPORARY_TUNING.md): the tuning page and the live feed
+            tuning.Notice += vm.ReportFailure;
+            tuning.Start();
+        }
         sp.GetService<Services.Implement.ImplementModelTrainer>()?.Start(); // the stronger learning's training thread (phase 11)
         // The simulator's implement (the sim bar's realistic roll, pitch and side draft, phase 7b; fork only): its board's
         // sentences to the implement's GPS, as a board's on UDP 9990. A rig without the simulator has none.
@@ -243,6 +248,7 @@ public sealed class WebBackend
         sp.GetService<Services.Extras.ForkExtrasService>()?.Stop(); // no longer follows the store's choice (fork only)
         sp.GetService<Services.RestorePoints.RestorePointService>()?.Stop(); // no day's point looked for (fork only)
         sp.GetService<Services.Implement.ImplementModelTrainer>()?.Stop(); // a training left is answered with no model
+        sp.GetService<Services.Implement.TemporaryTuningService>()?.Stop(); // TEMPORARY
         if (sp.GetService<Services.Implement.ImplementSteerService>() is { } implementSteer)
         {   // its timer stopped, what was learned saved, its toasts let go of this view model
             implementSteer.Stop();

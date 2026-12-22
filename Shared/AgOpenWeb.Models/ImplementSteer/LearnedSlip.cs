@@ -107,6 +107,9 @@ public sealed class LearnedSlip
     public const int MaxLost = 2;
     public const double TrialEarlyWorse = 1.3;
 
+    /// <summary>The numbers as set (TEMPORARY, TemporaryTuning); by default the constants.</summary>
+    public TemporaryTuning Set { get; set; } = TemporaryTuning.Default;
+
     private const int D = SlipFeatures.Count, Row = (Blocks + 1) * D;
     private readonly double[] _miss = new double[Capacity], _sens = new double[Capacity * Blocks], _x = new double[Capacity * Row];
     private int _head, _count, _sinceTraining;
@@ -202,7 +205,7 @@ public sealed class LearnedSlip
         _head = (_head + 1) % Capacity;
         if (_count < Capacity) _count++;
         _sinceTraining++;
-        if (!_training && _count >= MinReplays && (Trainings == 0 || _sinceTraining >= RetrainEvery)) StartTraining();
+        if (!_training && _count >= Set.MinReplays && (Trainings == 0 || _sinceTraining >= Set.MinReplays * (RetrainEvery / MinReplays))) StartTraining();
     }
 
     private void StartTraining()
@@ -295,7 +298,7 @@ public sealed class LearnedSlip
             _onSq[region] += lateral * lateral * dt; _onT[region] += dt;
             // the implement well outside what it does without the model there: the trial ends at once, lost
             if (_offT[region] >= TrialEarlySeconds / 2
-                && lateral * lateral > TrialHarm * TrialHarm * (_offSq[region] / _offT[region]))
+                && lateral * lateral > Set.TrialHarm * Set.TrialHarm * (_offSq[region] / _offT[region]))
             {
                 _harm[region] += dt;
                 if (_harm[region] >= TrialHarmSeconds) { EndTrial(region, false); return; }
@@ -305,7 +308,7 @@ public sealed class LearnedSlip
         if (_onT[region] < TrialEarlySeconds || _offT[region] < TrialEarlySeconds) return;
         double ratio = _onSq[region] / _onT[region] / Math.Max(1e-9, _offSq[region] / _offT[region]);
         // clearly worse with it: the trial is stopped early, so trying costs little
-        if (ratio < TrialEarlyWorse && (_onT[region] < TrialSeconds || _offT[region] < TrialSeconds)) return;
+        if (ratio < TrialEarlyWorse && (_onT[region] < Set.TrialSeconds || _offT[region] < Set.TrialSeconds)) return;
         EndTrial(region, ratio < TrialShare);
     }
 
@@ -321,7 +324,7 @@ public sealed class LearnedSlip
     /// trial lost there, only for a model that forecasts far better (<see cref="RetryShare"/>), and never after
     /// <see cref="MaxLost"/> lost.</summary>
     private bool MayTry(int region, double score) =>
-        _lost[region] < MaxLost && score < (_lost[region] == 0 ? BeatShare : RetryShare) * _linear[region];
+        _lost[region] < MaxLost && score < (_lost[region] == 0 ? Set.BeatShare : RetryShare) * _linear[region];
 
     private void ClearTrials()
     {
@@ -341,7 +344,7 @@ public sealed class LearnedSlip
         if (_inUse is not null && double.IsFinite(inUse))
         {
             _inUseScore[region] += (inUse - _inUseScore[region]) * w;
-            if (_inUseScore[region] < BeatShare * _linear[region])
+            if (_inUseScore[region] < Set.BeatShare * _linear[region])
             {
                 _notBeat[region] = 0;
                 _beat[region] += MemoryGainLearner.Every;

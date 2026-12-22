@@ -209,6 +209,17 @@ public static partial class RemoteServerWiring
                                 case "implementSteer.reset": // Tool › Type › Reset implement learning (fork only)
                                     services.GetService<AgOpenWeb.Services.Implement.ImplementSteerService>()?.ResetLearning();
                                     return;
+                                case "tuning.set": // TEMPORARY (Docs/TEMPORARY_TUNING.md): the tuning page, "key:value"
+                                    if (arg.IndexOf(':') is > 0 and var colon && double.TryParse(arg[(colon + 1)..],
+                                            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tuned))
+                                        services.GetService<AgOpenWeb.Services.Implement.TemporaryTuningService>()?.Set(arg[..colon], tuned);
+                                    return;
+                                case "tuning.reset": // TEMPORARY
+                                    services.GetService<AgOpenWeb.Services.Implement.TemporaryTuningService>()?.Reset();
+                                    return;
+                                case "tuning.feed": // TEMPORARY: the live feed on or off
+                                    services.GetService<AgOpenWeb.Services.Implement.TemporaryTuningService>()?.SetFeed(arg == "1");
+                                    return;
                                 case "buttons.hide": // the Bar Buttons page (fork only)
                                     forkExtras?.SetButton(arg);
                                     return;
@@ -1450,6 +1461,14 @@ public static partial class RemoteServerWiring
                             fieldProgress.SelectionTimeLeftSeconds, fieldProgress.JobWorkSeconds,
                             fieldProgress.JobSectionsOnSeconds, session.PaintedSqM, session.WorkSeconds);
                     };
+
+                    // TEMPORARY (Docs/TEMPORARY_TUNING.md)
+                    if (services.GetService<AgOpenWeb.Services.Implement.TemporaryTuningService>() is { } temporaryTuning)
+                    {
+                        server.TuningProvider = () => temporaryTuning.Json;
+                        server.TuningPlace = (repo, key) => services.GetRequiredService<AgOpenWeb.Services.Interfaces.IUiDispatcher>()
+                            .InvokeAsync(() => temporaryTuning.SetFeedPlace(repo, key));
+                    }
 
                     // ISOBUS task controller (#312): its heartbeat for the status frame.
                     var isobusSvc = services.GetRequiredService<AgOpenWeb.Services.Interfaces.IIsobusTaskControllerService>();

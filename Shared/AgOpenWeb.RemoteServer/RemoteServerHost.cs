@@ -728,6 +728,18 @@ public sealed class RemoteServerHost
             Enum.TryParse<AgOpenWeb.Services.Update.UpdateChannel>(
                 req.Query.TryGetValue("channel", out var c) ? c : "", true, out var ch)
                 ? svc.Install(ch) : "Unknown channel.")));
+        // TEMPORARY (Docs/TEMPORARY_TUNING.md): the tuning page's numbers, and where the live feed goes. The key
+        // comes as a body, never a command, so it is never written to a log; it is never sent back.
+        server.MapGet("/tuning/status", () => SimpleWebServer.Response.Text(TuningProvider?.Invoke() ?? "{}",
+            "application/json", new[] { ("Cache-Control", "no-store") }));
+        server.MapPost("/tuning/place", 1024, async req =>
+        {
+            if (!req.Query.TryGetValue("client", out var client) || !Guid.TryParse(client, out var id) || !authority.HoldsFresh(id))
+                return new SimpleWebServer.Response(403, "text/plain", "view only"u8.ToArray());
+            var parts = System.Text.Encoding.UTF8.GetString(req.Body).Split('\n');
+            if (TuningPlace is { } place) await place(parts[0], parts.Length > 1 ? parts[1] : "");
+            return SimpleWebServer.Response.Text("{}", "application/json", new[] { ("Cache-Control", "no-store") });
+        });
         // Machine pictures users draw themselves (fork only, MachinePictureService): a pack's .zip imported from the
         // screen holding control (the body is the file; observers change nothing, #397), and a pack's picture and .zip
         // served to every screen by the id the app gave it.
@@ -739,6 +751,10 @@ public sealed class RemoteServerHost
         _broadcaster.Start(BroadcastLoop);
         _server = server;
     }
+
+    /// <summary>TEMPORARY (the tuning page).</summary>
+    public Func<string>? TuningProvider { get; set; }
+    public Func<string, string, Task>? TuningPlace { get; set; }
 
     /// <summary>The update button's service (fork only). Set after <see cref="StartAsync"/> by the
     /// wiring; with none the page says updating is not available here.</summary>
