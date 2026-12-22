@@ -128,6 +128,8 @@ public sealed class PlannedSlipBiases
         double slope = Math.Min(1, Math.Max(Abs(now.TractorRoll), Abs(now.ImplementRoll)) / _d.ShownBySlopeDeg);
         slope = _d.ShownDeadZone > 0 ? Math.Max(0, (slope - _d.ShownDeadZone) / (1 - _d.ShownDeadZone)) : slope;
         slope *= slope;
+        // a roll past the average field's (2 to 3 degrees) is a real hillside: from 3 degrees the bend's quick mean is let go, whole at 6
+        double onSlope = Math.Clamp((Math.Max(Abs(now.TractorRoll), Abs(now.ImplementRoll)) - BendSlopeFromDeg) / (BendSlopeWholeDeg - BendSlopeFromDeg), 0, 1);
         // ...where the line ahead is straight: round a bend the slips change with the bend, and a quick mean chases them
         slope *= 1 - Math.Min(1, BendAhead(line) / _d.ShownByBend);
         if (!running || !double.IsFinite(_curve))
@@ -142,7 +144,8 @@ public sealed class PlannedSlipBiases
             double tauAll = _d.SmoothSeconds + (_d.SlopeSeconds - _d.SmoothSeconds) * slope;
             if (double.IsFinite(_d.BendSeconds))
             {
-                double bend = Math.Min(1, BendAhead(line) / _d.ShownByBend);
+                // a bend on a slope keeps the slope's smoothing: the soil's grip wanders there, and a quick mean chases it
+                double bend = Math.Min(1, BendAhead(line) / _d.ShownByBend) * (1 - onSlope);
                 tauAll += (_d.BendSeconds - tauAll) * bend;
             }
             double a = tauAll > 0 ? 1 - Math.Exp(-t / tauAll) : 1;
@@ -171,6 +174,9 @@ public sealed class PlannedSlipBiases
         PlanShare = _d.LevelHandsBack ? shown : 1;
         TrailedEffect = effect;
     }
+
+    /// <summary>A bend's quick slip mean (<see cref="BiasDamping.BendSeconds"/>) gives way to the slope's smoothing from this roll.</summary>
+    public const double BendSlopeFromDeg = 3, BendSlopeWholeDeg = 6;
 
     private static double Abs(double x) => double.IsFinite(x) ? Math.Abs(x) : 0;
 
