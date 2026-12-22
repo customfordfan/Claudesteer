@@ -19,3 +19,4 @@ in use are made (a 12-row combine over 24-row corn), with the alignment, a shift
 model holds none of it: `AutoPathController` (`ViewModels/AutoPath`, registered in `BackendServices`, started and stopped
 by `WebBackend`) drives it through the view model's public members, and the finish command takes the row's maker as its
 parameter. GeminiSteer's own passive implement steering was not brought. Tests: `AutoPathGuidanceTests`,
+`AutoPathRecorderTests`, `FiniteRowPathTests`, `AutoPathFrameTests` (RemoteServer).
