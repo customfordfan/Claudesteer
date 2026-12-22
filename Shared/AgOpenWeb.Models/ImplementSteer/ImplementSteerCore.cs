@@ -72,6 +72,10 @@ public sealed class ImplementSteerCore
 
     /// <summary>The steady miss round a bend taken back (<see cref="AimTrim"/>); null: not.</summary>
     public AimTrim? Trim { get; init; } = new();
+
+    /// <summary>The steady miss on a straight side hill taken back (<see cref="SideHillTrim"/>).</summary>
+    public SideHillTrim SideTrim { get; } = new();
+    private double _lastMiss = double.NaN;
     public ImplementLinePlanner Planner { get; }
     public PurePursuitTuning Tuning => _tuning;
     public PurePursuitMemory FollowerMemory => _memory;
@@ -245,8 +249,9 @@ public sealed class ImplementSteerCore
     {
         if (double.IsFinite(_lastFixT) && fix.T > _lastFixT) _fixInterval = fix.T - _lastFixT;
         _lastFixT = fix.T;
-        if (lineMoved) { _plan.Valid = false; Trim?.Reset(); }
+        if (lineMoved) { _plan.Valid = false; Trim?.Reset(); SideTrim.Reset(); }
         line.Trim = 0;
+        line.SideShift = 0;
         var (e, n, _) = Pivot(fix);
         line.TakeRollFrom(_track);
         if (Ground is not null)
@@ -297,6 +302,7 @@ public sealed class ImplementSteerCore
                     && Math.Abs(line.CurvatureAt(ws + steady) - k) <= AimTrim.SteadyShare * Math.Abs(k);
                 line.Trim = settled && MayLearnAt(fix.T) ? Trim.Update(lateral - line.TargetAt(ws), k, since, fix.SpeedMs) : Trim.Gain;
                 line.TrimMaxM = Trim.MaxM;
+                SteerSideHill(fix, line, ws, lateral - line.TargetAt(ws), since);
             }
         }
         _clock.Restart();
@@ -348,6 +354,7 @@ public sealed class ImplementSteerCore
     {
         Estimator.Reset();
         Trim?.Reset();
+        SideTrim.Reset();
         _plan.Valid = false;
         _memory = default;
         _lastFollowT = double.NaN; _lastFixT = double.NaN; _lastPlanT = double.NegativeInfinity;
@@ -356,6 +363,20 @@ public sealed class ImplementSteerCore
         MapTrust.Reset();
         _haveTractor = false;
         _workSince = double.NaN; LearnsFrom = double.PositiveInfinity;
+    }
+
+    /// <summary>Learns and applies the side hill's steady miss (<see cref="SideHillTrim"/>) for this fix: the miss
+    /// <paramref name="miss"/> of the working point at station <paramref name="ws"/> on <paramref name="line"/>.</summary>
+    private void SteerSideHill(in SteerTractorFix fix, LinePreview line, double ws, double miss, double since)
+    {
+        double kMax = 0;
+        for (double d = -20; d <= 20; d += 5) kMax = Math.Max(kMax, Math.Abs(line.CurvatureAt(ws + d)));
+        var (tilt, steady) = SideTrim.Follow(Math.Sin(fix.RollDeg * Math.PI / 180), fix.SpeedMs, since);
+        double weight = SideHillTrim.Straightness(kMax) * steady;
+        double rate = double.IsFinite(_lastMiss) && since > 0 ? (miss - _lastMiss) / since : 0;
+        _lastMiss = miss;
+        if (MayLearnAt(fix.T)) SideTrim.Update(miss, tilt, weight, since, fix.SpeedMs, rate);
+        line.SideShift = SideTrim.Shift(tilt, weight);
     }
 
     /// <summary>A tractor fix has come since the last <see cref="Restart"/>.</summary>

@@ -247,6 +247,9 @@ public sealed class LinePreview
     /// target. 0: none. Not part of <see cref="TargetAt"/>, which the miss is measured against.</summary>
     public double Trim { get; set; }
 
+    /// <summary>A shift of the aim from the side hill's tilt (<see cref="SideHillTrim"/>), metres right of the target.</summary>
+    public double SideShift { get; set; }
+
     /// <summary>The most <see cref="TrimAt"/> shifts the aim, metres.</summary>
     public double TrimMaxM { get; set; } = 0.3;
 
@@ -254,8 +257,9 @@ public sealed class LinePreview
     /// <see cref="Trim"/> times the line's curvature there.</summary>
     public double TrimAt(double station)
     {
-        if (Trim == 0 || _count == 0) return 0;
-        return Math.Clamp(Trim * CurvatureAt(station), -TrimMaxM, TrimMaxM);
+        if (_count == 0) return 0;
+        if (Trim == 0) return SideShift;
+        return Math.Clamp(Trim * CurvatureAt(station), -TrimMaxM, TrimMaxM) + SideShift;
     }
 
     /// <summary>The line's curvature at <paramref name="station"/> (1/m, between the two nearest points; held past the
