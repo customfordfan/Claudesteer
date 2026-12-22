@@ -244,6 +244,16 @@ nothing, switches nothing off and shows nothing yet**: later phases read it. The
 - **A live check of the map**: where the IMU and the map differ by more than 2° for 3 s at walking pace or
   faster, the cells within 3 m of where it happened are taken out of the map, and a fix that disagrees is not
   put in it. A `[Terrain]` line in the log says where.
+- **A map gone wrong is put right for the next job** (`MapHealing`, `Models/ImplementSteer`; T, 22 Dec 2026). Ground
+  regraded or a terrace rebuilt since it was logged, and a tractor whose roll is set up wrong, look the same to the live
+  check, so today's points of a stretch taken out wait until the tractor's own readings are proved on this job: they
+  agreed with the map over 100 m of ground sloping 1.5° or more across the tractor, or the RTK heights of today's passes
+  side by side (3 to 20 m apart, 30 pairs) rise by what the roll and pitch say, the roll reading to neither side by more
+  than 1°. Then the old points within 6 m go and today's take their place, in the map 20 s after they were driven and in
+  the field's `elevation.csv`, elevation recording on or not (`ElevationLogService.ReplaceGround`: at most once a minute,
+  and as the field closes or the app stops; the rows taken out are kept in `elevation-replaced.csv`). A roll the wrong way
+  round or its zero 2.5° out is never proved, and changes nothing. What a pass did not come within 6 m of stays as it
+  was until one does. Tests: `MapHealingTests` (Models), `TerrainSurfaceServiceTests`.
 
 Its work on each fix is about half a microsecond on a PC with nothing allocated; a 200 ha field's map takes
 about 20 s in the background. On a slow host nothing is switched off: a build over 2 s is written in the log.
@@ -385,14 +395,24 @@ phase 5's to the bit (`Solve`'s `mapTrust` 0).
   none from 1.2°, none while it is over 3° (a map that far off is not this ground). The planner blends from the ground
   held to the map's by the trust. Another field's map is never trusted; a map set up 15 m off is trusted about two
   thirds of the time and is still 3 % better than phase 5 on the whole. A stretch regraded since the map was logged is
-  only found when the tractor gets there: that is the cost of a wrong map, paid where the tractor first meets it
-  (the next paragraph), and phase 3's live check then takes those cells out.
+  only found when the tractor gets there, too late for the plan made on the way to it, which is why the map is not taken
+  on trust ahead:
+- **Used only where it was checked today** (`CheckedGround`; T, 22 Dec 2026: "Don't let it affect our steering
+  adversely"). The map ahead is planned with only where a pass within 20 m of it was driven on this job with the tractor's
+  roll and pitch agreeing with the map (2 m cells; the last look counts, a turn tighter than 15 m checks nothing). So the
+  first pass of a job is steered exactly as with no map, and each pass after it uses the map where the one beside it found
+  it right. While the ground under the tractor itself is unchecked nothing of the map is used, further ahead either: the
+  map is lined up with the roll felt there, and without that a map tilted as a whole went in with its whole tilt.
+  A pass along a terrace's bank or channel checks it too, by the slope logged nearest there (`TerrainSurface.TryCheckSlope`,
+  within 2.5 m): no plane tells the ground there, so the planner has no use for those cells, and with 40 ft passes and
+  120 ft terraces the pass beside runs along one, so a right map was never used on the terraced field.
+  Forgotten when another field opens. It costs the first pass what the map would have gained it.
 
 The gate (`MapPreviewGateTests`, category `MapPreview`, run by `slide-hardening.yml`, about an hour; the planner reads
 only the simulated receivers, IMU, wheel angle sensor and a map logged as the elevation log logs it: passes 3 m apart,
 four seasons' tillage, a receiver's noise): on a terraced field whose hillside steepens and eases along the contour
 (`Courses.IowaTerracesCoves`, coves and spurs, 6 to 12°), the map preview beats phase 5 on both simulated worlds, every
-implement at 6 and 12 mph, 4 seeds pooled: 0.91 and 0.95 of phase 5's mean, 0.97 and 0.95 of its 95th percentile
+implement at 6 and 12 mph, 4 seeds pooled: 0.89 and 0.94 of phase 5's mean, 0.97 and 0.92 of its 95th percentile
 (with phase 5b's quicker slope smoothing, which made phase 5 itself better there; before it 0.90 / 0.94 and 0.95 / 0.92).
 The tow-between at 6 mph is 7 to 9 mm worse than phase 5 at its 95th percentile there, its mean no worse (T accepted it,
 9 Dec 2026).
@@ -404,12 +424,11 @@ slope smoothing; the slips learnt on one side of the hill planned with across th
 coming). The SW Iowa terraces' contour pass gains only 1 to 3 %: its roll hardly changes along the pass, and its
 error is the sandy strip, which no map of slopes shows (phase 7). Wrong maps (`With_a_wrong_map_the_preview_is_no_worse`):
 on the side hill, the terrace curve, the slope that changes sides and both terraced fields, never worse than
-tractor-only; against phase 5 (mean / 95th percentile, geometric mean) set up 15 m off 0.97 / 0.96, tilted 3° as a whole
-1.01 / 0.99, another field's 1.00 / 1.00 (never trusted). Regraded over 200 m since it was logged (the map level where
-the ground is not) 1.03 / 1.10 (1.02 / 1.07 before phase 5b's quicker slope smoothing; T: regraded ground is an edge
-case, 8 and 9 Dec 2026): the tractor coming to the stretch plans for the level ground the map promises, the
-worst single case on 8 Dec the 3-point cultivator on the side hill at 12 mph, 3.9 cm at its 95th percentile with phase 5, 6.5
-with the map, 13.7 with tractor-only.
+tractor-only; against phase 5 (mean / 95th percentile, geometric mean) set up 15 m off 0.98 / 0.97, tilted 3° as a whole
+0.97 / 0.95, another field's 1.00 / 1.00 (never trusted). Regraded over 200 m since it was logged (the map level where
+the ground is not) 1.00 / 1.00, the pass beside driven first; it was 1.05 / 1.12 before the map had to be checked, the plan
+made for the ground the map promised. The first pass is steered to the last digit as with no map
+(`A_first_pass_is_steered_as_with_no_map`, run by CI).
 
 ## Learning on the job (fork only)
 
@@ -594,6 +613,11 @@ circles, the app's real cycle):
 - **The steady miss left round a bend is learned** as a gain on the line's curvature (`AimTrim`: the estimator's working
   point against its line, only on a line and round a steady bend; the planner aims `LinePreview.TrimAt`, gain × curvature,
   so nothing on a straight).
+- **The steady miss left along a side hill is learned** (`SideHillTrim`, 22 Dec 2026) as a share of the tractor's tilt
+  (the sine of its roll), and the aim shifted by it (`LinePreview.SideShift`, 8 cm at most). Only where the line is
+  straight, the tilt steady over 25 m and over 1.5°, and the working point close to its line and not swinging: a terrace,
+  a bend, a slope that changes and level ground are steered as before. It acts only once a steady miss over 1 cm is
+  measured. Tests: `SideHillTrimTests` (Models).
 
 The loop at 9 to 19 km/h, 25 to 100 m bends, the rig's drill and a tester's (discs 1.6 m ahead of the wheels): the
 implement nearer its pass than tractor-only, mean and 95th percentile, in every case, with no lasting drag either way
@@ -613,11 +637,6 @@ water pivot's drive-round take the chosen point; the first-pass side still moves
 
 The implement's point is used only from a pose that can be trusted: the implement's receiver RTK fixed and paired with
 the tractor's fix of the same instant (`ImplementGpsView.PoseReady` 1), made within the last second. Otherwise the app says
-- **The steady miss left along a side hill is learned** (`SideHillTrim`, 22 Dec 2026) as a share of the tractor's tilt
-  (the sine of its roll), and the aim shifted by it (`LinePreview.SideShift`, 8 cm at most). Only where the line is
-  straight, the tilt steady over 25 m and over 1.5°, and the working point close to its line and not swinging: a terrace,
-  a bend, a slope that changes and level ground are steered as before. It acts only once a steady miss over 1 cm is
-  measured. Tests: `SideHillTrimTests` (Models).
 why and takes no point: Drive AB's A or B is not set, a curve does not start, A+ makes no line, and a curve being
 recorded leaves no point at that fix (told once, and again after a new gap), never the tractor's point in its place:
 a line of mixed points would be neither. A curve's last point at Finish is left out when the implement's is not known

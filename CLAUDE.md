@@ -476,6 +476,22 @@ without, never by the clock: 10 s turns compared one half of a bend with the oth
 it used. Its state goes with `MemoryGainState.Slip`. Docs/GPS_RECEIVERS.md. Tests: `StrongerLearningTests` (Models),
 `ImplementModelTrainerTests`, `StrongerLearningGateTests` (slide simulator, category `StrongerLearning`).
 
+**A saved ground map that is wrong** (fork only, 22 Dec 2026; T: "just don't use it and fix it for the next time"): the
+planner takes the map ahead only where a pass within 20 m of it was driven on this job with the tractor's roll and pitch
+agreeing with the map (`CheckedGround`, `Models/ImplementSteer`, kept by `ImplementSteerStep` until another field), so a
+job's first pass is steered as with no map (a pass along a terrace's bank checks by the slope logged nearest it,
+`TerrainSurface.TryCheckSlope`, as no plane tells the ground there); a stretch regraded since it was logged was met with a plan made for the old
+ground. Where the live check takes the map out (`TerrainMapCheck`) and the tractor's readings are proved on the job
+(`MapHealing`: 100 m of agreement on a slope, or today's own heights from pass to pass; a roll set up wrong is never
+proved), `TerrainSurfaceService` puts today's ground in the old one's place, in the map and in the field's
+`elevation.csv` (`ElevationLogService.ReplaceGround`, on its worker; the rows taken out in `elevation-replaced.csv`),
+elevation recording on or not. Tests: `CheckedGroundTests`, `MapHealingTests` (Models), `TerrainSurfaceServiceTests`,
+`MapPreviewGateTests`.
+
+**A straight side hill** (fork only, 22 Dec 2026): the steady miss the planner leaves along it is learned as a share of
+the tilt and taken off the aim (`SideHillTrim`, `Models/ImplementSteer`; `ImplementSteerCore.SteerSideHill`), only on a
+straight line and a steady tilt, so terraces, bends and level ground are steered as before. Tests: `SideHillTrimTests`.
+
 ### Field trials of steering for the implement
 Phase 10 of the passive implement steering plan (fork only). The implement GPS day file ends with the columns a trial is
 judged by (`ImplementGpsLog.Header`: `impl_xte_cm`, the working centre against its own pass, `PassLateral.RightOf` on

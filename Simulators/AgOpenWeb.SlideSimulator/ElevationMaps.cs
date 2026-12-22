@@ -59,6 +59,26 @@ public static class ElevationMaps
         return b.Build();
     }
 
+    /// <summary>The pass beside the course driven earlier on the job, <paramref name="across"/> metres to its right: the
+    /// tractor's IMU against <paramref name="map"/> every half metre, as the steering's own check does it, into
+    /// <paramref name="into"/>. The steering uses the map ahead only where such a pass checked it.</summary>
+    public static void DriveBeside(Course course, TerrainSurface map, CheckedGround into, double across, double wheelbase, int seed = 11)
+    {
+        var rng = new Random(seed);
+        var trust = new MapPreviewTrust();
+        var path = course.Path;
+        for (double s = 0; s <= path.Length; s += 0.5)
+        {
+            var p = path.At(s);
+            double e = p.E + Math.Cos(p.Heading) * across, n = p.N - Math.Sin(p.Heading) * across;
+            double me = e + Math.Sin(p.Heading) * wheelbase / 2, mn = n + Math.Cos(p.Heading) * wheelbase / 2;
+            var g = TerrainSlope.At(course.Terrain, me, mn);
+            trust.Look(map, e, n, p.Heading, g.RollDeg(p.Heading) + Gauss(rng) * AttitudeNoiseDeg,
+                g.PitchDeg(p.Heading) + Gauss(rng) * AttitudeNoiseDeg, 3, wheelbase);
+            into.Look(me, mn, p.Heading, trust.Trust >= CheckedGround.AgreesFrom);
+        }
+    }
+
     /// <summary>The ground moved <paramref name="east"/>, <paramref name="north"/> metres: a map logged on another
     /// base station's position, or the field's plane set up elsewhere.</summary>
     public static Heights Shifted(ITerrain t, double east, double north) => (e, n) => t.Height(e - east, n - north);

@@ -67,7 +67,7 @@ public sealed class MapPreviewTrust
         _lastE = e; _lastN = n;
         if (!(Math.Abs(speed) >= MinSpeed) || !double.IsFinite(rollDeg) || !(ds > 0) || ds > 5) return Trust;
         double me = e + Math.Sin(headingRad) * wheelbase / 2, mn = n + Math.Cos(headingRad) * wheelbase / 2;
-        if (!map.TryAttitude(me, mn, headingRad, out var at))
+        if (!map.TryCheckSlope(me, mn, out var shown))
         {
             // no map here: what was checked fades as the tractor goes on
             _checked *= Math.Exp(-ds / WindowM);
@@ -77,9 +77,8 @@ public sealed class MapPreviewTrust
         double a = Math.Min(1, ds / WindowM);
         // compared as slopes on the ground (east and north), not as roll and pitch: a map tilted as a whole differs by the
         // same everywhere, which the planner takes out, whichever way the tractor turns
-        double p = double.IsFinite(pitchDeg) ? pitchDeg : at.PitchDeg;
+        double p = double.IsFinite(pitchDeg) ? pitchDeg : shown.PitchDeg(headingRad);
         var felt = GroundGradient.FromAttitude(headingRad, rollDeg, p);
-        var shown = GroundGradient.FromAttitude(headingRad, at.RollDeg, at.PitchDeg);
         double dr = Math.Atan(felt.East - shown.East) * Deg, dp = Math.Atan(felt.North - shown.North) * Deg;
         if (_checked <= 0) { _meanR = dr; _meanP = dp; _sqR = dr * dr; _sqP = dp * dp; }
         _meanR += (dr - _meanR) * a; _sqR += (dr * dr - _sqR) * a;

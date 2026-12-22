@@ -27,7 +27,7 @@ public class MapPreviewGateTests
 
     internal static (Score Score, ImplementLineSteerer Steerer) RunWithMap(Course course, ImplementSpec implement, double mph,
         double hz, MapSource map, double from = 40, SensorSpec? sensors = null, Conditions? world = null,
-        double? fixedTrust = null, Func<PlannerMachine, PlannerMachine>? machine = null)
+        double? fixedTrust = null, Func<PlannerMachine, PlannerMachine>? machine = null, bool firstPass = false)
     {
         var w = world ?? Conditions.FromEnv;
         var known = TractorSpec.RowCrop with { Steering = TractorSpec.RowCrop.PhysicsOff((1 + w.Off) * (1 + w.SteeringWrong) - 1).Steering };
@@ -39,7 +39,10 @@ public class MapPreviewGateTests
         switch (map)
         {
             case MapSource.Truth: steerer.TrueGround = (e, n) => TerrainSlope.At(course.Terrain, e, n); break;
-            case MapSource.Built b: steerer.Map = b.Make(course); break;
+            case MapSource.Built b:
+                steerer.Map = b.Make(course);
+                if (!firstPass) ElevationMaps.DriveBeside(course, steerer.Map, steerer.Checked, PassBesideM, known.Wheelbase);
+                break;
         }
         var sim = Sim.On(course, implement.PhysicsOff(w.Off), Units.Mph(mph), sensors ?? Sensors(hz),
             tractor: TractorSpec.RowCrop.PhysicsOff(w.Off), steerer: steerer, world: w.World);
@@ -47,6 +50,9 @@ public class MapPreviewGateTests
         sim.Run(900, scorer);
         return (scorer.Score(), steerer);
     }
+
+    /// <summary>The pass driven beside the one judged, earlier on the job: a 40 ft planter's width over.</summary>
+    internal const double PassBesideM = 12.19;
 
     /// <summary>The maps the looks and the gates use, by name.</summary>
     internal static MapSource MapNamed(string name) => name switch
@@ -96,7 +102,7 @@ public class MapPreviewGateTests
             var (c, i, mph) = jobs[r.j];
             var spec = Sensors(hz, r.k);
             var p5 = RunWithMap(c(), i, mph, hz, new MapSource.None(), sensors: spec).Score;
-            var (p6, st) = RunWithMap(c(), i, mph, hz, MapNamed(Environment.GetEnvironmentVariable("MAP") ?? "true"), sensors: spec, fixedTrust: Environment.GetEnvironmentVariable("FT") is { } ft ? Env("FT", 1) : null,
+            var (p6, st) = RunWithMap(c(), i, mph, hz, MapNamed(Environment.GetEnvironmentVariable("MAP") ?? "true"), sensors: spec, firstPass: Environment.GetEnvironmentVariable("FIRST") == "1", fixedTrust: Environment.GetEnvironmentVariable("FT") is { } ft ? Env("FT", 1) : null,
                 machine: m => m with { MapAnchorMetres = anchor });
             if (st.TrustSeen.Count > 0) lock (trust) trust.Add(st.TrustSeen.Average());
             a[r.j, r.k] = (p5.Mean, p5.P95);
@@ -278,8 +284,7 @@ public class MapPreviewGateTests
 
     /// <summary>"No worse with a wrong map": the field's plane set up 15 m off, the map tilted 3° as a whole, another
     /// field's map, and a stretch regraded since the map was logged. Never worse than tractor-only; against phase 5 no
-    /// worse on the whole, but the regraded stretch's p95 (a wrong stretch ahead is only found when the tractor gets
-    /// there).</summary>
+    /// worse on the whole. The pass beside was driven first, so the map is used where that pass found it right.</summary>
     [TestCase("shifted")]
     [TestCase("tilted")]
     [TestCase("mirrored")]
@@ -294,12 +299,26 @@ public class MapPreviewGateTests
         Assert.Multiple(() =>
         {
             Assert.That(WorseThanTractorOnly(cases), Is.Empty, "worse than tractor-only");
-            Assert.That(mean, Is.LessThanOrEqualTo(map == "regraded" ? 1.03 : 1.02), "mean, on the whole");
-            // a stretch regraded since the map was logged is only found when the tractor gets there: coming to it the
-            // plan is made for the ground the map promises (8 Dec 2026: 1.065, the side hill's 3-point at 12 mph 3.9 cm
-            // at its p95 with phase 5, 6.5 with the map, 13.7 with tractor-only; 9 Dec, with phase 5b's slope smoothing,
-            // 1.025 on its mean and 1.096 at its p95: T accepted both)
-            Assert.That(p95, Is.LessThanOrEqualTo(map == "regraded" ? 1.11 : 1.02), "p95, on the whole");
+            Assert.That(mean, Is.LessThanOrEqualTo(1.02), "mean, on the whole");
+            // a stretch regraded since the map was logged was only found when the tractor got there: coming to it the
+            // plan was made for the ground the map promised, 1.05 on the mean and 1.12 at the p95 (22 Dec 2026). The map
+            // ahead is now used only where the pass beside checked it (CheckedGround)
+            Assert.That(p95, Is.LessThanOrEqualTo(1.02), "p95, on the whole");
         });
+    }
+
+    /// <summary>The first pass of a job, with no pass beside it driven yet: the map ahead is not used, right or wrong, so
+    /// it is steered as with no map, to the last digit (T, 22 Dec 2026: a bad map must not affect the steering).</summary>
+    [TestCase("regraded")]
+    [TestCase("logged")]
+    public void A_first_pass_is_steered_as_with_no_map(string map)
+    {
+        var course = Courses.SideHill(8);
+        foreach (var i in Implements)
+        {
+            var none = RunWithMap(course, i, 12, 10, new MapSource.None(), sensors: Sensors(10, 1)).Score;
+            var with = RunWithMap(course, i, 12, 10, MapNamed(map), sensors: Sensors(10, 1), firstPass: true).Score;
+            Assert.That((with.Mean, with.P95), Is.EqualTo((none.Mean, none.P95)), i.Name);
+        }
     }
 }

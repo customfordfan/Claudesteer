@@ -190,6 +190,7 @@ public sealed class ImplementLineSteerer : ISteerer
     public Func<double, double, GroundGradient>? TrueGround { get => _core.TrueGround; set => _core.TrueGround = value; }
     public double? FixedMapTrust { get => _core.FixedMapTrust; set => _core.FixedMapTrust = value; }
     public MapPreviewTrust MapTrust => _core.MapTrust;
+    public CheckedGround Checked => _core.Checked;
     /// <summary>The trust each fix the planner was given, for looks.</summary>
     public List<double> TrustSeen { get; } = new();
 

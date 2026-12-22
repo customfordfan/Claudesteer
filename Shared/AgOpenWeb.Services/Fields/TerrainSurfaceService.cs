@@ -26,6 +26,12 @@ namespace AgOpenWeb.Services.Fields;
 /// disagrees with the map (<see cref="TerrainMapCheck"/>). It steers nothing and changes nothing the app does: later
 /// phases read <see cref="Surface"/> and <see cref="TryBorrowedRoll"/>.
 ///
+/// <para><b>A map gone wrong is put right.</b> Where the live check took the map out and the tractor's own readings are
+/// proved on this job (<see cref="MapHealing"/>), today's ground takes the old ground's place: in the map, and in the
+/// field's <c>elevation.csv</c> (<see cref="ElevationLogService.ReplaceGround"/>, on the worker, at most every
+/// <see cref="SaveHealedEverySeconds"/>, and when the field closes or the backend stops), whether elevation recording is
+/// on or not, so the next job starts with the ground as it is.</para>
+///
 /// <para><b>Thread.</b> Three threads, each with its own part. <see cref="OnCycle"/> runs on the GPS pipeline's worker
 /// (inline on the host loop in the simulator's time-lapse), once per fix, allocating nothing once warm: under
 /// <c>_gate</c> it adds to the tractor's track, to the ring of live points waiting <see cref="LiveDelaySeconds"/>, and
@@ -63,6 +69,9 @@ public sealed class TerrainSurfaceService
     /// paused. Each run is a source of its own, so a day's height offset is not read as a slope.</summary>
     public const double RunBreakM = 20.0;
 
+    /// <summary>Ground put right goes into the field's file at most this often.</summary>
+    public const double SaveHealedEverySeconds = 60.0;
+
     private const int PendingCapacity = 4096;
 
     private readonly FieldState _field;
@@ -80,6 +89,8 @@ public sealed class TerrainSurfaceService
     private double _lastKeptE = double.NaN, _lastKeptN = double.NaN;
     private readonly TerrainMapCheck _check = new();
     private readonly HashSet<long> _takeOut = new();
+    private readonly MapHealing _healing = new();
+    private LocalPlane? _plane;
     private bool _takeOutChanged;
     private int _takeOutsLogged;
     private bool _fieldOpen;
@@ -91,6 +102,18 @@ public sealed class TerrainSurfaceService
     private TerrainSurfaceBuilder? _builder;
     private int _building; // 1 while a build or a load runs
     private double _lastLiveBuild = double.NegativeInfinity;
+    private Healed? _healed;
+
+    /// <summary>The ground put right in the open field and not in its file yet. The host loop fills it; the save takes the
+    /// points whole.</summary>
+    private sealed class Healed(string dir)
+    {
+        public readonly string Dir = dir;
+        public readonly object Gate = new();   // one save at a time, and the lines left from before today
+        public int OldLines;
+        public List<ElevationLogService.GroundSample> Points = new();
+        public double LastSave = double.NegativeInfinity;
+    }
 
     private volatile TerrainSurface _surface = TerrainSurface.Empty;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -130,6 +153,22 @@ public sealed class TerrainSurfaceService
     {
         _timer.Stop();
         Interlocked.Increment(ref _generation);
+        KeepWhatWaits();
+        SaveHealed(_healed, wait: true);
+    }
+
+    /// <summary>The field is left: the changed ground still waiting its time, if the readings were proved, goes into its
+    /// file too.</summary>
+    private void KeepWhatWaits()
+    {
+        var changed = new List<TerrainPoint>();
+        LocalPlane? plane;
+        lock (_gate)
+        {
+            _healing.Take(double.PositiveInfinity, changed);
+            plane = _plane;
+        }
+        Keep(changed, plane);
     }
 
     private double Seconds() => Now != null ? Now() : _clock.Elapsed.TotalSeconds;
@@ -148,6 +187,7 @@ public sealed class TerrainSurfaceService
         lock (_gate)
         {
             if (!_fieldOpen) return;
+            _plane = r.Plane ?? _plane;
             var (dE, dN, dUp) = GroundPoint.FromAntenna(headingRad, roll, pitch, _config.Vehicle.AntennaHeight);
             double ae = r.AntennaEasting - r.DriftEasting, an = r.AntennaNorthing - r.DriftNorthing;
             double up = r.Altitude + dUp;
@@ -166,19 +206,24 @@ public sealed class TerrainSurfaceService
                             _check.LastDiffDeg, _check.SpellSeconds, ge, gn);
                     }
                 }
-                // a fix whose IMU disagrees with the map is not put in it: an IMU set up wrong (its roll inverted, a
-                // careless operator) or a bump would spoil the ground mapped before it
+                // a fix whose IMU disagrees with the map is not put in it as it comes: an IMU set up wrong (its roll
+                // inverted, a careless operator) or a bump would spoil the ground mapped before it. A stretch of them
+                // waits in _healing until the IMU is proved right, and then takes the old ground's place
                 double de = ge - _lastKeptE, dn = gn - _lastKeptN;
                 bool keep = outcome is TerrainCheckOutcome.Agrees or TerrainCheckOutcome.NotChecked;
-                if (keep && !(de * de + dn * dn < LiveSpacingM * LiveSpacingM))
+                if (!(de * de + dn * dn < LiveSpacingM * LiveSpacingM))
                 {
                     _lastKeptE = ge; _lastKeptN = gn;
+                    var point = new TerrainPoint(ge, gn, up, headingRad, roll, pitch, LiveSource);
+                    if (Math.Abs(r.Speed) >= TerrainMapCheck.MinSpeed) _healing.Look(t, point, outcome, _check.LastMapRollDeg);
+                    if (!keep) goto track;
                     _pendingHead = (_pendingHead + 1) % PendingCapacity;
-                    _pending[_pendingHead] = new TerrainPoint(ge, gn, up, headingRad, roll, pitch, LiveSource);
+                    _pending[_pendingHead] = point;
                     _pendingTime[_pendingHead] = t;
                     if (_pendingCount < PendingCapacity) _pendingCount++;
                 }
             }
+        track:
             _track.Add(r.Easting, r.Northing, up, headingRad, roll, pitch);
         }
     }
@@ -203,6 +248,9 @@ public sealed class TerrainSurfaceService
         if (!ReferenceEquals(active, _followed))
         {
             _followed = active;
+            KeepWhatWaits();
+            SaveHealed(_healed, wait: false);   // the field left keeps what was put right in it
+            _healed = active == null ? null : new Healed(active.DirectoryPath);
             int gen = Interlocked.Increment(ref _generation);
             lock (_gate)
             {
@@ -211,6 +259,8 @@ public sealed class TerrainSurfaceService
                 _pendingCount = 0;
                 _lastKeptE = _lastKeptN = double.NaN;
                 _check.Reset();
+                _healing.Reset();
+                _plane = null;
                 _takeOut.Clear();
                 _takeOutChanged = false;
                 _takeOutsLogged = _check.TakeOuts;
@@ -224,13 +274,15 @@ public sealed class TerrainSurfaceService
                 string dir = active.DirectoryPath;
                 double antennaHeight = _config.Vehicle.AntennaHeight;
                 var builder = _builder!;
+                var healed = _healed!;
                 Volatile.Write(ref _building, 1);
-                Run(() => Load(builder, dir, antennaHeight, gen));
+                Run(() => Load(builder, dir, antennaHeight, gen, healed));
             }
             return;
         }
         if (_builder == null) return;
-        List<TerrainPoint>? batch = null;
+        List<TerrainPoint>? batch = null, changed = null;
+        LocalPlane? plane = null;
         HashSet<long>? notUsed = null;
         double t = Seconds();
         lock (_gate)
@@ -247,7 +299,20 @@ public sealed class TerrainSurfaceService
             }
             _pendingCount -= moved;
             bool liveDue = _ready.Count > 0 && t - _lastLiveBuild >= LiveBuildEverySeconds;
-            if (Volatile.Read(ref _building) == 0 && (liveDue || _takeOutChanged))
+            bool building = Volatile.Read(ref _building) != 0;
+            if (!building && _healing.Proved && _healing.Waiting > 0 && t - _lastLiveBuild >= LiveBuildEverySeconds)
+            {
+                changed = new List<TerrainPoint>();
+                if (_healing.Take(t - LiveDelaySeconds, changed))
+                {   // the ground as it is now: used again once it is in the map
+                    foreach (var p in changed) TerrainMapCheck.Unmark(p.E, p.N, _takeOut);
+                    _takeOutChanged = true;
+                    liveDue = true;
+                    plane = _plane;
+                }
+                else changed = null;
+            }
+            if (!building && (liveDue || _takeOutChanged))
             {
                 if (liveDue)
                 {
@@ -260,8 +325,14 @@ public sealed class TerrainSurfaceService
                 _takeOutChanged = false;
             }
         }
+        if (_healed is { } h && h.Points.Count > 0 && t - h.LastSave >= SaveHealedEverySeconds)
+        {
+            h.LastSave = t;
+            SaveHealed(h, wait: false);
+        }
         if (batch == null) return;
-        if (batch.Count == 0 && notUsed != null)
+        if (changed != null) Keep(changed, plane);
+        if (batch.Count == 0 && notUsed != null && changed == null)
         {   // only cells taken out: the same tiles with them left out
             _surface = _surface.WithNotUsed(notUsed);
             return;
@@ -270,7 +341,7 @@ public sealed class TerrainSurfaceService
         int g = Volatile.Read(ref _generation);
         IReadOnlySet<long> notUsedNow = notUsed ?? CopyTakeOut();
         Volatile.Write(ref _building, 1);
-        Run(() => BuildLive(b, batch, notUsedNow, g));
+        Run(() => BuildLive(b, batch, changed, notUsedNow, g));
     }
 
     private HashSet<long> CopyTakeOut()
@@ -284,12 +355,13 @@ public sealed class TerrainSurfaceService
         Task.Run(work);
     }
 
-    private void Load(TerrainSurfaceBuilder builder, string dir, double antennaHeight, int gen)
+    private void Load(TerrainSurfaceBuilder builder, string dir, double antennaHeight, int gen, Healed healed)
     {
         var watch = Stopwatch.StartNew();
         try
         {
             if (string.IsNullOrEmpty(dir)) return;
+            lock (healed.Gate) healed.OldLines = ElevationLogService.CountLines(dir);
             var rows = ElevationLogService.Read(dir, antennaHeight);
             if (!AddRows(builder, rows, () => gen == Volatile.Read(ref _generation), out int used, out int runs)) return;
             int run = runs - 1;
@@ -336,11 +408,19 @@ public sealed class TerrainSurfaceService
         return true;
     }
 
-    private void BuildLive(TerrainSurfaceBuilder builder, List<TerrainPoint> batch, IReadOnlySet<long> notUsed, int gen)
+    private void BuildLive(TerrainSurfaceBuilder builder, List<TerrainPoint> batch, List<TerrainPoint>? changed,
+        IReadOnlySet<long> notUsed, int gen)
     {
         var watch = Stopwatch.StartNew();
         try
         {
+            if (changed != null)
+            {
+                int gone = builder.Replace(changed);
+                _logger.LogInformation(
+                    "[Terrain] The ground has changed since it was mapped, near {E:F1},{N:F1}: {Gone} old points replaced by {New} of today's",
+                    changed[0].E, changed[0].N, gone, changed.Count);
+            }
             foreach (var p in batch) builder.Add(p);
             var surface = builder.Build(notUsed);
             if (gen != Volatile.Read(ref _generation)) return;
@@ -355,6 +435,44 @@ public sealed class TerrainSurfaceService
         {
             if (gen == Volatile.Read(ref _generation)) Volatile.Write(ref _building, 0);
         }
+    }
+
+    /// <summary>The ground put right, kept for the field's file (host loop).</summary>
+    private void Keep(List<TerrainPoint> changed, LocalPlane? plane)
+    {
+        if (_healed is not { } h) return;
+        foreach (var p in changed)
+        {
+            var at = plane?.ConvertGeoCoordToWgs84(new GeoCoord(p.N, p.E));
+            h.Points.Add(new ElevationLogService.GroundSample(at?.Latitude ?? 0, at?.Longitude ?? 0, p.Up, 4, p.E, p.N,
+                (p.HeadingRad * 180 / Math.PI + 360) % 360, p.RollDeg, p.PitchDeg, false));
+        }
+    }
+
+    /// <summary>The ground put right into its field's file, on the worker (<paramref name="wait"/>: before this returns, as
+    /// the backend stops). A file that can't be written is said in the log: the map is found wrong again next time.</summary>
+    private void SaveHealed(Healed? h, bool wait)
+    {
+        if (h == null || h.Points.Count == 0) return;
+        var points = h.Points;
+        h.Points = new();
+        void Save()
+        {
+            try
+            {
+                lock (h.Gate)
+                {
+                    var (removed, left) = ElevationLogService.ReplaceGround(h.Dir, points, TerrainSurfaceBuilder.MaxReach, h.OldLines);
+                    h.OldLines = left;
+                    _logger.LogInformation("[Terrain] The field's elevation log put right: {Removed} old rows replaced", removed);
+                }
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+            {
+                _logger.LogWarning(ex, "[Terrain] The field's elevation log could not be put right");
+            }
+        }
+        if (wait) Save(); else Run(Save);
     }
 
     private void WarnIfSlow(Stopwatch watch)
