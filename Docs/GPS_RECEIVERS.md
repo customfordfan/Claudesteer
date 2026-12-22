@@ -460,13 +460,19 @@ the implement steer better than phase 7's linear model. `Models/ImplementSteer` 
   (`LinePreview.TakeLearnedFrom`), what it was trained over.
 - **Adopted only when better**, twice over (`LearnedSlip`). Every model is scored on the replays against the linear
   model in each part of the field (straight or curve, level or side hill). Beating it by 10 % for a minute of replays in
-  a part earns a **trial** there: the model steers 10 s, then not for 10 s, in turn, coming in and going out over 2 s,
-  and the implement's distance from its line is measured in each (the first 4 s of a turn left out). With it 10 %
-  closer over a minute each way, it is used there; otherwise, or as soon as a turn with it takes the implement twice as
-  far off as without (0.5 s), not. A part where a trial was lost is tried again only for a model forecasting far better
-  (0.6 of the linear model's score), and never after two lost. In use, it stops being used in a part as soon as it
+  a part earns a **trial** there: the model steers one whole bend (or straight) and not another, in the order off, on,
+  on, off, on, off, off, on (with two bends to a pass, turn about would give one bend always to the model; a stay over
+  30 s is several turns), coming in and going out over 2 s, and the implement's distance from its line is measured in
+  each, over 0.3 m (a pass being joined) left out. So the same places are compared: turns of 10 s, as it was until
+  22 Dec 2026, compared one half of a bend with the other, the implement is furthest off where a bend starts and ends,
+  and a model that steered 2 cm better lost every trial. After as many turns with it as without, 4 at least: with it
+  10 % closer (mean squares) over a minute each way, or 1.3 times closer after 20 s, it is used there; otherwise not, nor
+  as soon as it takes the implement both twice as far off as usual there without it and a fifth further than it ever
+  was (0.5 s). A part where a trial was lost is tried again only for a model forecasting far better (0.6 of the linear
+  model's score), and never after two lost. In use, it stops being used in a part as soon as it
   stops beating the linear model there for 10 s of replays. A newer model replaces the one in use only after beating
-  it by 5 % for two minutes of replays, and then has its own trials. Why the trial: on the slide simulator a model
+  it by 5 % for two minutes of replays (by 40 % while the one in use has won a trial: it is proved on the line, the
+  newer one only on its forecasts), and then has its own trials. Why the trial: on the slide simulator a model
   whose 2 s forecasts were twice as good as the linear model's steered worse on the S-curve, as often as it steered
   better elsewhere.
 - **Kept per vehicle and tool pair** with phase 7's state (`MemoryGainState.Slip`: the model, where it is used, its
@@ -475,9 +481,9 @@ the implement steer better than phase 7's linear model. `Models/ImplementSteer` 
 The gate (`StrongerLearningGateTests`, category `StrongerLearning`, run by `slide-hardening.yml`): each of 16 cases (the
 first world and the second with the machine 40 % off, S-curve, terrace curve, sandy strip, side hill, the drawbar
 planter and the tow-between) driven 30 times at 12 mph: never worse than tractor-only on any pass; over the last 15
-passes no case worse than phase 7 by more than 5 mm at the 95th percentile (the worst, the tow-between on the second
-world's terrace, 8.83 to 9.13 cm, the trials' cost), and the drawbar planter on the terrace curves 10.26 to 8.85 cm and
-9.09 to 8.76 cm. All its values are Simulator-only until real logs (phase 10) check them.
+passes no case worse than phase 7 by more than 5 mm at the 95th percentile (the worst, the tow-between on the terrace
+curve, 12.66 to 12.76 cm and 8.69 to 8.79 cm, the trials' cost), and the drawbar planter on the second world's terrace
+curve 10.90 to 7.50 cm, its mean 5.11 to 4.23 cm (22 Dec 2026, with the trials by whole bends). All its values are Simulator-only until real logs (phase 10) check them.
 
 ## Steering the tractor for the implement (fork only)
 

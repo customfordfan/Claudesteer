@@ -471,7 +471,8 @@ ahead, `LinePreview.TakeLearnedFrom`, held to 3°). `LearnedSlip` keeps the repl
 on `ImplementModelTrainer`'s low-priority thread: registered in `BackendServices`, joined to the cycle by
 `ImplementSteerLink.Trainer` in `WebBackend.WireCrossServices`, started and stopped by `WebBackend`; a rig without it
 trains in the cycle) and decides where a model steers: beating the linear model on the replays in a part of the field
-(straight or curve, level or side hill) earns an on/off trial there (`Steered`, 10 s turns), and only a trial won makes
+(straight or curve, level or side hill) earns an on/off trial there (`Steered`, a whole bend with it and a whole bend
+without, never by the clock: 10 s turns compared one half of a bend with the other), and only a trial won makes
 it used. Its state goes with `MemoryGainState.Slip`. Docs/GPS_RECEIVERS.md. Tests: `StrongerLearningTests` (Models),
 `ImplementModelTrainerTests`, `StrongerLearningGateTests` (slide simulator, category `StrongerLearning`).
 
