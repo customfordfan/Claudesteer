@@ -173,7 +173,9 @@ function updateLightbarText() {
   if (steerH !== lbSteerH) { lbSteerH = steerH; lbSteer.style.height = steerH + 'px'; }
   updateImplementLine(shown);
   if (!shown) { lbEl.style.display = 'none'; lbAvgTick = null; lbAvgM = 0.15; return; }
-  const xte = tick.crossTrackError || 0;
+  // The distance shown: the tick's, or the XTE display filter's 0 for a small one that has not lasted (js/xte-filter.js).
+  // The yellow average below keeps the real distance.
+  const real = tick.crossTrackError || 0, xte = XteFilter.shown(tick);
   const onLine = Math.abs(xte) < 0.05;
   lbArrow.textContent = (onLine ? '●' : xte > 0 ? '◀' : '▶') + ' '; // arrow = steer direction
   lbArrow.style.color = !onLine && xte > 0 ? LB_LEFT : LB_RIGHT;
@@ -184,7 +186,7 @@ function updateLightbarText() {
   if (cfg.steerBarEnabled && !both) lbAvg.style.display = 'none';
   else {
     // Once per tick (AgOpenGPS: once per GPS fix), not per frame.
-    if (tick !== lbAvgTick) { lbAvgTick = tick; lbAvgM = lbAvgM * 0.98 + Math.abs(xte) * 0.02; if (!both) lbAvgM = Math.min(lbAvgM, 0.15); }
+    if (tick !== lbAvgTick) { lbAvgTick = tick; lbAvgM = lbAvgM * 0.98 + Math.abs(real) * 0.02; if (!both) lbAvgM = Math.min(lbAvgM, 0.15); }
     lbAvg.textContent = tr('avg {d}', { d: fmtUnit(lbAvgM * 100, 'cm', 1) });
     lbAvg.style.display = both || lbAvgM < 0.15 ? 'inline' : 'none';
   }
@@ -292,6 +294,8 @@ function updateTramLights() {
 // A→B), pass −1 is "1L". The side is fixed in the field, whichever way you drive. A nudge
 // follows, with its side as the nudge window shows it: "<12 cm" left, "12 cm>" right.
 const passHud = document.getElementById('pass-hud');
+const passHudLbl = document.getElementById('pass-hud-lbl');
+const passHudTram = document.getElementById('pass-hud-tram'); // the pass shown is a tram pass (fork only)
 function updatePassHud() {
   // No passes on a contour (#110).
   if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour) { passHud.style.display = 'none'; return; }
@@ -300,7 +304,10 @@ function updatePassHud() {
   const nudge = Math.round(Math.abs(nudgeM) * (isMetric() ? 100 : 39.3701));
   const nudgeText = nudge === 0 ? '' : nudgeM < 0 ? ` <${nudge} ${unitLabel('cm')}` : ` ${nudge} ${unitLabel('cm')}>`;
   const label = (tick.lineLabel || (pass >= 0 ? `${pass + 1}R` : `${-pass}L`)) + nudgeText;
-  if (passHud.textContent !== label) passHud.textContent = label;
+  if (passHudLbl.textContent !== label) passHudLbl.textContent = label;
+  // Tool > Tram > Highlight tram passes (fork only): the host says when the pass shown is one of them.
+  const tram = !!(scene && scene.onTramPass);
+  if (passHudTram.hidden === tram) passHudTram.hidden = !tram;
   passHud.style.display = 'block';
 }
 
@@ -479,9 +486,13 @@ SB.bar.addEventListener('pointerdown', e => e.stopPropagation());
 // In the desktop launcher (Photino) the web view ignores the Fullscreen API: the button asks
 // the launcher over its message channel, which answers with the window's state (#498).
 const inLauncher = !!(window.external && typeof window.external.sendMessage === 'function');
+// In the Android app the app is full screen from the start, Android's bars hidden, and its web view
+// ignores the Fullscreen API: the button shows and hides Android's bars through the app
+// (window.agscreen, WebScreenBridge, from Android 11, where the app hides them).
+const inAndroidApp = !!(window.agscreen && typeof window.agscreen.showBars === 'function');
 document.addEventListener('click', function startFs() {
   document.removeEventListener('click', startFs, true);
-  if (inLauncher) return;
+  if (inLauncher || inAndroidApp) return;
   if (!(config && config.display && config.display.startFullscreen)) return;
   if (document.fullscreenElement || document.webkitFullscreenElement) return;
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -495,6 +506,7 @@ if (fsBtn) {
   // exitFullscreen needs no activation, so that always worked first tap.
   fsBtn.addEventListener('click', () => {
     if (inLauncher) { window.external.sendMessage('fullscreen|toggle'); return; }
+    if (inAndroidApp) { window.agscreen.showBars(!window.agscreen.barsShown()); androidBarsIcon(); return; }
     if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
     const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
     if (req) { try { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } catch (_) {} }
@@ -517,6 +529,22 @@ if (fsBtn) {
     });
     window.external.sendMessage('fullscreen|state'); // Start Fullscreen may have opened it so
   }
+  // The Android app opens full screen. Its icons are drawn, four corners in to leave full screen and out to go back to
+  // it: Android's fonts have no 🗗, which showed as an empty box. While the bars show, the app keeps the page between
+  // them (MainActivity.BarsInsetsListener), so the page's own safe-area insets are none then (html.android-bars in
+  // css/base.css), or the bars' room was counted twice: a strip of map above the status bar.
+  const ANDROID_FS_ICONS = {
+    exit: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>',
+    enter: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" '
+      + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+  };
+  function androidBarsIcon() {
+    const shown = window.agscreen.barsShown();
+    document.documentElement.classList.toggle('android-bars', shown);
+    fsBtn.innerHTML = ANDROID_FS_ICONS[shown ? 'enter' : 'exit'];
+  }
+  if (inAndroidApp) androidBarsIcon();
 }
 SB.modBtn.addEventListener('pointerdown', e => {
   e.stopPropagation();
@@ -957,6 +985,33 @@ function buildZoneRow(zones) {
   }
   sectionBar.appendChild(row);
 }
+// The strip's collapse button: a small arrow at its top right. A tap folds the strip down to its
+// coloured bars and a tap opens it again; only the view changes (the master Auto / On buttons are on the
+// right bar and work either way). Kept in this browser (localStorage), shared by no other screen.
+const SEC_MIN_KEY = 'sectionBarMinimized';
+let _secMinimized = false;
+try { _secMinimized = localStorage.getItem(SEC_MIN_KEY) === '1'; } catch (_) {}
+function setSectionBarMinimized(min) {
+  _secMinimized = !!min;
+  try { localStorage.setItem(SEC_MIN_KEY, _secMinimized ? '1' : '0'); } catch (_) {}
+  applySectionBarMinimized();
+}
+function applySectionBarMinimized() {
+  sectionBar.classList.toggle('minimized', _secMinimized);
+  const h = sectionBar.querySelector('.sec-handle');
+  if (h) {
+    const t = _secMinimized ? tr('Show the section buttons') : tr('Minimize the section buttons');
+    h.title = t; h.setAttribute('aria-label', t);
+  }
+}
+function ensureSectionHandle() {
+  if (!sectionBar.querySelector('.sec-handle')) { // the rows are rebuilt when the section count changes
+    const h = document.createElement('button');
+    h.className = 'sec-handle';
+    sectionBar.prepend(h);
+  }
+  applySectionBarMinimized();
+}
 function renderSectionBar() {
   // Whenever a field is open, as AgOpenGPS shows them once a job starts (#681): each section
   // runs by its own state (a tap cycles Off, Auto, On) and the master buttons set them all.
@@ -972,6 +1027,7 @@ function renderSectionBar() {
   for (const b of sectionBar.querySelectorAll('button[data-zone]')) // zone colour = its last section
     b.style.background = SECTION_COLORS[secs[+b.dataset.last]] || SECTION_COLORS[0];
   sectionBar.classList.toggle('locked', !iHoldControl); // dim when we can't actuate
+  ensureSectionHandle();
   renderIsobusSections();
 }
 // Under the section buttons: what the ISOBUS implement reports for its own sections
@@ -1182,8 +1238,10 @@ function renderRightNav() {
   // Name and "n/total" after a cycle tap, like AgOpenGPS's guidance-line label.
   if (activeName !== rnLastTrack) {
     if (rnLastTrack !== null && Date.now() - rnCycleAt < 2000) {
-      const n = visible.findIndex(t => t.name === activeName) + 1;
-      flashHint(n > 0 ? activeName + '  ' + n + '/' + visible.length : activeName);
+      const apNum = scene.autoPathActivePassNumber || 0; // an AutoPath pass: its number of the set's passes
+      const n = apNum > 0 ? apNum : (visible.findIndex(t => t.name === activeName) + 1);
+      const tot = apNum > 0 ? (scene.autoPathPassCount || 0) : visible.length;
+      flashHint(n > 0 ? activeName + '  ' + n + '/' + tot : activeName);
     }
     rnLastTrack = activeName;
   }

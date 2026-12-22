@@ -72,6 +72,7 @@ body.fs-on #sb-role { margin-left: 75px; }
 #sb-fs { flex: none; width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 8px;
   background: rgba(var(--ov),0.06); color: var(--text-2); font-size: 18px; cursor: pointer; }
 #sb-fs:hover { background: rgba(var(--ov),0.14); }
+#sb-fs svg { display: block; margin: auto; } /* the Android app's drawn icons */
 /* GPS-detail card — popup toggled by the fix dot. */
 #sb-fixbtn { padding: 0; }
 #sb-implbtn { padding: 0; }
@@ -147,9 +148,20 @@ body.fs-on #sb-role { margin-left: 75px; }
 }
 /* The distance stays centred: the average hangs off its right, so its coming and going
    moves nothing (#479). The probe, never seen, measures the widest readout. */
-#lb .lb-core { position: relative; display: inline-block; white-space: nowrap; }
+#lb .lb-core { position: relative; display: inline-block; white-space: nowrap; isolation: isolate; text-shadow: none; }
+/* The distance on a background in the panel's colour, as AgOpenGPS draws it on a box (DrawLightBarText): in the
+   heading-up and 3D views the guidance line runs up the middle of the screen, through the digits, and in day mode the
+   dark digits were lost on it. Drawn by ::after, so the readout's own width, which places the light bar's cells
+   (updateLightbarText), stays as it was; the yellow average beside it keeps its shadow and no background. */
+#lb .lb-core::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  inset: calc(-1px * var(--hud-s)) calc(-7px * var(--hud-s));
+  border-radius: calc(7px * var(--hud-s)); border: 1px solid var(--border);
+  background: var(--panel); background: color-mix(in srgb, var(--panel) 88%, transparent);
+}
 #lb .lb-avg { display: none; position: absolute; left: 100%; top: 50%; transform: translateY(-50%);
-  margin-left: calc(10px * var(--hud-s)); white-space: nowrap; color: #f2f366; font: 600 calc(12px * var(--hud-s)) system-ui, sans-serif; }
+  margin-left: calc(10px * var(--hud-s)); white-space: nowrap; color: #f2f366; font: 600 calc(12px * var(--hud-s)) system-ui, sans-serif;
+  text-shadow: 0 1px 2px #000; }
 #lb .lb-probe { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; }
 /* Steering for the implement (fork only): "Tractor" hangs off the readout's left, as the average off its right, so the
    distance stays centred; the implement's own distance is a line of its own under the readout, in the implement's cyan. */
@@ -385,8 +397,26 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar.open { display: flex; }
 #sectionbar.locked { opacity: 0.5; } /* dimmed when this client doesn't hold control */
 #sectionbar .sec-row { display: flex; gap: 3px; }
+/* The collapse button: a small arrow in a gutter at the strip's left edge, out of the flow, so it adds no height
+   (fold / open the section buttons). */
+#sectionbar { position: relative; padding-left: 36px; }
+#sectionbar .sec-handle { position: absolute; left: 4px; top: 0; bottom: 0; width: 28px; padding: 0; margin: 0;
+  background: none; border: 0; cursor: pointer; color: var(--text-muted); font: 700 16px system-ui, sans-serif;
+  display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+/* The arrow is drawn, not a character: a chevron down while open (fold them), up while folded (bring them back). */
+#sectionbar .sec-handle::before { content: ''; width: 9px; height: 9px; margin-top: -5px;
+  border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(45deg); }
+#sectionbar.minimized .sec-handle::before { margin-top: 5px; transform: rotate(-135deg); }
 #sectionbar .sec-btn { width: 46px; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
+/* Folded: each section button shrinks to a bar its own width and colour (the colour is set per button by
+   renderSectionBar), so the strip reads as the buttons shrunk to a line. The ISOBUS cells are left out. */
+#sectionbar.minimized { padding: 2px 8px 2px 36px; gap: 0; min-height: 28px; justify-content: center;
+  background: none; border-color: transparent; box-shadow: none; }
+#sectionbar.minimized .sec-iso { display: none; }
+#sectionbar.minimized .sec-row { align-items: center; }
+#sectionbar.minimized .sec-btn { height: 5px; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  font-size: 0; color: transparent; pointer-events: none; }
 /* What the ISOBUS implement reports for its own sections, under the buttons (#312). */
 #sectionbar .sec-iso { display: flex; align-items: center; gap: 6px; align-self: stretch; }
 #sectionbar .sec-iso-label { color: var(--text-muted); font: 600 10px system-ui, sans-serif; }
@@ -498,7 +528,28 @@ body.maptap #ck { cursor: crosshair; }
 #ht-summary { height: 54px; margin-top: 4px; }
 #ht-win .ht-safe { margin-top: 8px; font: 600 12px system-ui, sans-serif; color: #c9870d; }
 #ht-packinfo { margin-top: 6px; }
-#ht-win .ht-group { color: var(--text-muted); font: 600 12px system-ui, sans-serif; margin: 10px 0 4px; }
+/* A group's header folds its tests (its ▸ / ▾, the name and how many), a finger's height. */
+#ht-win .ht-group { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; margin: 6px 0 4px;
+  padding: 4px 2px; border: 0; background: none; color: var(--text-muted); font: 700 12px system-ui, sans-serif;
+  text-align: left; cursor: pointer; }
+#ht-win .ht-group .ht-tri { width: 14px; color: #3498DB; font-size: 14px; }
+#ht-win .ht-group .ht-gname { flex: 1; }
+#ht-win .ht-group .ht-gcount { font-weight: 600; }
+#ht-syncline { margin-top: 4px; overflow-wrap: anywhere; white-space: pre-line; }
+#ht-syncpath { width: 100%; box-sizing: border-box; margin-top: 6px; text-align: left; font: 500 13px system-ui, sans-serif; }
+#ht-win #ht-see[aria-pressed="true"] { color: #f1c40f; }
+/* See-through (◐): the window's ground and its buttons' at 25 %, so the map shows under it, in the list and during a
+   test; its words whole, with an outline and a halo in the panel's colour so they still read over the map, as the field
+   card's see-through look. A browser without color-mix keeps it solid. */
+#ht-win.ht-see { background: color-mix(in srgb, var(--panel) 25%, transparent); box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+#ht-win.ht-see :is(.ht-btn, .ht-test, textarea, input) { background: color-mix(in srgb, var(--panel) 25%, transparent);
+  border: 1px solid var(--border); color: var(--text); }
+#ht-win.ht-see .ht-good { background: color-mix(in srgb, #2c6e3f 25%, transparent); border-color: #2c6e3f; }
+#ht-win.ht-see .ht-bad { background: color-mix(in srgb, #8a2f2f 25%, transparent); border-color: #8a2f2f; }
+#ht-win.ht-see .ht-stop { background: color-mix(in srgb, #245a94 25%, transparent); border-color: #245a94; }
+#ht-win.ht-see, #ht-win.ht-see * {
+  text-shadow: -1px -1px 0 var(--panel), 1px -1px 0 var(--panel), -1px 1px 0 var(--panel), 1px 1px 0 var(--panel),
+    0 0 2px var(--panel), 0 0 4px var(--panel); }
 #ht-win .ht-test { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; margin-bottom: 5px;
   padding: 8px 10px; background: var(--bg-sunken); color: var(--text); border: 1px solid var(--border); border-radius: 8px;
   cursor: pointer; }

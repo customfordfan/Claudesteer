@@ -124,6 +124,33 @@ public static partial class RemoteServerWiring
         AgOpenWeb.Services.AutoSteer.TractorRollTurnView v)
         => new((byte)v.Place, (byte)v.Step, v.FirstDeg, v.SecondsLeft, (byte)v.Checks, v.OffRoundDeg, v.AcrossM, v.AlongM);
 
+    /// <summary>
+    /// The installer lock at the command door (fork only): its own commands (<c>lock.*</c>, their words a toast), and a
+    /// command of a part it holds locked refused with a toast (a setting refused also sends the Config frame again, so
+    /// the screen's control goes back to the value kept). True when the command was taken here or refused; on the host
+    /// loop.
+    /// </summary>
+    internal static bool ApplyInstallerLock(AgOpenWeb.Services.InstallerLock.InstallerLockService installerLock,
+        AgOpenWeb.RemoteServer.RemoteServerHost server, string cmd, string arg)
+    {
+        if (cmd.StartsWith("lock.", StringComparison.Ordinal))
+        {
+            if (installerLock.Command(cmd, arg) is { } said) server.ShowToast(said);
+            return true;
+        }
+        if (installerLock.Refusal(cmd, arg) is not { } refused) return false;
+        server.ShowToast(refused);
+        if (cmd == "config.set") server.ResendConfig();
+        return true;
+    }
+
+    /// <summary>The Status frame's tail for the installer lock (fork only), from the service's view.</summary>
+    internal static AgOpenWeb.RemoteServer.InstallerLockDto InstallerLockDtoOf(AgOpenWeb.Services.InstallerLock.InstallerLockView v)
+        => new((byte)((v.PinSet ? AgOpenWeb.RemoteServer.InstallerLockDto.PinSetBit : 0)
+                      | (v.Locked ? AgOpenWeb.RemoteServer.InstallerLockDto.LockedBit : 0)
+                      | (v.Waiting ? AgOpenWeb.RemoteServer.InstallerLockDto.WaitingBit : 0)),
+            (uint)v.Items, v.RelockSeconds, v.WaitSeconds);
+
     // A browser without control is an observer: it sees everything and changes nothing
     // (#397). Only these ids run for it; the hub handles control.*, diag.ping and diag.client itself.
     // Fail-closed: a new id needs control unless it is added here, and only a request
@@ -160,12 +187,13 @@ public static partial class RemoteServerWiring
     internal static bool TryParseChoice(string val, out int i) =>
         int.TryParse(val, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out i);
 
-    // config.set as the web client sends it, with the Vehicle & Tool values no machine has
-    // refused (VehicleToolLimits: a negative wheelbase steers away from the line, an overlap as
-    // wide as the implement puts every pass on one line). Returns why a value was refused, or
-    // what the app changed on its own, for the operator; null when it was applied or the key is not one it checks
-    // (an unknown key is left alone, as ApplyConfigSet leaves it). Internal for its tests (TyreSizeConfigSetTests: a
-    // value refused leaves the setting as it was; Sourcery on fork #500: public, it read as a contract it is not).
+    // config.set as the web client sends it, or any other sender: the store refuses a value no
+    // setting takes (SettingRules, #1098), and VehicleToolLimits first checks the rules between
+    // settings (an overlap as wide as the implement puts every pass on one line) and says why in
+    // the operator's units. Returns why a value was refused, or what the app changed on its own,
+    // for the operator; null when it was applied or the key is not one it checks (an unknown key is
+    // left alone, as ApplyConfigSet leaves it). Internal for its tests (TyreSizeConfigSetTests: a value
+    // refused leaves the setting as it was; Sourcery on fork #500: public, it read as a contract it is not).
     internal static string? ApplyCheckedConfigSet(AgOpenWeb.Models.Configuration.ConfigurationStore store,
         AgOpenWeb.Services.Interfaces.IConfigurationService cfg, string key, string val)
     {
@@ -176,7 +204,12 @@ public static partial class RemoteServerWiring
         bool harvester = store.Vehicle.Type == AgOpenWeb.Models.VehicleType.Harvester;
         bool wasFront = tool.IsToolFrontFixed;
 
-        ApplyConfigSet(store, cfg, key, val);
+        using (var sent = AgOpenWeb.Models.Configuration.SettingSource.Command(store, "config.set|" + key))
+        {
+            ApplyConfigSet(store, cfg, key, val);
+            if (sent.Refused.Count > 0)
+                return string.Join(". ", sent.Refused.Select(r => r.Reason));
+        }
 
         if (AgOpenWeb.Models.Configuration.VehicleToolLimits.ApplySectionTiming(key, store) is { } timing)
             return timing;
@@ -264,6 +297,9 @@ public static partial class RemoteServerWiring
             case "vehicle.cabWidth": if (D(out var cw)) veh.CabWidth = cw; return;
             case "vehicle.cabLength": if (D(out var cl)) veh.CabLength = cl; return;
             case "vehicle.cabBack": if (D(out var cb)) veh.CabBack = cb; return;
+            // A machine picture a user imported, drawn in place of the app's own: a pack's id, "" for the app's own
+            // (fork only; anything else is "", VehicleConfig.ImportedPicture).
+            case "vehicle.importedPicture": veh.ImportedPicture = val; return;
             case "vehicle.hitchLength": if (D(out var d1)) veh.HitchLength = d1; return;
             case "vehicle.threePointHitchLength": if (D(out var d1b)) veh.ThreePointHitchLength = d1b; return;
             case "vehicle.frontHitchLength": if (D(out var d1c)) veh.FrontHitchLength = d1c; return;
@@ -303,16 +339,17 @@ public static partial class RemoteServerWiring
                 tool.SetToolType(veh.Type == AgOpenWeb.Models.VehicleType.Harvester ? "front" : val); return;
             case "tool.hitchType": if (I(out var th)) tool.HitchType = th; return;
             // The implement's picture on the map: 0 none, then one value per picture (ToolPicture; fork only).
-            case "tool.picture": if (C(out var pic) && System.Enum.IsDefined(typeof(AgOpenWeb.Models.Configuration.ToolPicture), pic))
-                    tool.Picture = (AgOpenWeb.Models.Configuration.ToolPicture)pic; return;
+            case "tool.picture": if (C(out var pic)) tool.Picture = (AgOpenWeb.Models.Configuration.ToolPicture)pic; return;
+            // A machine picture a user imported, drawn in place of the app's own: a pack's id, "" for the app's own
+            // (fork only; anything else is "", ToolConfig.ImportedPicture).
+            case "tool.importedPicture": tool.ImportedPicture = val; return;
             // Its colour on the map: 0xRRGGBB as hex (fork only).
             case "tool.pictureColor":
                 if (int.TryParse(val, System.Globalization.NumberStyles.HexNumber, inv, out var pcol) && val.Length <= 6) tool.PictureColor = pcol;
                 return;
             // How the painted area looks with a picture: 0 the work's texture, 1 the colour with its pattern, 2 the plain
             // colour (PaintedAreaLook; fork only).
-            case "tool.paintedArea": if (C(out var look) && System.Enum.IsDefined(typeof(AgOpenWeb.Models.Configuration.PaintedAreaLook), look))
-                    tool.PaintedArea = (AgOpenWeb.Models.Configuration.PaintedAreaLook)look; return;
+            case "tool.paintedArea": if (C(out var look)) tool.PaintedArea = (AgOpenWeb.Models.Configuration.PaintedAreaLook)look; return;
             // The implement passes over low obstacles, a ditch: 1 or 0, saved with the tool profile; only a front- or
             // rear-fixed tool does (ToolConfig.MayPassOverLowObstacles; fork only).
             case "tool.passesOverLow": tool.PassesOverLowObstacles = B(); return;
@@ -332,6 +369,18 @@ public static partial class RemoteServerWiring
             case "tool.offset": if (D(out var t8)) tool.Offset = t8; return;
             case "tool.overlap": if (D(out var t9)) tool.Overlap = t9; return;
             case "tool.trailingToolToPivotLength": if (D(out var t10)) tool.TrailingToolToPivotLength = t10; return;
+            // --- AutoPath rows (#292 / #954): capture of the nearest row, and the passes across a row set ---
+            case "row.autoSelect": gd.IsAutoSelectRowEnabled = B(); store.MarkChanged(); return;
+            case "row.captureDistance": if (D(out var rcd)) { gd.RowCaptureDistance = rcd; store.MarkChanged(); } return;
+            case "row.captureHeading": if (D(out var rch)) { gd.RowCaptureHeadingDegrees = rch; store.MarkChanged(); } return;
+            case "autopath.rowCount": if (I(out var aprc)) { tool.AutoPathRowCount = aprc; store.MarkChanged(); } return;
+            case "autopath.rowSpacing": if (D(out var aprs)) { tool.AutoPathRowSpacing = aprs; store.MarkChanged(); } return;
+            case "autopath.lateralOffset": if (D(out var aplo)) { tool.AutoPathRowLateralOffset = aplo; store.MarkChanged(); } return;
+            case "autopath.longitudinalOffset": if (D(out var apxo)) { tool.AutoPathRowLongitudinalOffset = apxo; store.MarkChanged(); } return;
+            case "autopath.alignment": if (I(out var apal)) { tool.AutoPathAlignmentMode = apal; store.MarkChanged(); } return;
+            case "autopath.avoidGuessRows": tool.AutoPathAvoidGuessRows = B(); store.MarkChanged(); return;
+            case "autopath.rowPhaseShift": if (I(out var apps)) { tool.AutoPathRowPhaseShift = apps; store.MarkChanged(); } return;
+            case "autopath.showGuessRows": tool.AutoPathShowGuessRows = B(); store.MarkChanged(); return;
             case "tool.slowSpeedCutoff": if (D(out var t11)) tool.SlowSpeedCutoff = t11; return;
             case "tool.coverageMargin": if (D(out var t12)) tool.CoverageMargin = t12; return;
             // The operator's section count and default width set every section (#676).
@@ -367,14 +416,14 @@ public static partial class RemoteServerWiring
             case "uturn.smoothing": if (I(out var u3)) gd.UTurnSmoothing = u3; return;
             case "uturn.radius": if (D(out var u4)) gd.UTurnRadius = u4; return;
             case "uturn.distanceFromBoundary": if (D(out var u5)) gd.UTurnDistanceFromBoundary = u5; return;
-            case "uturn.goAroundRadius": if (D(out var u6)) gd.GoAroundRadius = Math.Clamp(u6, AgOpenWeb.Models.Configuration.GuidanceConfig.MinGoAroundRadius, AgOpenWeb.Models.Configuration.GuidanceConfig.MaxGoAroundRadius); return;
-            case "uturn.goAroundMargin": if (D(out var u7)) gd.GoAroundMargin = Math.Clamp(u7, AgOpenWeb.Models.Configuration.GuidanceConfig.MinGoAroundMargin, AgOpenWeb.Models.Configuration.GuidanceConfig.MaxGoAroundMargin); return;
-            case "uturn.crossGap": if (D(out var u8)) gd.UTurnCrossGap = Math.Max(0, u8); return;
+            case "uturn.goAroundRadius": if (D(out var u6)) gd.GoAroundRadius = u6; return;
+            case "uturn.goAroundMargin": if (D(out var u7)) gd.GoAroundMargin = u7; return;
+            case "uturn.crossGap": if (D(out var u8)) gd.UTurnCrossGap = u8; return;
             // Joining a new line in the headland (fork only): 0 nearest point, 1 ask, 2 start of the pass.
-            case "uturn.entryMode": if (I(out var u9) && u9 >= 0 && u9 <= 2) gd.LineEntryMode = (AgOpenWeb.Models.Configuration.LineEntryMode)u9; return;
+            case "uturn.entryMode": if (I(out var u9)) gd.LineEntryMode = (AgOpenWeb.Models.Configuration.LineEntryMode)u9; return;
             // The way through the headland at a dead end (fork only): 0 off, 1 ask, 2 drive without asking.
-            case "uturn.deadEndWay": if (I(out var u12) && u12 >= 0 && u12 <= 2) gd.DeadEndWay = (AgOpenWeb.Models.Configuration.DeadEndWayMode)u12; return;
-            case "uturn.entryStraight": if (D(out var u10)) gd.LineEntryStraight = Math.Clamp(u10, 0.0, AgOpenWeb.Models.Configuration.GuidanceConfig.MaxLineEntryStraight); return;
+            case "uturn.deadEndWay": if (I(out var u12)) gd.DeadEndWay = (AgOpenWeb.Models.Configuration.DeadEndWayMode)u12; return;
+            case "uturn.entryStraight": if (D(out var u10)) gd.LineEntryStraight = u10; return;
             // U-turns and the way onto a pass planned for a front implement's centre, not the pivot (fork only).
             case "uturn.frontTool": gd.UTurnForFrontTool = B(); return;
             // U-turns for a trailed implement (fork only): 0 planned for the tractor, 1 the exit swung wide so the
@@ -390,8 +439,11 @@ public static partial class RemoteServerWiring
             case "tram.passes": if (I(out var tp)) gd.TramPasses = tp; return;
             case "tram.display": gd.TramDisplay = B(); return;
             case "tram.line": if (I(out var tl)) gd.TramLine = tl; return;
-            case "tram.width": if (D(out var tw) && tw > 0) store.Tram.TramWidth = tw; return; // m (#110)
+            case "tram.width": if (D(out var tw)) store.Tram.TramWidth = tw; return; // m (#110)
             case "tram.outerInverted": store.Tram.IsOuterInverted = B(); return; // AgOpenGPS "Override" (#451)
+            // The tram passes highlighted on the map, every tram width over the pass width (fork only).
+            case "tram.highlight": store.Tram.HighlightPasses = B(); return;
+            case "tram.highlightFirst": if (I(out var tramFirst)) store.Tram.HighlightFirstPass = tramFirst; return;
             // --- Machine Control (ConfigStore.Machine) ---
             case "machine.hydraulicLiftEnabled": mch.HydraulicLiftEnabled = B(); return;
             case "machine.raiseTime": if (I(out var m1)) mch.RaiseTime = m1; return;
@@ -451,11 +503,11 @@ public static partial class RemoteServerWiring
             case "autosteer.deadzoneDelay": if (I(out var a10)) { ast.DeadzoneDelay = a10; store.MarkChanged(); } return;
             case "autosteer.speedFactor": if (D(out var a11)) { gd.GoalPointLookAheadMult = a11; store.MarkChanged(); } return;
             // Acquire factor lives with the other Pure Pursuit tuning (#99, #110).
-            case "autosteer.acquireFactor": if (D(out var a12)) { gd.GoalPointAcquireFactor = Math.Clamp(a12, 0.2, 3.0); store.MarkChanged(); } return;
+            case "autosteer.acquireFactor": if (D(out var a12)) { gd.GoalPointAcquireFactor = a12; store.MarkChanged(); } return;
             // Tab 4 — Gain / PWM
             case "autosteer.proportionalGain": if (I(out var a13)) { ast.ProportionalGain = a13; store.MarkChanged(); } return;
             case "autosteer.maxPwm": if (I(out var a14)) { ast.MaxPwm = a14; store.MarkChanged(); } return;
-            case "autosteer.minPwm": if (I(out var a15)) { ast.MinPwm = Math.Clamp(a15, 1, AgOpenWeb.Models.Configuration.AutoSteerConfig.MaxLowerSideMinPwm); store.MarkChanged(); } return; // what PGN 252 sends (fork)
+            case "autosteer.minPwm": if (I(out var a15)) { ast.MinPwm = a15; store.MarkChanged(); } return; // what PGN 252 sends
             // Fork: the left / right balance (PGN 251 bytes 10 and 11; the steer wizard's Tune the Wheel Response
             // finds them): each side's Minimum To Move sets MinPwm (the lower) and SideMinExtra (the difference)
             case "autosteer.sideBalance": if (I(out var aSb)) { ast.SideBalance = aSb; store.MarkChanged(); } return;
@@ -485,9 +537,9 @@ public static partial class RemoteServerWiring
             case "autosteer.steerInReverse": ast.SteerInReverse = B(); store.MarkChanged(); return;
             // Tab 8 — Speed Limits
             case "autosteer.manualTurnsEnabled": ast.ManualTurnsEnabled = B(); store.MarkChanged(); return;
-            case "autosteer.manualTurnsSpeed": if (D(out var a25)) { ast.ManualTurnsSpeed = Math.Clamp(a25, 0, 20); store.MarkChanged(); } return; // km/h, AgOpenGPS range (#112)
-            case "autosteer.minSteerSpeed": if (D(out var a26)) { ast.MinSteerSpeed = Math.Clamp(a26, 0, 10); store.MarkChanged(); } return; // km/h, AgOpenGPS range (#112)
-            case "autosteer.maxSteerSpeed": if (D(out var a27)) { ast.MaxSteerSpeed = Math.Clamp(a27, 0, 50); store.MarkChanged(); } return; // km/h, AgOpenGPS range (#112)
+            case "autosteer.manualTurnsSpeed": if (D(out var a25)) { ast.ManualTurnsSpeed = a25; store.MarkChanged(); } return; // km/h
+            case "autosteer.minSteerSpeed": if (D(out var a26)) { ast.MinSteerSpeed = a26; store.MarkChanged(); } return; // km/h
+            case "autosteer.maxSteerSpeed": if (D(out var a27)) { ast.MaxSteerSpeed = a27; store.MarkChanged(); } return; // km/h
             // Tab 9 — Display. Nothing here goes to the steer module, so each is saved at once,
             // as AgOpenGPS does; Send+Save is for the steering settings (#479).
             case "autosteer.lineWidth": if (I(out var a28)) { ast.LineWidth = a28; cfg.SaveAutoSteerDisplaySettings(); } return;
@@ -495,6 +547,9 @@ public static partial class RemoteServerWiring
             case "autosteer.refNudgeDistance": if (I(out var a29r)) { ast.RefNudgeDistance = a29r; cfg.SaveAutoSteerDisplaySettings(); } return;
             case "autosteer.nextGuidanceTime": if (D(out var a30)) { ast.NextGuidanceTime = a30; cfg.SaveAutoSteerDisplaySettings(); } return;
             case "autosteer.cmPerPixel": if (I(out var a31)) { ast.CmPerPixel = a31; cfg.SaveAutoSteerDisplaySettings(); } return;
+            // Fork: the XTE display filter (the light bar's number only), saved at once with the light bar's settings.
+            case "autosteer.xteFilterMinCm": if (D(out var xfm)) { ast.XteFilterMinCm = xfm; cfg.SaveAutoSteerDisplaySettings(); } return;
+            case "autosteer.xteFilterSeconds": if (D(out var xfs)) { ast.XteFilterSeconds = xfs; cfg.SaveAutoSteerDisplaySettings(); } return;
             // AgOpenGPS: the guidance bar's On/Off (isLightbarOn) and its style, light bar or
             // steer bar (isLightBarNotSteerBar), are separate settings (#479).
             case "autosteer.lightbarEnabled": ast.LightbarEnabled = B(); cfg.SaveAutoSteerDisplaySettings(); return;
@@ -512,26 +567,41 @@ public static partial class RemoteServerWiring
     }
 
     // Set a property on the wizard's current step by name (generic — covers every
-    // step's editable fields without a per-step switch). Converts to the target type.
-    private static void SetWizardProp(
+    // step's editable fields without a per-step switch). Converts to the target type. A number
+    // is held to the rule of the setting the field goes to ([SettingOf], SettingRules) when it
+    // is typed, as config.set is, and a field of no setting takes only a finite number (#1098).
+    // Returns why a value was refused, for the operator; null when it was taken.
+    internal static string? SetWizardProp(AgOpenWeb.Models.Configuration.ConfigurationStore store,
         AgOpenWeb.ViewModels.Wizards.SteerWizard.SteerWizardViewModel? w, string name, string val)
     {
         var step = w?.CurrentStep;
         var p = step?.GetType().GetProperty(name);
-        if (step == null || p == null || !p.CanWrite) return;
+        if (step == null || p == null || !p.CanWrite) return null;
         var inv = System.Globalization.CultureInfo.InvariantCulture;
         var t = System.Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType;
         object? conv = null;
         try
         {
-            if (t == typeof(double)) { if (double.TryParse(val, System.Globalization.NumberStyles.Float, inv, out var d) && double.IsFinite(d)) conv = d; }
+            if (t == typeof(double)) { if (double.TryParse(val, System.Globalization.NumberStyles.Float, inv, out var d)) conv = d; }
             else if (t == typeof(int)) { if (TryParseRoundedInt(val, out var i)) conv = i; } // e.g. Ackermann, Kp (#112)
             else if (t == typeof(bool)) conv = val == "1" || val == "true";
             else if (t.IsEnum) { if (int.TryParse(val, out var e)) conv = System.Enum.ToObject(t, e); }
             else if (t == typeof(string)) conv = val;
         }
-        catch { return; }
+        catch { return null; }
+        if (conv is double or int)
+        {
+            double number = System.Convert.ToDouble(conv, inv);
+            var of = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<AgOpenWeb.Models.Configuration.SettingOfAttribute>(p);
+            if (of?.Rule is { } rule)
+            {
+                if (AgOpenWeb.Models.Configuration.SettingRules.Why(rule, number, store.IsMetric) is { } why) return why;
+            }
+            else if (!double.IsFinite(number))
+                return name + " must be a number";
+        }
         if (conv != null) p.SetValue(step, conv);
+        return null;
     }
 
     // Invoke a named command on the wizard's current step (e.g. "ZeroWas" → ZeroWasCommand).
@@ -865,7 +935,10 @@ public static partial class RemoteServerWiring
                         handTestsReport: services.GetService<AgOpenWeb.Services.HandTests.HandTestService>()?.Report(),
                         calibrationsReport: services.GetService<AgOpenWeb.Services.Calibration.CalibrationHistoryService>()?.Report(),
                         implementGpsCsv: services.GetService<AgOpenWeb.Services.Implement.ImplementGpsService>()?.RecentCsv(),
-                        controlLoop: services.GetService<AgOpenWeb.Services.Interfaces.ISteerMachineLoopService>());
+                        controlLoop: services.GetService<AgOpenWeb.Services.Interfaces.ISteerMachineLoopService>(),
+                        machinePicturesReport: services.GetService<AgOpenWeb.Services.MachinePictures.MachinePictureService>()?.Report(),
+                        installerLockReport: services.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>()?.Describe(),
+                        restorePointsReport: services.GetService<AgOpenWeb.Services.RestorePoints.RestorePointService>()?.Describe());
                 }
                 catch (Exception ex) { state.BugReportStatus = "Error: " + ex.Message; return; }
                 var job = ActiveJobForDump(services, state);

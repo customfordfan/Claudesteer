@@ -281,6 +281,28 @@ function drawExtraGuidelinesSk(canvas) {
   }
   strokeCmdsSk(canvas, cmds, [SKP.extraGuideShadow, SKP.extraGuide]);
 }
+// The tram passes highlighted (fork only; Tool > Tram > Highlight tram passes, TramPassRule on the host): one pass in
+// every tram width over the pass width, a few each side of the pass shown, built on the host as the extra guidelines
+// are, so they keep a curve's shape. Orange over a dark edge, whether or not the extra guidelines are shown; one that
+// doesn't enter the field is not drawn, and none when they come closer than 6 px on the screen.
+function drawTramPassesSk(canvas) {
+  const lines = scene && scene.tramPasses;
+  if (!lines || !lines.length || !scene.guidanceLine) return;
+  const apart = toolWidthM() * (scene.tramEvery || 0);
+  if (apart * pxPerM < 6) return; // zoom gate
+  const cmds = [], outer = outerBoundary();
+  for (const tl of lines) {
+    if (!tl || tl.length < 2 || (outer && !entersField(tl, outer))) continue;
+    const pts = extendAbLine(tl);
+    if (pts && pts.length >= 2) lineCmds(drawnPts(pts), false, cmds);
+  }
+  strokeCmdsSk(canvas, cmds, [SKP.tramPassShadow, SKP.tramPass]);
+}
+// The pass shown is a tram pass (fork only): a wide orange glow under the line followed, drawn just before it.
+function drawTramPassShownSk(canvas) {
+  if (!scene || !scene.onTramPass || !scene.guidanceLine) return;
+  strokeFixedPtsSk(canvas, extendAbLine(scene.guidanceLine), false, SKP.tramPassShown);
+}
 // The field's outer boundary ring from the Scene, or null with none (the inner rings follow it).
 function outerBoundary() {
   const b = scene && scene.boundaries;
@@ -367,6 +389,36 @@ function insideRing(e, n, ring) {
     if ((a.n > n) !== (b.n > n) && e < (b.e - a.e) * (n - a.n) / (b.n - a.n) + a.e) inside = !inside;
   }
   return inside;
+}
+// Visible inactive individual finite row paths (#292 / #954), batched in one Skia path.
+function drawRowPathsSk(canvas) {
+  const rows = scene && scene.rowPaths;
+  if (!rows || !rows.length) return;
+  const cmds = [];
+  for (const r of rows) {
+    if (r && r.length >= 2) lineCmds(drawnPts(r), false, cmds);
+  }
+  if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.rowPath]);
+}
+// Synthesized cross-width AutoPath guidance passes and guess-row seams (Phase 4), batched per style.
+function drawAutoPathGuidanceSk(canvas) {
+  if (!scene) return;
+  const guess = scene.guessRowLines;
+  if (guess && guess.length) {
+    const gCmds = [];
+    for (const gl of guess) {
+      if (gl && gl.length >= 2) lineCmds(drawnPts(gl), false, gCmds);
+    }
+    if (gCmds.length) strokeCmdsSk(canvas, gCmds, [SKP.guessRow]);
+  }
+  const passes = scene.autoPathPasses;
+  if (passes && passes.length) {
+    const pCmds = [];
+    for (const pl of passes) {
+      if (pl && pl.length >= 2) lineCmds(drawnPts(pl), false, pCmds);
+    }
+    if (pCmds.length) strokeCmdsSk(canvas, pCmds, [SKP.autoPathPass]);
+  }
 }
 // Live boundary draw-on-map preview — the polygon vertices tapped on the
 // satellite imagery so far. Closed white outline + outlined dots; client-side only.
@@ -700,6 +752,9 @@ function updateLineWidths() {
   SKP.extraGuide.setStrokeWidth(w(0.9)); // extra guide 0.3 × 3
   SKP.extraGuideShadow.setStrokeWidth(w(1.2));
   SKP.recPath.setStrokeWidth(2 * k); SKP.contourStrip.setStrokeWidth(2 * k);
+  SKP.rowPath.setStrokeWidth(2 * k);
+  SKP.autoPathPass.setStrokeWidth(2.5 * k);
+  SKP.guessRow.setStrokeWidth(2 * k);
 }
 // Screen & Alerts › Smoothing (AgOpenGPS isLineSmooth → GL LineSmooth): anti-aliased
 // map lines, or crisp ones when off (#110).
@@ -1294,6 +1349,9 @@ function vehicleSk(canvas, p) {
   const veh = config && config.vehicle;
   const type = veh ? Math.max(0, Math.min(2, veh.type | 0)) : 0; // 0 Tractor / 1 Harvester / 2 Articulated
   if (vehRolling()) rollMotion(p); else { rollLast = null; rollMove = ROLL_STILL; } // once a frame, before any wheel is drawn
+  // A drawing the user imported for this vehicle type, in place of the app's own (fork only, js/machine-pictures.js;
+  // the page's own tests run this file without it).
+  if (typeof MachinePictures !== 'undefined' && MachinePictures.drawVehicle(canvas, p)) return;
   if (type !== 0 && veh.trackWidth > 0.01 && veh.wheelbase > 0.01 && vehicleBodySk(canvas, p, veh, type)) return;
   if (type === 0 && tractorReady && veh && veh.trackWidth > 0.01 && veh.wheelbase > 0.01) {
     if (!skTractor) skTractor = CK.MakeImageFromCanvasImageSource(tractorImg);
@@ -1560,6 +1618,14 @@ function implementPictureSk(canvas) {
   try { implWorkLeft(); } catch (e) { } // the way the work goes, followed with no picture shown too; never the map
   const tl = config && config.tool, veh = config && config.vehicle;
   if (!tl || !veh || !extraOn(FX.MAP_DRAWINGS)) return false; // Map drawings off: the section bars, as official
+  // A drawing the user imported for this tool type comes first (fork only, js/machine-pictures.js); one that fails, or
+  // is still loading, leaves the app's own picture.
+  const saves0 = canvas.getSaveCount();
+  let imported = null;
+  try { if (typeof MachinePictures !== 'undefined') imported = MachinePictures.drawTool(canvas, tl, veh); }
+  catch (e) { if (!implPicFailed) { implPicFailed = true; console.warn('imported implement picture:', e); } }
+  finally { canvas.restoreToCount(saves0); }
+  if (imported) { implementStrip = imported; implementPictureOn = true; return true; }
   const pic = IMPLEMENT_PICTURES.find(q => q.id === (tl.picture | 0));
   if (!pic || pic.type !== (tl.type | 0) || !pic.vehicles.includes(veh.type | 0)) return false;
   // A picture drawn from shapes has its rows, discs, guards and snouts made from the tool's width on every frame,
@@ -2789,89 +2855,276 @@ function planterTrailedPictureSk(canvas, tl, veh) {
   return { half: 0.05, ahead: 0 };
 }
 
-// An NH3 (anhydrous ammonia) toolbar from its pin (y = 0), the knives' tips on the working line yc: an A-frame to
-// the front beam, the diagonal braces out to the wings, two ranks of knives about 76 cm apart staggered across the
-// tool's width, each with a coulter ahead of it and a pair of sealing discs behind, the transport wheels at Trailing
-// hitch held within the ranks and a gauge wheel at the end of each wing of a wide bar.  The manifold sits on the middle of the bar. Returns how far back its rear hitch is.
-function iNh3Bar(c, tl, W, cx, yc) {
-  const n = Math.max(4, Math.min(64, Math.round(W / 0.76))), s = W / n, yF = yc - 1.0, yR = yc + 1.0;
-  for (const sx of [-1, 1]) iBar(c, 0, 0, cx + sx * 1.0, yF, IC.red, 0.14);                          // the A-frame
-  iBar(c, 0, 0, cx, yF, IC.red, 0.16);
-  iBar(c, cx - W / 2, yF, cx + W / 2, yF, IC.red, 0.16);                                              // the front beam
-  iBar(c, cx - W / 2, yR, cx + W / 2, yR, IC.red, 0.15);                                              // the rear beam
-  for (const sx of [-1, 1]) {
-    iBar(c, cx + sx * 1.0, yF, cx + sx * W / 2, yR, IC.red, 0.09);                                    // the braces to the wings
-    iBar(c, cx + sx * W / 2, yF, cx + sx * W / 2, yR, IC.red, 0.11);                                  // the wing ends
-  }
-  for (const x of [cx - 1.0, cx + 1.0]) iBar(c, x, yF, x, yR, IC.red, 0.11);                          // the centre section
-  if (W > 9) for (const sx of [-1, 1]) iBar(c, cx + sx * W / 4, yF, cx + sx * W / 4, yR, IC.red, 0.09);
-  const shanks = [], tips = [], coulters = [], seals = [];
+// A power harrow's body across W at the working line wc (the frame set up before, y backwards): a pair of blades on a
+// rotor every 25 cm, showing ahead of and behind the gear trough over them, the stone guard's bar in front, the side
+// plates and the levelling bar behind, the main gearbox on top; with ry, the packer roller ry behind on two arms.
+function iPowerHarrow(c, W, wc, ry) {
+  const n = Math.max(4, Math.round(W / 0.25)), tines = [], guard = [];
   for (let k = 0; k < n; k++) {
-    const x = cx - W / 2 + (k + 0.5) * s, front = k % 2 === 0, y0 = front ? yF : yR;
-    shanks.push([x, y0, x, yc]);
-    tips.push([x, yc - 0.05, x, yc + 0.04]);
-    coulters.push([x, yF - 0.3]);
-    seals.push(x);
+    const x = -W / 2 + (k + 0.5) * W / n, a = (k % 2 ? 0.35 : -0.35) + (k % 3) * 0.2, ux = Math.sin(a) * 0.21, uy = Math.cos(a) * 0.21;
+    tines.push([x - ux, wc - uy, x + ux, wc + uy]);
+    guard.push([x, wc - 0.3, x, wc - 0.12]);
   }
-  hdrStroke(c, shanks, ip(0x2A2C2F, 1, 0.075));
-  for (const q of coulters) iDisc(c, q[0], q[1], 0.2, 0);                                              // a coulter ahead of each knife
-  hdrStroke(c, tips, ip(IC.disc, 1, 0.09));
-  for (const x of seals) { iDisc(c, x - 0.13, yc + 0.3, 0.17, 14, ip(0x2A2C2F)); iDisc(c, x + 0.13, yc + 0.3, 0.17, -14, ip(0x2A2C2F)); }
-  const wy = Math.max(yF + 0.3, Math.min(yR - 0.1, tl.trailingHitchLength));
-  for (const sx of [-1, 1]) { iTyre(c, cx + sx * 1.0, wy, 0.38, 0.95, IC.rim); }                     // the transport wheels
-  if (W > 6) for (const sx of [-1, 1]) {
-    const x = cx + sx * (W / 2 - 0.35);
-    iBar(c, x, yR, x, yR + 0.3, IC.redD, 0.06);
-    iTyre(c, x, yR + 0.45, 0.2, 0.5, IC.rim);                                                         // a gauge wheel at each wing
+  hdrStroke(c, tines, ip(0x2B2D30, 1, 0.07));
+  hdrStroke(c, tines, ip(0xB8BEC4, 1, 0.04));
+  hdrStroke(c, guard, ip(IC.redD, 1, 0.025));
+  iBar(c, -W / 2 + 0.04, wc - 0.3, W / 2 - 0.04, wc - 0.3, IC.red, 0.05);                         // the stone guard
+  iRect(c, -W / 2, wc - 0.12, W / 2, wc + 0.12, ip(IC.red), ip(IC.redD, 1, 0.025));              // the gear trough
+  const bolts = [];
+  for (let k = 0; k < n; k++) { const x = -W / 2 + (k + 0.5) * W / n; bolts.push([x - 0.012, wc, x + 0.012, wc]); }
+  hdrStroke(c, bolts, ip(IC.redD, 1, 0.04));
+  for (const s of [-1, 1]) iRect(c, s * (W / 2 + 0.03) - 0.025, wc - 0.35, s * (W / 2 + 0.03) + 0.025, wc + 0.35, ip(IC.redD)); // side plates
+  iBar(c, -W / 2 + 0.05, wc + 0.3, W / 2 - 0.05, wc + 0.3, IC.steelD, 0.05);                      // the levelling bar
+  if (ry != null) {
+    for (const s of [-1, 1]) iRect(c, s * W / 2 - 0.05, wc + 0.05, s * W / 2 + 0.05, ry + 0.05, ip(IC.red), ip(IC.redD, 1, 0.02)); // its arms
+    iRRect(c, -W / 2 + 0.06, ry - 0.24, W / 2 - 0.06, ry + 0.24, 0.1, ip(0x6D747B));             // the packer roller
+    const rings = [], teeth = [];
+    for (let k = 1, m = Math.round(W / 0.125); k < m; k++) {
+      const x = -W / 2 + k * W / m;
+      rings.push([x, ry - 0.23, x, ry + 0.23]);
+      teeth.push([x - 0.03, ry - 0.12 + (k % 2) * 0.18, x + 0.03, ry - 0.06 + (k % 2) * 0.18]);
+    }
+    hdrStroke(c, rings, ip(0x454A50, 1, 0.035));
+    hdrStroke(c, teeth, ip(0xD3D7DB, 1, 0.025));
+    iBar(c, -W / 2 + 0.05, ry + 0.3, W / 2 - 0.05, ry + 0.3, IC.redD, 0.04, false);               // its scrapers' bar
   }
-  const mx = cx, my = (yF + yR) / 2;
-  iRRect(c, mx - 0.45, my - 0.22, mx + 0.45, my + 0.22, 0.1, ip(0x5A5E63), ip(0x2E3033, 1, 0.025));  // the manifold
-  for (const x of [mx - 0.25, mx, mx + 0.25]) iCircle(c, x, my, 0.07, ip(IC.disc), null);
-  return yR + 0.9;
+  iRRect(c, -0.32, wc - 0.5, 0.32, wc + 0.06, 0.06, ip(IC.grey), ip(0x44484D, 1, 0.025));         // the main gearbox
+  iRRect(c, -0.2, wc - 0.4, 0.2, wc - 0.04, 0.04, ip(0x5A5F65), null);
+  iCircle(c, 0, wc - 0.22, 0.07, ip(IC.red));
 }
-// An NH3 cart from its tongue's tip (y0, at the hitch it is pulled by) to its axle (y1, behind): the tongue, black
-// chassis rails, two white pressure tanks side by side with a red valve cap and a green stripe each, held by
-// two bands, and a pair of big tyres on each side of the axle.
-function iNh3Cart(c, y0, y1) {
-  const t0 = Math.min(y1 - 1.6, Math.max(y0 + 1.2, y1 - 3.6)), t1 = y1 + 0.55;
-  for (const sx of [-1, 1]) iBar(c, 0, y0, sx * 0.6, t0 + 0.1, 0x2E3033, 0.1);                       // the tongue
-  iBar(c, 0, y0, 0, t0 + 0.1, 0x2E3033, 0.12);
-  for (const sx of [-1, 1]) for (const dy of [-0.25, 0.25]) iTyre(c, sx * 1.15, y1 + dy, 0.48, 1.05, IC.rim);
-  const fy = t0 + 0.35;                                                                                 // the smaller front wheels, on their own axle
-  iBar(c, -1.2, fy, 1.2, fy, 0x2E3033, 0.08);
-  for (const sx of [-1, 1]) iTyre(c, sx * 1.2, fy, 0.3, 0.72, IC.rim);
-  for (const sx of [-1, 1]) iBar(c, sx * 0.55, t0, sx * 0.55, t1, 0x2E3033, 0.1);                    // the rails
-  iBar(c, -1.1, y1, 1.1, y1, 0x2E3033, 0.1);                                                          // the axle
-  for (const sx of [-1, 1]) {
-    const a = sx * 0.04, b = sx * 1.04;
-    const l = Math.min(a, b), r = Math.max(a, b);
-    iRRect(c, l, t0 + 0.1, r, t1 - 0.1, 0.45, ip(0xF1F3F2), ip(0x7E8489, 1, 0.03));                 // a tank
-    iRect(c, l + 0.08, (t0 + t1) / 2 - 0.12, r - 0.08, (t0 + t1) / 2 + 0.12, ip(IC.green), null);   // its stripe
-    iCircle(c, sx * 0.54, t0 + 0.42, 0.14, ip(0xD0362E), ip(0x5A1010, 1, 0.02));                   // the valve cap
-    iCircle(c, sx * 0.54, t1 - 0.42, 0.09, ip(0x5A5E63));
-  }
-  for (const k of [0.3, 0.7]) { const y = t0 + (t1 - t0) * k; iBar(c, -1.08, y, 1.08, y, 0x2E3033, 0.06, false); } // the bands
-}
-// An NH3 toolbar (a trailing tool): the bar on the drawbar pin (Vehicle hitch), its transport wheels at Trailing hitch,
-// the knives on the working line, the tank cart pulled behind it as a trailer is (the page's own, as the air seeder's).
-function nh3ToolbarPictureSk(canvas, tl, veh) {
-  const p = renderPose(), t = implToolPose();
-  if (!p || !t) return null;
-  const W = Math.max(3, tl.totalWidth || 12), cx = implSectionsMiddle(tl);
-  const back = tl.trailingHitchLength + tl.trailingToolToPivotLength;
-  iTractorDrawbar(canvas, veh);
-  if (!implTrailFrame(canvas, tl)) return null;
-  const rear = iNh3Bar(canvas, tl, W, cx, back);
-  iBar(canvas, cx, back + 0.4, cx, rear, IC.red, 0.12);                                               // the rear hitch
+// A power harrow on the rear 3-point hitch: the headstock, the rotors on the working line where the tool offset puts
+// them, as wide as the tool, and the packer roller behind.
+function powerHarrowPictureSk(canvas, tl, veh) {
+  const p = renderPose();
+  if (!p) return null;
+  const L = Math.abs(veh.threePointHitchLength), W = Math.max(1, tl.totalWidth || 3), cx = implSectionsMiddle(tl);
+  const wc = L + (tl.workingPointFromHitch || 0);
+  implTractorFrame(canvas, p);
+  iLowerLinks(canvas, L);
+  iBar(canvas, 0, L - 0.3, cx, wc - 0.5, 0x2B2D30, 0.07);                                          // the drive shaft
+  iHeadstock(canvas, L, Math.max(0.1, wc - 0.45 - L), IC.red, IC.redD);
+  canvas.translate(cx, 0);
+  iPowerHarrow(canvas, W, wc, wc + 0.95);
   canvas.restore();
-  const Lc = 4.2, behind = rear - back;
-  const re = t.e - Math.sin(t.heading) * behind, rn = t.n - Math.cos(t.heading) * behind;
-  let dx = implCart.e - re, dy = implCart.n - rn, d = Math.hypot(dx, dy);
-  const now = performance.now();
-  if (now - implCart.t > 500 || Math.abs(d - Lc) > 3) { dx = -Math.sin(t.heading); dy = -Math.cos(t.heading); d = 1; }
-  implCart.e = re + dx / d * Lc; implCart.n = rn + dy / d * Lc; implCart.t = now;
-  implFrameAt(canvas, re, rn, Math.atan2(re - implCart.e, rn - implCart.n));
-  iNh3Cart(canvas, 0, Lc);
+  return { half: 0.05, ahead: 0 };
+}
+// A power harrow and seed drill on the rear 3-point hitch: the harrow in front, the packer roller, the drill's hopper on
+// them and its coulters (a row every 12.5 cm) on the working line, the following harrow behind. With the coulters close
+// to the links the three are drawn closer together.
+function powerHarrowDrillPictureSk(canvas, tl, veh) {
+  const p = renderPose();
+  if (!p) return null;
+  const L = Math.abs(veh.threePointHitchLength), W = Math.max(1, tl.totalWidth || 3), cx = implSectionsMiddle(tl);
+  const wc = L + (tl.workingPointFromHitch || 0), k = Math.min(1, Math.max(0.55, (wc - L - 0.35) / 1.45));
+  const wr = wc - 0.62 * k, wh = wr - 0.85 * k;
+  implTractorFrame(canvas, p);
+  iLowerLinks(canvas, L);
+  iBar(canvas, 0, L - 0.3, cx, wh - 0.5, 0x2B2D30, 0.07);                                          // the drive shaft
+  iHeadstock(canvas, L, Math.max(0.1, wh - 0.45 - L), IC.red, IC.redD);
+  canvas.translate(cx, 0);
+  iPowerHarrow(canvas, W, wh, wr);
+  const n = Math.max(2, Math.min(240, Math.round(W / 0.125))), arms = [], discs = [], press = [], tines = [];
+  for (let j = 0; j < n; j++) {
+    const x = -W / 2 + (j + 0.5) * W / n, y = j % 2 ? wc + 0.06 : wc - 0.06;                        // staggered coulters
+    arms.push([x, wr + 0.2, x, y]);
+    discs.push([x - 0.02, y - 0.13, x + 0.02, y + 0.13]);
+    press.push([x, y + 0.2, x, y + 0.34]);
+    tines.push([x + 0.03, wc + 0.42, x - 0.01, wc + 0.6]);
+  }
+  hdrStroke(canvas, arms, ip(IC.dark, 1, 0.03));
+  hdrStroke(canvas, discs, ip(IC.disc, 1, 0.04));
+  hdrStroke(canvas, press, ip(IC.tyre, 1, 0.06));
+  iBar(canvas, -W / 2, wc + 0.42, W / 2, wc + 0.42, IC.redD, 0.04, false);                          // the following harrow
+  hdrStroke(canvas, tines, ip(0x2B2D30, 1, 0.02));
+  const hf = wr - 0.35, hb = Math.max(hf + 0.4, wc - 0.1);
+  const hx = W / 2 - Math.min(0.3, W * 0.08);
+  iRRect(canvas, -hx, hf, hx, hb, 0.08, ip(IC.red), ip(IC.redD, 1, 0.025));                      // the hopper
+  iRRect(canvas, -hx + 0.12, hf + 0.1, hx - 0.12, hb - 0.12, 0.05, ip(0x3A3D41), null);           // its lid
+  const ribs = [];
+  for (let x = -hx + 0.55; x < hx - 0.35; x += 0.6) ribs.push([x, hf + 0.12, x, hb - 0.14]);
+  hdrStroke(canvas, ribs, ip(0x55595E, 1, 0.025));
+  iRect(canvas, hx - 0.6, hb - 0.02, hx - 0.15, hb + 0.18, ip(IC.grey));                          // the step
+  canvas.restore();
+  return { half: 0.05, ahead: 0 };
+}
+// A sprayer on the rear 3-point hitch: its frame and tank on the links, the boom's lift frame behind it and the boom on
+// the working line where the tool offset puts it, as wide as the tool, folding at its hinges, a nozzle every 50 cm and
+// the spray's mist behind them.
+function mountedSprayerPictureSk(canvas, tl, veh) {
+  const p = renderPose();
+  if (!p) return null;
+  const L = Math.abs(veh.threePointHitchLength), W = Math.max(2, tl.totalWidth || 12), cx = implSectionsMiddle(tl);
+  const wc = L + (tl.workingPointFromHitch || 0), tb = Math.max(L + 0.6, wc - 0.3), tf = Math.max(L + 0.1, tb - 1.15);
+  implTractorFrame(canvas, p);
+  iRect(canvas, cx - W / 2, wc, cx + W / 2, wc + 0.4, ip(0xBFE3F2, 0.22), null);                     // the mist
+  iLowerLinks(canvas, L);
+  iRect(canvas, -0.82, L - 0.06, 0.82, tb + 0.04, ip(IC.red), ip(IC.redD, 1, 0.025));               // the frame
+  iRRect(canvas, -0.75, tf, 0.75, tb - 0.02, 0.28, ip(0xECEEEF), ip(0x8C9298, 1, 0.025));          // the tank
+  iCircle(canvas, 0, tf + 0.3, 0.17, ip(0xD4A62A), ip(0x7A5E12, 1, 0.02));                         // its lid
+  iRRect(canvas, -0.62, tb - 0.4, -0.2, tb - 0.1, 0.06, ip(0xC9CED3), null);                         // the rinse tank
+  const hw = Math.min(0.9, W / 2), half = W / 2;
+  iRect(canvas, cx - hw, wc - 0.26, cx + hw, wc - 0.04, ip(IC.red), ip(IC.redD, 1, 0.025));         // the lift frame
+  iBar(canvas, 0, tb, cx, wc - 0.26, IC.red, 0.1);
+  for (const s of [-1, 1]) {
+    const x0 = cx + s * hw, x1 = cx + s * half, segs = [];
+    hdrStroke(canvas, [[x0, wc - 0.22, x1, wc - 0.06]], ip(0x1D1D1D, 1, 0.09));                    // the top tube
+    hdrStroke(canvas, [[x0, wc - 0.22, x1, wc - 0.06]], ip(IC.red, 1, 0.06));
+    const m = Math.max(1, Math.round((half - hw) / 0.8));
+    for (let j = 0; j < m; j++) {
+      const a = x0 + s * j * (half - hw) / m, b = x0 + s * (j + 1) * (half - hw) / m;
+      const ya = wc - 0.22 + 0.16 * (a - x0) / (x1 - x0 || 1), yb = wc - 0.22 + 0.16 * (b - x0) / (x1 - x0 || 1);
+      segs.push([a, ya, b, wc], [b, yb, b, wc]);
+    }
+    hdrStroke(canvas, segs, ip(IC.redD, 1, 0.025));
+    const hinge = cx + s * Math.max(hw + 0.3, half * 0.55);
+    iRect(canvas, hinge - 0.06, wc - 0.2, hinge + 0.06, wc + 0.04, ip(IC.grey));                    // a hinge
+    iRect(canvas, x1 - s * 0.35, wc - 0.1, x1, wc + 0.04, ip(IC.yellow), null);                    // the breakaway tip
+  }
+  iBar(canvas, cx - half, wc, cx + half, wc, 0x8C9298, 0.03, false);                                // the nozzle pipe
+  const noz = [];
+  for (let x = cx - half + 0.25; x < cx + half; x += 0.5) noz.push([x, wc, x, wc + 0.05]);
+  hdrStroke(canvas, noz, ip(0x2B6FB5, 1, 0.045));
+  canvas.restore();
+  return { half: 0.05, ahead: 0 };
+}
+// A disc mower's unit from x0 to x1, its cutter bar on the line yc (the frame set up before, y backwards): the discs
+// showing at the front, the rubber curtain behind them, the cover with its rounded ends back from there to depth from
+// just ahead of the bar, and the stiffening band along its top.
+function iMowerUnit(c, x0, x1, yc, depth = 1.05) {
+  const f = yc - 0.1, b = yc - 0.25 + depth, w = x1 - x0, n = Math.max(2, Math.round(w / 0.45)), knives = [];
+  for (let k = 0; k < n; k++) {
+    const x = x0 + (k + 0.5) * w / n;
+    iCircle(c, x, yc - 0.02, 0.2, ip(IC.disc), ip(0x333333, 1, 0.015));
+    knives.push([x - 0.17, yc - 0.1, x - 0.1, yc - 0.17], [x + 0.17, yc - 0.1, x + 0.1, yc - 0.17]);
+  }
+  hdrStroke(c, knives, ip(0x2B2D30, 1, 0.03));
+  iRRect(c, x0 - 0.04, f, x1 + 0.04, b, 0.16, ip(IC.red), ip(IC.redD, 1, 0.03));                     // the cover
+  iRect(c, x0 + 0.08, f, x1 - 0.08, f + 0.09, ip(0x1E1F21), null);                                    // the curtain
+  iRect(c, x0 + 0.25, f + 0.35 * (b - f), x1 - 0.25, f + 0.58 * (b - f), ip(IC.redD), null);         // its band
+  const folds = [];
+  for (let x = x0 + 0.5; x < x1 - 0.3; x += 0.5) folds.push([x, f + 0.12, x, f + 0.33 * (b - f)]);
+  hdrStroke(c, folds, ip(IC.redD, 0.6, 0.02));
+}
+// A disc mower on the tractor's front linkage, F ahead of the rear axle: the linkage's arms, a frame from them to the
+// mower's cover, the mower with its cutter bar on yc from x0 to x1, and its drive. The cover reaches back to 0.15 m
+// ahead of the linkage (never under 0.5 m nor over 1.05 m deep). The front mower and a triple mower's front one, so the
+// two are drawn alike.
+function iFrontMower(c, F, x0, x1, yc) {
+  const cx = (x0 + x1) / 2, depth = Math.min(1.05, Math.max(0.5, -F - 0.15 - (yc - 0.25))), back = yc - 0.25 + depth;
+  for (const s of [-1, 1]) iBar(c, s * 0.35, -F + 0.35, s * 0.45, -F, IC.dark, 0.08);           // the linkage's arms
+  for (const s of [-1, 1]) iBar(c, s * 0.45, -F, cx + s * 0.55, back, IC.red, 0.09);               // the frame
+  iBar(c, 0, -F + 0.05, cx, back, IC.red, 0.09);
+  iMowerUnit(c, x0, x1, yc, depth);
+  iRRect(c, cx - 0.22, back - 0.3, cx + 0.22, back + 0.05, 0.05, ip(IC.red));                      // the drive
+}
+// A disc mower on the front linkage (Vehicle front hitch): its cutter bar on the working line (the front hitch plus
+// Tool > Hitch to working point, ahead of the rear axle) where the tool offset puts it, as wide as the tool.
+function frontMowerPictureSk(canvas, tl, veh) {
+  const p = renderPose();
+  if (!p) return null;
+  const F = Math.abs(veh.frontHitchLength || 0), W = Math.max(1, tl.totalWidth || 3), cx = implSectionsMiddle(tl);
+  implTractorFrame(canvas, p);
+  iFrontMower(canvas, F, cx - W / 2, cx + W / 2, -(F + (tl.workingPointFromHitch || 0)));
+  canvas.restore();
+  return { half: 0.05, ahead: 0 };
+}
+// A triple mower: two disc mowers on the rear 3-point hitch spread out either side, their cutter bars on the working
+// line, the tool's width over both (each 36 % of it, as made), on arms from a frame on the headstock; the third (a third
+// of the width) on the front linkage (Vehicle front hitch, ahead of the front wheels when it is not set), cutting the
+// middle the rear two leave. Each lays its swath behind it: three swaths in each pass, gathered later by a rake.
+const TRIPLE_MOWER_REAR = 0.36, TRIPLE_MOWER_FRONT = 0.34; // each rear mower's share of the tool's width, the front one's
+const TRIPLE_MOWER_FRONT_AHEAD = 0.7; // the front one's cutter bar ahead of the front linkage, m
+// Where a triple mower lays its three swaths across its pass (0 its left edge, 1 its right): one behind each mower.
+const TRIPLE_MOWER_SWATHS = [TRIPLE_MOWER_REAR / 2, 0.5, 1 - TRIPLE_MOWER_REAR / 2];
+function tripleMowerPictureSk(canvas, tl, veh) {
+  const p = renderPose();
+  if (!p) return null;
+  const L = Math.abs(veh.threePointHitchLength), W = Math.max(3, tl.totalWidth || 9), cx = implSectionsMiddle(tl);
+  const wc = L + (tl.workingPointFromHitch || 0), wu = W * TRIPLE_MOWER_REAR, wf = W * TRIPLE_MOWER_FRONT;
+  const F = Math.max(Math.abs(veh.frontHitchLength || 0), (veh.wheelbase || 2.5) + 0.9);
+  implTractorFrame(canvas, p);
+  iFrontMower(canvas, F, -wf / 2, wf / 2, -F - TRIPLE_MOWER_FRONT_AHEAD);
+  iLowerLinks(canvas, L);
+  iHeadstock(canvas, L, 0.35, IC.red, IC.redD);
+  const ay = Math.max(L + 0.45, wc - 0.1);
+  iRRect(canvas, -0.3, L + 0.2, 0.3, Math.max(L + 0.6, ay - 0.1), 0.06, ip(IC.red), ip(IC.redD, 1, 0.025)); // the frame
+  for (const s of [-1, 1]) {
+    const inner = cx + s * (W / 2 - wu);
+    iBar(canvas, s * 0.25, L + 0.4, inner, ay, IC.red, 0.16);                                       // an arm
+    iBar(canvas, s * 0.1, L + 0.25, inner * 0.7, Math.max(L + 0.3, wc - 0.35), 0xC0392B, 0.08);    // its spring
+    iMowerUnit(canvas, Math.min(inner, cx + s * W / 2), Math.max(inner, cx + s * W / 2), wc);
+    iRRect(canvas, inner - 0.22, wc - 0.3, inner + 0.22, wc + 0.3, 0.05, ip(IC.red));               // its drive
+  }
+  canvas.restore();
+  return { half: 0.05, ahead: 0 };
+}
+// A tedder's rotor from above at (x, y), r to the tips of its tines: a small wheel under it, six arms with a double
+// tine at each end bent back against the turn (spin +1 clockwise from above), and the gearbox on top.
+function iTedderRotor(c, x, y, r, spin) {
+  iTyre(c, x, y + 0.22, 0.13, 0.32, null);
+  const arms = [], tines = [], e = Math.max(0.3, r - 0.22);
+  for (let k = 0; k < 6; k++) {
+    const a = (k + (spin > 0 ? 0.25 : 0.75)) * Math.PI / 3, ca = Math.cos(a), sa = Math.sin(a), tx = -sa * spin, ty = ca * spin;
+    const ex = x + ca * e, ey = y + sa * e;
+    arms.push([x + ca * 0.12, y + sa * 0.12, ex, ey]);
+    for (const j of [0, 1]) {
+      const bx = ex - tx * (j * 0.09 - 0.045), by = ey - ty * (j * 0.09 - 0.045);
+      tines.push([bx, by, bx + ca * 0.24 - tx * 0.08, by + sa * 0.24 - ty * 0.08]);
+    }
+  }
+  hdrStroke(c, tines, ip(0x1E1F21, 1, 0.035));
+  hdrStroke(c, arms, ip(0x1E1F21, 1, 0.075));
+  hdrStroke(c, arms, ip(IC.red, 1, 0.045));
+  iCircle(c, x, y, 0.16, ip(IC.red), ip(IC.redD, 1, 0.02));
+}
+// A rotary tedder on the rear 3-point hitch: a rotor every 1.3 m or so of the tool's width (an even number, as made),
+// their middles on the working line where the tool offset puts them, each pair turning in towards each other at the
+// front, under a beam with a hinge between pairs.
+function tedderPictureSk(canvas, tl, veh) {
+  const p = renderPose();
+  if (!p) return null;
+  const L = Math.abs(veh.threePointHitchLength), W = Math.max(2, tl.totalWidth || 5.2), cx = implSectionsMiddle(tl);
+  const wc = L + (tl.workingPointFromHitch || 0), n = 2 * Math.max(1, Math.round(W / 2.6)), r = W / n / 2 * 1.1;
+  implTractorFrame(canvas, p);
+  iLowerLinks(canvas, L);
+  for (let k = 0; k < n; k++) iTedderRotor(canvas, cx - W / 2 + (k + 0.5) * W / n, wc, r, k % 2 ? -1 : 1);
+  iHeadstock(canvas, L, Math.max(0.1, wc - 0.12 - L), IC.red, IC.redD);
+  iRect(canvas, cx - W / 2 + W / n / 2 - 0.1, wc - 0.17, cx + W / 2 - W / n / 2 + 0.1, wc - 0.07, ip(IC.red), ip(IC.redD, 1, 0.02)); // the beam
+  for (let k = 2; k < n; k += 2) {
+    const x = cx - W / 2 + k * W / n;
+    iRect(canvas, x - 0.06, wc - 0.22, x + 0.06, wc - 0.02, ip(IC.grey));                            // a hinge
+  }
+  for (let k = 0; k < n; k++) iRRect(canvas, cx - W / 2 + (k + 0.5) * W / n - 0.1, wc - 0.2, cx - W / 2 + (k + 0.5) * W / n + 0.1, wc + 0.02, 0.03, ip(IC.redD), null);
+  canvas.restore();
+  return { half: 0.05, ahead: 0 };
+}
+// A subsoiler on the rear 3-point hitch: a leg every 60 cm or so of the tool's width where the tool offset puts them,
+// its point and wings on the working line, a cutting disc ahead of each, the legs on a square beam behind the points,
+// and a packer roller behind on two arms.
+function subsoilerPictureSk(canvas, tl, veh) {
+  const p = renderPose();
+  if (!p) return null;
+  const L = Math.abs(veh.threePointHitchLength), W = Math.max(1, tl.totalWidth || 3), cx = implSectionsMiddle(tl);
+  const wc = L + (tl.workingPointFromHitch || 0), yb = wc + 0.35, ry = yb + 0.85;
+  const n = Math.max(1, Math.round(W / 0.6));
+  implTractorFrame(canvas, p);
+  iLowerLinks(canvas, L);
+  iHeadstock(canvas, L, Math.max(0.1, yb - 0.08 - L), IC.red, IC.redD);
+  canvas.translate(cx, 0);
+  for (const s of [-1, 1]) iRect(canvas, s * (W / 2 + 0.05) - 0.05, yb, s * (W / 2 + 0.05) + 0.05, ry + 0.05, ip(IC.red), ip(IC.redD, 1, 0.02)); // the roller's arms
+  iRRect(canvas, -W / 2 + 0.02, ry - 0.26, W / 2 - 0.02, ry + 0.26, 0.11, ip(0x8B9198));             // the packer roller
+  const rings = [];
+  for (let k = 1, m = Math.round(W / 0.2); k < m; k++) rings.push([-W / 2 + k * W / m, ry - 0.25, -W / 2 + k * W / m, ry + 0.25]);
+  hdrStroke(canvas, rings, ip(0x5A6067, 1, 0.04));
+  for (let k = 0; k < n; k++) {
+    const x = -W / 2 + (k + 0.5) * W / n;
+    iBar(canvas, x + 0.12, yb, x + 0.12, wc - 0.45, IC.dark, 0.04);                                 // the disc's arm
+    iDisc(canvas, x + 0.12, wc - 0.45, 0.24, 0);                                                    // the cutting disc
+    iRect(canvas, x - 0.03, wc - 0.02, x + 0.03, yb + 0.1, ip(0x3A3D41), null);                    // the leg
+    hdrPoly(canvas, [x - 0.18, wc + 0.18, x, wc - 0.1, x + 0.18, wc + 0.18, x, wc + 0.1], ip(0x2B2D30), null); // its point and wings
+  }
+  iRect(canvas, -W / 2 - 0.1, yb - 0.08, W / 2 + 0.1, yb + 0.08, ip(IC.red), ip(IC.redD, 1, 0.025)); // the beam
+  for (let k = 0; k < n; k++) { const x = -W / 2 + (k + 0.5) * W / n; iRect(canvas, x - 0.07, yb - 0.11, x + 0.07, yb + 0.11, ip(IC.redD), null); }
   canvas.restore();
   return { half: 0.05, ahead: 0 };
 }
@@ -2885,7 +3138,8 @@ function nh3ToolbarPictureSk(canvas, tl, veh) {
 // trailed disc harrow, the ploughs, the four-rotor rake, the air seeders and the trailed planter only so far (a tester, 24 and 25 Nov 2026). A new picture: a ToolPicture value, its icons or draw
 // function (returning the section strip) and a row here. swathSide: a rake that lays its swath to one side of it (its
 // left or right as it goes), so the raked texture has one windrow for two passes, where they meet, on that side of the
-// pass the rake is on (work-textures.js, coverageWayFlip in map-layers.js).
+// pass the rake is on (work-textures.js, coverageWayFlip in map-layers.js). swaths: where a mower that lays more than
+// one swath lays them across its pass (0 its left edge, 1 its right), so the mown texture has one behind each mower.
 const IMPLEMENT_PICTURES = [
   { id: 1, type: 3, vehicles: [0], work: 'seeded', draw: seedDrillPictureSk, photo: true,
     name: () => tr('Seed drill, semi-mounted (3 m, 19 rows)'),
@@ -2959,7 +3213,26 @@ const IMPLEMENT_PICTURES = [
   { id: 24, type: 3, vehicles: [0, 2], work: 'planted', draw: planterTrailedPictureSk,
     name: () => tr('Precision planter, trailed'),
     hint: () => tr('On the drawbar pin (Vehicle hitch): the tanks on the centre frame, a row unit on each section (or every 75 cm), the seed on the working line.') },
-  { id: 25, type: 3, vehicles: [0, 2], work: 'fertiliser', draw: nh3ToolbarPictureSk,
-    name: () => tr('NH3 toolbar + tank cart'),
-    hint: () => tr('On the drawbar pin (Vehicle hitch): the toolbar with a knife every 76 cm or so, its transport wheels at Trailing hitch, the knives on the working line; the two-tank cart follows behind the bar.') },
+  { id: 26, type: 1, vehicles: [0], work: 'harrowed', draw: powerHarrowPictureSk,
+    name: () => tr('Power harrow with packer roller'),
+    hint: () => tr('On the rear 3-point hitch: the rotors on the working line, as wide as the tool, the packer roller behind.') },
+  { id: 27, type: 1, vehicles: [0], work: 'seeded', draw: powerHarrowDrillPictureSk,
+    name: () => tr('Power harrow + seed drill'),
+    hint: () => tr('On the rear 3-point hitch: the harrow, the packer roller and the hopper ahead of the coulters, the coulters on the working line.') },
+  { id: 28, type: 1, vehicles: [0], work: 'sprayed', draw: mountedSprayerPictureSk,
+    name: () => tr('Sprayer, rear 3-point hitch'),
+    hint: () => tr('The tank on the lower links, the boom on the working line, as wide as the tool.') },
+  { id: 29, type: 0, vehicles: [0], work: 'mown', draw: frontMowerPictureSk,
+    name: () => tr('Disc mower, front'),
+    hint: () => tr('On the front linkage (Vehicle front hitch), the cutter bar on the working line, as wide as the tool.') },
+  { id: 30, type: 1, vehicles: [0], work: 'mown', draw: tripleMowerPictureSk, swaths: TRIPLE_MOWER_SWATHS,
+    name: () => tr('Triple mower (front + two rear)'),
+    hint: () => tr('Two mowers on the rear 3-point hitch, their cutter bars on the working line, the tool width over both; the third on the front linkage. Three swaths, one behind each mower.') },
+  { id: 31, type: 1, vehicles: [0], work: 'tedded', draw: tedderPictureSk,
+    name: () => tr('Tedder'),
+    hint: () => tr('On the rear 3-point hitch: a rotor every 1.3 m or so of the tool width, on the working line.') },
+  { id: 32, type: 1, vehicles: [0], work: 'subsoiled', draw: subsoilerPictureSk,
+    name: () => tr('Subsoiler with packer roller'),
+    hint: () => tr('On the rear 3-point hitch: a leg every 60 cm or so of the tool width, the points on the working line, the roller behind.') },
 ];
+

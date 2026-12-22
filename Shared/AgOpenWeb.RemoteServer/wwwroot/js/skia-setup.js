@@ -248,11 +248,20 @@ function buildSkPaints() {
     hlEdit: mk('rgba(245,235,90,0.95)', 3), hlEditOff: mk('rgba(232,86,74,0.95)', 3),
     // Tram lines (wheel tracks) — orange, set per frame in drawTramLinesSk.
     tram: mk('rgba(255,140,60,0.9)', 2),
+    // The tram passes highlighted (fork only; Tool > Tram > Highlight tram passes): orange over a dark edge, fixed widths
+    // (px), and a wide orange glow under the line followed when it is one.
+    tramPass: mk('rgba(255,138,31,0.95)', 5), tramPassShadow: mk('rgba(0,0,0,0.45)', 8),
+    tramPassShown: mk('rgba(255,138,31,0.55)', 26),
     // AgOpenGPS's shadow on the current line: where the tool will land. Lighter than its 20 %
     // grey (shadowAreaGray), with clear edges, so it reads over the aerial image.
     toolBand: fill('rgba(220,220,220,0.3)'), toolBandEdge: mk('rgba(240,240,240,0.75)', 1.5),
     // Saved recorded paths / contour strips — AgOpenGPS's pale-yellow lines (#110).
     recPath: mk('rgb(250,235,117)', 2), contourStrip: mk('rgb(250,235,107)', 2),
+    // Individual finite row paths (#292 / #954) — distinct teal for inactive visible rows.
+    rowPath: mk('rgba(0,220,180,0.65)', 2),
+    // AutoPath cross-width guidance passes (sky blue dashed) & guess-row seams (amber dashed).
+    autoPathPass: mk('rgba(56,189,248,0.88)', 2.5, [10, 6]),
+    guessRow: mk('rgba(251,191,36,0.78)', 2, [5, 5]),
   };
   // Section footprint bars: one stroke paint per ColorCode (butt cap so adjacent
   // sections abut without rounded overhang), matching the 2D SECTION_COLORS.

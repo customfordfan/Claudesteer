@@ -184,11 +184,12 @@ public class ConfigurationService(
         LastToolProfileNotRead = !toolProfileService.Load(toolName, Store);
         LastToolSettingsFromVehicle = LastToolProfileNotRead && profileService.LastLoadCarriedTool;
 
-        // A vehicle file from before the hitch moved to the vehicle loads with no hitch (NaN); a
+        // A vehicle file from before the hitch moved to the vehicle loads with no hitch; a
         // format-2 tool loaded with it filled it in (HitchMigration). With no tool file to take it
         // from, the default.
-        if (double.IsNaN(Store.Vehicle.HitchLength)) Store.Vehicle.HitchLength = 1.8;
-        if (double.IsNaN(Store.Vehicle.ThreePointHitchLength)) Store.Vehicle.ThreePointHitchLength = Store.Vehicle.HitchLength;
+        if (Store.VehicleHitchMissing) Store.Vehicle.HitchLength = 1.8;
+        if (Store.VehicleThreePointHitchMissing) Store.Vehicle.ThreePointHitchLength = Store.Vehicle.HitchLength;
+        Store.VehicleHitchMissing = Store.VehicleThreePointHitchMissing = false;
 
         LoadAutoSteerConfig(vehicleName);
 
@@ -460,7 +461,7 @@ public class ConfigurationService(
         string? dataRoot = Path.GetDirectoryName(Path.GetFullPath(ProfilesDirectory));
         if (string.IsNullOrEmpty(dataRoot))
             return AgOpenGpsImport.None;
-        var result = AgOpenGpsProfileImport.Run(dataRoot, ProfilesDirectory, toolProfileService, SaveAutoSteerConfig);
+        var result = AgOpenGpsProfileImport.Run(dataRoot, ProfilesDirectory, toolProfileService, SaveAutoSteerConfig, Store);
         // A first start on AgOpenGPS's profiles: the tractor and implement AgOpenGPS saved last
         // are the pair in use, as they were there.
         if (result.Any && string.IsNullOrEmpty(settingsService.Settings.LastUsedVehicleProfile))
@@ -566,6 +567,7 @@ public class ConfigurationService(
     private void ApplyAppSettingsToStore(AppSettings settings)
     {
         var store = Store;
+        using var source = SettingSource.File(store, "The app's settings (appsettings.json)");
 
         // Display config (preferences only — window/camera/day-night/panel
         // STATE moved to PersistentAppState).
@@ -575,6 +577,7 @@ public class ConfigurationService(
         store.Display.FieldCardOpacity = settings.FieldCardOpacity; // fork only
         store.ForkExtras.Off = ForkExtras.FromSaved(settings.ForkExtrasOff, settings.ForkExtrasOn); // fork only
         store.ForkExtras.HiddenButtons = BarButtons.FromKeys(settings.BarButtonsHidden);
+        store.ForkExtras.QuickButtons = QuickButtons.FromKeys(settings.QuickButtons);
         store.Display.SvennArrowVisible = settings.SvennArrowVisible;
         store.Display.KeyboardEnabled = settings.KeyboardEnabled;
         store.Display.HeadlandDistanceVisible = settings.HeadlandDistanceVisible;
@@ -670,6 +673,7 @@ public class ConfigurationService(
         settings.ForkExtrasOff = ForkExtras.ToSavedOff(store.ForkExtras.Off); // fork only
         settings.ForkExtrasOn = ForkExtras.ToSavedOn(store.ForkExtras.Off);
         settings.BarButtonsHidden = BarButtons.ToKeys(store.ForkExtras.HiddenButtons);
+        settings.QuickButtons = QuickButtons.ToKeys(store.ForkExtras.QuickButtons);
         settings.SvennArrowVisible = store.Display.SvennArrowVisible;
         settings.KeyboardEnabled = store.Display.KeyboardEnabled;
         settings.HeadlandDistanceVisible = store.Display.HeadlandDistanceVisible;
@@ -852,6 +856,9 @@ public class ConfigurationService(
                 LightbarEnabled = a.LightbarEnabled,
                 SteerBarEnabled = a.SteerBarEnabled,
                 GuidanceBarOn = a.GuidanceBarOn,
+                // Fork: the XTE display filter, beside the light bar's own.
+                XteFilterMinCm = a.XteFilterMinCm,
+                XteFilterSeconds = a.XteFilterSeconds,
             };
             File.WriteAllText(path, JsonSerializer.Serialize(dto, JsonOptions));
         }
@@ -883,6 +890,7 @@ public class ConfigurationService(
             var dto = JsonSerializer.Deserialize<AutoSteerConfigDto>(json);
             if (dto != null)
             {
+                using var source = SettingSource.File(Store, $"AutoSteer settings of '{profileName}'");
                 Store.AutoSteer.ApplyFromDto(dto);
             }
         }

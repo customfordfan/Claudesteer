@@ -78,7 +78,8 @@ const POSE_BUF_MAX = 12; // ~1.2 s @ 10 Hz — plenty of bracket for the delay +
 // drain the buffer are bridged by EXTRAPOLATION (sample(), below) rather than a freeze, so
 // we get smoothness without the lag. ~130 ms covers the pose interval + interpolation room.
 const RENDER_DELAY = 130; // ms
-// Max coverage cells rasterized per frame. A full-coverage snapshot (sent by the host on
+// Max coverage rects rasterized per frame: a cell of a delta, or a run of cells of the seed (#1105,
+// one rect whatever its length). A full-coverage snapshot (sent by the host on
 // grid bounds-expansion / reconnect / field reload) can be hundreds of thousands of cells;
 // draining it all in one frame is a multi-hundred-ms main-thread block that froze the map
 // then jumped the tractor forward (issue #34). We instead drain up to this many cells per
@@ -450,15 +451,23 @@ const transport = RemoteTransport.create({
     // front of the tool at speed (gap = speed × RENDER_DELAY; hidden under the tool below
     // ~5 km/h, visible above). arrival + RENDER_DELAY matches the host-timeline pose
     // playback exactly (same socket/latency), so the front now tracks the tool at any speed.
-    cov.pending.push({ cells: msg.cells, t: performance.now() });
+    cov.pending.push({ cells: msg.cells, stride: 3, t: performance.now() });
+  },
+  onCoverageRuns(msg) { // the seed as runs (fork only): a piece of it a frame, drawn in order with the live cells
+    if (!cov || !msg.runs) return;
+    cov.pending.push({ runs: msg.runs, t: performance.now() });
   },
   onCoverageEdge(polylines) { coverageEdges = polylines; }, // crisp worked-area perimeter (~2 Hz)
-  onStatusBar(s) { statusBar = s; renderSprayerBar(); syncUnits(); if (typeof applySimBarVisible === 'function') applySimBarVisible(); syncUnsavedCov(); syncDualHeadingWarning(s); syncGpsLost(s); },
+  onStatusBar(s) { statusBar = s; renderSprayerBar(); syncUnits(); if (typeof applySimBarVisible === 'function') applySimBarVisible(); syncUnsavedCov(); syncDualHeadingWarning(s); syncGpsLost(s);
+    if (typeof InstallerLockPage !== 'undefined') InstallerLockPage.onStatus(); // the installer lock (fork only, js/installer-lock.js)
+    if (typeof RestorePointsPage !== 'undefined') RestorePointsPage.onStatus(); }, // what the lock lets the restore page do (fork only)
   onConfig(c) {
     config = c; configDirty = true; applyTheme(c && c.display && c.display.isDayMode); applyUiScale(c && c.display && c.display.uiScale);
     ForkExtras.onConfig(c); // the extras switched off on the Fork Extras page (fork only, js/fork-extras.js)
     applyFieldCardLook(); // how solid the field card's background is (fork only, js/overlays.js)
     BarButtons.onConfig(c); // the buttons hidden on the Bar Buttons page (fork only, js/bar-buttons.js)
+    MachinePictures.onConfig(c); // the machine pictures users imported (fork only, js/machine-pictures.js)
+    if (typeof renderRowCaptureControls === 'function') renderRowCaptureControls(); // AutoPath row capture controls (js/tracks.js)
   },
   onProfiles(p) { profiles = p; profilesDirty = true; },
   onNtripProfiles(p) { ntripProfiles = p; ntripDirty = true; },
@@ -499,6 +508,7 @@ const transport = RemoteTransport.create({
   onHandTests(s) { HandTests.set(s); }, // fork only: js/hand-tests.js
   onGpsOut(s) { renderGpsOut(s); }, // fork only: js/network.js
   onAllLines(l) { allLinesArrived(l); }, // fork only: js/all-lines.js
+  onRestorePoints(s) { if (typeof RestorePointsPage !== 'undefined') RestorePointsPage.set(s); }, // fork only: js/restore-points.js
   onSound(id) { Sounds.play(id); },
   onPrompt(p) { hostPrompt = p; renderHostPrompt(); },
   onToast(msg) { showToast(operatorText(msg)); }, // sentences with values: js/operator-text.js

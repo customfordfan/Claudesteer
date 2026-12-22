@@ -49,6 +49,12 @@ public sealed class SceneProjector : System.IDisposable
 
     /// <summary>The headland builder has an edit to undo (#978): the VM's, supplied by the host.</summary>
     public System.Func<bool>? HeadlandCanUndoProvider { get; set; }
+    /// <summary>AutoPath source-pass recording on: supplied by the host.</summary>
+    public System.Func<bool>? AutoPathRecordingProvider { get; set; }
+    /// <summary>A change stamp of the AutoPath cross-width guidance, read without allocating.</summary>
+    public System.Func<long>? AutoPathGuidanceFingerprintProvider { get; set; }
+    /// <summary>The AutoPath cross-width guidance's passes, guess rows and row sets for the Scene frame.</summary>
+    public System.Func<AutoPathGuidanceSceneDto>? AutoPathGuidanceProvider { get; set; }
     // Heading chart (AgOpenGPS FormGraphHeading): GPS fix-to-fix and IMU-corrected
     // heading, degrees (IMU NaN when there's none). Host-supplied (#111).
     public System.Func<(double Gps, double Imu)>? HeadingChartProvider { get; set; }
@@ -77,9 +83,14 @@ public sealed class SceneProjector : System.IDisposable
     // The implement's own steer angle in work now (fork only): what the work switch says for the steering
     // (SteerWork) and the angle added. Host-supplied; none is "not told apart", nothing added.
     public System.Func<(int Work, double AppliedDeg)>? SteerTrimProvider { get; set; }
+    // The tram passes highlighted near the pass shown (fork only; Tool > Tram > Highlight tram passes): the last GPS
+    // cycle's (GuidanceSnapshot.TramPasses), given by the host. None draws none.
+    public System.Func<AgOpenWeb.Models.Guidance.TramPassLines?>? TramPassesProvider { get; set; }
     // The tractor's roll zero by turning round, for the Tractor Roll Zero card (fork only). Host-supplied; none writes
     // none looked at.
     public System.Func<TractorRollTurnDto?>? TractorRollTurnProvider { get; set; }
+    /// <summary>The installer lock (fork only), in every Status frame.</summary>
+    public System.Func<InstallerLockDto?>? InstallerLockProvider { get; set; }
     // The control loop's delivered rate, the rate it asks for and its worst gap in the last
     // second (Hz, Hz, ms) — the dev overlay's TICK readout and the bug report dump. 0 = not
     // measured. Host-supplied; null when there is no timed loop (tests, a manual one).
@@ -133,6 +144,11 @@ public sealed class SceneProjector : System.IDisposable
         else _lists.NoteCommand();
     }
 
+    // The tram passes the last GPS cycle highlighted, while a pass is shown: with no line (a field closed, guidance
+    // stopped) the last cycle's are not drawn, whether or not a fix has come since (fork only).
+    private AgOpenWeb.Models.Guidance.TramPassLines? TramPassesNow()
+        => _state.Guidance.ToolPass is null ? null : TramPassesProvider?.Invoke();
+
     public void Dispose() => _lists.Dispose();
 
     public SceneDto BuildScene(long version)
@@ -165,6 +181,15 @@ public sealed class SceneProjector : System.IDisposable
                 (int)t.Type,
                 t.Points.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()))
             .ToList();
+        // A pass the AutoPath guidance made from a row set is the active track without being saved in the field's list.
+        if (tracks.Count == 0 && f.ActiveTrack is { Points.Count: >= 2 } synthActive)
+        {
+            tracks.Add(new TrackDto(
+                "ap",
+                synthActive.Name,
+                (int)synthActive.Type,
+                synthActive.Points.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()));
+        }
 
         // Headland (the green inner line) — the live one the app draws lives on
         // State.Field.HeadlandLine, set in lockstep with the VM's _currentHeadlandLine
@@ -230,7 +255,8 @@ public sealed class SceneProjector : System.IDisposable
         // Tracks-manager list: ALL tracks (incl. hidden), index = position in the field
         // track list so the client can address one for select/visibility/management.
         var trackList = f.Tracks.ToArray()
-            .Select((t, i) => new TrackInfoDto(i, t.Name, TrackTypeLabel(t), t.IsActive, t.IsVisible))
+            .Select((t, i) => new TrackInfoDto(i, t.Name, TrackTypeLabel(t), t.IsActive, t.IsVisible,
+                t.RowMeta?.RowSetId, t.RowMeta?.RowSetName))
             .ToList();
 
         // Field Builder Headland-tab list — VM-held, supplied by the host provider.
@@ -266,12 +292,23 @@ public sealed class SceneProjector : System.IDisposable
         if (routePts is { Length: >= 2 })
             recordedPaths.Add(routePts.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList());
         var contourStrips = Lines(Models.Track.TrackType.Contour);
+        var rowPaths = f.Tracks.ToArray()
+            .Where(t => t.Type == Models.Track.TrackType.Row && t.IsVisible && !t.IsActive && t.Points.Count >= 2)
+            .Select(t => (IReadOnlyList<Vec2Dto>)t.Points.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList())
+            .ToList();
+        var apg = AutoPathGuidanceProvider?.Invoke();
         var cref = _state.Operation.IsContourOn ? _state.Operation.ContourRef : null;
         IReadOnlyList<Vec2Dto>? contourRef = cref?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList();
 
         // A curve's extra guidelines: the passes either side, built on the host from the
         // reference like the pass itself, so they keep its shape at corners (#450).
         var guideLines = (_state.Guidance.GuideLines ?? System.Array.Empty<IReadOnlyList<AgOpenWeb.Models.Base.Vec3>>())
+            .Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList())
+            .ToList();
+
+        // The tram passes highlighted near the pass shown (fork only; Tool > Tram > Highlight tram passes).
+        var tram = TramPassesNow();
+        var tramPasses = tram?.Lines
             .Select(l => (IReadOnlyList<Vec2Dto>)l.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList())
             .ToList();
 
@@ -305,7 +342,16 @@ public sealed class SceneProjector : System.IDisposable
             _state.Operation.LineEntryPath?.ToArray() is { } entry
                 ? WhereTheToolGoes(entry).Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList() : null,
             _state.Operation.LineEntryPath != null ? _state.Operation.LineEntryOfferPass : null,
-            _state.FieldTools.AreaSelection?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList());
+            _state.FieldTools.AreaSelection?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList(),
+            tramPasses, tram?.OnPassShown ?? false, tram?.Every ?? 0,
+            rowPaths,
+            AutoPathRecordingProvider?.Invoke() ?? false,
+            apg?.ActiveRowSetId ?? "",
+            apg?.PassCount ?? 0,
+            apg?.ActivePassNumber ?? 0,
+            apg?.Passes,
+            apg?.GuessRowLines,
+            apg?.RowSets);
     }
 
     /// <summary>The simulator's wheel angle as it is driven: held to the tractor's lock (Vehicle &gt; Max Steer
@@ -376,6 +422,7 @@ public sealed class SceneProjector : System.IDisposable
         t.IsContour ? "Contour"
         : t.IsRecordedPath ? "Path"
         : t.IsPivot ? "Pivot"
+        : t.IsRow ? "Row"
         : t.IsCurve ? "Curve"
         : "Line";
 
@@ -533,6 +580,7 @@ public sealed class SceneProjector : System.IDisposable
         var cfg = _config.Connections;
         var sw = _smartWas.GetSnapshot();
         var gpsSource = GpsSourceProvider?.Invoke() ?? ("", false);
+        var (loopHz, loopTargetHz, loopWorstMs, loopStalled) = ControlLoopProvider?.Invoke() ?? (0, 0, 0, false);
         // With the data lost, the last fix is history: read "No Fix", not a stale "RTK Fixed".
         bool gpsLost = c.IsGpsLost;
         return new StatusDto(
@@ -617,7 +665,10 @@ public sealed class SceneProjector : System.IDisposable
             BuildSteerTrim(sw),
             TractorRollTurnProvider?.Invoke(),
             _state.Simulator.IsRealistic,
-            ImplementSteerProvider?.Invoke());
+            ImplementSteerProvider?.Invoke(),
+            // The control loop's delivered rate (dev overlay TICK, the dump).
+            loopHz, loopTargetHz, loopWorstMs, loopStalled,
+            InstallerLockProvider?.Invoke());
     }
 
     // What Smart WAS learned of the implement's angle in work, and what is added now (fork only).
@@ -884,16 +935,9 @@ public sealed class SceneProjector : System.IDisposable
 
     public AppInfoDto BuildAppInfo()
     {
-        // Version + git hash from AssemblyInformationalVersion ("26.x.y+<hash>").
-        string version = "", git = "";
-        var info = System.Reflection.Assembly.GetEntryAssembly()?
-            .GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>()?.InformationalVersion;
-        if (!string.IsNullOrEmpty(info))
-        {
-            var parts = info.Split('+', 2);
-            version = parts[0];
-            git = parts.Length > 1 ? parts[1] : "";
-        }
+        // Version + git hash from the head's AssemblyInformationalVersion ("26.x.y+<hash>"): AppBuild finds the
+        // head on Android too, which has no entry assembly.
+        var (version, git) = AppBuild.Read();
 
         var langs = _langCodes.Select(code =>
         {
@@ -995,7 +1039,7 @@ public sealed class SceneProjector : System.IDisposable
             new VehicleConfigDto(v.Name, (int)v.Type, v.HitchType, v.HitchLength, v.ThreePointHitchLength, v.FrontHitchLength, v.Wheelbase,
                 v.TrackWidth, v.AntennaPivot, v.AntennaHeight, v.AntennaOffset,
                 v.ImuPivot, v.ImuHeight, v.ImuOffset, (int)v.Color, v.DualWheels, v.FrontTyre, v.RearTyre,
-                v.CabWidth, v.CabLength, v.CabBack),
+                v.CabWidth, v.CabLength, v.CabBack, v.ImportedPicture),
             new GpsConfigDto(c.IsDualGps, c.DualHeadingOffset, c.DualReverseDistance, c.AutoDualFix,
                 c.DualSwitchSpeed, c.MinGpsStep, c.FixToFixDistance, c.HeadingFusionWeight,
                 c.ReverseDetection, c.RtkLostAlarm, c.RtkLostAction, c.RtkHold),
@@ -1008,17 +1052,38 @@ public sealed class SceneProjector : System.IDisposable
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
                 t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, (int)t.Picture, t.PictureColor,
-                (int)t.PaintedArea, t.PassesOverLowObstacles, t.TrailingMaxAngle, t.SteerTrimInWork),
+                (int)t.PaintedArea, t.PassesOverLowObstacles, t.TrailingMaxAngle, t.SteerTrimInWork, t.ImportedPicture),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength,
                 g.GoAroundRadius, g.GoAroundMargin, g.UTurnCrossGap, (int)g.LineEntryMode, g.LineEntryStraight,
                 g.UTurnForFrontTool, g.UTurnForTrailedTool, g.UTurnTrailedOpen, (int)g.DeadEndWay, g.UTurnTeardrop,
                 g.UTurnNearCrop),
             // Line = the field's actual start pass (tram settings live with the field), 1-based.
             new TramConfigDto(g.TramPasses, g.TramDisplay, _config.Tram.StartPass + 1, _config.Tram.TramWidth,
-                _config.Tram.IsOuterInverted),
+                _config.Tram.IsOuterInverted, _config.Tram.HighlightPasses, _config.Tram.HighlightFirstPass),
             new MachineConfigDto(m.HydraulicLiftEnabled, m.RaiseTime, m.LookAhead, m.LowerTime, m.InvertRelay,
                 m.User1Value, m.User2Value, m.User3Value, m.User4Value, pins),
-            BuildDisplay(), BuildAutoSteer(), (uint)_config.ForkExtras.Off, (uint)_config.ForkExtras.HiddenButtons);
+            BuildDisplay(), BuildAutoSteer(), (uint)_config.ForkExtras.Off, (uint)_config.ForkExtras.HiddenButtons,
+            BuildMachinePictures(), (uint)_config.ForkExtras.QuickButtons);
+    }
+
+    /// <summary>The machine pictures users imported (fork only), for the Config frame's tail; none on a host without
+    /// them.</summary>
+    public AgOpenWeb.Services.MachinePictures.MachinePictureService? MachinePictures { get; set; }
+
+    private List<MachinePictureDto> BuildMachinePictures()
+    {
+        var list = new List<MachinePictureDto>();
+        if (MachinePictures is not { } pictures) return list;
+        foreach (var p in pictures.Packs)
+        {
+            var i = p.Info;
+            bool vehicle = i.IsVehicle;
+            list.Add(new MachinePictureDto(p.Id, i.Name, i.Author, i.Licence, (int)i.Kind, i.PixelsPerMetre,
+                vehicle ? i.RearAxle.X : i.Hitch.X, vehicle ? i.RearAxle.Y : i.Hitch.Y,
+                vehicle ? i.FrontAxle.X : double.NaN, vehicle ? i.FrontAxle.Y : i.WorkLine,
+                vehicle ? double.NaN : i.WorkWidth, p.Width, p.Height));
+        }
+        return list;
     }
 
     // AutoSteer config tab — projects the full 9-tab AutoSteer panel. The algorithm /
@@ -1042,7 +1107,13 @@ public sealed class SceneProjector : System.IDisposable
             a.ManualTurnsEnabled, a.ManualTurnsSpeed, a.MinSteerSpeed, a.MaxSteerSpeed,
             a.LineWidth, a.NudgeDistance, a.NextGuidanceTime, a.CmPerPixel,
             a.LightbarEnabled, a.SteerBarEnabled, a.GuidanceBarOn, a.RefNudgeDistance,
-            a.SideBalance, a.SideMinExtra, a.WheelSpeedDegS);
+            a.SideBalance, a.SideMinExtra, a.WheelSpeedDegS,
+            a.XteFilterMinCm, a.XteFilterSeconds,
+            g.IsAutoSelectRowEnabled, g.RowCaptureDistance, g.RowCaptureHeadingDegrees,
+            _config.Tool.AutoPathRowCount, _config.Tool.AutoPathRowSpacing,
+            _config.Tool.AutoPathRowLateralOffset, _config.Tool.AutoPathRowLongitudinalOffset,
+            _config.Tool.AutoPathAlignmentMode, _config.Tool.AutoPathAvoidGuessRows,
+            _config.Tool.AutoPathRowPhaseShift, _config.Tool.AutoPathShowGuessRows);
     }
 
     private DisplayConfigDto BuildDisplay()
@@ -1122,6 +1193,10 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (t.PassesOverLowObstacles ? 1 : 0); // fork only
         h = h * 31 + t.TrailingMaxAngle.GetHashCode(); // fork only
         h = h * 31 + t.SteerTrimInWork.GetHashCode(); // fork only
+        // The machine pictures imported and the ones chosen (fork only).
+        h = h * 31 + StringComparer.Ordinal.GetHashCode(v.ImportedPicture);
+        h = h * 31 + StringComparer.Ordinal.GetHashCode(t.ImportedPicture);
+        h = h * 31 + (MachinePictures?.Version ?? 0).GetHashCode();
         foreach (var d in new[] { t.WorkingPointFromHitch, t.TrailingHitchLength, t.TankTrailingHitchLength, t.Length,
                                   t.LookAheadOnSetting, t.LookAheadOffSetting, t.TurnOffDelay, t.Offset, t.Overlap,
                                   t.TrailingToolToPivotLength, t.DefaultSectionWidth, t.SlowSpeedCutoff, t.CoverageMargin,
@@ -1164,7 +1239,7 @@ public sealed class SceneProjector : System.IDisposable
             | (asc.CurrentSensorEnabled ? 8 : 0) | (asc.DanfossEnabled ? 16 : 0) | (asc.InvertWas ? 32 : 0)
             | (asc.InvertMotor ? 64 : 0) | (asc.InvertRelays ? 128 : 0) | (asc.SteerInReverse ? 256 : 0)
             | (asc.ManualTurnsEnabled ? 512 : 0) | (asc.LightbarEnabled ? 1024 : 0) | (asc.SteerBarEnabled ? 2048 : 0)
-            | (asc.GuidanceBarOn ? 4096 : 0);
+            | (asc.GuidanceBarOn ? 4096 : 0) | (gdc.IsAutoSelectRowEnabled ? 8192 : 0);
         h = h * 31 + ab;
         h = h * 31 + asc.WasOffset * 3 + asc.Ackermann * 5 + (int)System.Math.Round(_config.Vehicle.MaxSteerAngle) * 7 + asc.DeadzoneDelay * 11
               + asc.ProportionalGain * 13 + asc.MaxPwm * 17 + asc.MinPwm * 19 + asc.TurnSensorCounts * 23
@@ -1175,11 +1250,22 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + ((asc.SideBalance & 0x7F) << 7 | (asc.SideMinExtra & 0x7F));
         h = h * 31 + (int)_config.ForkExtras.Off; // the Fork Extras page (fork only)
         h = h * 31 + (int)_config.ForkExtras.HiddenButtons; // the Bar Buttons page (fork only)
+        h = h * 31 + (_config.Tram.HighlightPasses ? 1 : 0); // the tram passes highlighted (fork only)
+        h = h * 31 + _config.Tram.HighlightFirstPass;
+        h = h * 31 + (int)_config.ForkExtras.QuickButtons; // the quick buttons on the bottom bar (fork only)
         foreach (var d in new[] { gdc.GoalPointLookAheadHold, gdc.PurePursuitIntegralGain, gdc.StanleyDistanceErrorGain,
                                   gdc.StanleyHeadingErrorGain, asc.CountsPerDegree, asc.DeadzoneHeading,
                                   gdc.GoalPointLookAheadMult, gdc.GoalPointAcquireFactor, gdc.UTurnCompensation, asc.SideHillCompensation,
-                                  asc.ManualTurnsSpeed, asc.MinSteerSpeed, asc.MaxSteerSpeed, asc.NextGuidanceTime, asc.WheelSpeedDegS })
+                                  asc.ManualTurnsSpeed, asc.MinSteerSpeed, asc.MaxSteerSpeed, asc.NextGuidanceTime, asc.WheelSpeedDegS,
+                                  asc.XteFilterMinCm, asc.XteFilterSeconds,
+                                  gdc.RowCaptureDistance, gdc.RowCaptureHeadingDegrees, _config.Tool.AutoPathRowSpacing,
+                                  _config.Tool.AutoPathRowLateralOffset, _config.Tool.AutoPathRowLongitudinalOffset })
             h = h * 31 + d.GetHashCode();
+        // AutoPath (each in its own place, so no two changes together leave the sum as it was).
+        h = h * 31 + _config.Tool.AutoPathRowCount;
+        h = h * 31 + _config.Tool.AutoPathAlignmentMode;
+        h = h * 31 + _config.Tool.AutoPathRowPhaseShift;
+        h = h * 31 + (_config.Tool.AutoPathAvoidGuessRows ? 1 : 0) + (_config.Tool.AutoPathShowGuessRows ? 2 : 0);
         return h;
     }
 
@@ -1238,6 +1324,9 @@ public sealed class SceneProjector : System.IDisposable
         }
         // Undo can become possible, or not, with the list unchanged (the first rename back).
         h = h * 31 + ((HeadlandCanUndoProvider?.Invoke() ?? false) ? 1 : 0);
+        h = h * 31 + ((AutoPathRecordingProvider?.Invoke() ?? false) ? 1 : 0);
+        h = h * 31 + (AutoPathGuidanceFingerprintProvider?.Invoke() ?? 0);
+        h = h * 31 + (f.ActiveTrack?.Name?.GetHashCode() ?? 0);
 
         // Tram systems (Field Builder list) + generated-line count — refresh on any tram edit.
         foreach (var s in _config.Tram.Systems.ToArray())
@@ -1281,6 +1370,9 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + (tpass is null ? -1 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(tpass));
         var gl = _state.Guidance.GuideLines;
         h = h * 31 + (gl is null ? -1 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(gl));
+        // The tram passes highlighted (fork only): a new object per pass, or when a setting changes.
+        var tpl = TramPassesNow();
+        h = h * 31 + (tpl is null ? -1 : System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(tpl));
 
         // Section layout — re-send on count or a span change (tool/section config).
         int nSec = _sections.NumSections;

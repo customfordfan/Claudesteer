@@ -127,6 +127,9 @@ public sealed class LinePreview
     public const double LearnedReachSeconds = 2.5;
     public const double LearnedReachM = 60;
 
+    /// <summary><see cref="LearnedReachSeconds"/> as set (TEMPORARY, TemporaryTuning).</summary>
+    public double LearnedSeconds { get; set; } = LearnedReachSeconds;
+
     /// <summary>The stronger learning's change of the implement's live bias at <paramref name="station"/> (phase 11): 0
     /// where it says nothing.</summary>
     public double LearnedAt(double station)
@@ -158,7 +161,7 @@ public sealed class LinePreview
         if (slip.InUse is not { } g || _count == 0) return;
         double lead = Math.Max(0, tractorStation - implementStation);
         int from = Math.Max(0, (int)Math.Floor((implementStation - Start) / Spacing));
-        double reach = Math.Min(LearnedReachM, Math.Max(1, double.IsFinite(speed) ? speed : 0) * LearnedReachSeconds);
+        double reach = Math.Min(LearnedReachM, Math.Max(1, double.IsFinite(speed) ? speed : 0) * LearnedSeconds);
         int to = Math.Min(_count - 1, (int)Math.Ceiling((implementStation + reach - Start) / Spacing));
         if (from > to) return;
         Features(from, lead, tractorStation, implementRollDeg, tractorRollDeg, pitchDeg, speed, eta);

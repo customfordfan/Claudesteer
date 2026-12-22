@@ -910,7 +910,8 @@ public class TuneSteeringStepViewModel : SwitchGatedWizardStep
         a.SideBalance = FoundSideBalance;
         a.SideMinExtra = FoundSideMinExtra;
         // Fork: the wheel speed at that Max Limit, for the warning to slow down before a U-turn (UTurnSpeedWarning).
-        if (FoundWheelSpeed > 0) a.WheelSpeedDegS = FoundWheelSpeed;
+        // Kept to a tenth of a degree a second, and no more than the setting takes (a motor quicker than that).
+        if (FoundWheelSpeed > 0) a.WheelSpeedDegS = Math.Min(Math.Round(FoundWheelSpeed, 1), AutoSteerConfig.MaxWheelSpeedDegS);
         ConfigService.Store.MarkChanged();
         KeepAnswer(CalibrationOutcomes.Taken, string.Create(Inv,
             $"Taken: {MinText(FoundMinPwm, FoundSideMinExtra)}, Max Limit {FoundMaxPwm}, Proportional Gain {FoundKp}{BalanceText(FoundSideBalance)}."));

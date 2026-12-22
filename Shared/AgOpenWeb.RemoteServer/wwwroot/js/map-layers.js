@@ -205,8 +205,14 @@ function reanchorCoverage(init) {
 
   // Carry queued (not-yet-drained) delta batches, shifted into the new grid coords.
   for (const b of oldCov.pending) {
-    const c = b.cells;
-    for (let i = 0; i + 2 < c.length; i += 3) { c[i] += offX; c[i + 1] += offY; }
+    if (b.runs) { // runs: x, y, length, value
+      const r = b.runs;
+      for (let i = 0; i + 3 < r.length; i += 4) { r[i] += offX; r[i + 1] += offY; }
+      nc.pending.push(b);
+      continue;
+    }
+    const c = b.cells, st = b.stride || 3;
+    for (let i = 0; i + st - 1 < c.length; i += st) { c[i] += offX; c[i + 1] += offY; }
     nc.pending.push(b);
   }
 
@@ -235,15 +241,28 @@ function drawCoverageSk(canvas) {
       let lastRgb = -1, drained = 0, budget = COV_DRAIN_BUDGET;
       for (const batch of cov.pending) {
         if (batch.t > cutoff) break;
-        const c = batch.cells;
-        let i = batch.off || 0; // resume a batch we ran out of budget on last frame
-        for (; i + 2 < c.length && budget > 0; i += 3) {
-          const x = c[i], y = c[i + 1], v = c[i + 2] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
-          if (v !== lastRgb) { paint.setColor(CK.Color((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, ((v >>> 24) & 0xFF) / 255)); lastRgb = v; covEdgeRgb = v & 0xFFFFFF; }
-          sk.drawRect(CK.XYWHRect(x, H - 1 - y, 1, 1), paint); // flip: high northing at top
-          covCells++; budget--;
+        if (batch.runs) { // a piece of the seed: one rectangle for each run of cells (fork only)
+          const r = batch.runs;
+          let j = batch.off || 0;
+          for (; j + 3 < r.length && budget > 0; j += 4) {
+            const v = r[j + 3] >>> 0;
+            if (v !== lastRgb) { paint.setColor(CK.Color((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, ((v >>> 24) & 0xFF) / 255)); lastRgb = v; covEdgeRgb = v & 0xFFFFFF; }
+            sk.drawRect(CK.XYWHRect(r[j], H - 1 - r[j + 1], r[j + 2], 1), paint);
+            covCells += r[j + 2]; budget--;
+          }
+          if (j + 3 < r.length) { batch.off = j; break; }
+          drained++;
+          continue;
         }
-        if (i + 2 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
+        const c = batch.cells, st = batch.stride || 3; // cells (x, y, argb) or runs (x, y, length, argb)
+        let i = batch.off || 0; // resume a batch we ran out of budget on last frame
+        for (; i + st - 1 < c.length && budget > 0; i += st) {
+          const x = c[i], y = c[i + 1], len = st === 4 ? c[i + 2] : 1, v = c[i + st - 1] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
+          if (v !== lastRgb) { paint.setColor(CK.Color((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, ((v >>> 24) & 0xFF) / 255)); lastRgb = v; covEdgeRgb = v & 0xFFFFFF; }
+          sk.drawRect(CK.XYWHRect(x, H - 1 - y, len, 1), paint); // flip: high northing at top
+          covCells += len; budget--;
+        }
+        if (i + st - 1 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
         drained++;
       }
       cov.pending.splice(0, drained);
@@ -263,21 +282,38 @@ function drawCoverageSk(canvas) {
       let lastRgb = -1, drained = 0, budget = COV_DRAIN_BUDGET;
       for (const batch of cov.pending) {
         if (batch.t > cutoff) break;
-        const c = batch.cells;
+        if (batch.runs) { // a piece of the seed, as runs (fork only)
+          const r = batch.runs;
+          let j = batch.off || 0;
+          for (; j + 3 < r.length && budget > 0; j += 4) {
+            const v = r[j + 3] >>> 0;
+            if (v !== lastRgb) {
+              cctx.fillStyle = 'rgba(' + ((v >> 16) & 0xFF) + ',' + ((v >> 8) & 0xFF) + ',' + (v & 0xFF) + ',' + (((v >>> 24) & 0xFF) / 255) + ')';
+              lastRgb = v;
+            }
+            cctx.clearRect(r[j], H - 1 - r[j + 1], r[j + 2], 1);
+            cctx.fillRect(r[j], H - 1 - r[j + 1], r[j + 2], 1);
+            covCells += r[j + 2]; budget--;
+          }
+          if (j + 3 < r.length) { batch.off = j; break; }
+          drained++;
+          continue;
+        }
+        const c = batch.cells, st = batch.stride || 3; // cells (x, y, argb) or runs (x, y, length, argb)
         let i = batch.off || 0; // resume a batch we ran out of budget on last frame
-        for (; i + 2 < c.length && budget > 0; i += 3) {
-          const x = c[i], y = c[i + 1], v = c[i + 2] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
+        for (; i + st - 1 < c.length && budget > 0; i += st) {
+          const x = c[i], y = c[i + 1], len = st === 4 ? c[i + 2] : 1, v = c[i + st - 1] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
           if (v !== lastRgb) {
             cctx.fillStyle = 'rgba(' + ((v >> 16) & 0xFF) + ',' + ((v >> 8) & 0xFF) + ',' + (v & 0xFF) + ',' + (((v >>> 24) & 0xFF) / 255) + ')';
             lastRgb = v;
           }
           // clear+fill = replace (the 2D analogue of BlendMode.Src) so re-emitted edge
           // cells set their exact alpha instead of blending toward opaque.
-          cctx.clearRect(x, H - 1 - y, 1, 1);
-          cctx.fillRect(x, H - 1 - y, 1, 1); // flip: high northing at offscreen top
-          covCells++; budget--;
+          cctx.clearRect(x, H - 1 - y, len, 1);
+          cctx.fillRect(x, H - 1 - y, len, 1); // flip: high northing at offscreen top
+          covCells += len; budget--;
         }
-        if (i + 2 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
+        if (i + st - 1 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
         drained++;
       }
       cov.pending.splice(0, drained);
@@ -407,7 +443,7 @@ function coverageWork() {
   const pic = IMPLEMENT_PICTURES.find(q => q.id === (tl.picture | 0));
   if (!pic || !pic.work || pic.type !== (tl.type | 0) || !pic.vehicles.includes(veh.type | 0)) return null;
   const tex = workTile(pic.work, toolWidthM() - (tl.overlap || 0),
-    { track: pic.work === 'sprayed' ? Number(veh.trackWidth) || 0 : 0, pair: !!pic.swathSide });
+    { track: pic.work === 'sprayed' ? Number(veh.trackWidth) || 0 : 0, pair: !!pic.swathSide, swaths: pic.swaths || null });
   const way = pic.work === 'rolled' ? 'rolled' : pic.swathSide || null;
   return tex ? { tex, mode: (tl.paintedArea | 0) === PAINTED_AREA.colourWithPattern ? 1 : 0, way } : null;
 }
@@ -854,7 +890,7 @@ function lightbarSk(canvas) {
   const SIDE = 7, W = 18, H = 16, GAP = 4;
   // AutoSteer › cm per pixel (AgOpenGPS lightbarCmPerPixel): cm of XTE per lit cell (#110).
   const cpp = Math.max(1, (cfg.cmPerPixel | 0) || 5);
-  const val = tick.crossTrackError || 0, PER = cpp / 100; // + = right of line
+  const val = XteFilter.shown(tick), PER = cpp / 100; // + = right of line (the XTE display filter's, as the readout)
   const lit = Math.min(Math.round(Math.abs(val) / PER), SIDE);
   const steerLeft = val > 0; // lights point the way to STEER
   const litCol = steerLeft ? '#ff7a3d' : '#39FF6A';

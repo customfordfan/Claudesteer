@@ -207,6 +207,7 @@ public class VehicleProfileService : IVehicleProfileService
         store.Vehicle.CabWidth = 0;
         store.Vehicle.CabLength = 0;
         store.Vehicle.CabBack = 0;
+        store.Vehicle.ImportedPicture = ""; // the app's own picture (fork only)
         store.Vehicle.AntennaHeight = 3.0;
         store.Vehicle.AntennaPivot = 0.0;
         store.Vehicle.AntennaOffset = 0.0;

@@ -60,6 +60,22 @@ public class PanelFitTests
         }
     }
 
+    /// <summary>
+    /// A sub-panel's header is ← Back, the title and ✕. Most sub-panels give the Back button the ✕'s class
+    /// (.ln-x), which has no margin, so the title touched the arrow; only the two with .ln-back had a gap (a tester,
+    /// 20 Dec 2026). The header's own gap spaces them, whichever class the button has, and .ln-back has no margin
+    /// of its own, so every header is alike (official #1117, for issue #1115).
+    /// </summary>
+    [Test]
+    public void The_back_arrow_keeps_a_gap_from_the_title()
+    {
+        var heads = Regex.Matches(Html(), @"<div class=""ln-hdr"">\s*<button[^>]*>←</button>\s*<span class=""ln-hdr-title""");
+        Assert.That(heads.Count, Is.GreaterThan(20), "the sub-panels' headers start with the ← button, then the title");
+        var css = Css("panels.css");
+        Assert.That(Decls(css, ".ln-hdr"), Does.Contain("gap: 8px"), "the header keeps 8 px between the ← and the title");
+        Assert.That(Decls(css, ".ln-back"), Has.None.StartsWith("margin"), ".ln-back adds no margin to the header's gap");
+    }
+
     /// <summary>Declarations of every rule whose selector list names <paramref name="selector"/> exactly.</summary>
     private static List<string> Decls(string css, string selector)
     {

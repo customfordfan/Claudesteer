@@ -81,7 +81,7 @@ public class HardObstacleGuardPipelineTests
         config.Vehicle.ThreePointHitchLength = config.Vehicle.FrontHitchLength = System.Math.Abs(Hitch);
         config.Tool.WorkingPointFromHitch = 0;
         config.Guidance.UTurnRadius = 8;
-        config.Guidance.UTurnExtension = 2;
+        config.Guidance.UTurnExtension = 3; // the shortest the setting takes (official #1099)
         config.Guidance.UTurnDistanceFromBoundary = 2;
 
         _gpsService = new GpsService();
@@ -640,31 +640,37 @@ public class HardObstacleGuardPipelineTests
     [TestCase(double.NaN)]
     [TestCase(double.PositiveInfinity)]
     [TestCase(double.NegativeInfinity)]
-    public void A_tool_offset_that_is_not_a_finite_number_is_0_and_the_turn_is_driven_as_planned(double offset)
+    public void A_tool_offset_that_is_not_a_finite_number_is_refused_and_the_turn_is_driven_as_planned(double offset)
     {
-        // The tool offset is always a number (ToolConfig.Offset): one that was not, put in the turn, made every cycle
-        // throw where the line is offset (CurveProcessing: NaN), or held it in the hard obstacle check across an
-        // endless reach (an infinity, with a hard obstacle in the field: this one), and before the in-turn watch read
-        // the offset as unknown and took AutoSteer off (Sourcery on fork #686). Now it is 0, as a profile with one
-        // reads (ToolOffsetFiniteTests), and the turn driven as planned keeps the boom inside the fence with
-        // AutoSteer on. The watch still reads a centre that is not a finite number as unknown
+        // The tool offset is always a number: one that was not, put in the turn, made every cycle throw where the
+        // line is offset (CurveProcessing: NaN), or held it in the hard obstacle check across an endless reach (an
+        // infinity, with a hard obstacle in the field: this one), and before the in-turn watch read the offset as
+        // unknown and took AutoSteer off (Sourcery on fork #686). The store refuses it now and keeps the offset it
+        // had (official #1099; fork #688 read it as 0), and the turn driven as planned keeps the boom inside the
+        // fence with AutoSteer on. The watch still reads a centre that is not a finite number as unknown
         // (FenceInTurnWatchTests).
         Open(pass: 4, hardFence: true);
+        var store = ConfigurationStore.Instance;
+        double before = store.Tool.Offset;
         bool set = false;
         double read = double.NaN;
+        int refused = 0;
         var d = DriveNorth(4, 120, 900, i =>
         {
             if (!set && _results.Count > 0 && _results[^1].YouTurn is { IsExecuting: true })
             {
                 set = true;
-                ConfigurationStore.Instance.Tool.Offset = offset;
-                read = ConfigurationStore.Instance.Tool.Offset;
+                using var sent = SettingSource.Command(store, "test");
+                store.Tool.Offset = offset;
+                read = store.Tool.Offset;
+                refused = sent.Refused.Count;
             }
         });
         Assert.Multiple(() =>
         {
             Assert.That(set, Is.True, "the offset was set in the turn");
-            Assert.That(read, Is.EqualTo(0), "an offset that is not a number is 0");
+            Assert.That(read, Is.EqualTo(before), "an offset that is not a number is refused, the one before kept");
+            Assert.That(refused, Is.EqualTo(1));
             Assert.That(d.OffAtN, Is.Null, d.Last.DisengageReason);
             Assert.That(d.FenceOver, Is.EqualTo(0), "driven as planned, the boom stays inside the fence");
         });

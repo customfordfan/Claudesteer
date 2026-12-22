@@ -61,6 +61,8 @@ function lnStopLineTune() {
 const LIST_PANELS = new Set(['fieldops', 'fieldsandjobs', 'newfield', 'fromexisting', 'resumejob',
   'agupload', 'agdownload', 'importtracks', 'ntripprofiles', 'ntripeditor', 'vehtoolhub']);
 function lnOpen(panelId, navBtnId, onOpen) {
+  // A panel of a part the installer locked is not opened (fork only, js/installer-lock.js; the host refuses its commands too).
+  if (typeof installerLockRefuses === 'function' && installerLockRefuses(panelId)) return;
   // Opening a menu leaves an AB line being drawn on the map, like Esc (#399).
   if (abFlow === 'straight' || abFlow === 'curve') abCancel();
   lnCloseAll();

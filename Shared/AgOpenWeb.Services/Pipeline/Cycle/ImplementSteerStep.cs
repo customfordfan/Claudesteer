@@ -72,6 +72,8 @@ public sealed class ImplementSteerStep : IImplementLineSteering
     private int _resetsSeen;
     private string _pair = "";
     private ImplementSteerSettings? _settingsUsed;
+    private TemporaryTuning? _tune;
+    private double _lastFeedT = double.NegativeInfinity;
     private readonly LinePreview _line = new();
     private readonly LineWindow _window = new();
     private readonly WheelFollowWatch _wheels = new();
@@ -166,6 +168,14 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
         if (_core is null || s.Stamp != _coreStamp || s.Pair != _pair || resets != _resetsSeen) Build(s, resets);
         _settingsUsed = s;
+        // TEMPORARY (the tuning page): a number changed, taken at once; the steering starts again from what it measures
+        if (!ReferenceEquals(s.Tune, _tune))
+        {
+            _tune = s.Tune;
+            _core!.Retune(_tune);
+            _line.LearnedSeconds = _tune.LookAheadSeconds;
+            Restart();
+        }
         if (!ReferenceEquals(plane, _plane)) { _plane = plane; Restart(); }
         if (plane is null) return;
 
@@ -378,6 +388,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             _link.TryKeepLearned(_pair, learner.Save(), _resetsSeen);
         }
         Publish(t, s, force: _stop != SteerStop.None);
+        if (!(t - _lastFeedT < 1 && t >= _lastFeedT)) { _lastFeedT = t; _link.LearningNow = Learning(core); }
         if (_stop != SteerStop.None && _stop != SteerStop.NotSetUp)
         {
             Report(_stop, s);
@@ -385,6 +396,34 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
         else if (_stop == SteerStop.NotSetUp) Report(_stop, s);
         return Take(out detail);
+    }
+
+    /// <summary>TEMPORARY (the live feed): what the learning has worked out, as JSON.</summary>
+    private string Learning(ImplementSteerCore core)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var b = new StringBuilder(400);
+        static string F(double v) => double.IsFinite(v) ? v.ToString("0.#####", CultureInfo.InvariantCulture) : "null";
+        const double deg = 180 / Math.PI;
+        b.Append(inv, $"{{\"steering\":{(_steered ? "true" : "false")},\"outcome\":\"{core.LastOutcome}\",\"errorM\":{F(_measured)},\"predictedM\":{F(_predicted)},\"avgM\":{F(_averageAbs)},\"planShare\":{F(core.Planner.Biases.PlanShare)},\"mapTrust\":{F(core.LastMapTrust)},\"solveMs\":{F(core.LastSolveMs)}");
+        if (core.Estimator.Started)
+        {
+            var st = core.Estimator.State;
+            b.Append(inv, $",\"slipRearDeg\":{F(st.RearBias * deg)},\"slipTankDeg\":{F(st.TankBias * deg)},\"slipImplDeg\":{F(st.ImplementBias * deg)}");
+        }
+        if (core.Ground is { } g)
+        {
+            b.Append(inv, $",\"groundTaken\":{g.Taken},\"groundRefused\":{g.Refused},\"tractorBaselineDeg\":{F(g.Baseline * deg)}");
+            b.Append(inv, $",\"trainings\":{g.Slip.Trainings},\"trialsWon\":{g.Slip.TrialsWon},\"trialsLost\":{g.Slip.TrialsLost},\"modelSteers\":{(g.Slip.SteersAnywhere ? "true" : "false")}");
+            if (g.Learner is { } l)
+            {
+                b.Append(inv, $",\"gain\":{F(l.Gain)},\"gainChanges\":{l.Changes},\"replays\":{l.Replays},\"scoresCm\":[");
+                for (int i = 0; i < MemoryGainLearner.Candidates.Length; i++)
+                    b.Append(i == 0 ? "" : ",").Append(F(Math.Sqrt(Math.Max(0, l.Score(i))) * 100));
+                b.Append(']');
+            }
+        }
+        return b.Append('}').ToString();
     }
 
     private SteerStop Take(out string? detail)
@@ -404,6 +443,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             // the stronger learning (phase 11) trains on the link's trainer, away from the cycle
             Ground = new GroundLearning { StartFrom = s.Learned, Slip = new LearnedSlip { Trainer = _link.Trainer } },
         };
+        _tune = null;   // the new core takes the numbers in force
         _coreStamp = s.Stamp;
         _pair = s.Pair;
         _resetsSeen = resets;

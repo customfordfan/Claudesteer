@@ -14,7 +14,17 @@ const wzContent = document.getElementById('wz-content');
 // flip, which onUnitsChanged forces by clearing this).
 let _wzKey = '';
 let _wzStage = '', _wzStageAt = 0;   // the stage of a step with stages, and when it changed
-function openSteerWizard() { _wzKey = ''; wizard = null; wzGoneReset(); transport.send('wizard.open'); wzOverlay.classList.add('open'); }
+function openSteerWizard(confirmed) {
+  if (typeof installerLockRefuses === 'function' && installerLockRefuses('steerwizard')) return; // locked by the installer (fork only)
+  // A steering already set up is told what the wizard may change, and that a restore point is kept (fork only,
+  // js/restore-points.js; the host keeps it as the wizard opens).
+  if (!confirmed && typeof restoreSteerSetUp === 'function' && restoreSteerSetUp()) {
+    showConfirm(tr('Steer Wizard'),
+      tr('The steering is already set up. The wizard measures it again and can change its settings. They are kept as a restore point as it opens: File › Restore Settings puts them back. Open the Steer Wizard?'),
+      () => openSteerWizard(true));
+    return;
+  }
+  _wzKey = ''; wizard = null; wzGoneReset(); transport.send('wizard.open'); wzOverlay.classList.add('open'); }
 // Close on the closed message tells the host too (it stops saying so), from the screen in control.
 function wzClose(send) { if (send && (!_wzGone || iHoldControl)) transport.send('wizard.cancel'); wzOverlay.classList.remove('open'); wizard = null; _wzKey = ''; wzGoneReset(); }
 // The host closes the wizard when the screen in control goes away (its link quiet for 1.5 s, its
@@ -144,9 +154,11 @@ function wzRenderRollTurn(t) {
 }
 // The words of the tractor's roll zero by turning round for its step (t.step, t.left, t.first), shared by the steer
 // wizard's Roll step and the Tractor Roll Zero card (renderTractorTurn in js/hud-tools.js): the step's line, the button
-// for both ways and the hint under it.
+// for both ways and the hint under it. With one antenna (t.checks' RT_BYDRIVE, js/network.js) the hints say to drive the
+// last 3 m straight onto the marks: that drive gives each way's heading.
 function tractorTurnTexts(t) {
   const step = t.step || 0, num = (v, d) => Number.isFinite(v) ? v.toFixed(d) : '—', left = Math.ceil(t.left || 0);
+  const one = ((t.checks || 0) & RT_BYDRIVE) !== 0;
   return {
     step: [tr('Not started'), tr('Measuring the first way'), tr('First way measured: turn round'), tr('Measuring the second way')][step] || '',
     button: step === 1 ? tr('Measuring the first way… {s} s', { s: left })
@@ -154,9 +166,12 @@ function tractorTurnTexts(t) {
       : step === 3 ? tr('Measuring the second way… {s} s', { s: left })
       : tr('Zero by turning round'),
     hint: step === 2
-      ? tr('First way: roll {r}° as sent. Turn round and put the rear wheels on the marks, swapped (each wheel on the other\'s mark), until the turn and the spot are green, stand still and press.', { r: num(t.first, 2) })
+      ? (one
+        ? tr('First way: roll {r}° as sent. Turn round and drive the last 3 m straight forwards onto the marks, the rear wheels swapped (each wheel on the other\'s mark), until the turn and the spot are green, stand still and press.', { r: num(t.first, 2) })
+        : tr('First way: roll {r}° as sent. Turn round and put the rear wheels on the marks, swapped (each wheel on the other\'s mark), until the turn and the spot are green, stand still and press.', { r: num(t.first, 2) }))
       : step === 1 || step === 3 ? tr('Keep still. The tractor\'s GPS must stay RTK fixed.')
-      : tr('Ground that looks level may not be. Stand still with the checks above green, mark where the rear wheels stand and press. Turn round, put the rear wheels on the marks swapped, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.'),
+      : tr('Ground that looks level may not be. Stand still with the checks above green, mark where the rear wheels stand and press. Turn round, put the rear wheels on the marks swapped, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.')
+        + (one ? ' ' + tr('With one antenna, drive the last 3 m straight forwards onto the marks each way: that drive gives the heading, and the IMU shows the tractor did not turn.') : ''),
   };
 }
 // What drawRollTurnBox draws of the tractor's (the rear axle's spot, 1 m along at most), from the wizard's frame or the
@@ -190,7 +205,9 @@ function buildWizardContent(w) {
       return head + '<div class="wz-panels"><div class="wz-panel"><img class="dia" src="/icons/' + ['AntennaTractorTop', 'AntennaHarvesterTop', 'AntennaArticulatedTop'][ty] + '.png">' +
         wzNum(tr('Pivot distance'), tr('Antenna to rear axle (+ = ahead)'), 'vehicle.antennaPivot', '0.01', 'm') + wzNum(tr('Antenna height'), tr('Above ground level'), 'vehicle.antennaHeight', '0.01', 'm') + '</div>' +
         '<div class="wz-panel"><img class="dia" src="/icons/' + ['AntennaTractorOffset', 'AntennaHarvesterOffset', 'AntennaArticulatedOffset'][ty] + '.png"><div class="wz-fld"><label>Lateral Offset</label><div class="sub">From centerline (+ = right)</div><div class="wz-seg">' +
-        ['left', 'center', 'right'].map(v => '<button data-cfg="vehicle.antennaSide:' + v + '" data-activekey="vehicle.antennaSide" data-activeval="' + v + '">' + v[0].toUpperCase() + v.slice(1) + '</button>').join('') + '</div></div></div></div>';
+        ['left', 'center', 'right'].map(v => '<button data-cfg="vehicle.antennaSide:' + v + '" data-activekey="vehicle.antennaSide" data-activeval="' + v + '">' + v[0].toUpperCase() + v.slice(1) + '</button>').join('') + '</div></div>' +
+        // How far from the centre line: Left and Right alone set 0.5 m on a centred antenna, and the step had no box to type it.
+        wzNum(tr('Distance from centerline'), tr('+ = right, - = left'), 'vehicle.antennaOffset', '0.01', 'm') + '</div></div>';
     case 'hwconfig':
       return head + '<div class="wz-rows">' +
         wzSeg(tr('Steer enable method'), null, 'autosteer.externalEnable', [[tr('None'), 0], [tr('Switch'), 1], [tr('Button'), 2]]) +
@@ -220,11 +237,11 @@ function buildWizardContent(w) {
         '<div class="wz-row"><div class="lbl">WAS Offset</div><div class="lbl"><span data-live="wasoffset">—</span> counts</div></div></div>' +
         '<div class="wz-desc" data-live="result"></div>';
     case 'motor':
-      return head + wzLive(tr('Live Steer Angle'), 'angle') + '<div class="wz-center"><button class="wz-testbtn" data-act="StartTest">Start Motor Test</button>' +
+      return head + wzLive(tr('Live Steer Angle'), 'angle') + '<div class="wz-center wz-testcol"><button class="wz-testbtn" data-act="StartTest">Start Motor Test</button>' +
         '<div class="wz-hint" data-live="hint"></div><div class="wz-desc" data-live="phase"></div><div class="wz-desc" data-live="result"></div></div>';
     case 'maxangle':
       // Wheels that stop short of a lock: the result ends with what to check, folded away.
-      return head + wzLive(tr('Live Steer Angle'), 'angle') + '<div class="wz-center"><button class="wz-testbtn" data-act="StartTest">Start Max Angle Test</button>' +
+      return head + wzLive(tr('Live Steer Angle'), 'angle') + '<div class="wz-center wz-testcol"><button class="wz-testbtn" data-act="StartTest">Start Max Angle Test</button>' +
         '<div class="wz-hint" data-live="hint"></div><div class="wz-desc" data-live="phase"></div><div class="wz-desc" data-live="result"></div>' +
         '<details class="wz-tunemore" data-fold="howto"><summary>' + esc(tr('What to check')) + '</summary><div class="wz-desc wz-howto" data-live="howto"></div></details></div>';
     case 'cpd':

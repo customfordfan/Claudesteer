@@ -59,10 +59,12 @@ Boundary frame's last byte). Test: `BoundaryRecorderPageTests`.
 | `js/hand-tests.js` | The guided hand tests' window: the pack's list, then the test being done step by step (fork only, `Docs/HAND_TESTS.md`) |
 | `js/fork-extras.js` | The Fork Extras page: the fork's extras switched on or off on this computer (`extraOn`, `FX`), in groups that fold (`FX_GROUPS`), their page-side doors (fork only) |
 | `js/bar-buttons.js` | The Bar Buttons page: the buttons of the map's bars hidden on this computer (`data-bb`, `BAR_BUTTONS`; fork only) |
+| `js/machine-pictures.js` | Machine pictures imported by the operator (a `.zip` with `picture.png` and `machine.json`): the choice in Vehicle and Tool › Type, import, save and delete, the notes when the drawing's measures differ from the profile's, and the picture drawn on the map at its own scale (`MachinePictures`; fork only, `Docs/MACHINE_PICTURES.md`) |
 | `js/wizards.js` | Steer wizard, vehicle and tool picker |
 | `js/control.js` | Control authority (operator / observer, #397) and the right nav's actions |
 | `js/projection.js` | The screen matrix, `w2s` / `s2w` |
 | `js/overlays.js` | The per-frame DOM overlays: light bar text, HUDs, status bar, GPS and field cards, the bars' state, U-turn indicator |
+| `js/xte-filter.js` | The XTE display filter: the distance the light bar shows (a small one as 0 until it lasts), the tap on its number and its panel (`XteFilter`; fork only, Fork Extras › XTE display filter, off by definition) |
 | `js/hud-tools.js` | Lower-right cluster, the clock, charts, the tool panels (roll correction, offset fix, import tracks, recorded path, boundary recording), card dragging |
 | `js/card-pane.js` | The card pane (split layout, #456) and its drawer: Closed / Split / Full, the guidance strip |
 | `js/vt.js` | The VT painter and VT cards |

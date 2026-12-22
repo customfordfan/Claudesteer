@@ -180,6 +180,23 @@ public enum ForkExtra : uint
     /// kept. Switched only with AutoSteer off.
     /// </summary>
     SteerTrim = 134217728,
+    /// <summary>
+    /// The XTE display filter (<c>AutoSteerConfig.XteFilterMinCm</c> and <c>XteFilterSeconds</c>, <c>js/xte-filter.js</c>):
+    /// the light bar shows a small distance from the line as 0 until it has lasted the set time on one side, and a
+    /// larger one at once; the lights, the arrow and the card pane's strip follow the number shown. The page only:
+    /// the steering, the PGNs, the GPS log, the logs and a bug report keep the real distance. A tap on the number opens
+    /// its settings. Off by definition, as official: the light bar shows the real distance and the settings are hidden
+    /// and kept. Asked by an installer for customers who find the number fidgety (DaneR's AgOpenWeb has it, 18 Dec 2026).
+    /// </summary>
+    XteDisplayFilter = 268435456,
+    // 536870912 and 1073741824 were the background behind the light bar's number and the Android app's full screen
+    // button: the official app took both (#1107, #1110, 20 Dec 2026) and does them always, so their switches went. The
+    // two bits are free; a key saved for them is left out on reading (FromKeys).
+    /// <summary> Coloured bands under AutoSteer Configuration's Steer Response slider (the look-ahead hold): red from 1 to
+    /// 2, too aggressive; green from 2 to 3.5, the values most used; orange from 3.5 to 10, too slow (an installer, 19 Dec
+    /// 2026: "numbers are often confusing to some"). A guide only. Off by definition, as official: the slider alone. The
+    /// page only. The last of the 32 bits: a next extra takes one of the two free bits above, then the list is made wider. </summary>
+    SteerResponseColours = 2147483648,
 }
 
 /// <summary>One extra on the page: its bit, the key it is saved and sent under, and its name.</summary>
@@ -208,6 +225,8 @@ public static class ForkExtras
             OnlyWithAutoSteerOff: true),
         new ForkExtraInfo(ForkExtra.SteerTrim, "steerTrim", "Each implement's own steer angle in work",
             OnlyWithAutoSteerOff: true),
+        new ForkExtraInfo(ForkExtra.SteerResponseColours, "steerResponseColours", "Colours on the Steer Response slider",
+            OffByDefault: true),
         // U-turns
         new ForkExtraInfo(ForkExtra.UTurnExtras, "uTurnExtras", "The U-turn tab's extras", OnlyWithAutoSteerOff: true),
         new ForkExtraInfo(ForkExtra.UTurnSlowDownWarning, "uTurnSlowDown", "Slow down before a U-turn"),
@@ -229,13 +248,16 @@ public static class ForkExtras
         new ForkExtraInfo(ForkExtra.CameraPadFolded, "cameraPad", "Tilt and view buttons folded away until asked for"),
         new ForkExtraInfo(ForkExtra.BarButtonsHidden, "barButtons", "Buttons hidden on the Bar Buttons page"),
         new ForkExtraInfo(ForkExtra.KmPerHour, "kmh", "Speeds in km/h"),
+        new ForkExtraInfo(ForkExtra.XteDisplayFilter, "xteFilter", "XTE display filter", OffByDefault: true),
         // Simulator
         new ForkExtraInfo(ForkExtra.SimulatorTimeLapse, "timeLapse", "The simulator's 10x is a time-lapse",
             OnlyWithSimulator10xOff: true),
         new ForkExtraInfo(ForkExtra.SimButtonOnlyWhileSimulatorOn, "simButton", "SIM button on the map only while the simulator is on"),
         // Bug reports, logs and diagnostics
         new ForkExtraInfo(ForkExtra.BugReport, "bugReport", "Bug report: screenshot and field image"),
-        new ForkExtraInfo(ForkExtra.DayLogs, "dayLogs", "Whole day's logs kept, and sent with a report to Renato"),
+        // Off by definition (Renato, 19 Dec 2026): others run the fork now, and a whole day of GPS positions kept on
+        // their computer, and sent with a report, is theirs to choose.
+        new ForkExtraInfo(ForkExtra.DayLogs, "dayLogs", "Whole day's logs kept, and sent with a report to Renato", OffByDefault: true),
         new ForkExtraInfo(ForkExtra.DiagnosticsLine, "diagLine", "Diagnostics line (FPS, LINK, CTRL)", OffByDefault: true),
         // Cards and AgShare (off in the official app)
         new ForkExtraInfo(ForkExtra.WebCards, "webCards", "Web cards"),
@@ -265,6 +287,8 @@ public static class ForkExtras
         "boundary.atObstacle" when ChoiceOf(arg) == ObstacleActionNames.GoRound => ForkExtra.Obstacles,
         "boundary.atObstacleAll" when arg == ObstacleActionNames.GoRound => ForkExtra.Obstacles,
         "boundary.level" when ChoiceOf(arg) == ObstacleLevelNames.Low => ForkExtra.Obstacles,
+        // The machine pictures users import (their import route asks the same of the store).
+        "machinePictures.delete" => ForkExtra.MapDrawings,
         _ => ForkExtra.None,
     };
 

@@ -170,7 +170,7 @@ public class MapTyresPageTests
         // The seed drill drawn once, its pin 100 + n metres north (at 0, 0 the page has no implement yet), with a section on
         // when sowing.
         let drillTool = null;
-        const renderTool = () => drillTool, renderPose = () => ({ e: 0, n: drillTool.n + 1.7, heading: 0 });
+        const renderTool = () => drillTool, renderToolShown = () => drillTool, renderPose = () => ({ e: 0, n: drillTool.n + 1.7, heading: 0 });
         const implSprite = () => pic, IC = { dark: 0 };
         function drawImplPic() {} function implTractorFrame() {} function iBar() {}
         let perspM = null, camE = 0, camN = 0;

@@ -15,7 +15,11 @@ namespace AgOpenWeb.Services.Implement;
 /// planned for (null with <see cref="WhyNot"/>), the implement roll's own settings, and what was learned for this
 /// vehicle and tool pair before.</summary>
 public sealed record ImplementSteerSettings(bool On, ProfileChain? Chain, string? WhyNot, int Stamp, string Pair,
-    bool RollInvert, double RollZero, MemoryGainState? Learned);
+    bool RollInvert, double RollZero, MemoryGainState? Learned)
+{
+    /// <summary>TEMPORARY (TemporaryTuning): the learning numbers in force.</summary>
+    public TemporaryTuning Tune { get; init; } = TemporaryTuning.Default;
+}
 
 /// <summary>An implement fix as the steering takes it: the fix, and the motion clock's seconds when it was heard.</summary>
 public readonly record struct HeardImplementFix(ImplementGpsFix Fix, double HeardS);
@@ -81,6 +85,16 @@ public sealed class ImplementSteerLink
     {
         get => Volatile.Read(ref _view);
         set => Volatile.Write(ref _view, value);
+    }
+
+    private string _learningNow = "";
+
+    /// <summary>TEMPORARY (the live feed): what the learning has worked out, a line of JSON the cycle writes once a
+    /// second.</summary>
+    public string LearningNow
+    {
+        get => Volatile.Read(ref _learningNow);
+        set => Volatile.Write(ref _learningNow, value);
     }
 
     private ISlipModelTrainer? _trainer;

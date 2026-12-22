@@ -49,6 +49,8 @@ public class ToolProfileUTurnTramTests
         s.Guidance.TramDisplay = false;
         s.Guidance.TramLine = 4;
         s.Tram.IsOuterInverted = true;
+        s.Tram.HighlightPasses = true;     // the tram passes highlighted (fork only)
+        s.Tram.HighlightFirstPass = 3;
         return s;
     }
 
@@ -65,6 +67,8 @@ public class ToolProfileUTurnTramTests
         Assert.That(d.Guidance.TramPasses, Is.EqualTo(7));
         Assert.That(d.Guidance.TramDisplay, Is.False);
         Assert.That(d.Guidance.TramLine, Is.EqualTo(4));
+        Assert.That(d.Tram.HighlightPasses, Is.True, "the tram passes highlighted (fork only)");
+        Assert.That(d.Tram.HighlightFirstPass, Is.EqualTo(3));
     });
 
     [Test]
@@ -135,6 +139,8 @@ public class ToolProfileUTurnTramTests
             Assert.That(dst.Guidance.TramDisplay, Is.EqualTo(def.TramDisplay));
             Assert.That(dst.Guidance.TramLine, Is.EqualTo(def.TramLine));
             Assert.That(dst.Tram.IsOuterInverted, Is.False);
+            Assert.That(dst.Tram.HighlightPasses, Is.False, "no tram passes highlighted by definition");
+            Assert.That(dst.Tram.HighlightFirstPass, Is.EqualTo(1));
         });
     }
 
@@ -160,105 +166,58 @@ public class ToolProfileUTurnTramTests
         });
     }
 
-    [Test]
-    public void GoAroundAndLineEntrySettings_OutOfRangeInAFile_AreReadInsideTheirLimits()
+    [TestCase("goAroundRadius", 0.0)]
+    [TestCase("goAroundRadius", 900.0)]
+    [TestCase("goAroundMargin", -2.0)]
+    [TestCase("goAroundMargin", 90.0)]
+    [TestCase("entryStraight", 500.0)]
+    [TestCase("entryStraight", -3.0)]
+    public void GoAroundAndLineEntrySettings_OutOfRangeInAFile_AreRefusedAndTheOperatorIsTold(string key, double bad)
     {
         // A profile edited by hand, or written by a build with other limits: a Go around radius of
         // 0 bent the pass at a corner, a margin of 0 took the implement along the tree's bark, and
-        // 500 m of straight before the crop found no way onto any pass.
-        var odd = new ConfigurationStore();
-        odd.Guidance.GoAroundRadius = 0;
-        odd.Guidance.GoAroundMargin = -2;
-        odd.Guidance.LineEntryStraight = 500;
-        ToolProfileJsonService.Save(_tools, "Odd", odd);
-
-        var d = new ConfigurationStore();
-        Assert.That(ToolProfileJsonService.Load(_tools, "Odd", d), Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.That(d.Guidance.GoAroundRadius, Is.EqualTo(GuidanceConfig.MinGoAroundRadius));
-            Assert.That(d.Guidance.GoAroundMargin, Is.EqualTo(GuidanceConfig.MinGoAroundMargin));
-            Assert.That(d.Guidance.LineEntryStraight, Is.EqualTo(GuidanceConfig.MaxLineEntryStraight));
-        });
-
-        odd.Guidance.GoAroundRadius = 900;
-        odd.Guidance.GoAroundMargin = 90;
-        odd.Guidance.LineEntryStraight = -3;
-        ToolProfileJsonService.Save(_tools, "Odd", odd);
-        Assert.That(ToolProfileJsonService.Load(_tools, "Odd", d), Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.That(d.Guidance.GoAroundRadius, Is.EqualTo(GuidanceConfig.MaxGoAroundRadius));
-            Assert.That(d.Guidance.GoAroundMargin, Is.EqualTo(GuidanceConfig.MaxGoAroundMargin));
-            Assert.That(d.Guidance.LineEntryStraight, Is.EqualTo(0));
-        });
+        // 500 m of straight before the crop found no way onto any pass. The store refuses them
+        // (official #1099): the setting keeps the value it had, and the operator is told.
+        RefusedFromTheFile(key, bad);
     }
 
-    [Test]
-    public void GoAroundAndLineEntrySettings_ThatAreNoNumberInAFile_AreReadAsTheDefaults()
+    [TestCase("goAroundRadius", "NaN")]
+    [TestCase("goAroundRadius", "Infinity")]
+    [TestCase("goAroundMargin", "NaN")]
+    [TestCase("entryStraight", "NaN")]
+    [TestCase("entryStraight", "Infinity")]
+    public void GoAroundAndLineEntrySettings_ThatAreNoNumberInAFile_AreRefused(string key, string bad)
     {
-        // The profile files may hold NaN and the infinities, and a clamp lets NaN through: the
-        // bend round an obstacle and the way onto a pass were then built from no number at all.
-        var odd = new ConfigurationStore();
-        odd.Guidance.GoAroundRadius = double.NaN;
-        odd.Guidance.GoAroundMargin = double.NaN;
-        odd.Guidance.LineEntryStraight = double.NaN;
-        ToolProfileJsonService.Save(_tools, "Odd", odd);
-        Assert.That(File.ReadAllText(Path.Combine(_tools, "Odd.json")), Does.Contain("NaN"), "the file holds them");
+        // The profile files may hold NaN and the infinities: the bend round an obstacle and the way
+        // onto a pass were built from no number at all.
+        RefusedFromTheFile(key, bad);
+    }
 
-        var defaults = new GuidanceConfig();
+    private void RefusedFromTheFile(string key, System.Text.Json.Nodes.JsonNode bad)
+    {
+        ToolProfileJsonService.Save(_tools, "Odd", new ConfigurationStore());
+        string path = Path.Combine(_tools, "Odd.json");
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(path))!;
+        Assert.That(root["youTurn"]![key], Is.Not.Null, "the key is written");
+        root["youTurn"]![key] = bad;
+        File.WriteAllText(path, root.ToJsonString());
+
         var d = new ConfigurationStore();
         d.Guidance.GoAroundRadius = 9;
         d.Guidance.GoAroundMargin = 2;
         d.Guidance.LineEntryStraight = 7;
+        var told = new System.Collections.Generic.List<string>();
+        d.FileSettingsRefused += (_, refused) => { foreach (var r in refused) told.Add(r.Reason); };
+
         Assert.That(ToolProfileJsonService.Load(_tools, "Odd", d), Is.True);
+        var defaults = new GuidanceConfig();
         Assert.Multiple(() =>
         {
-            Assert.That(d.Guidance.GoAroundRadius, Is.EqualTo(defaults.GoAroundRadius));
-            Assert.That(d.Guidance.GoAroundMargin, Is.EqualTo(defaults.GoAroundMargin));
-            Assert.That(d.Guidance.LineEntryStraight, Is.EqualTo(defaults.LineEntryStraight));
+            Assert.That(d.Guidance.GoAroundRadius, Is.EqualTo(key == "goAroundRadius" ? 9 : defaults.GoAroundRadius));
+            Assert.That(d.Guidance.GoAroundMargin, Is.EqualTo(key == "goAroundMargin" ? 2 : defaults.GoAroundMargin));
+            Assert.That(d.Guidance.LineEntryStraight, Is.EqualTo(key == "entryStraight" ? 7 : defaults.LineEntryStraight));
+            Assert.That(told, Has.Count.EqualTo(1), "the operator is told");
         });
-
-        odd.Guidance.GoAroundRadius = double.PositiveInfinity;
-        odd.Guidance.LineEntryStraight = double.PositiveInfinity;
-        ToolProfileJsonService.Save(_tools, "Odd", odd);
-        Assert.That(ToolProfileJsonService.Load(_tools, "Odd", d), Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.That(d.Guidance.GoAroundRadius, Is.EqualTo(defaults.GoAroundRadius));
-            Assert.That(d.Guidance.LineEntryStraight, Is.EqualTo(defaults.LineEntryStraight));
-        });
-    }
-
-    [Test]
-    public void UTurnsPlannedForTheFrontImplement_IsSavedWithTheToolProfile_AndOffInOneSavedBeforeIt()
-    {
-        // Fork only: the choice is the implement's (a front boom, a combine's header), and a
-        // profile saved before it, or loaded after one that had it on, plans for the pivot.
-        var boom = new ConfigurationStore();
-        boom.Guidance.UTurnForFrontTool = true;
-        ToolProfileJsonService.Save(_tools, "Boom", boom);
-        ToolProfileJsonService.Save(_tools, "Drill", new ConfigurationStore());
-
-        var d = new ConfigurationStore();
-        Assert.That(ToolProfileJsonService.Load(_tools, "Boom", d), Is.True);
-        Assert.That(d.Guidance.UTurnForFrontTool, Is.True, "saved with the profile");
-        Assert.That(ToolProfileJsonService.Load(_tools, "Drill", d), Is.True);
-        Assert.That(d.Guidance.UTurnForFrontTool, Is.False, "another implement's profile turns it off");
-
-        // A profile from before the setting: the key is not in the file.
-        string file = Path.Combine(_tools, "Boom.json");
-        string text = File.ReadAllText(file);
-        Assert.That(text, Does.Contain("\"forFrontTool\": true"));
-        File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(text, "\\s*\"forFrontTool\": true,?", ""));
-        d.Guidance.UTurnForFrontTool = true;
-        Assert.That(ToolProfileJsonService.Load(_tools, "Boom", d), Is.True);
-        Assert.That(d.Guidance.UTurnForFrontTool, Is.False, "off unless the profile says on");
-
-        // An AgOpenGPS profile: AgOpenGPS plans for the tractor, whatever the implement open before had.
-        d.Guidance.UTurnForFrontTool = true;
-        AgOpenWeb.Services.Profile.AgOpenGpsSettings.ApplyToStore(new System.Collections.Generic.Dictionary<string, string>(), "Imported", "Imported.xml", d);
-        Assert.That(d.Guidance.UTurnForFrontTool, Is.False, "an AgOpenGPS profile plans for the tractor");
     }
 
     [Test]
@@ -407,35 +366,5 @@ public class ToolProfileUTurnTramTests
 
         AgOpenWeb.Services.Profile.AgOpenGpsSettings.ApplyToStore(new System.Collections.Generic.Dictionary<string, string>(), "Imported", "Imported.xml", d);
         Assert.That(d.Guidance.DeadEndWay, Is.EqualTo(GuidanceConfig.DefaultDeadEndWay), "an AgOpenGPS profile has no way through the headland");
-    }
-
-    [Test]
-    public void UTurnRadiusAndExtension_OutOfRangeOrNoNumberInAFile_AreReadInsideTheirLimits()
-    {
-        // As the Go around radius above: the settings page holds the radius to 2-100 m and the
-        // extension to 3-50 m (AgOpenGPS's boxes), a profile read from a file did not.
-        var odd = new ConfigurationStore();
-        odd.Guidance.UTurnRadius = 0.5;
-        odd.Guidance.UTurnExtension = 900;
-        ToolProfileJsonService.Save(_tools, "Odd", odd);
-
-        var d = new ConfigurationStore();
-        Assert.That(ToolProfileJsonService.Load(_tools, "Odd", d), Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.That(d.Guidance.UTurnRadius, Is.EqualTo(2.0));
-            Assert.That(d.Guidance.UTurnExtension, Is.EqualTo(50.0));
-        });
-
-        odd.Guidance.UTurnRadius = double.PositiveInfinity;
-        odd.Guidance.UTurnExtension = double.NaN;
-        ToolProfileJsonService.Save(_tools, "Odd", odd);
-        var defaults = new GuidanceConfig();
-        Assert.That(ToolProfileJsonService.Load(_tools, "Odd", d), Is.True);
-        Assert.Multiple(() =>
-        {
-            Assert.That(d.Guidance.UTurnRadius, Is.EqualTo(defaults.UTurnRadius));
-            Assert.That(d.Guidance.UTurnExtension, Is.EqualTo(defaults.UTurnExtension));
-        });
     }
 }

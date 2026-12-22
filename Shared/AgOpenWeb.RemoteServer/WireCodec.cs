@@ -24,10 +24,11 @@ public static class WireCodec
         ControlState = 6, Hello = 7, Config = 8, Profiles = 9, Wizard = 10, NtripProfiles = 11,
         FieldOps = 12, AgShare = 13, AppInfo = 14, FieldTools = 15, RecordedPath = 16, Boundary = 17,
         Sound = 18, Pong = 19, CoverageEdge = 20, ViewPrefs = 21, Prompt = 22, Toast = 23, DrivePick = 24, HardwareMessage = 25,
-        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29,
+        Vt = 26, VtImage = 27, NtripMountpoints = 28, WebCards = 29, CoverageRuns = 30,
         HandTests = 100, // fork only: kept clear of the numbers the official frames take next
         GpsOut = 101, // fork only: GPS_Out started with the app (GpsOutService)
-        AllLines = 102; // fork only: every saved line, for the "show all lines" view
+        AllLines = 102, // fork only: every saved line, for the "show all lines" view
+        RestorePoints = 104; // fork only: File › Restore Settings (103 was our own CoverageRuns, now the official 30)
 
     /// <summary>One-shot alert: tells the client to play sound effect
     /// <paramref name="effectId"/> (the <c>SoundEffect</c> enum value). Pushed
@@ -293,6 +294,17 @@ public static class WireCodec
         using var ms = new MemoryStream();
         using var w = new BinaryWriter(ms);
         w.Write(GpsOut);
+        WriteStr(w, json);
+        return ms.ToArray();
+    }
+
+    /// <summary>The restore points (fork only, <c>RestorePointService</c>): one JSON object, the installer's setup, the
+    /// points and the differences asked for, as the service made it. Sent in the seed and again when it changes.</summary>
+    public static byte[] EncodeRestorePoints(string json)
+    {
+        using var ms = new MemoryStream();
+        using var w = new BinaryWriter(ms);
+        w.Write(RestorePoints);
         WriteStr(w, json);
         return ms.ToArray();
     }
@@ -574,6 +586,47 @@ public static class WireCodec
         w.Write(d.FieldCardOpacity);
         // f64: the implement's own steer angle in work, degrees (ToolConfigDto.SteerTrimInWork).
         w.Write(c.Tool.SteerTrimInWork);
+        // Machine pictures users imported (fork only): the vehicle's and the tool's choice (str each, a pack's id or ""),
+        // then the packs (i32 count; each: str id, name, author, licence; u8 kind; f32 pixels per metre, Ax, Ay, Bx, By,
+        // work width; i32 width, height: MachinePictureDto).
+        WriteStr(w, c.Vehicle.ImportedPicture);
+        WriteStr(w, c.Tool.ImportedPicture);
+        var pictures = c.MachinePictures ?? Array.Empty<MachinePictureDto>();
+        w.Write(pictures.Count);
+        foreach (var p in pictures)
+        {
+            WriteStr(w, p.Id); WriteStr(w, p.Name); WriteStr(w, p.Author); WriteStr(w, p.Licence);
+            w.Write((byte)p.Kind);
+            w.Write((float)p.PixelsPerMetre);
+            w.Write((float)p.Ax); w.Write((float)p.Ay); w.Write((float)p.Bx); w.Write((float)p.By);
+            w.Write((float)p.WorkWidth);
+            w.Write(p.Width); w.Write(p.Height);
+        }
+        // The XTE display filter (fork only; the light bar's number only): its minimum deviation, cm, and its deviation
+        // duration, s (f64 each, AutoSteerConfigDto.XteFilterMinCm / XteFilterSeconds).
+        w.Write(a.XteFilterMinCm);
+        w.Write(a.XteFilterSeconds);
+        // The tram passes highlighted on the map (fork only): on (u8) and the first of them, 1 = 1R (i32;
+        // TramConfigDto.HighlightPasses / HighlightFirstPass).
+        w.Write((byte)(c.Tram.HighlightPasses ? 1 : 0));
+        w.Write(c.Tram.HighlightFirstPass);
+        // The quick buttons on the bottom bar, picked on the Bar Buttons page (fork only): QuickButton bits (i32).
+        w.Write((int)c.QuickButtons);
+        // AutoPath rows (from GeminiSteer): nearest-row capture (u8, f64, f64), then the row units' count (i32), spacing,
+        // lateral and fore-aft offset (f64 each). Last in the frame; the page reads them only when the frame has them.
+        DB(a.IsAutoSelectRowEnabled);
+        w.Write(a.RowCaptureDistance);
+        w.Write(a.RowCaptureHeadingDegrees);
+        w.Write(a.AutoPathRowCount);
+        w.Write(a.AutoPathRowSpacing);
+        w.Write(a.AutoPathRowLateralOffset);
+        w.Write(a.AutoPathRowLongitudinalOffset);
+        // AutoPath cross-width guidance: alignment mode (i32: 0 auto, 1 between rows, 2 on a row), avoid the guess rows
+        // (u8), the phase shift in rows (i32) and show the guess rows (u8).
+        w.Write(a.AutoPathAlignmentMode);
+        DB(a.AutoPathAvoidGuessRows);
+        w.Write(a.AutoPathRowPhaseShift);
+        DB(a.AutoPathShowGuessRows);
         return ms.ToArray();
     }
 
@@ -734,6 +787,51 @@ public static class WireCodec
         WriteOptPts(w, s.EntryPath);                             // fork only
         WriteStr(w, s.EntryOffer);                               // "" = driven (or none)
         WriteOptPts(w, s.AreaSelection);                         // fork only
+        // The tram passes highlighted near the pass shown (fork only): i32 count and each line's points, whether the pass
+        // shown is one (u8) and one pass in how many is (i32).
+        var tram = s.TramPasses ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
+        w.Write(tram.Count);
+        foreach (var line in tram) WritePts(w, line);
+        w.Write((byte)(s.OnTramPass ? 1 : 0));
+        w.Write(s.TramEvery);
+        // AutoPath rows (from GeminiSteer), last: the visible finite row paths (i32 count, each its points), whether a
+        // source pass is being recorded (u8), then the row set of each entry of the track list, in its order (i32
+        // count, then str id and str name each; "" for a track in no row set).
+        var rows = s.RowPaths;
+        w.Write(rows?.Count ?? 0);
+        if (rows != null)
+            foreach (var line in rows) WritePts(w, line);
+        w.Write((byte)(s.IsAutoPathRecording ? 1 : 0));
+        var listed = s.TrackList ?? Array.Empty<TrackInfoDto>();
+        w.Write(listed.Count);
+        foreach (var ti in listed)
+        {
+            WriteStr(w, ti.RowSetId ?? "");
+            WriteStr(w, ti.RowSetName ?? "");
+        }
+        // AutoPath cross-width guidance: the active row set (str, "" off), the passes made from it (i32) and the one
+        // steered (i32, 1-based, 0 none), the passes not steered (i32 count, each its points), the guess-row seams
+        // (the same), then the row sets of the field (i32 count; str id, str name, i32 rows, i32 source passes,
+        // f64 spacing each).
+        WriteStr(w, s.AutoPathActiveRowSetId ?? "");
+        w.Write(s.AutoPathPassCount);
+        w.Write(s.AutoPathActivePassNumber);
+        var apPasses = s.AutoPathPasses ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
+        w.Write(apPasses.Count);
+        foreach (var line in apPasses) WritePts(w, line);
+        var guess = s.GuessRowLines ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
+        w.Write(guess.Count);
+        foreach (var line in guess) WritePts(w, line);
+        var sets = s.RowSets ?? Array.Empty<RowSetSummaryDto>();
+        w.Write(sets.Count);
+        foreach (var rs in sets)
+        {
+            WriteStr(w, rs.Id);
+            WriteStr(w, rs.Name);
+            w.Write(rs.RowCount);
+            w.Write(rs.SourcePassCount);
+            w.Write(rs.SpacingMeters);
+        }
 
         return ms.ToArray();
     }
@@ -1245,6 +1343,20 @@ public static class WireCodec
             w.Write((float)ig.Altitude);
             w.Write((float)ig.Hdop);
         }
+        // f32, f32, f32, u8: the control loop's delivered rate (official #1074; the frame's tail, last): measured Hz,
+        // requested Hz, worst tick gap ms (0 = not measured yet), and running but silent.
+        w.Write((float)s.ControlLoopHz);
+        w.Write((float)s.ControlLoopTargetHz);
+        w.Write((float)s.ControlLoopWorstMs);
+        w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
+        // u8, u32, f32, f32: the installer lock (fork only), after the control loop's fields, last: its flags, the parts
+        // chosen, the seconds until it locks again (NaN while locked) and the seconds to wait after wrong PINs. 0, 0, NaN,
+        // 0 from a host without it: nothing locked.
+        var il = s.InstallerLock;
+        w.Write(il?.Flags ?? (byte)0);
+        w.Write(il?.Items ?? 0u);
+        w.Write(il?.RelockSeconds ?? float.NaN);
+        w.Write(il?.WaitSeconds ?? 0f);
         return ms.ToArray();
     }
 
@@ -1356,6 +1468,18 @@ public static class WireCodec
         buf[0] = CoverageCells;
         BitConverter.TryWriteBytes(buf.AsSpan(1, 4), cells.Length);
         Buffer.BlockCopy(cells, 0, buf, 5, cells.Length * 4); // int[] → bytes, little-endian
+        return buf;
+    }
+
+    /// <summary>[u8 type][i32 intCount][i32 × intCount]: (x, y, length, argb) per run, as
+    /// <see cref="EncodeCoverageCells"/> lays out its cells.</summary>
+    public static byte[] EncodeCoverageRuns(CoverageRunsDto r)
+    {
+        var runs = r.Runs;
+        var buf = new byte[1 + 4 + runs.Length * 4];
+        buf[0] = CoverageRuns;
+        BitConverter.TryWriteBytes(buf.AsSpan(1, 4), runs.Length);
+        Buffer.BlockCopy(runs, 0, buf, 5, runs.Length * 4);
         return buf;
     }
 

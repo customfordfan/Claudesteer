@@ -188,6 +188,24 @@ public static class HardFenceGuard
         return worst;
     }
 
+    /// <summary>
+    /// How far inside <paramref name="obstacle"/> the point (<paramref name="e"/>, <paramref name="n"/>) is now, 0
+    /// outside it, and no number (NaN) when that can't be read: a point, or a corner of the outline, that is no number
+    /// (such an outline has no box or inside to judge by, <see cref="BoundaryPolygon.IsFinite"/>). The tractor's pivot,
+    /// for the guard that takes AutoSteer off with the tractor in an obstacle
+    /// (<c>GpsPipelineService.TractorInObstacle</c>). The box and the inside are read from the obstacle's own index,
+    /// built once per outline (<see cref="BoundaryPolygon.BoxOverlaps"/>, <see cref="BoundaryPolygon.IsPointInside"/>),
+    /// so a point outside costs no walk of its corners at each fix; only a point inside walks its edges for the depth
+    /// (Sourcery on fork #696). Fork only.
+    /// </summary>
+    public static double PointIn(BoundaryPolygon obstacle, double e, double n)
+    {
+        if (obstacle.Points.Count < 3) return 0;
+        if (!double.IsFinite(e) || !double.IsFinite(n) || !obstacle.IsFinite) return double.NaN;
+        if (!obstacle.BoxOverlaps(e, e, n, n)) return 0;
+        return InsideBy(obstacle, e, n);
+    }
+
     /// <summary>Half the widest implement the settings take: 64 sections of 50 m (<see cref="ToolConfig.MaxSections"/>,
     /// <c>VehicleToolLimits</c>' section width). A reach past it is no implement: <see cref="Over"/> and
     /// <see cref="OverEach"/> read it as no number, as its points could not be counted (an integer count of points

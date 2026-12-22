@@ -86,6 +86,10 @@ public sealed class MemoryGainLearner
         _k = slips;
     }
 
+    /// <summary><see cref="BeatShare"/> and <see cref="BeatSeconds"/> as set (TEMPORARY, TemporaryTuning).</summary>
+    public double Beats { get; set; } = BeatShare;
+    public double BeatsFor { get; set; } = BeatSeconds;
+
     /// <summary>The gain in use on the implement's and a tank's memory.</summary>
     public double Gain { get; private set; } = PriorGain;
     /// <summary>The replays counted.</summary>
@@ -210,11 +214,11 @@ public sealed class MemoryGainLearner
             if (_scores[c] < _scores[best]) best = c;
         }
         int inUse = Array.IndexOf(Candidates, Gain);
-        if (best != inUse && _scores[best] < BeatShare * _scores[inUse])
+        if (best != inUse && _scores[best] < Beats * _scores[inUse])
         {
             if (best != _beatingIndex) { _beatingIndex = best; _beating = 0; }
             _beating += Every;
-            if (_beating >= BeatSeconds)
+            if (_beating >= BeatsFor)
             {
                 Gain = Candidates[best];
                 Changes++;

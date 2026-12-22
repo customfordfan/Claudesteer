@@ -131,6 +131,7 @@ public static class VehicleProfileJsonService
             CabWidth = store.Vehicle.CabWidth,
             CabLength = store.Vehicle.CabLength,
             CabBack = store.Vehicle.CabBack,
+            ImportedPicture = store.Vehicle.ImportedPicture,
         },
         Guidance = new GuidanceDto
         {
@@ -145,6 +146,9 @@ public static class VehicleProfileJsonService
             UTurnCompensation = store.Guidance.UTurnCompensation,
             MinLookAheadDistance = store.Guidance.MinLookAheadDistance,
             StanleyIntegralDistanceAwayTriggerAB = store.Guidance.StanleyIntegralDistanceAwayTriggerAB,
+            IsAutoSelectRowEnabled = store.Guidance.IsAutoSelectRowEnabled,
+            RowCaptureDistance = store.Guidance.RowCaptureDistance,
+            RowCaptureHeadingDegrees = store.Guidance.RowCaptureHeadingDegrees,
         },
         Gps = new GpsDto
         {
@@ -180,6 +184,7 @@ public static class VehicleProfileJsonService
 
     internal static void ApplyDtoToStore(VehicleProfileDto dto, string profileName, string filePath, ConfigurationStore store)
     {
+        using var source = SettingSource.File(store, $"Vehicle profile '{profileName}'");
         // Vehicle
         store.Vehicle.Name = profileName;
         store.Vehicle.AntennaHeight = dto.Vehicle?.AntennaHeight ?? 3.0;
@@ -193,12 +198,15 @@ public static class VehicleProfileJsonService
         store.Vehicle.Type = (VehicleType)(dto.Vehicle?.Type ?? 0);
         store.Vehicle.MaxSteerAngle = dto.Vehicle?.MaxSteerAngle ?? 35.0;
         store.Vehicle.MaxAngularVelocity = dto.Vehicle?.MaxAngularVelocity ?? 35.0;
-        // NaN sentinel = "not present in this file" → ConfigurationService.LoadProfiles
-        // seeds it from the legacy Tool.HitchLength after the tool also loads.
-        store.Vehicle.HitchLength = dto.Vehicle?.HitchLength ?? double.NaN;
+        // Not in this file: ConfigurationService.LoadProfiles seeds it from the legacy
+        // Tool.HitchLength after the tool also loads (HitchMigration).
+        store.VehicleHitchMissing = dto.Vehicle?.HitchLength is null;
+        if (dto.Vehicle?.HitchLength is double hitch) store.Vehicle.HitchLength = hitch;
         // Format 3: the 3-point and front hitches. A format-2 vehicle had one hitch, the drawbar
-        // pin: its 3-point starts there (NaN, filled in with it when the vehicle file had none).
-        store.Vehicle.ThreePointHitchLength = dto.Vehicle?.ThreePointHitchLength ?? store.Vehicle.HitchLength;
+        // pin: its 3-point starts there (filled in with it when the vehicle file had none).
+        store.VehicleThreePointHitchMissing = dto.Vehicle?.ThreePointHitchLength is null && store.VehicleHitchMissing;
+        if (!store.VehicleThreePointHitchMissing)
+            store.Vehicle.ThreePointHitchLength = dto.Vehicle?.ThreePointHitchLength ?? store.Vehicle.HitchLength;
         store.Vehicle.FrontHitchLength = dto.Vehicle?.FrontHitchLength ?? 0.0;
         store.Vehicle.HitchType = dto.Vehicle?.HitchType ?? 0;
         store.Vehicle.Color = dto.Vehicle?.Color ?? VehicleConfig.DefaultColor;
@@ -208,6 +216,7 @@ public static class VehicleProfileJsonService
         store.Vehicle.CabWidth = dto.Vehicle?.CabWidth ?? 0; // missing = the picture's roof
         store.Vehicle.CabLength = dto.Vehicle?.CabLength ?? 0;
         store.Vehicle.CabBack = dto.Vehicle?.CabBack ?? 0;
+        store.Vehicle.ImportedPicture = dto.Vehicle?.ImportedPicture ?? ""; // a pack the user imported, drawn in place of the app's own (fork only)
 
         // Guidance
         store.Guidance.IsPurePursuit = dto.Guidance?.IsPurePursuit ?? true;
@@ -221,6 +230,10 @@ public static class VehicleProfileJsonService
         store.Guidance.UTurnCompensation = dto.Guidance?.UTurnCompensation ?? 1.0;
         store.Guidance.MinLookAheadDistance = dto.Guidance?.MinLookAheadDistance ?? 2.0;
         store.Guidance.StanleyIntegralDistanceAwayTriggerAB = dto.Guidance?.StanleyIntegralDistanceAwayTriggerAB ?? 0.3;
+        // AutoPath rows: picked by the tractor's place, and how near it must be (missing = off and the defaults).
+        store.Guidance.IsAutoSelectRowEnabled = dto.Guidance?.IsAutoSelectRowEnabled ?? false;
+        store.Guidance.RowCaptureDistance = dto.Guidance?.RowCaptureDistance ?? GuidanceConfig.DefaultRowCaptureDistance;
+        store.Guidance.RowCaptureHeadingDegrees = dto.Guidance?.RowCaptureHeadingDegrees ?? GuidanceConfig.DefaultRowCaptureHeadingDegrees;
 
         // GPS / heading (AgOpenGPS keeps these per vehicle). Missing in profiles saved
         // before #112, when they weren't saved at all → defaults.
@@ -307,6 +320,7 @@ public static class VehicleProfileJsonService
         public double? CabWidth { get; set; }
         public double? CabLength { get; set; }
         public double? CabBack { get; set; }
+        public string? ImportedPicture { get; set; }
     }
 
     internal class GuidanceDto
@@ -322,6 +336,9 @@ public static class VehicleProfileJsonService
         public double UTurnCompensation { get; set; }
         public double? MinLookAheadDistance { get; set; }
         public double? StanleyIntegralDistanceAwayTriggerAB { get; set; }
+        public bool? IsAutoSelectRowEnabled { get; set; }
+        public double? RowCaptureDistance { get; set; }
+        public double? RowCaptureHeadingDegrees { get; set; }
     }
 
     internal class GpsDto

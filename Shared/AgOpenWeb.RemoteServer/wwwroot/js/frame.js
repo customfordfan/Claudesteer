@@ -34,6 +34,9 @@ function renderSkia(canvas, rp) {
     if (scene.headland && tick && tick.tools && tick.tools.headlandOn)
       strokeFixedPtsSk(canvas, scene.headland, true, SKP.headland);
     drawExtraGuidelinesSk(canvas); // faint adjacent passes (under the bold lines)
+    drawTramPassesSk(canvas); // the tram passes highlighted, orange (fork only)
+    drawRowPathsSk(canvas);        // visible inactive individual finite rows (#292 / #954)
+    drawAutoPathGuidanceSk(canvas); // cross-width AutoPath passes & guess-row seams (Phase 4)
     for (const l of scene.recordedPaths || []) strokeFixedPtsSk(canvas, l, false, SKP.recPath);   // #110
     for (const l of scene.contourStrips || []) strokeFixedPtsSk(canvas, l, false, SKP.contourStrip);
     drawContourRefSk(canvas);
@@ -55,6 +58,7 @@ function renderSkia(canvas, rp) {
     // Magenta current pass, extended across the field. The host's DisplayLine is only ~track
     // length (a 2-point offset AB); extendAbLine spans it full-field, so an offset pass isn't a
     // short stub. Curves are >2 points and already host-extended, so they pass through unchanged.
+    drawTramPassShownSk(canvas); // the line followed is a tram pass: an orange glow under it (fork only)
     if (scene.guidanceLine)
       strokeFixedPtsSk(canvas, extendAbLine(scene.guidanceLine), false, [SKP.guidanceOutline, SKP.guidance]);
     drawActiveAbPointsSk(canvas);
@@ -189,6 +193,7 @@ function skFrame(ts) {
   try {
     CardPane.render();
     updateLightbarText();
+    XteFilter.render(); // the light bar's number a button while the XTE display filter is on; its panel's live line
     updateTramLights();
     updatePassHud();
     updateHeadlandHud();

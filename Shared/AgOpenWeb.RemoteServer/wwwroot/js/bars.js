@@ -33,6 +33,7 @@ document.getElementById('ucov-cancel').addEventListener('pointerdown', e => { e.
 const sectionBar = document.getElementById('sectionbar');
 sectionBar.addEventListener('pointerdown', e => {
   e.stopPropagation(); // don't pan the map
+  if (e.target.closest('.sec-handle')) { setSectionBarMinimized(!_secMinimized); return; } // a view change: no control needed
   const zb = e.target.closest('button[data-zone]');
   if (zb) { if (iHoldControl) transport.send('section.toggleZone|' + zb.dataset.zone); return; }
   const btn = e.target.closest('button[data-idx]');

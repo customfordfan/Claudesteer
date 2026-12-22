@@ -60,6 +60,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
     /// <summary>The VT card's frames for a new client (see RemoteServerHost).</summary>
     public Func<IReadOnlyList<byte[]>>? VtSeedProvider { get; set; }
 
+    /// <summary>Toasts raised while no screen was connected, drained by the first that does (RemoteServerHost.ShowToastOrHold).</summary>
+    public Func<IReadOnlyList<byte[]>>? HeldToastsProvider { get; set; }
+
     /// <summary>The VT card's frames since the last tick, drained (see RemoteServerHost).</summary>
     public Func<IReadOnlyList<byte[]>?>? VtFramesProvider { get; set; }
     private PromptDto _lastPrompt = PromptDto.None;
@@ -72,6 +75,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
     // GPS_Out started with the app (fork only): the same, from GpsOutService.
     public Func<(long Version, string Json)?>? GpsOutProvider { get; set; }
     private long _lastGpsOutVersion = long.MinValue;
+    // The restore points (fork only): as the hand tests, a version and the state as JSON made on the host loop.
+    public Func<(long Version, string Json)?>? RestorePointsProvider { get; set; }
+    private long _lastRestorePointsVersion = long.MinValue;
     private long _lastBoundaryFp = long.MinValue;
     // Host-supplied persisted web-camera view (pitch radians, zoom px/m). Read once
     // per connection and sent in the seed so the client restores its last tilt+zoom.
@@ -129,6 +135,10 @@ public sealed class MapBroadcaster : IAsyncDisposable
             frames.Add(WireCodec.EncodeHandTests(ht.Json));
         if (GpsOutProvider?.Invoke() is { } go)
             frames.Add(WireCodec.EncodeGpsOut(go.Json));
+        if (RestorePointsProvider?.Invoke() is { } rp)
+            frames.Add(WireCodec.EncodeRestorePoints(rp.Json));
+        if (HeldToastsProvider?.Invoke() is { } held)
+            frames.AddRange(held);
         if (ViewPrefsProvider?.Invoke() is { } vp)
             frames.Add(WireCodec.EncodeViewPrefs(vp.Pitch, vp.Zoom, vp.CameraMode));
         // A screen that comes back (its link dropped) with the wizard on it: the host closed it.
@@ -137,8 +147,8 @@ public sealed class MapBroadcaster : IAsyncDisposable
         if (_coverageProjector.BuildInit() is { } init)
         {
             frames.Add(WireCodec.EncodeCoverageInit(init, reset: true)); // fresh client → rebuild from the seed snapshot
-            if (_coverageProjector.Snapshot() is { } snap)
-                frames.Add(WireCodec.EncodeCoverageCells(snap));
+            foreach (var chunk in _coverageProjector.SnapshotRuns())
+                frames.Add(WireCodec.EncodeCoverageRuns(chunk));
         }
         return frames;
     }
@@ -304,6 +314,13 @@ public sealed class MapBroadcaster : IAsyncDisposable
             await _ws.BroadcastAsync(WireCodec.EncodeGpsOut(gos.Json), ct).ConfigureAwait(false);
         }
 
+        // Restore points (fork only): a point made, deleted or put back, the differences asked for.
+        if (RestorePointsProvider?.Invoke() is { } rps && rps.Version != _lastRestorePointsVersion)
+        {
+            _lastRestorePointsVersion = rps.Version;
+            await _ws.BroadcastAsync(WireCodec.EncodeRestorePoints(rps.Json), ct).ConfigureAwait(false);
+        }
+
         // Field Operations read-frame: field/job add / delete / open.
         var fofp = _projector.FieldOpsFingerprint();
         if (fofp != _lastFieldOpsFp)
@@ -380,7 +397,7 @@ public sealed class MapBroadcaster : IAsyncDisposable
         //
         //  • Cold start / field reload / cell-size change → a full snapshot is needed
         //    (the client has nothing usable). Snapshot now enumerates ONLY painted cells
-        //    (CoverageProjector.Snapshot → GetPaintedDisplayCells, O(worked area) — it no
+        //    (CoverageProjector.SnapshotRuns → GetPaintedDisplayRuns, O(worked area) — it no
         //    longer walks the whole field), and it's built + broadcast on a BACKGROUND
         //    task so the scan can't stall the 10 Hz pose/tick feed (which was the freeze:
         //    the map stopped, then jumped when it resumed). Per-client send gates
@@ -420,8 +437,8 @@ public sealed class MapBroadcaster : IAsyncDisposable
                         try
                         {
                             await _ws.BroadcastAsync(WireCodec.EncodeCoverageInit(cvInit, reset: true), ct).ConfigureAwait(false);
-                            if (_coverageProjector.Snapshot() is { } full)
-                                await _ws.BroadcastAsync(WireCodec.EncodeCoverageCells(full), ct).ConfigureAwait(false);
+                            foreach (var chunk in _coverageProjector.SnapshotRuns())
+                                await _ws.BroadcastAsync(WireCodec.EncodeCoverageRuns(chunk), ct).ConfigureAwait(false);
                         }
                         catch { /* tolerate transient coverage-layer races / cancellation */ }
                         finally { _snapshotInFlight = false; }

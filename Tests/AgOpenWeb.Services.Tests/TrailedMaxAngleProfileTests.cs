@@ -47,7 +47,7 @@ public class TrailedMaxAngleProfileTests
     }
 
     [Test]
-    public void A_profile_saved_before_the_setting_or_edited_by_hand_reads_in_range()
+    public void A_profile_saved_before_the_setting_has_no_limit_and_one_out_of_range_is_refused()
     {
         var drill = new ConfigurationStore();
         drill.Tool.TrailingMaxAngle = 75;
@@ -66,8 +66,9 @@ public class TrailedMaxAngleProfileTests
 
         tool["trailingMaxAngle"] = 400;
         File.WriteAllText(path, node.ToJsonString());
+        d.Tool.TrailingMaxAngle = 60; // the implement open before
         Assert.That(ToolProfileJsonService.Load(_dir, "Old", d), Is.True);
-        Assert.That(d.Tool.TrailingMaxAngle, Is.EqualTo(ToolConfig.MaxTrailingMaxAngle), "held to the range");
+        Assert.That(d.Tool.TrailingMaxAngle, Is.EqualTo(60), "out of the range: refused, the value before kept (official #1099)");
     }
 
     [Test]
