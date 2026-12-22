@@ -638,6 +638,12 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     public void SetActiveTrack(Models.Track.Track? track, int passNumber, double nudgeOffset)
     {
+        // A single row (AutoPath) has no passes beside it and no nudge.
+        if (track is { IsRow: true })
+        {
+            passNumber = 0;
+            nudgeOffset = 0;
+        }
         lock (_stateLock)
         {
             // A track chosen anew (not the same one pushed again) is named, so the cycle logs what it opens with
@@ -1914,6 +1920,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
         TurnLines(track, boundary, headlandOn, ref headlandLine, ref headlandCalculatedWidth,
             out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? workHeadland);
 
+        // A single row (AutoPath) has no U-turn: AutoSteer goes off at its end.
+        if (track is { IsRow: true })
+            youTurnEnabled = false;
+
         _uTurnStep.Mirror(youTurnEnabled, nextUTurnDirectionOverride);
         // With the search planner and automatic U-turns on, the planner goes round an obstacle on an open pass itself,
         // and no open pass is bent (GoAroundPasses.ByThePlanner). Only while the planner can make the turn: it has its
@@ -3029,7 +3039,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // (below) so it stays where you put it — it starts on the boundary (pass 0, seeded from
         // NudgeDistance) instead of jumping to the pass nearest a parked tractor. Laterals,
         // nudges and U-turns still change the pass normally; we don't pin it here.
-        noPassOffset = track != null && track.NoPassOffset;
+        noPassOffset = track != null && (track.NoPassOffset || track.IsRow);
 
         // No-headland workflow: substitute the outer-boundary TURN LINE for the
         // missing headland line — the AgOpen model (CTurn.BuildTurnLines): the
@@ -3308,6 +3318,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     /// <summary>Why AutoSteer went off at the end of an open curve (AgOpenGPS gsGuidanceStopped, gsPastEndOfCurve).</summary>
     public const string PastEndOfCurveReason = "AutoSteer disengaged - past end of curve";
+    public const string RowEndReason = "AutoSteer disengaged - end of row";
+    public const string RowCaptureLostReason = "AutoSteer disengaged - lost row capture";
+    public const string RowReverseReason = "AutoSteer disengaged - reversing on row";
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
     /// <summary>Why AutoSteer went off before a stretch of a closed track's pass that does not fit
     /// (<see cref="CurveProcessing.PassUnfit"/>). Fork only.</summary>
@@ -3485,7 +3498,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _lineEntryWasEngaged = autoSteerEngaged;
 
         bool canPlan = autoSteerEngaged && !otherGuidance
-            && track != null && track.Points.Count >= 2 && !track.IsClosed
+            && track != null && track.Points.Count >= 2 && !track.IsClosed && !track.IsRow // a single row is joined where the tractor is
             && headlandLine is { Count: >= 3 } && boundary?.OuterBoundary is { IsValid: true }
             && !_poseStep.IsReverse && !_uTurnStep.IsExecuting;
         bool possible = mode != LineEntryMode.Nearest && canPlan;

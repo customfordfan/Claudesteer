@@ -302,6 +302,14 @@ internal sealed class GuidanceStep
     public void ApplyIntents(PipelineIntentBatch intents, UTurnStep uTurn,
         Models.Track.Track? snapTrack = null, Boundary? snapBoundary = null)
     {
+        // A single row (AutoPath) has no passes beside it and no nudge.
+        if (_guidanceWorking.ActiveTrack is { IsRow: true })
+        {
+            _guidanceWorking.HowManyPathsAway = 0;
+            _guidanceWorking.NudgeOffset = 0;
+            return;
+        }
+
         // #50. A snap mid-turn is IGNORED entirely: applying it would shift the
         // displayed track (HowManyPathsAway) while the tractor is committed to the
         // executing arc's already-computed target — so it lands on the OLD pass and
@@ -431,6 +439,14 @@ internal sealed class GuidanceStep
         // Always compute the display track when we have a track (for map visualization)
         if (hasTrack)
         {
+            if (track!.IsRow)
+            {
+                // A single row (AutoPath): no pass beside it, no nudge.
+                passNumber = 0;
+                nudgeOffset = 0;
+                _guidanceWorking.HowManyPathsAway = 0;
+                _guidanceWorking.NudgeOffset = 0;
+            }
             var config2 = _configStore;
             // Which way along the track we drive decides which side of the pass the tractor
             // steers with a tool offset (#446), so it is known before any line is placed. Held
@@ -461,7 +477,7 @@ internal sealed class GuidanceStep
             // there's no visible gap between the guidance line and the turn (the line the
             // tractor follows, CalculateTrackGuidance, is extended the same way). No-op for
             // closed loops.
-            bool extendDisp = track!.Points.Count > 2 && !track.IsClosed;
+            bool extendDisp = track!.Points.Count > 2 && !track.IsClosed && !track.IsRow;
 
             if (Math.Abs(distAway) < 0.01)
             {
@@ -646,10 +662,21 @@ internal sealed class GuidanceStep
                 // No turn followed: the next one is followed from its start.
                 _turnFollowed = null;
                 // Normal track guidance
-                var guidanceResult = CalculateTrackGuidance(
+                var guidanceResult = track!.IsRow && isReverse && autoSteerEngaged
+                    ? null
+                    : CalculateTrackGuidance(
                     pos, track!, passNumber, nudgeOffset, driftedEasting, driftedNorthing, headingRad,
                     isYouTurnTriggered, isReverse, roll, cycleCounter, boundary);
-                if (guidanceResult is { hasLine: false } noLine)
+                if (track!.IsRow && isReverse && autoSteerEngaged)
+                {
+                    // A single row (AutoSteer from AutoPath) is not steered in reverse: AutoSteer off.
+                    autoSteerEngaged = false;
+                    autoSteerDisengaged = true;
+                    disengageReason = GpsPipelineService.RowReverseReason;
+                    _trackGuidanceState = null;
+                    _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
+                }
+                else if (guidanceResult is { hasLine: false } noLine)
                 {
                     // No pass where the tractor is (#694): tell the module there is no line (PGN
                     // 254's no-line distance), as AgOpenGPS does. With AutoSteer on, it goes off
@@ -678,7 +705,21 @@ internal sealed class GuidanceStep
                     // steering on into what the line leaves out (#694).
                     autoSteerEngaged = false;
                     autoSteerDisengaged = true;
-                    disengageReason = GpsPipelineService.PastEndOfCurveReason;
+                    disengageReason = track!.IsRow
+                        ? GpsPipelineService.RowEndReason
+                        : GpsPipelineService.PastEndOfCurveReason;
+                    _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
+                }
+                else if (guidanceResult != null && autoSteerEngaged
+                    && track!.IsRow
+                    && _configStore.Guidance.IsAutoSelectRowEnabled
+                    && Math.Abs(guidanceResult.Value.xte) > _configStore.Guidance.RowCaptureDistance)
+                {
+                    // Nearest-row mode: the tractor further from the row than the capture distance
+                    // has lost the row, and AutoSteer goes off.
+                    autoSteerEngaged = false;
+                    autoSteerDisengaged = true;
+                    disengageReason = GpsPipelineService.RowCaptureLostReason;
                     _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
                 }
                 else if (guidanceResult is { unfitAhead: true })
@@ -980,7 +1021,7 @@ internal sealed class GuidanceStep
         // extension — a heading step at the algorithm handoff (the entry "hunt"). Extending
         // the steering line lets the tractor commit to the extension direction during the
         // (smooth) approach instead. No-op for closed loops.
-        bool extendCurve = track.Points.Count > 2 && !track.IsClosed;
+        bool extendCurve = track.Points.Count > 2 && !track.IsClosed && !track.IsRow;
 
         if (Math.Abs(distAway) < 0.01)
         {
@@ -1384,7 +1425,7 @@ internal sealed class GuidanceStep
     private IReadOnlyList<IReadOnlyList<Vec3>> GuideLines(Models.Track.Track track, int pass, double widthMinusOverlap,
         double nudge, double toolShift, bool extend, int count, int? turnTarget)
     {
-        if (track.IsPivot) return Array.Empty<IReadOnlyList<Vec3>>();
+        if (track.IsPivot || track.IsRow) return Array.Empty<IReadOnlyList<Vec3>>();
         var key = (track, track.Points, pass, widthMinusOverlap, nudge, toolShift, extend, count, turnTarget);
         if (_guideLines != null && _guideKey.Equals(key)) return _guideLines;
 

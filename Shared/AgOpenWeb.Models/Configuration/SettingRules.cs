@@ -237,6 +237,16 @@ public static class SettingRules
         // ── Simulator ── its heading as it drives: any direction.
         R<SimulatorConfig>(nameof(SimulatorConfig.Heading), null, "Simulator heading", -Inf, Inf),
 
+        // ── AutoPath (rows recorded while planting, from GeminiSteer) ──
+        R<ToolConfig>(nameof(ToolConfig.AutoPathRowCount), null, "AutoPath row count", 1, 96, whole: true),
+        R<ToolConfig>(nameof(ToolConfig.AutoPathRowSpacing), null, "AutoPath row spacing", 0.1, 5.0, SettingUnit.Metre),
+        R<ToolConfig>(nameof(ToolConfig.AutoPathRowLateralOffset), null, "AutoPath row lateral offset", -5, 5, SettingUnit.Metre),
+        R<ToolConfig>(nameof(ToolConfig.AutoPathRowLongitudinalOffset), null, "AutoPath row longitudinal offset", -10, 10, SettingUnit.Metre),
+        R<ToolConfig>(nameof(ToolConfig.AutoPathAlignmentMode), null, "AutoPath alignment mode", 0, 2, whole: true),
+        R<ToolConfig>(nameof(ToolConfig.AutoPathRowPhaseShift), null, "AutoPath row phase shift", 0, 95, whole: true),
+        R<GuidanceConfig>(nameof(GuidanceConfig.RowCaptureDistance), null, "Row capture distance", 0.25, 25, SettingUnit.Metre),
+        R<GuidanceConfig>(nameof(GuidanceConfig.RowCaptureHeadingDegrees), null, "Row capture heading", 5, 85, SettingUnit.Degree),
+
         // ── Fork only ── the fork's own settings, each with its rule as official's (#1099). Kept in one block, so a
         // sync with the official app meets them in one place.
         // The vehicle and the implement on the map (drawing only). A colour is sent as hex, so its rule has no key.

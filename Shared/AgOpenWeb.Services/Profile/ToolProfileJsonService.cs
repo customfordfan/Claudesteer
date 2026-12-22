@@ -165,6 +165,14 @@ public static class ToolProfileJsonService
                 PassesOverLowObstacles = store.Tool.PassesOverLowObstacles,
                 TrailingMaxAngle = store.Tool.TrailingMaxAngle,
                 SteerTrimInWork = store.Tool.SteerTrimInWork,
+                AutoPathRowCount = store.Tool.AutoPathRowCount,
+                AutoPathRowSpacing = store.Tool.AutoPathRowSpacing,
+                AutoPathRowLateralOffset = store.Tool.AutoPathRowLateralOffset,
+                AutoPathRowLongitudinalOffset = store.Tool.AutoPathRowLongitudinalOffset,
+                AutoPathAlignmentMode = store.Tool.AutoPathAlignmentMode,
+                AutoPathAvoidGuessRows = store.Tool.AutoPathAvoidGuessRows,
+                AutoPathRowPhaseShift = store.Tool.AutoPathRowPhaseShift,
+                AutoPathShowGuessRows = store.Tool.AutoPathShowGuessRows,
             },
             Sections = new SectionsDto
             {
@@ -285,6 +293,15 @@ public static class ToolProfileJsonService
         store.Tool.TrailingMaxAngle = dto.Tool?.TrailingMaxAngle ?? 0;
         // The steer angle it needs in work beside the tractor's zero (fork only); missing = 0, nothing added, as before it.
         store.Tool.SteerTrimInWork = dto.Tool?.SteerTrimInWork ?? 0;
+        // AutoPath: the planter's rows, and how a later implement lines up on them; missing = the defaults.
+        store.Tool.AutoPathRowCount = dto.Tool?.AutoPathRowCount ?? ToolConfig.DefaultAutoPathRowCount;
+        store.Tool.AutoPathRowSpacing = dto.Tool?.AutoPathRowSpacing ?? ToolConfig.DefaultAutoPathRowSpacing;
+        store.Tool.AutoPathRowLateralOffset = dto.Tool?.AutoPathRowLateralOffset ?? 0.0;
+        store.Tool.AutoPathRowLongitudinalOffset = dto.Tool?.AutoPathRowLongitudinalOffset ?? 0.0;
+        store.Tool.AutoPathAlignmentMode = dto.Tool?.AutoPathAlignmentMode ?? 0;
+        store.Tool.AutoPathAvoidGuessRows = dto.Tool?.AutoPathAvoidGuessRows ?? false;
+        store.Tool.AutoPathRowPhaseShift = dto.Tool?.AutoPathRowPhaseShift ?? 0;
+        store.Tool.AutoPathShowGuessRows = dto.Tool?.AutoPathShowGuessRows ?? true;
         // Overlay saved colors onto the full MaxSections-length array so older
         // 16-color profiles keep palette defaults for sections 17–64.
         if (dto.Tool?.SectionColors != null && dto.Tool.SectionColors.Length > 0)
@@ -440,6 +457,15 @@ public static class ToolProfileJsonService
         public double? TrailingMaxAngle { get; set; }
         /// <summary>The steer angle the implement needs in work beside the tractor's zero, degrees; fork only, 0 when missing.</summary>
         public double? SteerTrimInWork { get; set; }
+        /// <summary>AutoPath: the planter's rows (count, spacing, offsets) and how a later implement lines up on them.</summary>
+        public int? AutoPathRowCount { get; set; }
+        public double? AutoPathRowSpacing { get; set; }
+        public double? AutoPathRowLateralOffset { get; set; }
+        public double? AutoPathRowLongitudinalOffset { get; set; }
+        public int? AutoPathAlignmentMode { get; set; }
+        public bool? AutoPathAvoidGuessRows { get; set; }
+        public int? AutoPathRowPhaseShift { get; set; }
+        public bool? AutoPathShowGuessRows { get; set; }
     }
 
     internal class SectionsDto

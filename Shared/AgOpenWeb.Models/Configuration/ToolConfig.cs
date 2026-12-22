@@ -576,6 +576,76 @@ public class ToolConfig : SettingsObject
         set => Set(ref _steerTrimInWork, value);
     }
 
+    // AutoPath planter / row-unit geometry (Phase 3 of PR #292 / Issue #954)
+    public const int DefaultAutoPathRowCount = 12;
+    public const double DefaultAutoPathRowSpacing = 0.762; // 30 inches in metres
+
+    private int _autoPathRowCount = DefaultAutoPathRowCount;
+    /// <summary>Number of individual crop rows planted/worked per pass by this implement.</summary>
+    public int AutoPathRowCount
+    {
+        get => _autoPathRowCount;
+        set => Set(ref _autoPathRowCount, value);
+    }
+
+    private double _autoPathRowSpacing = DefaultAutoPathRowSpacing;
+    /// <summary>Centre-to-centre spacing between adjacent crop rows, in metres.</summary>
+    public double AutoPathRowSpacing
+    {
+        get => _autoPathRowSpacing;
+        set => Set(ref _autoPathRowSpacing, value);
+    }
+
+    private double _autoPathRowLateralOffset;
+    /// <summary>Lateral offset (y_0, metres, + = right) of the row-unit array centre from the implement centre.</summary>
+    public double AutoPathRowLateralOffset
+    {
+        get => _autoPathRowLateralOffset;
+        set => Set(ref _autoPathRowLateralOffset, value);
+    }
+
+    private double _autoPathRowLongitudinalOffset;
+    /// <summary>Longitudinal offset (x_0, metres, + = forward) of the row units from the implement working point.</summary>
+    public double AutoPathRowLongitudinalOffset
+    {
+        get => _autoPathRowLongitudinalOffset;
+        set => Set(ref _autoPathRowLongitudinalOffset, value);
+    }
+
+    // AutoPath downstream cross-width guidance (Phase 4 of PR #292 / Issue #954)
+    private int _autoPathAlignmentMode; // AutoPathAlignmentMode: 0 Auto, 1 BetweenRows, 2 OnRow
+    /// <summary>How the downstream implement's centreline aligns to crop rows (0 Auto, 1 BetweenRows, 2 OnRow).</summary>
+    public int AutoPathAlignmentMode
+    {
+        get => _autoPathAlignmentMode;
+        set => Set(ref _autoPathAlignmentMode, value);
+    }
+
+    private bool _autoPathAvoidGuessRows;
+    /// <summary>When true, downstream passes stay strictly within each source planter pass
+    /// instead of straddling guess rows between adjacent planter passes (ideal for corn heads).</summary>
+    public bool AutoPathAvoidGuessRows
+    {
+        get => _autoPathAvoidGuessRows;
+        set => SetProperty(ref _autoPathAvoidGuessRows, value);
+    }
+
+    private int _autoPathRowPhaseShift;
+    /// <summary>Whole-row lateral shift (0 .. AutoPathRowCount - 1) applied to continuous cross-width pass tiling.</summary>
+    public int AutoPathRowPhaseShift
+    {
+        get => _autoPathRowPhaseShift;
+        set => Set(ref _autoPathRowPhaseShift, value);
+    }
+
+    private bool _autoPathShowGuessRows = true;
+    /// <summary>When true, highlights guess-row seams between adjacent source planter passes on the map.</summary>
+    public bool AutoPathShowGuessRows
+    {
+        get => _autoPathShowGuessRows;
+        set => SetProperty(ref _autoPathShowGuessRows, value);
+    }
+
     /// <summary>
     /// Gets the current tool type as a string for display
     /// </summary>

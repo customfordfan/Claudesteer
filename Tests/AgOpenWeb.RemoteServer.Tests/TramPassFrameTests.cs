@@ -30,7 +30,7 @@ public class TramPassFrameTests
     public const int ConfigTail = 1 + 4;
 
     /// <summary>Its bytes and what the Config frame's tail holds after them, to the frame's end: the quick buttons.</summary>
-    public const int ToEnd = ConfigTail + QuickButtonsPageTests.ConfigTail;
+    public const int ToEnd = ConfigTail + QuickButtonsPageTests.ToEnd;
 
     /// <summary>The Scene frame's last bytes with no line: the count, on a tram pass, one in how many.</summary>
     public const int SceneTail = 4 + 1 + 4;
@@ -78,7 +78,7 @@ public class TramPassFrameTests
             Assert.That(set, Is.EqualTo(byDefinition.Select((b, i) => i >= byDefinition.Length - ToEnd && i < byDefinition.Length - ToEnd + ConfigTail ? set[i] : b).ToArray()),
                 "every byte but theirs as before");
             Assert.That(RunTransport(set, scene: false), Is.EqualTo("true 3"));
-            Assert.That(RunTransport(set[..^QuickButtonsPageTests.ConfigTail], scene: false), Is.EqualTo("true 3"), "a host from before what follows");
+            Assert.That(RunTransport(set[..^QuickButtonsPageTests.ToEnd], scene: false), Is.EqualTo("true 3"), "a host from before what follows");
             Assert.That(RunTransport(set[..^ToEnd], scene: false), Is.EqualTo("false 1"),
                 "a host from before them: off, from 1R");
         });
@@ -120,10 +120,10 @@ public class TramPassFrameTests
         int lines = 3 * 4 + (2 + 2 + 3) * 8;
         Assert.Multiple(() =>
         {
-            Assert.That(none[^SceneTail..], Is.EqualTo(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "none by definition");
+            Assert.That(none[^(SceneTail + AutoPathFrameTests.SceneTail)..^AutoPathFrameTests.SceneTail], Is.EqualTo(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "none by definition");
             Assert.That(frame.Length - none.Length, Is.EqualTo(lines), "each line as the guidelines are written");
             Assert.That(RunTransport(frame, scene: true), Is.EqualTo("3 [48,-100;48,50;49,100] true 8"));
-            Assert.That(RunTransport(none[..^SceneTail], scene: true), Is.EqualTo("0 [] false 0"),
+            Assert.That(RunTransport(none[..^(SceneTail + AutoPathFrameTests.SceneTail)], scene: true), Is.EqualTo("0 [] false 0"),
                 "a host from before them: nothing highlighted");
         });
         long shown = p.SceneFingerprint();

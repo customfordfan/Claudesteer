@@ -17,7 +17,20 @@ public record TrackDto(string Id, string Name, int Type, IReadOnlyList<Vec2Dto> 
 /// name, a display type label (Line/Curve/Path/Contour — derived host-side like native's
 /// TracksDialog), and the active/visible flags. Carries NO points (the manager only
 /// lists/selects); the render geometry rides SceneDto.Tracks.</summary>
-public record TrackInfoDto(int Index, string Name, string Type, bool Active, bool Visible);
+public record TrackInfoDto(int Index, string Name, string Type, bool Active, bool Visible,
+    string? RowSetId = null, string? RowSetName = null);
+
+/// <summary>Summary of an available AutoPath row set in the open field.</summary>
+public record RowSetSummaryDto(string Id, string Name, int RowCount, int SourcePassCount, double SpacingMeters);
+
+/// <summary>Projected cross-width AutoPath guidance overlay for the Scene frame.</summary>
+public record AutoPathGuidanceSceneDto(
+    string ActiveRowSetId,
+    int PassCount,
+    int ActivePassNumber,
+    IReadOnlyList<IReadOnlyList<Vec2Dto>> Passes,
+    IReadOnlyList<IReadOnlyList<Vec2Dto>> GuessRowLines,
+    IReadOnlyList<RowSetSummaryDto> RowSets);
 
 /// <summary>One saved line for the "show all lines" view (fork only): its index in the field's track list (the
 /// one <c>track.select</c> takes), name, type, whether it is shown and in use, and its own points as recorded
@@ -74,7 +87,15 @@ public record SceneDto(
     IReadOnlyList<Vec2Dto>? AreaSelection = null, // the area selected on the map to see what is left to paint in it (fork only)
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? TramPasses = null, // the tram passes highlighted near the pass shown (fork only, TramPassLines)
     bool OnTramPass = false, // the pass shown is one of them
-    int TramEvery = 0); // one pass in how many is (0: none highlighted)
+    int TramEvery = 0, // one pass in how many is (0: none highlighted)
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? RowPaths = null, // visible inactive finite row paths (AutoPath)
+    bool IsAutoPathRecording = false, // AutoPath source-pass recording on
+    string AutoPathActiveRowSetId = "", // active cross-width AutoPath row set, "" when off
+    int AutoPathPassCount = 0, // synthesized downstream pass count when on
+    int AutoPathActivePassNumber = 0, // 1-based active synthesized pass, else 0
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? AutoPathPasses = null, // inactive synthesized downstream passes
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? GuessRowLines = null, // guess-row seams between source passes
+    IReadOnlyList<RowSetSummaryDto>? RowSets = null); // row sets in the open field
 
 /// <summary>A field flag marker: field-local position (m) + display colour hex + name.</summary>
 public record FlagDto(double E, double N, string ColorHex, string Name);
@@ -688,7 +709,19 @@ public record AutoSteerConfigDto(
     // Fork: how fast the steering turns the wheels, °/s, 0 = not measured (the U-turn slow-down warning); the last of the block.
     double WheelSpeedDegS = 0,
     // Fork: the XTE display filter, cm and s (the light bar's number only). Written in the Config frame's tail, not here.
-    double XteFilterMinCm = 1.5, double XteFilterSeconds = 2.0);
+    double XteFilterMinCm = 1.5, double XteFilterSeconds = 2.0,
+    // AutoPath: finite row acquisition, the planter's rows, and cross-width guidance.
+    bool IsAutoSelectRowEnabled = false,
+    double RowCaptureDistance = 1.5,
+    double RowCaptureHeadingDegrees = 30.0,
+    int AutoPathRowCount = 12,
+    double AutoPathRowSpacing = 0.762,
+    double AutoPathRowLateralOffset = 0.0,
+    double AutoPathRowLongitudinalOffset = 0.0,
+    int AutoPathAlignmentMode = 0,
+    bool AutoPathAvoidGuessRows = false,
+    int AutoPathRowPhaseShift = 0,
+    bool AutoPathShowGuessRows = true);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start
