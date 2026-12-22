@@ -745,6 +745,7 @@ conn.implementGpsSections
 
 conn.implementGpsSteer
   writes   ConnectionConfig.ImplementGpsSteer
+  app      ImplementGpsService.NoteLineSteer
   app      ImplementGpsService.PublishView
   app      ImplementGpsService.StepLineShift
   save     ConfigurationService
