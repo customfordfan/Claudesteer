@@ -1219,7 +1219,7 @@ public static class WireCodec
         w.Write((float)s.ControlLoopTargetHz);
         w.Write((float)s.ControlLoopWorstMs);
         w.Write((byte)(s.ControlLoopStalled ? 1 : 0));
-        // u8, u32, f32, f32: the installer lock (fork only), after the control loop's fields, last: its flags, the parts
+        // u8, u32, f32, f32: the installer lock (fork only), after the control loop's fields: its flags, the parts
         // chosen, the seconds until it locks again (NaN while locked) and the seconds to wait after wrong PINs. 0, 0, NaN,
         // 0 from a host without it: nothing locked.
         var il = s.InstallerLock;
@@ -1227,6 +1227,10 @@ public static class WireCodec
         w.Write(il?.Items ?? 0u);
         w.Write(il?.RelockSeconds ?? float.NaN);
         w.Write(il?.WaitSeconds ?? 0f);
+        // f32, u8: the distance to the corrections' base in metres (NaN while not known) and whether that base is a
+        // virtual one (fork only; the frame's tail, last).
+        w.Write((float)(rtcm?.BaseDistanceM ?? double.NaN));
+        w.Write((byte)(rtcm is { BaseIsVirtual: true } ? 1 : 0));
         return ms.ToArray();
     }
 

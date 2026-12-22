@@ -612,7 +612,7 @@ public sealed class SceneProjector : System.IDisposable
             _autoSteer.LatestSnapshot?.TotalLatencyMs ?? 0.0,
             gpsSource.Sentence ?? "",
             gpsSource.DualHeadingMissing,
-            BuildNtripRtcm(),
+            BuildNtripRtcm(v),
             SystemDataProvider?.Invoke(),
             _state.Connections.IsGpsLost,
             IsobusProvider?.Invoke(),
@@ -658,15 +658,22 @@ public sealed class SceneProjector : System.IDisposable
 
     // Read live for every status frame, so "seconds since the last one" keeps counting
     // while the caster is silent: that is when the panel's warnings matter.
-    private NtripRtcmDto? BuildNtripRtcm()
+    private NtripRtcmDto? BuildNtripRtcm(Models.State.VehicleState vehicle)
     {
         if (_ntrip is not { IsActive: true }) return null;
         var snap = _ntrip.GetRtcmStreamSnapshot();
         if (snap == null) return null;
         return new NtripRtcmDto(snap.SessionSeconds, snap.Messages, snap.ChecksumFailures, snap.BytesSkipped,
             snap.SupersededObservations + snap.SupersededOther + snap.MemoryGuardDrops, snap.Unframed,
-            snap.Types.Select(t => new NtripRtcmTypeDto(t.Type, t.Count, t.MeanIntervalSeconds, t.SecondsSinceLast)).ToList());
+            snap.Types.Select(t => new NtripRtcmTypeDto(t.Type, t.Count, t.MeanIntervalSeconds, t.SecondsSinceLast)).ToList(),
+            DistanceToBaseM(snap.Base, vehicle), snap.Base?.IsVirtual ?? false);
     }
+
+    // From the tractor to the base the corrections come from; NaN before either has a position (0, 0 = no fix yet).
+    private static double DistanceToBaseM(RtcmBasePosition? station, Models.State.VehicleState vehicle) =>
+        station is { } at && (vehicle.Latitude != 0 || vehicle.Longitude != 0)
+            ? NtripSourcetable.DistanceKm(vehicle.Latitude, vehicle.Longitude, at.Latitude, at.Longitude) * 1000.0
+            : double.NaN;
 
     // NTRIP profiles read-frame (Network IO). Projects INtripProfileService's saved
     // profiles + the fields they can associate with. Re-sent on a fingerprint change.
