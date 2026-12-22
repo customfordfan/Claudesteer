@@ -243,6 +243,31 @@ public class ImplementRollTurnZeroFrameTests
     }
 
     [Test]
+    public void The_card_shows_the_first_spot_in_a_top_view_without_wheels()
+    {
+        // Renato, 22 Dec 2026: the turn has its bar, the spot only two numbers. The implement's point compared is its
+        // centre line at the antenna, 5 m along at most: no wheels or marks, its room 1 m across and 10 m along
+        // (RollTurnSpotViewTests draws the tractor's)
+        string shown = RunNetwork("""
+            const g = (checks, off, across, along) => ({ implementGps: { listening: true, heard: true, turnStep: 2, turnLeft: 0,
+              turnFirst: 3.314, rollZero: 0.13, turnChecks: checks, turnOff: off, turnAcross: across, turnAlong: along } });
+            const show = what => out(what + ': ' + (el('rt-turnbox').hidden || el('rt-view').hidden ? 'no view' : el('rt-dir').textContent + ' | '
+              + el('rt-vscale').textContent + ' | marks ' + (el('rt-vm1').hidden ? 'hidden' : 'shown')
+              + ' | wheels ' + (el('rt-vw1').hidden ? 'hidden' : 'shown') + ' | body ' + el('rt-vbody').style.width
+              + ' | point ' + (el('rt-vdot').classList.contains('rt-ok') ? 'green' : 'red')) + '\n');
+            renderRollTurn(g(1 | 2 | 4 | 8 | 64, NaN, NaN, NaN)); show('first way');
+            renderRollTurn(g(1 | 2 | 4 | 8 | 16 | 64, -2, 0.3, 3)); show('turned round');
+            renderRollTurn(g(1 | 2 | 4 | 8 | 16 | 32 | 64, 1, -0.12, 0.4)); show('on the spot');
+            """);
+        Assert.That(shown.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
+        {
+            "first way: no view",
+            "turned round: The first spot: 3.0 m ahead, 40 cm right | Grid 5 m | marks hidden | wheels hidden | body 3.0px | point red",
+            "on the spot: The first spot: 40 cm ahead, 13 cm left | Grid 5 m | marks hidden | wheels hidden | body 3.0px | point green",
+        }).AsCollection);
+    }
+
+    [Test]
     public void The_button_starts_then_measures_the_second_way()
     {
         // the handlers network.js puts on the card's buttons, pressed (Sourcery on fork #651: a pattern in the file was

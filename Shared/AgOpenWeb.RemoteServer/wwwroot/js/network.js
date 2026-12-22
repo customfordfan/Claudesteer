@@ -176,6 +176,8 @@ function renderRollTurn(s) {
     checks: g.turnChecks || 0, off: g.turnOff, across: g.turnAcross, along: g.turnAlong,
     notHeard: tr('The implement\'s GPS is not heard'),
     spot: (a, l) => tr('From the first spot: {a} cm across (50 at most), {l} m along (5 at most)', { a, l }),
+    maxAlong: 5, wheels: null,   // RollTurnZero.MaxApartAlongM; its point on the centre line, no wheels drawn
+    toSpot: (along, across) => tr('The first spot: {along}, {across}', { along, across }),
   });
   // one button for both ways; Cancel while it is under way
   const go = document.getElementById('rt-go');
@@ -186,6 +188,36 @@ function renderRollTurn(s) {
   cancel.classList.toggle('disabled', !iHoldControl);
   set('rt-hint', turn ? turn.hint : '');
   set('rt-zero', g ? tr('Roll zero in use: {z}°', { z: Number.isFinite(g.rollZero) ? g.rollZero.toFixed(2) : '—' }) : '');
+}
+// The spot in a top view (fork only; Renato, 22 Dec 2026: the turn has its bar, the spot had only numbers). The view is
+// the driver's own: up is where the vehicle points now and the point compared (a tractor's rear axle, an implement's
+// centre line) is its middle. The first way's spot is drawn where it lies from there, with the room the host takes as
+// the same spot round it (RollTurnZero.MaxApartAcrossM, 0.5 m either side, and the rule's along) and a tractor's wheel
+// marks at its track, all turned as the first way lies against the vehicle now. off, across and along as the box's
+// (across and along in the first way's frame, + right and + ahead); maxAlong the rule's along; wheels a tractor's
+// ({ track, w, d, wheelbase }, metres) or null. Zoomed in steps, so the spot's room stays in the view (past the widest,
+// the spot is drawn at the edge it lies beyond); grid lines 1, 5 or 10 m apart. Null when a number is missing.
+const RT_VIEW_W = 300, RT_VIEW_H = 210, RT_SAME_ACROSS = 0.5;
+function rollTurnSpotView(off, across, along, maxAlong, wheels) {
+  if (![off, across, along, maxAlong].every(Number.isFinite)) return null;
+  const r = off * Math.PI / 180, sin = Math.sin(r), cos = Math.cos(r);
+  // turned round, the vehicle's ahead is the first way's back turned by off (+ clockwise), its right the first way's left
+  const ahead = across * sin + along * cos, right = across * cos - along * sin;
+  const halfW = RT_VIEW_W / 2, halfH = RT_VIEW_H / 2;
+  const sideRoom = wheels ? wheels.track / 2 + wheels.w + 0.3 : RT_SAME_ACROSS + 0.3;
+  const steps = maxAlong > 2 ? [8, 15, 30, 60] : [2.5, 5, 12, 30];
+  let half = steps[steps.length - 1];
+  for (const h of steps) {
+    const ppm = halfH / h;
+    if ((Math.abs(ahead) + maxAlong) * ppm <= halfH * 0.95 && (Math.abs(right) + sideRoom) * ppm <= halfW * 0.95) { half = h; break; }
+  }
+  const ppm = halfH / half;
+  return {
+    ahead, right, ppm, half, grid: half <= 5 ? 1 : half <= 15 ? 5 : 10,
+    x: Math.max(0, Math.min(RT_VIEW_W, halfW + right * ppm)),
+    y: Math.max(0, Math.min(RT_VIEW_H, halfH - ahead * ppm)),
+    turn: -off,   // the first way's lines on the screen, degrees clockwise: pointing right of turned round turns them left
+  };
 }
 // The checks, the turn and the spot of a roll zero by turning round (RollTurnZero.Checks and Live, the host's limits),
 // drawn into the elements whose ids start with p: the implement's card ('rt-', above) and the steer wizard's Roll step
@@ -228,6 +260,45 @@ function drawRollTurnBox(p, t) {
   set('spot', t.spot(Number.isFinite(t.across) ? Math.round(Math.abs(t.across) * 100) : '—',
     Number.isFinite(t.along) ? Math.abs(t.along).toFixed(1) : '—'));
   mark('spot', c & RT_SPOT);
+  // the spot in a top view, the vehicle pointing up (rollTurnSpotView), and where it lies in words
+  const v = rollTurnSpotView(off, t.across, t.along, t.maxAlong, t.wheels || null);
+  el('view').hidden = !v;
+  if (!v) { set('dir', ''); return; }
+  const cm = m => Math.round(Math.abs(m) * 100);
+  const aheadText = Math.abs(v.ahead) < 1
+    ? (v.ahead >= 0 ? tr('{n} cm ahead', { n: cm(v.ahead) }) : tr('{n} cm behind', { n: cm(v.ahead) }))
+    : (v.ahead > 0 ? tr('{n} m ahead', { n: Math.abs(v.ahead).toFixed(1) }) : tr('{n} m behind', { n: Math.abs(v.ahead).toFixed(1) }));
+  const sideText = cm(v.right) === 0 ? tr('centred') : v.right > 0 ? tr('{n} cm right', { n: cm(v.right) }) : tr('{n} cm left', { n: cm(v.right) });
+  set('dir', t.toSpot(aheadText, sideText));
+  const px = n => n.toFixed(1) + 'px';
+  const place = (id, left, top, w, h) => {
+    const s = el(id).style;
+    s.left = px(left); s.top = px(top); s.width = px(Math.max(2, w)); s.height = px(Math.max(2, h));
+  };
+  const ppm = v.ppm, ok = !!(c & RT_SPOT), wh = t.wheels;
+  const gpx = v.grid * ppm;
+  const view = el('view').style;
+  view.backgroundSize = px(gpx) + ' ' + px(gpx);
+  view.backgroundPosition = px((RT_VIEW_W / 2) % gpx) + ' ' + px((RT_VIEW_H / 2) % gpx);
+  set('vscale', tr('Grid {n} m', { n: v.grid }));
+  // the spot's room, turned as the first way lies, with the marks at the track (a tractor) and its middle
+  const zw = 2 * RT_SAME_ACROSS * ppm, zh = 2 * t.maxAlong * ppm;
+  place('vzone', v.x - zw / 2, v.y - zh / 2, zw, zh);
+  el('vzone').style.transform = 'rotate(' + v.turn.toFixed(1) + 'deg)';
+  for (const [id, side] of [['vm1', -1], ['vm2', 1]]) {
+    el(id).hidden = !wh;
+    if (wh) place(id, zw / 2 + side * wh.track / 2 * ppm - wh.w * ppm / 2, zh / 2 - wh.d * ppm / 2, wh.w * ppm, wh.d * ppm);
+    mark(id, ok);
+  }
+  // the vehicle now, in the middle: a tractor's rear wheels and its body to the front axle; an implement's point and
+  // which way it points
+  for (const [id, side] of [['vw1', -1], ['vw2', 1]]) {
+    el(id).hidden = !wh;
+    if (wh) place(id, side * wh.track / 2 * ppm - wh.w * ppm / 2, -wh.d * ppm / 2, wh.w * ppm, wh.d * ppm);
+  }
+  const bodyW = wh ? wh.track * 0.45 * ppm : 3, back = wh ? 0.5 : 0, front = wh ? wh.wheelbase + 0.6 : 2;
+  place('vbody', -bodyW / 2, -front * ppm, bodyW, (front + back) * ppm);
+  mark('vdot', ok);
 }
 function implGpsFixName(q) {
   return q === 4 ? tr('RTK fixed') : q === 5 ? tr('RTK float') : q === 2 ? tr('DGPS') : q === 1 ? tr('GPS, no corrections') : tr('no fix');

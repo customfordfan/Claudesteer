@@ -132,7 +132,9 @@ function wzRollTurn() {
     '<div class="rt-turnbox" id="wz-rt-turnbox" hidden><div class="rt-turned" id="wz-rt-turned"></div>' +
     '<div class="rt-bar"><div class="rt-zone"></div><div class="rt-mid"></div><div class="rt-pin" id="wz-rt-pin"></div></div>' +
     '<div class="rt-scale"><span>' + esc(tr('20° left')) + '</span><span>180°</span><span>' + esc(tr('20° right')) + '</span></div>' +
-    '<div class="sa-hint" id="wz-rt-side"></div><div class="rt-check" id="wz-rt-spot"></div></div>' +
+    '<div class="sa-hint" id="wz-rt-side"></div><div class="rt-check" id="wz-rt-spot"></div>' +
+    '<div class="rt-view" id="wz-rt-view" hidden><div class="rt-vveh"><div class="rt-vbody" id="wz-rt-vbody"></div><div class="rt-vwheel" id="wz-rt-vw1"></div><div class="rt-vwheel" id="wz-rt-vw2"></div></div>' +
+    '<div class="rt-vzone" id="wz-rt-vzone"><div class="rt-vmark" id="wz-rt-vm1"></div><div class="rt-vmark" id="wz-rt-vm2"></div><div class="rt-vx"></div></div><div class="rt-vdot" id="wz-rt-vdot"></div><div class="rt-vscale" id="wz-rt-vscale"></div></div><div class="rt-dir" id="wz-rt-dir"></div></div>' +
     '<div class="wz-hint" id="wz-rt-hint"></div></div>';
 }
 // Draws it from the frame's rollTurn (null: not shown). The button names the way to measure; it takes no tap while a way
@@ -175,11 +177,21 @@ function tractorTurnTexts(t) {
 }
 // What drawRollTurnBox draws of the tractor's (the rear axle's spot, 1 m along at most), from the wizard's frame or the
 // Status frame's tail.
+// The top view draws its rear wheels and their marks at the vehicle's track, wheelbase and rear tyre (Vehicle ›
+// Wheels; 0.5 by 1.6 m with none set), from the Config frame.
 function tractorTurnBox(t) {
+  const veh = (typeof config !== 'undefined' && config && config.vehicle) || {};
+  const tyre = typeof tyreMetres === 'function' ? tyreMetres(veh.rearTyre) : null;
   return {
     checks: t.checks, off: t.off, across: t.across, along: t.along,
     notHeard: tr('The tractor\'s GPS is not heard'),
     spot: (a, l) => tr('Rear axle from the first spot: {a} cm across (50 at most), {l} m along (1 at most)', { a, l }),
+    maxAlong: 1,   // RollTurnZero.TractorMaxApartAlongM
+    wheels: {
+      track: veh.trackWidth > 0.5 ? veh.trackWidth : 1.8, wheelbase: veh.wheelbase > 0.5 ? veh.wheelbase : 2.7,
+      w: tyre ? tyre.w : 0.5, d: tyre ? tyre.d : 1.6,
+    },
+    toSpot: (along, across) => tr('The marks: {along}, {across}', { along, across }),
   };
 }
 function wzLive(lbl, key) { return '<div class="wz-live"><div class="big" data-live="' + key + '">—</div><div class="lbl">' + esc(lbl) + '</div></div>'; }

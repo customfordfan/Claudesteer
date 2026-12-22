@@ -237,6 +237,7 @@ public class TractorRollTurnFrameTests
             """);
         script.AppendLine(Function(network, "const RT_HEARD = ", ";\n"));
         script.AppendLine(Function(network, "const RT_BAR_DEG = ", ";"));
+        script.AppendLine(Function(network, "const RT_VIEW_W = ", "\n}\n"));
         script.AppendLine(Function(network, "function drawRollTurnBox(", "\n}\n"));
         script.AppendLine(Function(wizards, "function wzRollTurn(", "\n}\n"));
         script.AppendLine(Function(wizards, "function wzRenderRollTurn(", "\n}\n"));

@@ -671,6 +671,19 @@ keeps each way's IMU heading, the drive's length and how far the IMU turned (`fi
 (Models), `TractorRollTurnZeroTests` and `ImplementRollTurnZeroServiceTests` (`With_one_antenna_...`),
 `TractorRollTurnFrameTests` and `ImplementRollTurnZeroFrameTests` (the page in node).
 
+**The spot in a top view** (22 Dec 2026; Renato: the turn has its bar, the spot where the wheels go back had only two
+numbers): under the spot's row the three boxes (the implement's card `rt-`, the tractor's card `tt-`, the wizard's Roll step
+`wz-rt-`) draw the first way's spot as a parking aid, in the driver's own frame with the vehicle pointing up
+(`rollTurnSpotView` in `js/network.js`: across and along turned by the heading off round, ahead = across sin + along cos,
+right = across cos - along sin), its room in green (0.5 m across, the rule's along: 1 m a tractor, 5 m an implement) turned
+as the first way lies, and a line in words ("The marks: 92 cm behind, 30 cm left"). A tractor's rear wheels and their marks
+are drawn at Vehicle › track and the rear tyre's size (`tractorTurnBox`, `tyreMetres`; 1.8 m and 0.5 by 1.6 m with none
+set), its body to the front axle; an implement is its point and a bar ahead of it. Zoomed in steps (2.5, 5, 12, 30 m either
+way, an implement 8 to 60 m) so the spot's room stays in view, the spot at the edge past the widest; a grid 1, 5 or 10 m
+apart. DOM elements placed in pixels (`.rt-view` in `css/fork-extras.css`), no canvas. Drawing only: the frames and the
+rule are unchanged. Tests: `RollTurnSpotViewTests` (RemoteServer: the view's numbers, the tractor's card, every copy's
+elements, in node), `ImplementRollTurnZeroFrameTests` (`The_card_shows_the_first_spot_in_a_top_view_without_wheels`).
+
 **The implement board's WORK input** (30 Nov 2026): a trailed drill moves differently in work (wheels off the ground)
 and lifted (on its wheels), so a sensor on the drill is wired to the WORK input of its own board, which sends it with
 each position as one more field after the yaw rate, `W1` closed to ground or `W0` open

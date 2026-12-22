@@ -366,6 +366,7 @@ public class TractorRollTurnCardTests
             """);
         script.AppendLine(Slice(network, "const RT_HEARD = ", ";\n"));
         script.AppendLine(Slice(network, "const RT_BAR_DEG = ", ";"));
+        script.AppendLine(Slice(network, "const RT_VIEW_W = ", "\n}\n"));
         script.AppendLine(Slice(network, "function drawRollTurnBox(", "\n}\n"));
         script.AppendLine(Slice(wizards, "function tractorTurnTexts(", "\n}\n"));
         script.AppendLine(Slice(wizards, "function tractorTurnBox(", "\n}\n"));
