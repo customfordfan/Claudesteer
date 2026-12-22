@@ -678,9 +678,12 @@ numbers): under the spot's row the three boxes (the implement's card `rt-`, the 
 right = across cos - along sin), its room in green (0.5 m across, the rule's along: 1 m a tractor, 5 m an implement) turned
 as the first way lies, and a line in words ("The marks: 92 cm behind, 30 cm left"). A tractor's rear wheels and their marks
 are drawn at Vehicle › track and the rear tyre's size (`tractorTurnBox`, `tyreMetres`; 1.8 m and 0.5 by 1.6 m with none
-set), its body to the front axle; an implement is its point and a bar ahead of it. Zoomed in steps (2.5, 5, 12, 30 m either
-way, an implement 8 to 60 m) so the spot's room stays in view, the spot at the edge past the widest; a grid 1, 5 or 10 m
-apart. DOM elements placed in pixels (`.rt-view` in `css/fork-extras.css`), no canvas. Drawing only: the frames and the
+set), the tractor whole (Renato, the same day: longer, with its front wheels): its front wheels the wheelbase ahead at the
+front tyre's size (0.4 by 1.15 m with none set), its body 55 % of the track wide from 0.5 m behind the rear axle to the nose,
+0.9 m past the front axle or the front 3-point hitch if further (held to 2.5 m past the axle); an implement is its point
+and a bar ahead of it. The view frames the vehicle and the spot's room together, the point compared drawn below the
+middle when the tractor's length asks for it (`cy`); zoomed in steps (2.75, 4, 6, 10, 15, 30 m either way, an implement 8
+to 60 m), past the widest the vehicle kept in the view and the spot at the edge; a grid 1, 5 or 10 m apart. DOM elements placed in pixels (`.rt-view` in `css/fork-extras.css`), no canvas. Drawing only: the frames and the
 rule are unchanged. Tests: `RollTurnSpotViewTests` (RemoteServer: the view's numbers, the tractor's card, every copy's
 elements, in node), `ImplementRollTurnZeroFrameTests` (`The_card_shows_the_first_spot_in_a_top_view_without_wheels`).
 

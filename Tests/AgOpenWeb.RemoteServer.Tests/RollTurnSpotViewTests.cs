@@ -13,7 +13,8 @@ namespace AgOpenWeb.RemoteServer.Tests;
 /// The spot of a roll zero by turning round in a top view (fork only; Renato, 22 Dec 2026: the turn has its bar, the
 /// spot where the wheels go back had only two numbers). <c>rollTurnSpotView</c> in <c>js/network.js</c> puts the first
 /// way's spot in the driver's own frame (the vehicle pointing up), and <c>drawRollTurnBox</c> draws it with its room in
-/// green, a tractor's rear wheel marks at its track and tyre size, and the words "The marks: 92 cm behind, 30 cm left".
+/// green, a tractor's rear wheel marks at its track and tyre size, the tractor whole (Renato, the same day: longer, with its
+/// front wheels) and the words "The marks: 92 cm behind, 30 cm left".
 /// Run in node on the page's own markup: the implement's card ('rt-'), the tractor's card ('tt-') and the steer wizard's
 /// Roll step ('wz-rt-').
 /// </summary>
@@ -28,37 +29,39 @@ public class RollTurnSpotViewTests
             const view = (name, off, across, along, maxAlong, wheels) => {
               const v = rollTurnSpotView(off, across, along, maxAlong, wheels);
               out(name + ': ' + (v ? 'ahead ' + f(v.ahead) + ' right ' + f(v.right) + ' half ' + v.half + ' grid ' + v.grid
-                + ' at ' + f(v.x) + ',' + f(v.y) + ' turn ' + f(v.turn) : 'none') + '\n');
+                + ' at ' + f(v.x) + ',' + f(v.y) + ' vehicle at ' + f(v.cy) + ' turn ' + f(v.turn) : 'none') + '\n');
             };
-            const tractor = { track: 1.8, wheelbase: 2.7, w: 0.5, d: 1.6 };
+            const tractor = { track: 1.8, wheelbase: 2.7, nose: 3.6, w: 0.5, d: 1.6, fw: 0.4, fd: 1.15 };
             view('turned round exactly', 0, 0.3, 0.8, 1, tractor);
             view('pointing right', 10, 0, 1, 1, tractor);
             view('far behind', -12, 0.4, -6, 1, tractor);
-            view('past the widest', 0, 0, -40, 1, tractor);
+            view('past the widest', 0, 0, -70, 1, tractor);
             view('an implement', -2, 0.3, 3, 5, null);
             view('before the first way', NaN, NaN, NaN, 1, tractor);
             """);
         Assert.That(shown.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
         {
             // the point compared 0.3 m right and 0.8 m ahead of the first spot (in the first way's frame): turned round,
-            // the spot is 0.8 m ahead of the vehicle and 0.3 m right of it; 2.5 m either way of it in the view
-            "turned round exactly: ahead 0.80 right 0.30 half 2.5 grid 1 at 162.60,71.40 turn 0.00",
+            // the spot is 0.8 m ahead of the vehicle and 0.3 m right of it; the view frames the tractor from behind its
+            // rear tyres (0.95 m) to its nose (3.75 m), 2.75 m either way of the middle, so the rear axle is drawn low
+            "turned round exactly: ahead 0.80 right 0.30 half 2.75 grid 1 at 163.09,146.18 vehicle at 181.09 turn 0.00",
             // pointing 10° right of turned round, the first way's lines lie turned 10° left on the screen
-            "pointing right: ahead 0.98 right -0.17 half 2.5 grid 1 at 142.71,63.64 turn -10.00",
-            "far behind: ahead -5.95 right -0.86 half 12 grid 5 at 142.51,157.08 turn 12.00",
-            // 40 m behind is past the widest view: drawn at its bottom edge
-            "past the widest: ahead -40.00 right 0.00 half 30 grid 10 at 150.00,210.00 turn 0.00",
+            "pointing right: ahead 0.98 right -0.17 half 2.75 grid 1 at 142.42,138.12 vehicle at 181.09 turn -10.00",
+            // 6 m behind: the tractor and the spot's room (7.1 m behind to 3.75 m ahead), 6 m either way
+            "far behind: ahead -5.95 right -0.86 half 6 grid 1 at 132.88,205.52 vehicle at 86.48 turn 12.00",
+            // 70 m behind is past the widest view: the tractor kept in it (its nose at the top), the spot at the bottom edge
+            "past the widest: ahead -70.00 right 0.00 half 30 grid 10 at 150.00,240.00 vehicle at 15.00 turn 0.00",
             // an implement's room is 5 m along: a wider view
-            "an implement: ahead 2.99 right 0.40 half 15 grid 5 at 152.83,84.09 turn 2.00",
+            "an implement: ahead 2.99 right 0.40 half 8 grid 5 at 156.07,120.00 vehicle at 164.82 turn 2.00",
             "before the first way: none",
         }).AsCollection);
     }
 
     [Test]
-    public void The_tractors_card_draws_its_rear_wheels_and_their_marks_at_its_track_and_tyre_and_says_where_the_marks_are()
+    public void The_tractors_card_draws_the_tractor_whole_and_its_rear_wheel_marks_at_its_track_and_tyres_and_says_where_the_marks_are()
     {
         string shown = Run("""
-            config = { vehicle: { trackWidth: 1.81, wheelbase: 2.7, rearTyre: '540/65R38' } };
+            config = { vehicle: { trackWidth: 1.81, wheelbase: 2.7, rearTyre: '540/65R38', frontTyre: '440/65R28' } };
             const px = s => s.left + ',' + s.top + ' ' + s.width + ' by ' + s.height;
             const show = (name, t) => {
               drawRollTurnBox('tt-', tractorTurnBox(t));
@@ -66,7 +69,8 @@ public class RollTurnSpotViewTests
               out(name + ': ' + (els['tt-turnbox'].hidden ? 'no turn yet' : text('tt-dir') + ' | ' + text('tt-vscale')
                 + ' | zone ' + px(els['tt-vzone'].style) + ' ' + els['tt-vzone'].style.transform
                 + ' | mark ' + (els['tt-vm1'].hidden ? 'hidden' : px(els['tt-vm1'].style) + ' ' + ok('tt-vm1'))
-                + ' | wheel ' + px(els['tt-vw2'].style) + ' | point ' + ok('tt-vdot')) + '\n');
+                + ' | wheel ' + px(els['tt-vw2'].style) + ' | front ' + px(els['tt-vf2'].style) + ' | body ' + px(els['tt-vbody'].style)
+                + ' | point compared ' + els['tt-vveh'].style.top + ' ' + ok('tt-vdot')) + '\n');
             };
             show('first way', { checks: 1 | 2 | 4 | 8 | 64, off: NaN, across: NaN, along: NaN });
             show('near', { checks: 1 | 2 | 4 | 8 | 16 | 64, off: 3, across: -0.35, along: -0.9 });
@@ -78,18 +82,25 @@ public class RollTurnSpotViewTests
         Assert.That(shown.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
         {
             "first way: no turn yet",
-            // 540/65R38 is 0.54 m wide and 1.67 m tall, at 42 px a metre; a wheel half the 1.81 m track right of the
-            // rear axle's middle, its mark as far right of the spot's, the spot's room 1 m across and 2 m along
-            "near: The marks: 92 cm behind, 30 cm left | Grid 1 m | zone 116.3px,101.5px 42.0px by 84.0px rotate(-3.0deg)"
-                + " | mark -28.3px,7.0px 22.7px by 70.0px red | wheel 26.7px,-35.0px 22.7px by 70.0px | point red",
-            "on the marks: The marks: 15 cm ahead, 8 cm right | Grid 1 m | zone 132.2px,56.6px 42.0px by 84.0px rotate(-1.2deg)"
-                + " | mark -28.3px,7.0px 22.7px by 70.0px green | wheel 26.7px,-35.0px 22.7px by 70.0px | point green",
-            // 6 m away: zoomed out to 12 m either way, a grid 5 m apart
-            "far: The marks: 6.0 m behind, 86 cm left | Grid 5 m | zone 138.1px,148.3px 8.8px by 17.5px rotate(12.0deg)"
-                + " | mark -5.9px,1.5px 4.7px by 14.6px red | wheel 5.6px,-7.3px 4.7px by 14.6px | point red",
-            // no track or tyre set: 1.8 m, 0.5 by 1.6 m
-            "no wheels set: The marks: 50 cm behind, centred | Grid 1 m | zone 129.0px,84.0px 42.0px by 84.0px rotate(0.0deg)"
-                + " | mark -27.3px,8.4px 21.0px by 67.2px red | wheel 27.3px,-33.6px 21.0px by 67.2px | point red",
+            // 540/65R38 is 0.54 m wide and 1.67 m tall, 440/65R28 0.44 m by 1.28 m; a rear wheel half the 1.81 m track
+            // right of the rear axle's middle, a front wheel the 2.7 m wheelbase ahead of it, the body 55 % of the track
+            // wide from 0.5 m behind the rear axle to the nose 0.9 m past the front axle; the marks as far right of the
+            // spot's middle, the spot's room 1 m across and 2 m along. 4 m either way (30 px a metre) holds the tractor
+            // and the marks 92 cm behind.
+            "near: The marks: 92 cm behind, 30 cm left | Grid 1 m | zone 125.9px,142.8px 30.0px by 60.0px rotate(-3.0deg)"
+                + " | mark -20.3px,5.0px 16.2px by 50.0px red | wheel 19.1px,-25.0px 16.2px by 50.0px"
+                + " | front 20.6px,-100.2px 13.2px by 38.5px | body -14.9px,-108.0px 29.9px by 123.0px | point compared 145.2px red",
+            "on the marks: The marks: 15 cm ahead, 8 cm right | Grid 1 m | zone 131.5px,129.8px 43.6px by 87.3px rotate(-1.2deg)"
+                + " | mark -29.5px,7.3px 23.6px by 72.8px green | wheel 27.7px,-36.4px 23.6px by 72.8px"
+                + " | front 29.9px,-145.8px 19.2px by 56.0px | body -21.7px,-157.1px 43.4px by 178.9px | point compared 180.0px green",
+            // 6 m away: zoomed out to 6 m either way
+            "far: The marks: 6.0 m behind, 86 cm left | Grid 1 m | zone 122.9px,185.5px 20.0px by 40.0px rotate(12.0deg)"
+                + " | mark -13.5px,3.3px 10.8px by 33.3px red | wheel 12.7px,-16.7px 10.8px by 33.3px"
+                + " | front 13.7px,-66.8px 8.8px by 25.7px | body -10.0px,-72.0px 19.9px by 82.0px | point compared 86.5px red",
+            // no track or tyres set: 1.8 m, 0.5 by 1.6 m at the rear and 0.4 by 1.15 m at the front
+            "no wheels set: The marks: 50 cm behind, centred | Grid 1 m | zone 128.2px,144.0px 43.6px by 87.3px rotate(0.0deg)"
+                + " | mark -28.4px,8.7px 21.8px by 69.8px red | wheel 28.4px,-34.9px 21.8px by 69.8px"
+                + " | front 30.5px,-142.9px 17.5px by 50.2px | body -21.6px,-157.1px 43.2px by 178.9px | point compared 165.8px red",
         }).AsCollection);
     }
 
@@ -103,7 +114,7 @@ public class RollTurnSpotViewTests
         string box = Slice(network, "function drawRollTurnBox(", "\n}\n");
         var ids = Regex.Matches(box, @"\b(?:el|set|mark|row|place)\('([a-z0-9]+)'|\['([a-z0-9]+)', -?1\]")
             .Select(m => m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value).Distinct().ToList();
-        Assert.That(ids, Is.SupersetOf(new[] { "view", "dir", "vzone", "vm1", "vm2", "vw1", "vw2", "vbody", "vdot", "vscale" }));
+        Assert.That(ids, Is.SupersetOf(new[] { "view", "dir", "vzone", "vm1", "vm2", "vveh", "vw1", "vw2", "vf1", "vf2", "vbody", "vdot", "vscale" }));
         string shown = Run("""
             const asked = IDS;
             for (const p of ['rt-', 'tt-', 'wz-rt-'])
