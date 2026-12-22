@@ -425,8 +425,8 @@ coming). The SW Iowa terraces' contour pass gains only 1 to 3 %: its roll hardly
 error is the sandy strip, which no map of slopes shows (phase 7). Wrong maps (`With_a_wrong_map_the_preview_is_no_worse`):
 on the side hill, the terrace curve, the slope that changes sides and both terraced fields, never worse than
 tractor-only; against phase 5 (mean / 95th percentile, geometric mean) set up 15 m off 0.98 / 0.97, tilted 3° as a whole
-0.97 / 0.95, another field's 1.00 / 1.00 (never trusted). Regraded over 200 m since it was logged (the map level where
-the ground is not) 1.00 / 1.00, the pass beside driven first; it was 1.05 / 1.12 before the map had to be checked, the plan
+0.95 / 0.95, another field's 1.00 / 1.00 (never trusted). Regraded over 200 m since it was logged (the map level where
+the ground is not) 0.99 / 1.00, the pass beside driven first; it was 1.05 / 1.12 before the map had to be checked, the plan
 made for the ground the map promised. The first pass is steered to the last digit as with no map
 (`A_first_pass_is_steered_as_with_no_map`, run by CI).
 
