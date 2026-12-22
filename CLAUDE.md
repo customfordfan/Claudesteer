@@ -752,8 +752,8 @@ cycle's `GuidanceStep.CalculateTrackGuidance` gives the guidance a tractor moved
 around bends, the guards, the U-turn and the map are as before, nothing allocated per fix. The shift is also worked out with the option off (`WouldM`): the Status frame's
 `ImplementGps` ends with `SteerOn`, `LineShiftM`, `LineWouldM`, `LineMeasuring` (`implGpsShiftLine` in `js/network.js`
 says it; `transport.js` reads them, and the WORK input's two before them, only when the frame has them: a page newer than
-its host found the frame ending there and every Status frame failed), and the day's file ends with `line_would_cm` and `line_shift_cm`, so a day with the option off shows what it
-would have done. The option can be switched with AutoSteer on: the line eases across at the same rate. Coverage and the
+its host found the frame ending there and every Status frame failed), and the day's file has `line_would_cm` and `line_shift_cm`, so a day with the option off shows what it
+would have done, and ends with `line_steer` (1 the option on for that row, 0 off; the log says it at the first row heard and each time it is switched: `[ImplementGps] Move the line so the implement stays on it: switched on`), so a slope test compares the two without notes (Renato, 22 Dec 2026; the way driven is in the fixes). Tests: `ImplementGpsServiceTests` (`The_days_file_and_the_log_say_whether_the_line_is_moved_...`). The option can be switched with AutoSteer on: the line eases across at the same rate. Coverage and the
 sections follow the model unless *Sections and painting where it really is* is on (phase 2, below). Measured on a tester's Eucaliptal sowing (3 Dec 2026, 72 minutes of straight
 passes, both receivers RTK fixed): the drill 5.1 cm left of the model on average, more than 10 cm off 15.5 % of the time;
 replayed with this shift, 0.5 cm and 3.8 % (0.8 cm and 3.9 % with the first average, which let an old slip fade

@@ -175,6 +175,8 @@ public sealed class ImplementGpsService : IDisposable
     // are all of one pass (_slipPass, the pass of the tractor fixes they were paired with): those of another are not
     // that pass's measure.
     private readonly ImplementLineShift _lineShift = new();
+    // the option as the log last said it (NoteLineSteer); null before the first fixes written
+    private bool? _lineSteerLogged;
     private double _slipSum;
     private int _slipCount;
     private object? _slipPass;
@@ -1032,6 +1034,7 @@ public sealed class ImplementGpsService : IDisposable
         var utc = DateTime.UtcNow;
         var log = _log;
         bool activeLow = _configStore.Tool.IsWorkSwitchActiveLow;
+        bool lineSteer = NoteLineSteer();
         foreach (var s in _samples)
         {
             // every fix is written; the newest is shown, with its reason when it has no pose, and measures the slip
@@ -1047,7 +1050,7 @@ public sealed class ImplementGpsService : IDisposable
                 _slipSum += s.Pose!.Value.AcrossM;
                 _slipCount++;
             }
-            string row = ImplementGpsLog.Row(utc, s, fitting, _lineShift.WouldM, _lineShift.ShiftM);
+            string row = ImplementGpsLog.Row(utc, s, fitting, _lineShift.WouldM, _lineShift.ShiftM, lineSteer);
             log?.Add(utc, row);
             _recent.Add(now, row);
             if (newest)
@@ -1059,6 +1062,22 @@ public sealed class ImplementGpsService : IDisposable
         }
         TakeSectionHeadings(now);
         if (!flush) PublishView(now);
+    }
+
+    /// <summary>The option that moves the line (<c>Connections.ImplementGpsSteer</c>) as set now, for the day's file; the
+    /// log says it at the first fixes written and each time it is switched after (a tester's day with it on and off on
+    /// a slope, 22 Dec 2026: which passes had it on is read from the file and the log, not from notes). Host loop.</summary>
+    private bool NoteLineSteer()
+    {
+        bool on = _configStore.Connections.ImplementGpsSteer;
+        if (_lineSteerLogged != on)
+        {
+            _logger.LogInformation(_lineSteerLogged == null
+                ? "[ImplementGps] Move the line so the implement stays on it: {State}"
+                : "[ImplementGps] Move the line so the implement stays on it: switched {State}", on ? "on" : "off");
+            _lineSteerLogged = on;
+        }
+        return on;
     }
 
     /// <summary>Where a fix of the implement's stands among those drained before it, by its receiver's time.</summary>
