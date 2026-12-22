@@ -62,7 +62,7 @@ public sealed record TractorRollTurnEnded(RollTurnNews News, string Say,
 /// with one sign each way, so the zero is the mean of the two and half their difference is the ground's roll. A tractor's
 /// front axle swings on its pin, so it is the rear wheels that go on the same marks, swapped: the spot compared is the
 /// rear axle's middle, the antenna less <i>Antenna pivot distance</i> ahead of it and <i>Antenna offset</i> right of the
-/// centre, within 0.5 m across and <see cref="RollTurnZero.TractorMaxApartAlongM"/> along. Every fix must be RTK fixed,
+/// centre, within <see cref="RollTurnZero.MaxApartAcrossM"/> across and <see cref="RollTurnZero.TractorMaxApartAlongM"/> along. Every fix must be RTK fixed,
 /// carry a roll (the sentence's own or a fresh one of the steer module's IMU, <see cref="GpsData.RollRead"/>) and a
 /// heading, and stand still. The heading is the antennas' (a dual receiver); with one antenna (21 Dec 2026, the tester's
 /// question: a single antenna and an IMU deserve it too) it is that of the last 3 m driven straight onto the marks, and

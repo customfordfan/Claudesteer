@@ -85,22 +85,22 @@ public class RollTurnSpotViewTests
             // 540/65R38 is 0.54 m wide and 1.67 m tall, 440/65R28 0.44 m by 1.28 m; a rear wheel half the 1.81 m track
             // right of the rear axle's middle, a front wheel the 2.7 m wheelbase ahead of it, the body 55 % of the track
             // wide from 0.5 m behind the rear axle to the nose 0.9 m past the front axle; the marks as far right of the
-            // spot's middle, the spot's room 1 m across and 2 m along. 4 m either way (30 px a metre) holds the tractor
+            // spot's middle, the spot's room 30 cm across and 50 cm along. 4 m either way (30 px a metre) holds the tractor
             // and the marks 92 cm behind.
-            "near: The marks: 92 cm behind, 30 cm left | Grid 1 m | zone 125.9px,142.8px 30.0px by 60.0px rotate(-3.0deg)"
-                + " | mark -20.3px,5.0px 16.2px by 50.0px red | wheel 19.1px,-25.0px 16.2px by 50.0px"
-                + " | front 20.6px,-100.2px 13.2px by 38.5px | body -14.9px,-108.0px 29.9px by 123.0px | point compared 145.2px red",
-            "on the marks: The marks: 15 cm ahead, 8 cm right | Grid 1 m | zone 131.5px,129.8px 43.6px by 87.3px rotate(-1.2deg)"
-                + " | mark -29.5px,7.3px 23.6px by 72.8px green | wheel 27.7px,-36.4px 23.6px by 72.8px"
-                + " | front 29.9px,-145.8px 19.2px by 56.0px | body -21.7px,-157.1px 43.4px by 178.9px | point compared 180.0px green",
+            "near: The marks: 92 cm behind, 30 cm left | Grid 1 m | zone 136.4px,167.8px 9.0px by 15.0px rotate(-3.0deg)"
+                + " | mark -30.8px,-17.5px 16.2px by 50.0px red | wheel 19.1px,-25.0px 16.2px by 50.0px"
+                + " | front 20.6px,-100.2px 13.2px by 38.5px | body -14.9px,-108.0px 29.9px by 123.0px | point compared 147.7px red",
+            "on the marks: The marks: 15 cm ahead, 8 cm right | Grid 1 m | zone 146.8px,162.8px 13.1px by 21.8px rotate(-1.2deg)"
+                + " | mark -44.7px,-25.5px 23.6px by 72.8px green | wheel 27.7px,-36.4px 23.6px by 72.8px"
+                + " | front 29.9px,-145.8px 19.2px by 56.0px | body -21.7px,-157.1px 43.4px by 178.9px | point compared 180.4px green",
             // 6 m away: zoomed out to 6 m either way
-            "far: The marks: 6.0 m behind, 86 cm left | Grid 1 m | zone 122.9px,185.5px 20.0px by 40.0px rotate(12.0deg)"
-                + " | mark -13.5px,3.3px 10.8px by 33.3px red | wheel 12.7px,-16.7px 10.8px by 33.3px"
-                + " | front 13.7px,-66.8px 8.8px by 25.7px | body -10.0px,-72.0px 19.9px by 82.0px | point compared 86.5px red",
+            "far: The marks: 6.0 m behind, 86 cm left | Grid 1 m | zone 129.9px,202.2px 6.0px by 10.0px rotate(12.0deg)"
+                + " | mark -20.5px,-11.7px 10.8px by 33.3px red | wheel 12.7px,-16.7px 10.8px by 33.3px"
+                + " | front 13.7px,-66.8px 8.8px by 25.7px | body -10.0px,-72.0px 19.9px by 82.0px | point compared 88.1px red",
             // no track or tyres set: 1.8 m, 0.5 by 1.6 m at the rear and 0.4 by 1.15 m at the front
-            "no wheels set: The marks: 50 cm behind, centred | Grid 1 m | zone 128.2px,144.0px 43.6px by 87.3px rotate(0.0deg)"
-                + " | mark -28.4px,8.7px 21.8px by 69.8px red | wheel 28.4px,-34.9px 21.8px by 69.8px"
-                + " | front 30.5px,-142.9px 17.5px by 50.2px | body -21.6px,-157.1px 43.2px by 178.9px | point compared 165.8px red",
+            "no wheels set: The marks: 50 cm behind, centred | Grid 1 m | zone 143.5px,181.1px 13.1px by 21.8px rotate(0.0deg)"
+                + " | mark -43.6px,-24.0px 21.8px by 69.8px red | wheel 28.4px,-34.9px 21.8px by 69.8px"
+                + " | front 30.5px,-142.9px 17.5px by 50.2px | body -21.6px,-157.1px 43.2px by 178.9px | point compared 170.2px red",
         }).AsCollection);
     }
 

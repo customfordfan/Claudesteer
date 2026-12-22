@@ -175,7 +175,7 @@ function renderRollTurn(s) {
   drawRollTurnBox('rt-', g && {
     checks: g.turnChecks || 0, off: g.turnOff, across: g.turnAcross, along: g.turnAlong,
     notHeard: tr('The implement\'s GPS is not heard'),
-    spot: (a, l) => tr('From the first spot: {a} cm across (50 at most), {l} m along (5 at most)', { a, l }),
+    spot: (a, l) => tr('From the first spot: {a} cm across (15 at most), {l} m along (5 at most)', { a: rtCm(a), l: rtM(l) }),
     maxAlong: 5, wheels: null,   // RollTurnZero.MaxApartAlongM; its point on the centre line, no wheels drawn
     toSpot: (along, across) => tr('The first spot: {along}, {across}', { along, across }),
   });
@@ -200,7 +200,9 @@ function renderRollTurn(s) {
 // drawn at cy, below the middle when the tractor's length asks for it. Zoomed in steps (past the widest, the vehicle
 // stays in the view and the spot is drawn at the edge it lies beyond); grid lines 1, 5 or 10 m apart. Null when a
 // number is missing.
-const RT_VIEW_W = 300, RT_VIEW_H = 240, RT_SAME_ACROSS = 0.5;
+const RT_VIEW_W = 300, RT_VIEW_H = 240, RT_SAME_ACROSS = 0.15;   // RollTurnZero.MaxApartAcrossM
+// a distance in the spot's row, whole centimetres or metres to a decimal ('—' with none)
+const rtCm = m => Number.isFinite(m) ? Math.round(Math.abs(m) * 100) : '—', rtM = m => Number.isFinite(m) ? Math.abs(m).toFixed(1) : '—';
 function rollTurnSpotView(off, across, along, maxAlong, wheels) {
   if (![off, across, along, maxAlong].every(Number.isFinite)) return null;
   const r = off * Math.PI / 180, sin = Math.sin(r), cos = Math.cos(r);
@@ -267,8 +269,7 @@ function drawRollTurnBox(p, t) {
   const pin = el('pin');
   pin.style.left = pos.toFixed(1) + '%';
   pin.classList.toggle('rt-bad', !(c & RT_ROUND));
-  set('spot', t.spot(Number.isFinite(t.across) ? Math.round(Math.abs(t.across) * 100) : '—',
-    Number.isFinite(t.along) ? Math.abs(t.along).toFixed(1) : '—'));
+  set('spot', t.spot(t.across, t.along));
   mark('spot', c & RT_SPOT);
   // the spot in a top view, the vehicle pointing up (rollTurnSpotView), and where it lies in words
   const v = rollTurnSpotView(off, t.across, t.along, t.maxAlong, t.wheels || null);

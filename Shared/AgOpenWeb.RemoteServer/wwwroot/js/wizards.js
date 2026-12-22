@@ -175,7 +175,7 @@ function tractorTurnTexts(t) {
         + (one ? ' ' + tr('With one antenna, drive the last 3 m straight forwards onto the marks each way: that drive gives the heading, and the IMU shows the tractor did not turn.') : ''),
   };
 }
-// What drawRollTurnBox draws of the tractor's (the rear axle's spot, 1 m along at most), from the wizard's frame or the
+// What drawRollTurnBox draws of the tractor's (the rear axle's spot, 25 cm along at most), from the wizard's frame or the
 // Status frame's tail.
 // The top view draws its rear wheels and their marks at the vehicle's track, wheelbase and rear tyre (Vehicle ›
 // Wheels; 0.5 by 1.6 m with none set), from the Config frame.
@@ -190,8 +190,8 @@ function tractorTurnBox(t) {
   return {
     checks: t.checks, off: t.off, across: t.across, along: t.along,
     notHeard: tr('The tractor\'s GPS is not heard'),
-    spot: (a, l) => tr('Rear axle from the first spot: {a} cm across (50 at most), {l} m along (1 at most)', { a, l }),
-    maxAlong: 1,   // RollTurnZero.TractorMaxApartAlongM
+    spot: (a, l) => tr('Rear axle from the first spot: {a} cm across (15 at most), {l} cm along (25 at most)', { a: rtCm(a), l: rtCm(l) }),
+    maxAlong: 0.25,   // RollTurnZero.TractorMaxApartAlongM
     wheels: {
       track: veh.trackWidth > 0.5 ? veh.trackWidth : 1.8, wheelbase,
       nose: Math.max(wheelbase + 0.9, Math.min(hitch, wheelbase + 2.5)),

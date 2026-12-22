@@ -222,7 +222,7 @@ public class ImplementRollTurnZeroFrameTests
             renderRollTurn(g(0, 1 | 2 | 4 | 8 | 64)); show('ready');
             renderRollTurn(g(2, 1 | 2 | 4 | 8 | 64, { turnFirst: 3.314, turnOff: 171.5, turnAcross: 0.3, turnAlong: -6.2 })); show('not yet turned');
             renderRollTurn(g(2, 1 | 2 | 4 | 8 | 16 | 32 | 64, { turnFirst: 3.314, turnOff: -2.44, turnAcross: 0.123, turnAlong: -1.46 })); show('turned round');
-            renderRollTurn(g(2, 1 | 2 | 4 | 8 | 32 | 64, { turnFirst: 3.314, turnOff: 7.5, turnAcross: -0.42, turnAlong: 4.9 })); show('too far right');
+            renderRollTurn(g(2, 1 | 2 | 4 | 8 | 32 | 64, { turnFirst: 3.314, turnOff: 7.5, turnAcross: -0.14, turnAlong: 4.9 })); show('too far right');
             """);
         Assert.That(shown.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
         {
@@ -232,13 +232,13 @@ public class ImplementRollTurnZeroFrameTests
             "ready: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / no turn / No level ground: lift the implement and stand still with the checks above green, then press",
             "not yet turned: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / ✗ Turned 8.5° / "
                 + "Pointing 171.5° right of turned round (5° at most) / pin 100.0% red / "
-                + "✗ From the first spot: 30 cm across (50 at most), 6.2 m along (5 at most) / First way: roll 3.31° as sent",
+                + "✗ From the first spot: 30 cm across (15 at most), 6.2 m along (5 at most) / First way: roll 3.31° as sent",
             "turned round: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / ✓ Turned 177.6° / "
                 + "Pointing 2.4° left of turned round (5° at most) / pin 43.9% green / "
-                + "✓ From the first spot: 12 cm across (50 at most), 1.5 m along (5 at most) / First way: roll 3.31° as sent",
+                + "✓ From the first spot: 12 cm across (15 at most), 1.5 m along (5 at most) / First way: roll 3.31° as sent",
             "too far right: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / ✗ Turned 172.5° / "
                 + "Pointing 7.5° right of turned round (5° at most) / pin 68.8% red / "
-                + "✓ From the first spot: 42 cm across (50 at most), 4.9 m along (5 at most) / First way: roll 3.31° as sent",
+                + "✓ From the first spot: 14 cm across (15 at most), 4.9 m along (5 at most) / First way: roll 3.31° as sent",
         }).AsCollection);
     }
 
@@ -246,7 +246,7 @@ public class ImplementRollTurnZeroFrameTests
     public void The_card_shows_the_first_spot_in_a_top_view_without_wheels()
     {
         // Renato, 22 Dec 2026: the turn has its bar, the spot only two numbers. The implement's point compared is its
-        // centre line at the antenna, 5 m along at most: no wheels or marks, its room 1 m across and 10 m along
+        // centre line at the antenna, 5 m along at most: no wheels or marks, its room 0.3 m across and 10 m along
         // (RollTurnSpotViewTests draws the tractor's)
         string shown = RunNetwork("""
             const g = (checks, off, across, along) => ({ implementGps: { listening: true, heard: true, turnStep: 2, turnLeft: 0,

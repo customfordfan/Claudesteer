@@ -186,15 +186,20 @@ public sealed class RollTurnZero
     /// within a few degrees.</summary>
     public const double TurnToleranceDeg = 5.0;
     /// <summary>The point compared of the second way (an implement's centre line, a tractor's rear axle) further across
-    /// than this from the first's (metres) is not the same spot.</summary>
-    public const double MaxApartAcrossM = 0.5;
+    /// than this from the first's (metres) is not the same spot. The zero takes out the ground's roll only with the wheels
+    /// back on the same ground, swapped: on a 1.81 m track 1 cm of height under one rear tyre is 0.32° of roll and 0.16° in
+    /// the zero, 0.8 cm across on the ground with the antenna 2.8 m up. 0.5 m was allowed first, which on a rough field
+    /// can put 1 to 3 cm of height under a tyre (Renato, 22 Dec 2026: "não é preciso o local onde as rodas param ser mais
+    /// exacto?"). Not tighter: the point is worked out from the antenna's place, and an error in that place shows twice
+    /// over when turned round, so 10 cm or less could refuse wheels standing on their marks.</summary>
+    public const double MaxApartAcrossM = 0.15;
     /// <summary>On an implement, the antenna's spot further along than this (metres) is not the same spot: an antenna ahead
     /// of or behind the wheels moves twice that distance when the implement turns round about them.</summary>
     public const double MaxApartAlongM = 5.0;
     /// <summary>On a tractor, its rear axle's middle further along than this (metres) is not the same spot: the antenna's
     /// place ahead of the axle is taken out, so only how the wheels were put on their marks is left, and twice an error in
-    /// that place (<i>Antenna pivot distance</i>).</summary>
-    public const double TractorMaxApartAlongM = 1.0;
+    /// that place (<i>Antenna pivot distance</i>). 1 m was allowed first (<see cref="MaxApartAcrossM"/>).</summary>
+    public const double TractorMaxApartAlongM = 0.25;
     /// <summary>No fix for this long (ms) while measuring: the board is silent.</summary>
     public const long SilentMs = 2_000;
     /// <summary>The second way not measured this long (ms) after the first: started again.</summary>
