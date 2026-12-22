@@ -282,8 +282,8 @@ autosteer.maxSteerAngle
   app      AutoSteerService.UpdateGuidanceResults
   app      ContourStep.ContourParamsFor
   app      GoAroundPasses.Radius  (via VehicleConfig.MinTurningRadius)
+  app      GpsPipelineService.GuardSteering
   app      GpsPipelineService.PlanSideStep  (via VehicleConfig.MinTurningRadius)
-  app      GpsPipelineService.RunCycle
   app      GpsPipelineService.UpdateHeadlandWay  (via VehicleConfig.MinTurningRadius)
   app      GpsSimulationService.Tick
   app      GuidanceStep.CalculateDisplayGuidance
@@ -632,6 +632,7 @@ autosteer.wasOffset
 
 autosteer.wheelSpeed
   writes   AutoSteerConfig.WheelSpeedDegS
+  app      GpsPipelineService.GuardSteering
   app      GpsSimulationService.Tick
   app      TuneSteeringStepViewModel (initializer)
   app      TuneSteeringStepViewModel.Accept
@@ -2985,8 +2986,8 @@ vehicle.wheelbase
   app      CpdCircleTestStepViewModel.ProcessGpsUpdate
   app      GoAroundPasses.Radius  (via VehicleConfig.MinTurningRadius)
   app      GoAroundPasses.TractorOffLineOnBend
+  app      GpsPipelineService.GuardSteering
   app      GpsPipelineService.PlanSideStep  (via VehicleConfig.MinTurningRadius)
-  app      GpsPipelineService.RunCycle
   app      GpsPipelineService.UpdateHeadlandWay
   app      GpsPipelineService.UpdateHeadlandWay  (via VehicleConfig.MinTurningRadius)
   app      GpsSimulationService.Tick
