@@ -203,7 +203,7 @@ so it does when *Implement GPS* is switched off. Another tool that is not traili
 another tool profile, trailed too: each implement starts from its own measures. The pass, the map and the U-turns are not moved: only the line steered. The option can be switched with
 AutoSteer on: the line eases across. Network IO says how far the line is moved now, and the file has two more columns,
 `line_would_cm` (how far it would be moved, with the option off too, so a day's work shows what it would have done) and
-`line_shift_cm` (how far it was moved). The coverage follows the model unless the next option is on. Before using it,
+`line_shift_cm` (how far it was moved), and a last column `line_steer`: 1 when the option was on for that row, 0 when off. The app's log says when it was switched, so a test with it off and then on needs no notes. The coverage follows the model unless the next option is on. Before using it,
 check the measures:
 with the implement on flat ground and driven straight both ways, Network IO should read about 0 across; a constant
 reading there is a measure to put right (*Antenna right of centre*, *Zero roll*, Tool › Offset), not a slope.

@@ -279,6 +279,61 @@ public class ImplementGpsServiceTests
         Assert.That(_service.RecentCsv(), Is.EqualTo(csv), "switched off just before the report: what was heard is still in it");
     }
 
+    // A tester's test of the line shift on a slope (22 Dec 2026): passes with the option off, then on. Which were which
+    // is read from the day's file and the log, not from his notes.
+    [Test]
+    public void The_days_file_and_the_log_say_whether_the_line_is_moved_for_the_implement_and_when_it_is_switched()
+    {
+        var said = new List<string>();
+        _service.Dispose();
+        _service = new ImplementGpsService(_config, new InlineUiDispatcher(),
+            new RecordingTimerFactory(_timers), new ListLogger(said));
+        _config.Tool.IsToolTrailing = true;
+        _config.Tool.IsToolTBT = false;
+        _config.Tool.IsToolRearFixed = false;
+        _config.Tool.IsToolFrontFixed = false;
+        _config.Connections.ImplementGpsEnabled = true;
+        _config.Connections.ImplementGpsSteer = false;
+        _service.StatusTick();
+        Assume.That(_service.View.Listening, Is.True, _service.View.Error);
+        SetPlane(PlaneAtTheAntenna());
+        void Fix(int t)
+        {
+            Cycle(TractorFix(t));
+            BoardFix(t);
+            _service.StatusTick();
+        }
+
+        for (int t = 0; t < 2; t++) Fix(t);
+        _config.Connections.ImplementGpsSteer = true;
+        for (int t = 2; t < 4; t++) Fix(t);
+        _config.Connections.ImplementGpsSteer = false;
+        Fix(4);
+
+        var lines = _service.RecentCsv()!.TrimEnd('\n').Split('\n');
+        int col = Array.IndexOf(lines[0].Split(','), "line_steer");
+        Assert.Multiple(() =>
+        {
+            Assert.That(col, Is.EqualTo(lines[0].Split(',').Length - 1), "a column of its own, the last");
+            Assert.That(lines.Skip(1).Select(l => l.Split(',')[col]), Is.EqualTo(new[] { "0", "0", "1", "1", "0" }),
+                "each row as the option was set when it was made");
+            Assert.That(said.Where(l => l.Contains("Move the line so the implement stays on it")), Is.EqualTo(new[]
+            {
+                "[ImplementGps] Move the line so the implement stays on it: off",
+                "[ImplementGps] Move the line so the implement stays on it: switched on",
+                "[ImplementGps] Move the line so the implement stays on it: switched off",
+            }), "said at the first fixes written, then at each switch, once");
+        });
+    }
+
+    private sealed class ListLogger(List<string> into) : Microsoft.Extensions.Logging.ILogger<ImplementGpsService>
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId,
+            TState state, Exception? exception, Func<TState, Exception?, string> formatter) => into.Add(formatter(state, exception));
+    }
+
     // A report made between two looks of the host loop: the fixes heard since the last one are taken first, as a look
     // takes them, so the report ends with the newest fix (Sourcery on fork #521: it ended with the last look's).
     [Test]
