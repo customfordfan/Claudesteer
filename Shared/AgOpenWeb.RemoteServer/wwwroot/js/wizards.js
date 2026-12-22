@@ -132,7 +132,9 @@ function wzRollTurn() {
     '<div class="rt-turnbox" id="wz-rt-turnbox" hidden><div class="rt-turned" id="wz-rt-turned"></div>' +
     '<div class="rt-bar"><div class="rt-zone"></div><div class="rt-mid"></div><div class="rt-pin" id="wz-rt-pin"></div></div>' +
     '<div class="rt-scale"><span>' + esc(tr('20° left')) + '</span><span>180°</span><span>' + esc(tr('20° right')) + '</span></div>' +
-    '<div class="sa-hint" id="wz-rt-side"></div><div class="rt-check" id="wz-rt-spot"></div></div>' +
+    '<div class="sa-hint" id="wz-rt-side"></div><div class="rt-check" id="wz-rt-spot"></div>' +
+    '<div class="rt-view" id="wz-rt-view" hidden><div class="rt-vveh" id="wz-rt-vveh"><div class="rt-vbody" id="wz-rt-vbody"></div><div class="rt-vwheel" id="wz-rt-vw1"></div><div class="rt-vwheel" id="wz-rt-vw2"></div><div class="rt-vwheel" id="wz-rt-vf1"></div><div class="rt-vwheel" id="wz-rt-vf2"></div></div>' +
+    '<div class="rt-vzone" id="wz-rt-vzone"><div class="rt-vmark" id="wz-rt-vm1"></div><div class="rt-vmark" id="wz-rt-vm2"></div><div class="rt-vx"></div></div><div class="rt-vdot" id="wz-rt-vdot"></div><div class="rt-vscale" id="wz-rt-vscale"></div></div><div class="rt-dir" id="wz-rt-dir"></div></div>' +
     '<div class="wz-hint" id="wz-rt-hint"></div></div>';
 }
 // Draws it from the frame's rollTurn (null: not shown). The button names the way to measure; it takes no tap while a way
@@ -173,13 +175,30 @@ function tractorTurnTexts(t) {
         + (one ? ' ' + tr('With one antenna, drive the last 3 m straight forwards onto the marks each way: that drive gives the heading, and the IMU shows the tractor did not turn.') : ''),
   };
 }
-// What drawRollTurnBox draws of the tractor's (the rear axle's spot, 1 m along at most), from the wizard's frame or the
+// What drawRollTurnBox draws of the tractor's (the rear axle's spot, 25 cm along at most), from the wizard's frame or the
 // Status frame's tail.
+// The top view draws its rear wheels and their marks at the vehicle's track, wheelbase and rear tyre (Vehicle ›
+// Wheels; 0.5 by 1.6 m with none set), from the Config frame.
 function tractorTurnBox(t) {
+  const veh = (typeof config !== 'undefined' && config && config.vehicle) || {};
+  const tyre = typeof tyreMetres === 'function' ? tyreMetres(veh.rearTyre) : null;
+  const ftyre = typeof tyreMetres === 'function' ? tyreMetres(veh.frontTyre) : null;
+  const wheelbase = veh.wheelbase > 0.5 ? veh.wheelbase : 2.7;
+  // the nose: the front 3-point hitch when it is further on (held to 2.5 m past the front axle), else 0.9 m past the
+  // front axle, as the map draws a tractor's front (js/map-draw.js)
+  const hitch = Math.abs(veh.frontHitchLength || 0);
   return {
     checks: t.checks, off: t.off, across: t.across, along: t.along,
     notHeard: tr('The tractor\'s GPS is not heard'),
-    spot: (a, l) => tr('Rear axle from the first spot: {a} cm across (50 at most), {l} m along (1 at most)', { a, l }),
+    spot: (a, l) => tr('Rear axle from the first spot: {a} cm across (15 at most), {l} cm along (25 at most)', { a: rtCm(a), l: rtCm(l) }),
+    maxAlong: 0.25,   // RollTurnZero.TractorMaxApartAlongM
+    wheels: {
+      track: veh.trackWidth > 0.5 ? veh.trackWidth : 1.8, wheelbase,
+      nose: Math.max(wheelbase + 0.9, Math.min(hitch, wheelbase + 2.5)),
+      w: tyre ? tyre.w : 0.5, d: tyre ? tyre.d : 1.6,
+      fw: ftyre ? ftyre.w : 0.4, fd: ftyre ? ftyre.d : 1.15,
+    },
+    toSpot: (along, across) => tr('The marks: {along}, {across}', { along, across }),
   };
 }
 function wzLive(lbl, key) { return '<div class="wz-live"><div class="big" data-live="' + key + '">—</div><div class="lbl">' + esc(lbl) + '</div></div>'; }

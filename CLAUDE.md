@@ -499,7 +499,7 @@ can't be checked, and an IMU's drifts), under 0.5 km/h (a speed below 0 is not) 
 heading, the roll's standard deviation at most 0.3° (0.03 to 0.07° on the tester's drill standing RTK fixed); the second
 way's heading 180 ± 5° from the first's (off round, the ground's slope along the way leaks into the zero by half the
 sine: 0.22° from a 5° slope at 5°, 0.86° at the 20° first allowed), the implement's centre line (the
-antenna less *Antenna right of centre*) within 0.5 m across and 5 m along (an antenna ahead of the wheels moves twice that
+antenna less *Antenna right of centre*) within 0.15 m across and 5 m along (an antenna ahead of the wheels moves twice that
 far), the zero within the setting's 20°. A way refused (not RTK fixed, moved, silent 2 s, unsteady, too few) starts the
 first way again or measures the second again with the first kept, as do the wrong heading or spot; the second way not
 measured within 30 minutes starts again; a zero over the 20° starts again from the first way. The longitudes are taken across ±180. What belongs to the implement itself (a
@@ -554,8 +554,8 @@ drill's way worked well): the steer wizard's Roll step has *Zero by turning roun
 (`wizard.action|TurnRoundStart`, `TurnRoundSecond`, `TurnRoundCancel` on `RollCalibrationStepViewModel`), the same rule
 (`RollTurnZero`, which was `ImplementRollTurnZero`; a fix of either is a `RollTurnFix`) on the tractor's own fixes: RTK fixed,
 the antennas' heading (the receiver's, plus *Dual heading offset*), standing still, 10 s each way, then turned round 180 ± 5°.
-The spot compared is the rear axle's middle (the antenna less *Antenna offset* right and *Antenna pivot* ahead), within 0.5 m
-across and **1 m** along (`RollTurnZero.TractorMaxApartAlongM`; the rule's `MaxAlongM`, the implement's 5 m): the rear
+The spot compared is the rear axle's middle (the antenna less *Antenna offset* right and *Antenna pivot* ahead), within 0.15 m
+across and **0.25 m** along (`RollTurnZero.MaxApartAcrossM`, `TractorMaxApartAlongM`; the rule's `MaxAlongM`, the implement's 5 m): the rear
 wheels go back on the marks, swapped, since the front axle oscillates. The roll is the one the app uses after *Roll zero*
 and *Invert roll* (`GpsData.ImuRoll`, the sentence's roll or a fresh IMU roll; `GpsData.RollRead` false when there is none,
 refused as no roll), so the zero is taken back out to the roll as sent; the zero kept is the mean of the two ways, put in
@@ -671,6 +671,27 @@ keeps each way's IMU heading, the drive's length and how far the IMU turned (`fi
 `firstWayDriveImuStrayDeg`). Official develop has no zero by turning round (issue #1059). Tests: `OneAntennaRollTurnZeroTests`
 (Models), `TractorRollTurnZeroTests` and `ImplementRollTurnZeroServiceTests` (`With_one_antenna_...`),
 `TractorRollTurnFrameTests` and `ImplementRollTurnZeroFrameTests` (the page in node).
+
+**The spot in a top view** (22 Dec 2026; Renato: the turn has its bar, the spot where the wheels go back had only two
+numbers): under the spot's row the three boxes (the implement's card `rt-`, the tractor's card `tt-`, the wizard's Roll step
+`wz-rt-`) draw the first way's spot as a parking aid, in the driver's own frame with the vehicle pointing up
+(`rollTurnSpotView` in `js/network.js`: across and along turned by the heading off round, ahead = across sin + along cos,
+right = across cos - along sin), its room in green (0.15 m across, the rule's along: 0.25 m a tractor, 5 m an implement) turned
+as the first way lies, and a line in words ("The marks: 92 cm behind, 30 cm left"). A tractor's rear wheels and their marks
+are drawn at Vehicle › track and the rear tyre's size (`tractorTurnBox`, `tyreMetres`; 1.8 m and 0.5 by 1.6 m with none
+set), the tractor whole (Renato, the same day: longer, with its front wheels): its front wheels the wheelbase ahead at the
+front tyre's size (0.4 by 1.15 m with none set), its body 55 % of the track wide from 0.5 m behind the rear axle to the nose,
+0.9 m past the front axle or the front 3-point hitch if further (held to 2.5 m past the axle); an implement is its point
+and a bar ahead of it. The view frames the vehicle and the spot's room together, the point compared drawn below the
+middle when the tractor's length asks for it (`cy`); zoomed in steps (2.75, 4, 6, 10, 15, 30 m either way, an implement 8
+to 60 m), past the widest the vehicle kept in the view and the spot at the edge; a grid 1, 5 or 10 m apart. DOM elements placed in pixels (`.rt-view` in `css/fork-extras.css`), no canvas. The frames are unchanged. Tests: `RollTurnSpotViewTests` (RemoteServer: the view's numbers, the tractor's card, every copy's
+elements, in node), `ImplementRollTurnZeroFrameTests` (`The_card_shows_the_first_spot_in_a_top_view_without_wheels`).
+**The spot held closer** (the same day; Renato: "is 0.5 m and 1 m close enough?"): across 0.15 m (it was 0.5 m) and a
+tractor's rear axle 0.25 m along (it was 1 m); an implement's 5 m along stays, as its antenna moves twice its distance from
+the wheels when turned round. A wheel 1 cm higher on one side of a 1.81 m track rolls the tractor 0.32°, half of it in the
+zero, and on a rough field half a metre to a metre off puts one or two centimetres under a wheel; tighter than about 10 cm
+would refuse a good spot for an antenna's place set a few centimetres off (it shows twice when turned round). The card's
+row says a tractor's along in cm. Tests: `ImplementRollTurnZeroTests` (`A_tractor_s_rear_axle_30_cm_along_...`).
 
 **The implement board's WORK input** (30 Nov 2026): a trailed drill moves differently in work (wheels off the ground)
 and lifted (on its wheels), so a sensor on the drill is wired to the WORK input of its own board, which sends it with

@@ -222,7 +222,7 @@ public class ImplementRollTurnZeroFrameTests
             renderRollTurn(g(0, 1 | 2 | 4 | 8 | 64)); show('ready');
             renderRollTurn(g(2, 1 | 2 | 4 | 8 | 64, { turnFirst: 3.314, turnOff: 171.5, turnAcross: 0.3, turnAlong: -6.2 })); show('not yet turned');
             renderRollTurn(g(2, 1 | 2 | 4 | 8 | 16 | 32 | 64, { turnFirst: 3.314, turnOff: -2.44, turnAcross: 0.123, turnAlong: -1.46 })); show('turned round');
-            renderRollTurn(g(2, 1 | 2 | 4 | 8 | 32 | 64, { turnFirst: 3.314, turnOff: 7.5, turnAcross: -0.42, turnAlong: 4.9 })); show('too far right');
+            renderRollTurn(g(2, 1 | 2 | 4 | 8 | 32 | 64, { turnFirst: 3.314, turnOff: 7.5, turnAcross: -0.14, turnAlong: 4.9 })); show('too far right');
             """);
         Assert.That(shown.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
         {
@@ -232,13 +232,38 @@ public class ImplementRollTurnZeroFrameTests
             "ready: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / no turn / No level ground: lift the implement and stand still with the checks above green, then press",
             "not yet turned: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / ✗ Turned 8.5° / "
                 + "Pointing 171.5° right of turned round (5° at most) / pin 100.0% red / "
-                + "✗ From the first spot: 30 cm across (50 at most), 6.2 m along (5 at most) / First way: roll 3.31° as sent",
+                + "✗ From the first spot: 30 cm across (15 at most), 6.2 m along (5 at most) / First way: roll 3.31° as sent",
             "turned round: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / ✓ Turned 177.6° / "
                 + "Pointing 2.4° left of turned round (5° at most) / pin 43.9% green / "
-                + "✓ From the first spot: 12 cm across (50 at most), 1.5 m along (5 at most) / First way: roll 3.31° as sent",
+                + "✓ From the first spot: 12 cm across (15 at most), 1.5 m along (5 at most) / First way: roll 3.31° as sent",
             "too far right: ✓ RTK fixed; ✓ The antennas' heading ($PAOGI, a dual receiver); ✓ Standing still / ✗ Turned 172.5° / "
                 + "Pointing 7.5° right of turned round (5° at most) / pin 68.8% red / "
-                + "✓ From the first spot: 42 cm across (50 at most), 4.9 m along (5 at most) / First way: roll 3.31° as sent",
+                + "✓ From the first spot: 14 cm across (15 at most), 4.9 m along (5 at most) / First way: roll 3.31° as sent",
+        }).AsCollection);
+    }
+
+    [Test]
+    public void The_card_shows_the_first_spot_in_a_top_view_without_wheels()
+    {
+        // Renato, 22 Dec 2026: the turn has its bar, the spot only two numbers. The implement's point compared is its
+        // centre line at the antenna, 5 m along at most: no wheels or marks, its room 0.3 m across and 10 m along
+        // (RollTurnSpotViewTests draws the tractor's)
+        string shown = RunNetwork("""
+            const g = (checks, off, across, along) => ({ implementGps: { listening: true, heard: true, turnStep: 2, turnLeft: 0,
+              turnFirst: 3.314, rollZero: 0.13, turnChecks: checks, turnOff: off, turnAcross: across, turnAlong: along } });
+            const show = what => out(what + ': ' + (el('rt-turnbox').hidden || el('rt-view').hidden ? 'no view' : el('rt-dir').textContent + ' | '
+              + el('rt-vscale').textContent + ' | marks ' + (el('rt-vm1').hidden ? 'hidden' : 'shown')
+              + ' | wheels ' + (el('rt-vw1').hidden ? 'hidden' : 'shown') + ' | body ' + el('rt-vbody').style.width
+              + ' | point ' + (el('rt-vdot').classList.contains('rt-ok') ? 'green' : 'red')) + '\n');
+            renderRollTurn(g(1 | 2 | 4 | 8 | 64, NaN, NaN, NaN)); show('first way');
+            renderRollTurn(g(1 | 2 | 4 | 8 | 16 | 64, -2, 0.3, 3)); show('turned round');
+            renderRollTurn(g(1 | 2 | 4 | 8 | 16 | 32 | 64, 1, -0.12, 0.4)); show('on the spot');
+            """);
+        Assert.That(shown.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
+        {
+            "first way: no view",
+            "turned round: The first spot: 3.0 m ahead, 40 cm right | Grid 5 m | marks hidden | wheels hidden | body 3.0px | point red",
+            "on the spot: The first spot: 40 cm ahead, 13 cm left | Grid 5 m | marks hidden | wheels hidden | body 3.0px | point green",
         }).AsCollection);
     }
 

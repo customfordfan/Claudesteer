@@ -2443,7 +2443,7 @@ tram.width
   app      TramLineService.GenerateParallelTramLines
   page     SceneProjector.BuildConfig -> Width
   page     SceneProjector.ConfigFingerprint
-  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, machine-pictures.js, map-draw.js, map-layers.js, overlays.js, skia-setup.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, config-panels.js, index.html
+  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, overlays.js, skia-setup.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, config-panels.js, index.html
   save     AgOpenGpsSettings, ToolProfileJsonService, ToolProfileService
 
 units
@@ -2829,14 +2829,14 @@ vehicle.frontHitchLength
   page     SceneProjector.BuildConfig -> FrontHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       frontHitchLength: machine-pictures.js, map-draw.js; shown in config-panels.js, index.html, settings-panels.js
+  js       frontHitchLength: machine-pictures.js, map-draw.js, wizards.js; shown in config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, HitchMigration, VehicleProfileJsonService
 
 vehicle.frontTyre
   writes   VehicleConfig.FrontTyre
   page     SceneProjector.BuildConfig -> FrontTyre
   page     SceneProjector.ConfigFingerprint
-  js       frontTyre: map-draw.js; shown in settings-panels.js
+  js       frontTyre: map-draw.js, wizards.js; shown in settings-panels.js
   save     VehicleProfileJsonService
 
 vehicle.hitchLength
@@ -2892,7 +2892,7 @@ vehicle.rearTyre
   writes   VehicleConfig.RearTyre
   page     SceneProjector.BuildConfig -> RearTyre
   page     SceneProjector.ConfigFingerprint
-  js       rearTyre: map-draw.js; shown in settings-panels.js
+  js       rearTyre: map-draw.js, wizards.js; shown in settings-panels.js
   save     VehicleProfileJsonService
 
 vehicle.threePointHitchLength
@@ -3015,6 +3015,6 @@ vehicle.wheelbase
   page     SceneProjector.BuildConfig -> Wheelbase
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       wheelbase: machine-pictures.js, map-draw.js, wizards.js; shown in index.html
+  js       wheelbase: machine-pictures.js, map-draw.js, network.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 
