@@ -88,11 +88,12 @@ public class CoveragePaintedRunsTests
         Assert.That(chunks.Count, Is.EqualTo((total + 6) / 7));
         Assert.That(chunks.All(c => c.Length <= 7 * 4 && c.Length > 0));
         Assert.That(chunks.Sum(c => c.Length / 4), Is.EqualTo(total));
-        // Compared by lookup: NUnit's EquivalentTo is quadratic, and over some 290,000 cells it ran for hours.
+        // Compared cell by cell through the dictionaries: NUnit's EquivalentTo is quadratic, and with the
+        // hundreds of thousands of cells these runs hold it never finished (the CI test job ran for 6 hours).
         var inChunks = Expand(chunks);
         var inWhole = Expand(whole);
         Assert.That(inChunks.Count, Is.EqualTo(inWhole.Count));
-        Assert.That(inChunks.All(kv => inWhole.TryGetValue(kv.Key, out int v) && v == kv.Value), "the same cells, the same values");
+        Assert.That(inWhole.All(kv => inChunks.TryGetValue(kv.Key, out var v) && v == kv.Value), "the same cells, the same colours");
     }
 
     [Test]
