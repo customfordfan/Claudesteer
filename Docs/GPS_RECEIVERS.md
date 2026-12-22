@@ -581,7 +581,10 @@ circles, the app's real cycle):
   planned path: on a straight the model gets the fused heading, so lines steer exactly as before. With Dual GPS the dual
   antennas' own heading (`PoseStep.SentenceHeading` plus its offset) is the body's and is given everywhere.
 - **The slips are planned as estimated where the line ahead bends** (`BiasDamping.BendSeconds`, 0): their 20 s mean held
-  a drill 5 cm outside a 22 m bend.
+  a drill 5 cm outside a 22 m bend. Not on a real hillside (22 Dec 2026): from 3 degrees of roll the quick mean gives way
+  to the slope's own smoothing, whole at 6 (`PlannedSlipBiases.BendSlopeFromDeg`, `BendSlopeWholeDeg`). On the terraced
+  coves with the tow-between air seeder at 6 mph it cost 1.6 cm with no map (5.6 to 7.2 cm) and took the ground map's gain
+  away (the AgOpenGPS-file gate, `AgOpenGpsElevationGateTests`, failed past T's allowance); now 5.1 cm and the map helps.
 - **The steady miss left round a bend is learned** as a gain on the line's curvature (`AimTrim`: the estimator's working
   point against its line, only on a line and round a steady bend; the planner aims `LinePreview.TrimAt`, gain × curvature,
   so nothing on a straight).
