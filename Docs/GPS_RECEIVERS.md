@@ -613,6 +613,11 @@ water pivot's drive-round take the chosen point; the first-pass side still moves
 
 The implement's point is used only from a pose that can be trusted: the implement's receiver RTK fixed and paired with
 the tractor's fix of the same instant (`ImplementGpsView.PoseReady` 1), made within the last second. Otherwise the app says
+- **The steady miss left along a side hill is learned** (`SideHillTrim`, 22 Dec 2026) as a share of the tractor's tilt
+  (the sine of its roll), and the aim shifted by it (`LinePreview.SideShift`, 8 cm at most). Only where the line is
+  straight, the tilt steady over 25 m and over 1.5°, and the working point close to its line and not swinging: a terrace,
+  a bend, a slope that changes and level ground are steered as before. It acts only once a steady miss over 1 cm is
+  measured. Tests: `SideHillTrimTests` (Models).
 why and takes no point: Drive AB's A or B is not set, a curve does not start, A+ makes no line, and a curve being
 recorded leaves no point at that fix (told once, and again after a new gap), never the tractor's point in its place:
 a line of mixed points would be neither. A curve's last point at Finish is left out when the implement's is not known
