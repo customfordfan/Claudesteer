@@ -83,6 +83,15 @@ public sealed class ImplementSteerCore
     /// <summary>The steering's clock when the settling started (0: the clock's own start, as in the simulator).</summary>
     public double SettleFrom { get; set; }
 
+    /// <summary>TEMPORARY (TemporaryTuning): the learning numbers as set. The lines read take
+    /// <see cref="LinePreview.LearnedSeconds"/> from the caller.</summary>
+    public void Retune(TemporaryTuning set)
+    {
+        SettleSeconds = set.SettleSeconds;
+        Estimator.Retune(set.Chain);
+        Ground?.Retune(set);
+    }
+
     /// <summary>How much of <see cref="ImplementLinePlanner.FollowerShift"/> moves the plan Pure Pursuit follows.</summary>
     public double FollowerShiftShare { get; set; } = 1;
 

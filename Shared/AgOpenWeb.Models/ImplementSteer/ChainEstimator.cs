@@ -91,7 +91,10 @@ public sealed class ChainEstimator
     private const int MaxStates = 16;
     private readonly ChainGeometry _g;
     private ChainSlips _k;
-    private readonly ChainTuning _tune;
+    private ChainTuning _tune;
+
+    /// <summary>TEMPORARY (TemporaryTuning): the noises changed between drives.</summary>
+    public void Retune(ChainTuning tuning) => _tune = tuning;
     private readonly int _n, _iPsi1, _iPsi2, _iCurve, _iRear, _iTank, _iImpl, _iHdg, _iWt, _iWi;
     // each receiver's wander, east and north (not part of the chain: the model never moves it)
     private double _wtE, _wtN, _wiE, _wiN;

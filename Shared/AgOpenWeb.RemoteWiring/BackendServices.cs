@@ -227,6 +227,13 @@ public static class BackendServices
             sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<IUiTimerFactory>(),
             sp.GetRequiredService<IGpsPipelineService>(),
             sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+        // TEMPORARY (Docs/TEMPORARY_TUNING.md): the tuning page's numbers and the live feed.
+        services.AddSingleton(sp => new AgOpenWeb.Services.Implement.TemporaryTuningService(
+            sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementSteerService>(),
+            sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<IUiTimerFactory>(),
+            sp.GetRequiredService<IGpsPipelineService>(),
+            sp.GetService<AgOpenWeb.Services.Implement.ImplementGpsService>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
         // Its stronger learning's training, on a thread of its own below normal priority (fork only, phase 11): joined to
         // the steering's link by WebBackend.WireCrossServices, started and stopped by WebBackend.
         services.AddSingleton(sp => new AgOpenWeb.Services.Implement.ImplementModelTrainer(

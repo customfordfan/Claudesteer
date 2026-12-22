@@ -126,6 +126,10 @@ public sealed class ImplementGpsService : IDisposable
     // the rows of the last RecentSpan, as written to the day's file, for a bug report (RecentCsv)
     private readonly ImplementGpsRecentRows _recent = new();
 
+    /// <summary>TEMPORARY (the live feed): each row as it is made (<see cref="ImplementGpsLog.Header"/>), on the host
+    /// loop.</summary>
+    public event Action<string>? RowMade;
+
     // set by the host loop, read by Stop from any thread
     private volatile ImplementGpsReceiver? _receiver;
     private volatile ImplementGpsLog? _log;
@@ -1055,6 +1059,7 @@ public sealed class ImplementGpsService : IDisposable
             trial = trial with { AutoSteerOff = null, Told = null };
             log?.Add(utc, row);
             _recent.Add(now, row);
+            RowMade?.Invoke(row);
             if (newest)
             {
                 _last = s;
