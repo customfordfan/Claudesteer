@@ -205,6 +205,10 @@ public sealed class ChainEstimator
         _s.ImplementMemory = double.IsFinite(implement) ? implement : 0;
     }
 
+    /// <summary>How far the tractor's rear bias walks quicker (0 as tuned, 1 <see cref="SoftSpots.QuickWalk"/> times):
+    /// beside a soft spot.</summary>
+    public double QuickShare { get; set; }
+
     /// <summary>The slips with their memory gains replaced (phase 7, the gains learned on the job).</summary>
     public void SetMemoryGains(double tractor, double tank, double implement) =>
         _k = new ChainSlips(_k.Tractor with { Memory = tractor }, _k.Tank with { Memory = tank }, _k.Implement with { Memory = implement });
@@ -442,7 +446,7 @@ public sealed class ChainEstimator
         if (_iPsi1 >= 0) AddQ(_iPsi1, _tune.BodyWalkDeg * deg, dt);
         if (_iPsi2 >= 0) AddQ(_iPsi2, _tune.BodyWalkDeg * deg, dt);
         AddQ(_iCurve, _tune.CurveBiasWalk, dt);
-        AddQ(_iRear, _tune.RearBiasWalkDeg * deg, dt);
+        AddQ(_iRear, _tune.RearBiasWalkDeg * (1 + QuickShare * (SoftSpots.QuickWalk - 1)) * deg, dt);
         if (_iTank >= 0) AddQ(_iTank, _tune.TankBiasWalkDeg * deg, dt);
         if (_iImpl >= 0) AddQ(_iImpl, _tune.ImplementBiasWalkDeg * deg, dt);
         if (_iHdg >= 0) AddQ(_iHdg, _tune.ImplementHeadingDriftDeg * deg, dt);

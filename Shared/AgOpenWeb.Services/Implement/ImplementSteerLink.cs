@@ -30,14 +30,14 @@ public readonly record struct HeardImplementFix(ImplementGpsFix Fix, double Hear
 /// <param name="WhyNot">Why it can't steer with these settings (the setting's own refusal), or null.</param>
 /// <param name="Settled">The estimator has settled: the planner steers from it.</param>
 /// <param name="MapUsed">The ground map ahead is used (trusted at least half).</param>
-/// <param name="LearningUsed">What was learned of the ground is used (a gain over 0 learned).</param>
+/// <param name="LearningUsed">What was learned of the ground is used (a gain other than the one it starts from).</param>
 /// <param name="RollBorrowed">The implement has no roll sensor: its roll is borrowed from the tractor's track.</param>
 /// <param name="TractorRoll">The tractor's roll correction is there (dual antenna or IMU).</param>
 /// <param name="MeasuredErrorM">The working point's distance right of its line now, metres (NaN: not known).</param>
 /// <param name="PredictedErrorM">The largest the plan expects over its horizon, metres (NaN: no plan).</param>
 /// <param name="Confidence">How much of the plan is used (the planner's own share, 0 to 1).</param>
 /// <param name="MapTrust">How much the map is trusted, 0 to 1.</param>
-/// <param name="LearnedGain">The gain learned on the ground's memory (0: physics only).</param>
+/// <param name="LearnedGain">The gain in use on the ground's memory: <see cref="SoftSpots.Gain"/> until one is learned.</param>
 /// <param name="SolveMs">The last plan's time, milliseconds.</param>
 /// <param name="PathE">The working point's predicted path, east (the cycle's plane, the Offset Fix added); null: none.</param>
 /// <param name="PathN">The same, north.</param>

@@ -130,6 +130,18 @@ public class GroundLearningTests
     }
 
     [Test]
+    public void On_the_soft_spots_the_gain_starts_from_theirs_and_one_learned_on_the_whole_ground_is_not_taken()
+    {
+        var g = new ChainGeometry { Kind = ChainKind.Trailed, PinBehind = 1.3, ToolToAxle = 5, ToolToWork = 4 };
+        var soft = new MemoryGainLearner(g, ChainSlips.Default, onSoftSpots: true);
+        soft.Restore(new MemoryGainState(1.5, new double[MemoryGainLearner.Candidates.Length], 40));
+        Assert.That((soft.Gain, soft.Replays, soft.Learned), Is.EqualTo((SoftSpots.Gain, 0, false)));
+        soft.Restore(new MemoryGainState(1.5, new double[MemoryGainLearner.Candidates.Length], 40) { OnSoftSpots = true });
+        Assert.That((soft.Gain, soft.Replays, soft.Learned), Is.EqualTo((1.5, 40, true)));
+        Assert.That(soft.Save().OnSoftSpots, Is.True);
+    }
+
+    [Test]
     public void The_memory_moves_a_bodys_slip_no_more_than_the_trust_gates_bound()
     {
         Assert.That(ChainModel.MemorySlip(3, 0.05), Is.EqualTo(ChainModel.MaxMemorySlip));

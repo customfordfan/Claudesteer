@@ -447,19 +447,48 @@ Phase 7 of the passive implement steering plan: the planner learns the ground as
   if field testing shows it pays). The estimator and the planner's rollouts get the push under each trailed body (the
   implement, a tow-between's tank); ahead of the tractor only from earlier passes (cells first read 15 s ago or more).
   It is learned from what the tractor felt, never from the line or a map: a tractor steering badly still slid as it slid.
-- **How much the implement feels it** (`MemoryGainLearner`): a gain per tractor and implement, from 0 (physics with the
-  live bias). Every half second the estimator's state is kept, and 2 s later seven gains (0 to 3) are replayed from it
-  along the tractor's actual path and scored against where the estimator, with the implement's GPS, puts the working
-  point. A gain replaces the one in use only after beating it by 10 % for 30 s of replays (simulator-only values).
-  `MemoryGainState` is what phase 8 keeps with the pair.
+- **How much the implement feels it** (`MemoryGainLearner`): a gain per tractor and implement, on the soft spots' memory
+  (below) from 2.5. Every half second the estimator's state is kept, and 2 s later seven gains (0 to 3) are replayed
+  from it along the tractor's actual path and scored against where the estimator, with the implement's GPS, puts the
+  working point. A gain replaces the one in use only after beating it by 10 % for 30 s of replays (simulator-only
+  values). `MemoryGainState` is what phase 8 keeps with the pair; one learned on the whole memory, before the soft
+  spots, is not taken as theirs (`OnSoftSpots`).
+- **Soft spots** (`SoftSpots`, 23 Dec 2026): the gain started from 0 on the whole of the ground's memory, and takes some
+  30 s of replays to learn, so the first sandy strip on a side hill was crossed with nothing told of it. Now a slide
+  clearly past the ground's own (0.3° counts as nothing, from 0.5° on it counts whole), downhill, on a path nearly
+  straight, read over 2.7 m of travel, is kept in a memory of its own and given to the trailed bodies with the gain
+  above, less where the line ahead bends. For 20 m past the last such reading the tractor's rear bias also walks 5 times
+  as fast in the estimator and the plan smooths its biases over 0.3 s. A tractor swinging across its line reads a strong
+  slide downhill and then one uphill, and quick biases would feed the swing (a tow-between seeder at 6 mph: 11 to 18 cm
+  off), so after a strong reading uphill the biases are followed as everywhere else for 30 m, 60 m once it has swung
+  three times. Over 6 mph such a reading must last (1.4 m of travel at 12 mph): there a single one is as often noise, and
+  one just before the strip kept the biases slow all across it. On a path planned for the tractor (a U-turn, the way onto a pass) and while the implement settles after
+  it, none of this is read or used: there the drill came onto its pass worse than tractor-only (25 cm against 16).
+  Simulator-only values. Off, the whole memory with a gain from 0, as before: `GroundLearning.UsesSoftSpots`.
 - **The trust gate**: what the memory adds to a body's slip is held to 3° (`ChainModel.MaxMemorySlip`); a gain is only
-  taken after it beats physics; mounted implements learn nothing yet.
+  replaced by one that beats it; mounted implements learn nothing yet.
 
 The gate (`LearningGateTests`, category `Learning`, run by `slide-hardening.yml`): on the SW Iowa terraces with their
-sandy strip, three passes in a row at 12 mph, the gain carried over, the learning closes 55 % (drawbar planter) and
-81 % (tow-between) of the gap between phase 6 and the gain set to the truth at the 95th percentile on passes 2 and 3
-(20.6 to 17.4 cm, and 23.8 to 16.5 cm); a tractor whose steering is twice as slow as the planner is told learns the
-same gain within 0.5; never worse than tractor-only.
+sandy strip, three passes in a row at 12 mph, the gain carried over, the learning beats the whole memory with its gain
+set to the truth at the 95th percentile on passes 2 and 3 (drawbar planter 20.7 cm without learning, 14.6 with the
+truth, 9.9 learned; tow-between 23.8, 15.0 and 10.8; before the soft spots 17.3 and 16.5 learned); a tractor whose
+steering is twice as slow as the planner is told learns the same gain within 0.5; never worse than tractor-only.
+
+With the soft spots, on the SW Iowa terraces' contour pass, the first time over that ground (mean / 95th percentile,
+cm, two receiver seeds; tractor-only 16.7 / 39.8 for the planter at 12 mph; 23 Dec 2026):
+
+| Implement, speed | Before | With the soft spots |
+|---|---|---|
+| 16-row drawbar planter, 12 mph | 3.2 / 16.0 | 2.2 / 8.6 |
+| the same, 10 mph | 2.8 / 14.6 | 1.9 / 7.2 |
+| the same, 6 mph | 2.3 / 9.1 | 1.8 / 6.6 |
+| the same, 12 mph, the second physics | 5.8 / 26.6 | 3.6 / 13.5 |
+| tow-between air seeder, 12 mph | 4.4 / 19.2 | 2.8 / 10.1 |
+| the same, 12 mph, the second physics | 7.2 / 28.6 | 4.2 / 15.4 |
+
+Over the 126 hill cases and the level ground the mean of the 95th percentiles went from 8.9 to 8.2 cm, none worse than
+tractor-only. The largest loss is on plain 8° side hills at 10 mph, where there is no soft ground (12 seeds): the
+tow-between 2.2 to 3.2 cm at the 95th percentile (tractor-only 43), the 3-point cultivator 2.2 to 2.8 (12).
 
 ## The stronger learning (fork only)
 

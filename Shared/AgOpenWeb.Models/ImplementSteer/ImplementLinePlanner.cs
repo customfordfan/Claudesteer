@@ -199,6 +199,10 @@ public sealed class ImplementLinePlanner
 
     public PlannerMachine Machine => _m;
 
+    /// <summary>How far the plan's biases are smoothed quicker (<see cref="PlannedSlipBiases.QuickShare"/>): beside a
+    /// soft spot (<see cref="SoftSpots"/>).</summary>
+    public double QuickShare { get => _biases.QuickShare; set => _biases.QuickShare = value; }
+
     /// <summary>The memory gains of the bodies' slips (phase 7, learned on the job, <see cref="MemoryGainLearner"/>), in
     /// every scenario of the robust plan.</summary>
     public void SetMemoryGains(double tractor, double tank, double implement)
