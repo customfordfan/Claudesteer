@@ -162,6 +162,8 @@ public sealed class ImplementLinePlanner
     private readonly int[] _scDelay = new int[3];
     private readonly bool _direct;
     private readonly PlannerEffort _effort;
+    /// <summary>The effort joining a line: its horizon up to <see cref="JoinHorizon"/>.</summary>
+    private readonly PlannerEffort _joinEffort;
     private readonly double _modelStep;
     private readonly int _costEvery;
 
@@ -174,9 +176,10 @@ public sealed class ImplementLinePlanner
         _k = knots;
         _direct = machine.SendsWheelAngles;
         _effort = machine.Effort;
+        _joinEffort = _effort with { MaxHorizon = Math.Max(JoinHorizon, _effort.MaxHorizon) };
         _modelStep = _effort.ModelStep;
         _costEvery = Math.Max(1, (int)Math.Round(CostStep / _modelStep));
-        int samples = (int)Math.Ceiling(Math.Max(MinHorizon, _effort.MaxHorizon) / CostStep) + 1;
+        int samples = (int)Math.Ceiling(Math.Max(JoinHorizon, Math.Max(MinHorizon, _effort.MaxHorizon)) / CostStep) + 1;
         _scenarios = machine.RobustShare > 0 ? 3 : 1;
         _maxRows = (4 * samples + 3 + 3 * knots) * _scenarios;
         for (int i = 0; i < _scenarios; i++)
@@ -277,7 +280,7 @@ public sealed class ImplementLinePlanner
         _tractorPitch = double.IsFinite(now.Pitch) ? now.Pitch : 0;
         SetUpMap(mapTrust);
         _memory = line.MemoryPoints > 0;
-        _horizon = HorizonFor(v, _effort);
+        _horizon = HorizonFor(v, JoinSide == 0 ? _effort : _joinEffort);
         _steps = (int)Math.Round(_horizon / _modelStep);
         int samples = _steps / _costEvery;
         _rowsOne = 4 * samples + 3 + 3 * _k;
@@ -375,9 +378,19 @@ public sealed class ImplementLinePlanner
             if (!better) break;
         }
 
+        // joining: how far out tractor-only (a plan on the line itself) would take the implement
+        double tractorOnly = double.PositiveInfinity;
+        if (JoinSide != 0)
+        {
+            Array.Clear(_trial);
+            Rollout(_trial, _rt, keep: true);
+            rollouts++;
+            tractorOnly = FurthestOff();
+        }
         // keep the answer, and the predicted error along it
         Rollout(_x, _rt, keep: true);
         rollouts++;
+        TractorOnlyGoesNoFurther = tractorOnly <= FurthestOff();
         for (int i = 0; i < _k; i++) plan.Set(i, _stations[i], _x[i]);
         plan.Valid = true;
         Cost = cost;
@@ -551,6 +564,47 @@ public sealed class ImplementLinePlanner
         return new ChainSlips(S(k.Tractor, f), S(k.Tank, f), S(k.Implement, f));
     }
 
+    /// <summary>Joining a line: the side the implement comes from (+1 right, -1 left; 0: not joining). Joining, the plans
+    /// look further ahead (<see cref="JoinHorizon"/>), and cost what is past the line and far from it more.
+    /// The wheels' rate costs what it does on a line: at a fifth of it the plans wove at 12 km/h, each swing wider than
+    /// the last.</summary>
+    public int JoinSide { get; set; }
+
+    /// <summary>The longest horizon joining a line, seconds: the plan looks its whole <see cref="PlannerEffort.HorizonMetres"/>
+    /// ahead at a slow speed too. At 5 km/h 6 s are 8 m, about a drill's own length: the plan let it swing over to the
+    /// other side of the line past its sight.</summary>
+    public const double JoinHorizon = 15;
+
+    /// <summary>Joining a line, the implement past it costs this many times what it does on the side it comes from. With
+    /// both sides alike the plan pulled a drill in steeply and took 13 to 18 cm past the line for it, where
+    /// tractor-only came in without passing it.</summary>
+    public const double PastLineCost = 4;
+
+    /// <summary>Joining a line, a distance off it counts as twice itself at this many metres (and more the further, up to
+    /// <see cref="JoinFarMost"/>): the plan brings the furthest swing down before the last centimetres.</summary>
+    public const double JoinFarM = 0.3;
+    private const double JoinFarMost = 0.5;
+
+    /// <summary>Joining a line: tractor-only from here is expected to take the implement no further from its line than the
+    /// last plan does.</summary>
+    public bool TractorOnlyGoesNoFurther { get; private set; }
+
+    /// <summary>The furthest the implement is from its line in the rollout kept last.</summary>
+    private double FurthestOff()
+    {
+        double most = 0;
+        for (int i = 0; i < PredictedCount; i++) most = Math.Max(most, Math.Abs(_predictedOff[i]));
+        return most;
+    }
+
+    /// <summary>The working point's distance from its path as the cost takes it.</summary>
+    private double Weighed(double off)
+    {
+        if (JoinSide == 0) return off;
+        double far = 1 + Math.Min(Math.Abs(off), JoinFarMost) / JoinFarM;
+        return off * far * (off * JoinSide < 0 ? PastLineCost : 1);
+    }
+
     private double RolloutOne(double[] x, double[] r, int rowBase, int sc, bool keep)
     {
         var k = _scSlips[sc];
@@ -616,7 +670,6 @@ public sealed class ImplementLinePlanner
             // the implement's ground: where the tractor drove, else the map's, else the tractor's roll now
             var wp = ChainModel.WorkingPoint(s, g);
             double ws = line.Project(wp.E, wp.N, ref workHint, out workOff);
-            if (line.HasTarget) workOff -= line.TargetAt(ws);
             workOff -= line.TrimAt(ws);
             double roll = line.RollAt(ws);
             double held = ws >= _pivotStation ? _tractorRoll : _now.ImplementRoll;
@@ -647,14 +700,13 @@ public sealed class ImplementLinePlanner
             {
                 wp = ChainModel.WorkingPoint(s, g);
                 double wst = line.Project(wp.E, wp.N, ref workHint, out workOff);
-                if (line.HasTarget) workOff -= line.TargetAt(wst);
                 workOff -= line.TrimAt(wst);
                 line.Project(s.E, s.N, ref pivotHint, out double tractorOff);
                 double wheelRate = (wheel - lastWheel) / CostStep;
                 lastWheel = wheel;
                 double joint = g.Bodies == 0 ? 0 : Math.Abs(ChainModel.Wrap((g.Bodies == 2 ? s.Psi2 : s.Psi1) - s.Heading)) * 180 / Math.PI;
                 double over = Math.Max(0, joint - maxJoint);
-                r[row++] = _wI * workOff;
+                r[row++] = _wI * Weighed(workOff);
                 r[row++] = _wT * tractorOff;
                 r[row++] = _wR * wheelRate;
                 r[row++] = _wJ * over;
@@ -662,12 +714,11 @@ public sealed class ImplementLinePlanner
                 sample++;
             }
         }
-        r[row++] = _wN * workOff;
+        r[row++] = _wN * Weighed(workOff);
         {
             var wp = ChainModel.WorkingPoint(s, g);
             double ws = line.Project(wp.E, wp.N, ref workHint, out _);
             line.PointAt(ws, out _, out _, out double wh);
-            if (line.HasTarget) wh += line.TargetHeadingAt(ws);
             double ps = line.Project(s.E, s.N, ref pivotHint, out _);
             line.PointAt(ps, out _, out _, out double ph);
             r[row++] = _wH * Math.Sin(ChainModel.Wrap(wp.Heading - wh));

@@ -557,9 +557,9 @@ internal sealed class GuidanceStep
                 if (autoSteerEngaged)
                 {
                     steerAngle = cs.SteerAngle;
-                    // the implement held on the contour pass (phase 9), as on a line
+                    // the implement held on the contour pass, as on a line
                     if (contourDisplay is { Points.Count: >= 2 } cline)
-                        SteerForImplement(cline.Points, planned: false,
+                        SteerForImplement(cline.Points,
                             IsHeadingSameWayOn(cline, driftedEasting, driftedNorthing, headingRad), isReverse, ref steerAngle);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
@@ -581,8 +581,9 @@ internal sealed class GuidanceStep
                 if (autoSteerEngaged)
                 {
                     steerAngle = rp.SteerAngleDegrees;
-                    // the implement on the recorded path, as on a line; on the way to it where that way puts it (phase 9)
-                    SteerForImplement(recordedPath.CurrentPath, planned: recordedPath.OnApproach, sameWay: true, isReverse, ref steerAngle);
+                    // the implement on the recorded path, as on a line; the way to it is the tractor's
+                    if (recordedPath.OnApproach) ImplementSteer?.DrivenByTheApp(steerAngle);
+                    else SteerForImplement(recordedPath.CurrentPath, sameWay: true, isReverse, ref steerAngle);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
@@ -600,17 +601,17 @@ internal sealed class GuidanceStep
         }
         else if (autoSteerEngaged && hasTrack)
         {
+            // steered for the implement, the line takes over as soon as the tractor is on the way's last straight: that
+            // is the pass itself, and the implement is brought onto it before the crop
+            if (lineEntryPath != null && SteersForImplement(isReverse)
+                && OnLastStraight(lineEntryPath, driftedEasting, driftedNorthing, headingRad))
+                lineEntryPath = null;
             if (lineEntryPath != null && FollowWay(ref lineEntryPath, pos with { Easting = driftedEasting, Northing = driftedNorthing },
                     isReverse, out var entrySteer))
             {
                 // On the way to the start of the pass (fork only); the line takes over at its end.
                 steerAngle = entrySteer.steerAngle;
-                {
-                    // the implement steering follows the way (its target, its learning) but the way is driven with the app's own
-                    // steering: the line after it is handed over to the implement's by distance (ImplementSteerStep.HandOver)
-                    double unused = steerAngle;
-                    if (SteerForImplement(lineEntryPath!, planned: true, sameWay: true, isReverse, ref unused)) ImplementSteer!.Sent(steerAngle);
-                }
+                ImplementSteer?.DrivenByTheApp(steerAngle);
                 crossTrackError = entrySteer.xte;
                 goalE = entrySteer.goalE;
                 goalN = entrySteer.goalN;
@@ -621,10 +622,8 @@ internal sealed class GuidanceStep
             {
                 // On the S onto a line beside a hard fence (fork only); the line takes over at its end.
                 steerAngle = stepSteer.steerAngle;
-                // the S keeps the app's own steering, implement steering or not (phase 9): it is planned for the
-                // implement already (its ends kept inside the fence), and held to the working point's path behind it a
-                // trailed drill swung 11 cm over the fence after the S where the app's own steering went 3 cm (the
-                // realistic rig, ImplementSteerTurnRigTests). The pass after it is steered for the implement.
+                // planned for the implement already (its ends kept inside the fence); the pass after it is steered for it
+                ImplementSteer?.DrivenByTheApp(steerAngle);
                 crossTrackError = stepSteer.xte;
                 goalE = stepSteer.goalE;
                 goalN = stepSteer.goalN;
@@ -644,8 +643,7 @@ internal sealed class GuidanceStep
                     goalN = ytResult.Value.goalN;
                     youTurnCompleted = ytResult.Value.turnComplete;
                     hasGuidance = !youTurnCompleted;
-                    // the implement held where the turn puts it (phase 9); its end and the checks are the turn's own
-                    if (hasGuidance) SteerForImplement(youTurnPath, planned: true, sameWay: true, isReverse, ref steerAngle);
+                    if (hasGuidance) ImplementSteer?.DrivenByTheApp(steerAngle);
                     if (youTurnCompleted && uTurn.IsExecuting)
                     {
                         // Guidance ran off the end of the path before the state machine's
@@ -1171,17 +1169,16 @@ internal sealed class GuidanceStep
 
         // Steered for the implement: the wheels are the planner's, which follows the implement's measured place and
         // holds it on this line (the line's own Pure Pursuit, with the operator's tuning, drives the planner's model).
-        // The cross-track error shown is still the tractor's. No answer this cycle (settling, no fix yet, a line that
-        // can't be read): the line's own guidance, and the supervisor stops AutoSteer when that lasts.
+        // The cross-track error shown is still the tractor's. No answer this cycle (the tractor still coming onto the
+        // line, no fix yet, a line that can't be read): the line's own guidance; for a line that can't be steered the supervisor stops AutoSteer when that lasts.
         bool implementSteered = false;
         if (forImplement && ImplementSteer!.TrySteer(currentTrack.Points, currentTrack.IsClosed, isHeadingSameWay, out double implementDeg))
         {
-            double own = ImplementSteer!.OwnShare;
-            if (own > 0) { implementDeg = own * output.SteerAngle + (1 - own) * implementDeg; ImplementSteer.Sent(Math.Clamp(implementDeg, -config.Vehicle.MaxSteerAngle, config.Vehicle.MaxSteerAngle)); }
             output.SteerAngle = Math.Clamp(implementDeg, -config.Vehicle.MaxSteerAngle, config.Vehicle.MaxSteerAngle);
             output.GuidanceLineSteerAngle = (short)(output.SteerAngle * 100);
             implementSteered = true;
         }
+        else if (forImplement) ImplementSteer!.DrivenByTheApp(output.SteerAngle);
 
         // On a front implement's line, near it, Pure Pursuit's early turn into a bend and out of it
         // is swung out by the implement's reach: the wheels follow the line's own bend there instead
@@ -1705,26 +1702,57 @@ internal sealed class GuidanceStep
     /// can correlate steering anomalies with the path-anchor advancement
     /// pattern.
     /// </summary>
+    /// <summary>
+    /// On a recorded path or the contour pass, the wheels the implement steering asks for, in the place of the path's own
+    /// guidance's <paramref name="steerAngle"/>, while it steers (<see cref="SteersForImplement"/>). While the tractor is
+    /// still coming onto the path its own angle stays. Never a fall back: with no answer once on it the supervisor turns
+    /// AutoSteer off when that lasts (StopNow). The path's own guidance still says where the path ends and what the guards
+    /// read. Fork only.
+    /// </summary>
+    private void SteerForImplement(IReadOnlyList<Vec3> path, bool sameWay, bool isReverse, ref double steerAngle)
+    {
+        if (!SteersForImplement(isReverse) || path.Count < 2) return;
+        if (!ImplementSteer!.TrySteer(path, closed: false, sameWay, out double deg))
+        {
+            ImplementSteer.DrivenByTheApp(steerAngle);
+            return;
+        }
+        double most = _configStore.Vehicle.MaxSteerAngle;
+        steerAngle = Math.Clamp(deg, -most, most);
+    }
+
+    /// <summary>The setting on, AutoSteer on, going forward, Pure Pursuit (Stanley is not steered for the
+    /// implement).</summary>
+    private bool SteersForImplement(bool isReverse) =>
+        ImplementSteer is { Wants: true } && !isReverse && !_configStore.Guidance.IsStanley;
+
+    /// <summary>The tractor is on the way's last straight (its points within 3 cm of the direction it ends in), as near it
+    /// as the implement steering takes a line over.</summary>
+    private static bool OnLastStraight(List<Vec3> way, double e, double n, double headingRad)
+    {
+        int last = way.Count - 1;
+        if (last < 1) return false;
+        var end = way[last];
+        double de = end.Easting - way[last - 1].Easting, dn = end.Northing - way[last - 1].Northing;
+        double length = Math.Sqrt(de * de + dn * dn);
+        if (length < 1e-6) return false;
+        de /= length; dn /= length;
+        double straight = 0;
+        for (int i = last - 1; i >= 0; i--)
+        {
+            double x = end.Easting - way[i].Easting, y = end.Northing - way[i].Northing;
+            if (Math.Abs(x * dn - y * de) > 0.03) break;
+            straight = x * de + y * dn;
+        }
+        double toE = end.Easting - e, toN = end.Northing - n;
+        return toE * de + toN * dn <= straight
+            && Math.Abs(toE * dn - toN * de) <= ImplementSteerStep.JoinWithinM
+            && Math.Abs(Math.IEEERemainder(headingRad - Math.Atan2(de, dn), 2 * Math.PI)) <= ImplementSteerStep.JoinWithinDeg * Math.PI / 180;
+    }
+
     /// <summary>The steer along a way onto the line (to the start of the pass, an S beside a hard
     /// fence); false, and the way dropped, at its end, where the line takes over in the same cycle.
     /// Fork only.</summary>
-    /// <summary>
-    /// Phase 9 of the plan for steering a passive implement: on a path that is not a line (a U-turn, a way onto a pass,
-    /// an S beside a fence, a recorded path and the way to it, the contour pass), the wheels the implement steering asks
-    /// for, in the place of the path's own guidance's <paramref name="steerAngle"/>, while it steers (the setting on,
-    /// AutoSteer on, going forward, Pure Pursuit: Stanley is not steered for the implement). Never a fall back: with no
-    /// answer the path's own angle stays and the supervisor turns AutoSteer off when that lasts (StopNow). The path's
-    /// own guidance still says where the path ends and what the guards and the turn's checks read. Fork only.
-    /// </summary>
-    private bool SteerForImplement(IReadOnlyList<Vec3> path, bool planned, bool sameWay, bool isReverse, ref double steerAngle)
-    {
-        if (ImplementSteer is not { Wants: true } steer || isReverse || _configStore.Guidance.IsStanley || path.Count < 2) return false;
-        if (!steer.TrySteerPath(path, planned, sameWay, out double deg)) return false;
-        double most = _configStore.Vehicle.MaxSteerAngle;
-        steerAngle = Math.Clamp(deg, -most, most);
-        return true;
-    }
-
     private bool FollowWay(ref List<Vec3>? way, Position pivot, bool isReverse,
         out (double steerAngle, double xte, double goalE, double goalN) steer)
     {

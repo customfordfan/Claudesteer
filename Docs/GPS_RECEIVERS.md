@@ -562,9 +562,9 @@ curve 10.90 to 7.50 cm, its mean 5.11 to 4.23 cm (22 Dec 2026, with the trials b
 Phase 8 of the passive implement steering plan: what phases 3 to 7 built now steers the tractor, on lines. Network IO ›
 Implement GPS › *Steer the tractor for the implement* (`Connections.ImplementSteerEnabled`, `implementSteer.set|1|0`, in
 AppSettings, **off by default**). On, with AutoSteer on an AB line or a curve, going forward, the tractor's wheel angle is
-the planner's (the implement's working point held on its pass) instead of Pure Pursuit's for the tractor. Since phase 9
-the rest is steered for the implement too: U-turns, the way onto a pass, the S beside a fence, contour and recorded paths
-(below, *Everywhere else*).
+the planner's (the implement's working point held on its pass) instead of Pure Pursuit's for the tractor. The
+contour pass and a recorded path are steered for the implement too; U-turns, the way onto a pass and the S beside a fence
+keep the app's own steering (below, *U-turns and ways onto a pass*).
 
 - **One core, the simulator's.** `ImplementSteerCore` (`Models/ImplementSteer`) is the estimator, the planner, the map
   preview, the ground's memory and the follower the slide simulator's gates passed; the simulator's steerers are thin
@@ -631,18 +631,46 @@ map is not made from it and the implement steers exactly as with no map.
 on an ordinary field) through the real GPS cycle and the implement receiver's parser, 500 m of pass: the drill 2.4 cm
 from its pass on average and 4.0 cm at the 95th percentile, against 5.8 and 8.9 cm with tractor-only guidance.
 
-**Everywhere else** (phase 9, 10 Dec 2026). The contour pass and a recorded route are the working point's own line,
-steered as a pass is. A path planned for the tractor (a U-turn, the way onto a pass, the way to a recorded route) is not
-where the implement goes: a trailed implement cuts inside every bend. So the path the working point draws behind the
-tractor driving it is worked out once (`PlannedPathTarget`) and the planner holds the implement on that, the path's own
-guidance still deciding where it ends and the guards reading the angle steered. On a straight that path is the path
-itself, and the planner reads it exactly as a line. The S onto a line beside a hard fence keeps the app's own steering:
-held to the working point's path behind it, the drill went further over the fence (11 cm against 3). On a planned path
-(and for 30 m after it) the estimator stops learning the receivers' wander and its biases, taken back to just before the
-path: the turn's error is the model's, and learned as wander it was carried onto the next pass. Lines and curves are never
-held, and give phase 8's numbers to the last digit. On the rigs (`ImplementSteerTurnRigTests`, the 6 m drill): a keyhole
-U-turn 34 cm mean from the planned path against tractor-only's 37, the next pass 4.0 cm at the 95th percentile against
-7.8; joining a pass from the headland, the first 40 m of crop 6.8 cm mean against 10.4.
+**U-turns and ways onto a pass** (23 Dec 2026). A path planned for the tractor (a U-turn, the way onto a pass, the way to a
+recorded path, the S beside a hard fence) is driven with the app's own steering, so the fence, the headland, the U-turn
+radius and every U-turn setting hold as they do without this (T: "tractor-only steering for the U-turn so that all the
+existing U-turn settings work fine, and then once we get done with the U-turn, pass it back off to passive implement
+steering"). Phase 9 (10 Dec 2026) steered them for the implement; T had that taken out whole, to start afresh if it is
+wanted again. The contour pass and a recorded path are the working point's own line, steered as a pass is. While a planned
+path is driven, implement steering's own stops do not fire (they judge what it steers); they do again as it takes the line
+over.
+
+*Taking the line over.* The app's own steering brings the tractor onto the line; implement steering takes over with the
+rear axle within 0.5 m of it and 15° of its heading (`ImplementSteerStep.JoinWithinM`, `JoinWithinDeg`), on the last
+straight of a way onto a pass already, and not before 10 m have been driven since the receivers were first heard. The same
+after a turn by hand, or a line joined from the side. Until the implement is on the line (3 cm, now and as far as planned,
+or 60 m on; `ImplementSteerCore.StartJoining`) the planner joins it (`ImplementLinePlanner.JoinSide`):
+- it looks its whole distance ahead at a slow speed too (up to 15 s: at 5 km/h 6 s are a drill's own length, and it let the
+  drill swing past the line beyond its sight);
+- the implement past the line costs 4 times what it does on the side it comes from, and far from the line more than near;
+- where tractor-only is expected to keep the implement as near as the plan does while it swings out, or the implement is
+  over 0.8 m off, the tractor is steered tractor-only.
+
+*What is learned.* Wherever the implement is not steered along its line (a U-turn, a way onto a line, driven by hand) and
+for 30 m after, the estimator holds the receivers' wander and its biases, taken back to 2 s before
+(`ChainEstimator.OnPlannedPath`): a turn's error is the model's, and learned as wander it was carried onto the next pass.
+Driven by hand it was not held before: AutoSteer put on after a turn by hand held the drill 13 cm beside its pass on average
+at worst; now under 1 cm.
+
+*Measured* on the realistic simulator (a trailed 6 m drill), 240 starts from the headland at each speed, the first 40 m of
+crop, tractor-only against this, mean and 95th percentile in cm, averaged over the starts:
+
+| km/h | tractor-only | for the implement | starts with a worse 95th percentile | the most |
+|---|---|---|---|---|
+| 5 | 8.8 / 13.0 | 3.2 / 8.1 | 5 | 0.7 |
+| 8 | 9.3 / 15.8 | 3.1 / 10.0 | 2 | 0.9 |
+| 12 | 11.0 / 24.3 | 4.9 / 19.5 | 8 | 0.7 |
+| 14 | 12.7 / 30.6 | 6.7 / 26.9 | 11 | 0.5 |
+
+The mean is better from every start. The starts with a worse 95th percentile are ones where the drill comes onto the crop
+20 cm or more off its pass whoever steers. The single worst moment can be up to 1.4 cm worse there. Before (steered for the
+implement from the first metre) 10 of the 14 starts first studied were worse, by up to 6 cm. Lines and curves are as before
+within 0.3 mm. Tests: `ImplementSteerTurnRigTests`, `ImplementSteerFullRigTests` (`AutoSteer_put_on_after_a_turn_by_hand_...`).
 
 **Round a bend** (11 Dec 2026; T: "the implement always drags to the inside" of his boundary curve in the realistic
 simulator at 12 mph). Three changes, measured in `ImplementSteerFullRigTests`' loop (two 200 m straights and two half
@@ -677,8 +705,6 @@ implement nearer its pass than tractor-only, mean and 95th percentile, in every 
 (under 4 cm); before, 2 to 5 cm to one side, and worse than tractor-only with the tester's drill. The slide simulator's
 solve budget is 8800 model steps (p99 8080, from 7360). Tests: `BodyHeadingTests` (Models), `ImplementSteerFullRigTests`
 (`Round_a_boundary_curves_bends_...`, `At_twelve_mph_...`).
-
-**Handed over by distance** (23 Dec 2026, T: never worse than tractor-only): over 14 starts onto a pass from the headland (`ImplementSteerTurnRigTests`, `Onto_a_pass_from_the_headland_the_worst_moments_...`) steered for the implement was twice as accurate on average over the first 40 m of crop and yet in 10 of the 14 its 95th percentile was worse than tractor-only's, by up to 6 cm, and a join from the side with no way planned 27.6 cm against 9.7: steered hard from the first metre, with the drill still where the way left it, the tractor swung across the line. The way onto a pass is now driven with the app's own steering (the implement steering still follows it), and after a planned path ends on the line, or when AutoSteer joins a line more than 0.3 m off it, the app's own line steering is kept for `ImplementSteerStep.HandoverHoldM` (14 m, counted only while the pivot is within 0.25 m of the line) and handed over to the implement's over the next 16 (`OwnShare`, `HandOver`; `IImplementLineSteering.Sent` tells the wheels' check what was really sent). All 14 starts: 95th percentile equal to tractor-only's or better, mean 1 to 4 cm better; the join from the side 6.7 against 9.7. The cost: the mean gain over the first 40 m is smaller than before (about 10 % against 45 %), the first part of every join being tractor-only's; steering for the implement from the first metre without the swing is the next step. The Status frame ends with `ImplementSteerDto` (after the simulator's realistic byte); the map draws the predicted path
 
 ## Recording a line from the tractor or from the implement (fork only)
 

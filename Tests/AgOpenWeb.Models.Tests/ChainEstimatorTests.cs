@@ -237,7 +237,7 @@ public class ChainEstimatorTests
         TestContext.Out.WriteLine($"{sw.Elapsed.TotalMilliseconds * 1000 / (n / 2):0.0} µs a fix (estimate and a 1 s prediction) {predict:0}");
     }
 
-    // Phase 9: on a path planned for the tractor (a U-turn, a way onto a pass) and for 30 m after it, the receivers'
+    // Not steered along its line (a U-turn, a way onto a pass, driven by hand) and for 30 m after it, the receivers'
     // wander and the biases are held (a Schmidt update: still weighed, never moved). Never on a line or a curve, however
     // tight the tractor turns there: the estimate is the same as with no hold at all, to the last digit.
     private static ChainEstimator DriveCircle(double radius, ChainTuning tuning, bool planned)

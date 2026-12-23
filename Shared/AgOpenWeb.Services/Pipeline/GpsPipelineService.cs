@@ -178,7 +178,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         }
     }
 
-    /// <summary>Tests only: the guidance asks this for the implement's angle instead of the link's step (phase 9's
+    /// <summary>Tests only: the guidance asks this for the implement's angle instead of the link's step (the
     /// tests of which path each kind of guidance hands it).</summary>
     internal IImplementLineSteering? ImplementSteeringForTests { set => _guidance.ImplementSteer = value; }
 
