@@ -52,7 +52,7 @@ public on 2026-12-21 (CONTRIBUTING.md, Discussions #1122). Until the workflow ex
 ```
 pr-harness.yml (workflow_dispatch, in the fork, on the branch)
  ├─ resolve      head = the branch head; base = upstream develop's tip; fix = head merged into base,
- │               pushed to a temporary branch harness-round/<run id> (deleted at the end)
+ │               made by every job itself (.github/scripts/round-checkout.sh), never pushed
  ├─ fix-<h>      ┐ each of the 11 harness workflows called with ref=fix, side=fix
  ├─ base-<h>     ┘ and with ref=base, side=base: 22 calls, side by side
  ├─ compare      the reports per harness and job: new / gone / both, the noise list applied;
@@ -75,20 +75,26 @@ nightly run the same definition. Nothing about a harness is written twice.
 - **Inputs:**
   - `ref`: the commit to check out.
   - `side`: empty for the nightly; `fix`, `base`, `fix-1` and so on for a round.
-  - `only`: the jobs or shards to run. Every harness takes it, not just the field job one: the Vehicle
-    & Tool shards by name, and the single-job harnesses ignore it.
-  - `full`: run everything. It makes Vehicle & Tool run its settings sweep whatever changed.
+  - `only`: the jobs or shards to run, in the harnesses with more than one: the field job ones by key,
+    the Vehicle & Tool parts by name, the dump replay by dump id. The single-job harnesses don't take it.
+  - No `full` input: a call leaves `nightly` unset, and a run that is not a nightly already runs
+    everything, the Vehicle & Tool settings sweep included.
 - **Artifact names start with the side** when one is given (`fix-field-scenarios-report`). Inside one
   run an artifact name must be unique, and the nightly's names stay as they are, so the bug report
   Worker and `github-compare.sh` keep working.
 - **Concurrency.** Today the group is `<harness>-${{ github.ref }}`. A round's 22 calls share one
   `github.ref`, so the fix and the base calls would cancel each other. The group takes the side
-  (`<harness>-${{ github.ref }}-${{ inputs.side || 'nightly' }}`).
-- **The "anything new" step** is skipped when the workflow is called. A round always runs.
+  (`<harness>-${{ github.ref }}-${{ inputs.side || 'run' }}`).
+- **The "anything new" step** passes when the workflow is called: `nightly` is unset. A round always runs.
 - **Dump replay** keeps reading public dumps only. A fork has no private ones, and
   `AGOPENWEB_REPLAY_PRIVATE` is never set in a workflow.
 - **The check:** one nightly before and one after the change. The same jobs run, the artifacts have
   the same names, and the findings match.
+- **Done 2026-12-22.** The eleven, dispatched on the branch, matched the nightlies of e0562f4f and
+  2a9ac7b0 (no new finding; one working-day finding gone against one night only, the noise). A
+  temporary caller ran field on the fix and on `develop` side by side (neither cancelled, artifacts
+  `fix-` and `base-`), Vehicle & Tool with `only: careful,sweep-zones` (two parts) and the field job
+  with `only: turn`.
 
 ## Phase 1: the round's tool, `Tools/harness-round/round.py`
 
@@ -107,6 +113,20 @@ Python, standard library only, like `compare-reports.py`. It reuses `combine-job
   without GitHub.
 - **Tests:** `Tools/harness-round/tests/`, Python `unittest`, with small report fixtures. Run in CI
   by a new step in `build-and-release.yml` (seconds).
+- **Done 2026-12-22.** As built:
+  - The tool reads the run's artifacts by name (`<side>-<harness>-scenarios-report[-<job>]`) and the
+    workflow's `toJSON(needs)`, whose jobs are named `fix-<h>`, `base-<h>` and `confirm-<h>`: the
+    contract `pr-harness.yml` keeps.
+  - `compare` writes `confirm.json`, the matrix of each `confirm-<h>` job (`side`, `only`). A job new
+    with the PR has no base reruns; its finding is confirmed on fix 3 of 3.
+  - The tooling is hashed as git blob ids, read from the tree, so the check compares it without a
+    checkout. The list adds `.github/actions/`, `.github/scripts/` and `harness-report.yml`.
+  - The report's shape is checked in `verify` itself (standard library only, no JSON schema file).
+  - `verify` recomputes the merge with `git merge-tree --write-tree`; the round must make its fix
+    commit the same way (`merge-tree` and `commit-tree`), so the trees are equal by construction.
+  - The noise list starts with `HOST-LOOP-SLOW` and `CONTROL-TICK-OVER-10-MS`. `SWEEP-PROBE-NOISY` is
+    the spot runner's (`runner-compare.sh`), never in a GitHub report, so it is not listed.
+  - 30 tests; breaking each rule (confirmation, age, tooling, the package's shape) fails one.
 
 The report, `harness-report.json`:
 
@@ -115,7 +135,8 @@ The report, `harness-report.json`:
   "schema": 1,
   "head": "<sha>", "base": "<sha>", "fix": "<sha>", "fix_tree": "<tree sha>",
   "repository": "<owner>/AgOpenWeb", "run": "<run url>",
-  "tooling": { "<path>": "<sha256>", … },
+  "tooling": { "<path>": "<git blob id>", … },
+  "problems": [ "…" ],
   "harnesses": [
     { "harness": "job-scenarios", "job": "rig",
       "confirmed": [ { "code": "…", "severity": "…", "text": "…",
@@ -142,12 +163,16 @@ The tooling hashed (the list the check compares):
 Run from the fork's Actions tab on the branch (`workflow_dispatch`, no inputs). Upstream runs the
 same file on the maintainers' own branches.
 
-- **resolve:** fetches upstream `develop` (public, no token) and takes its tip as the base. It merges
-  the branch head into it and pushes the merge to `harness-round/<run id>` in the fork, so the called
-  workflows can check it out; the package job deletes that branch, whatever the outcome. It stops at
-  once if the merge conflicts ("conflicts with develop: merge or rebase first") or if the branch's
+- **resolve:** fetches upstream `develop` (public, no token) and takes its tip as the base. It stops
+  at once if the merge conflicts ("conflicts with develop: merge or rebase first") or if the branch's
   last commit is already a report commit.
-- **fix and base:** the 22 calls, `full: true`. Both sides run with the harness definitions of the
+- **The merge is never pushed** (found building it): a workflow's token may not push commits that
+  change workflow files, and develop's newer workflows are in the merge. Each harness job, given the
+  head and the base, makes the merge itself (`.github/scripts/round-checkout.sh`, after its checkout):
+  `git merge-tree --write-tree` and `git commit-tree` with a fixed author and date, so every job, and
+  resolve, makes the same commit, and the check's recomputed tree is the same. The base side checks
+  out the base. Each harness workflow takes a `base` input for it.
+- **fix and base:** the 22 calls. Both sides run with the harness definitions of the
   workflow's own commit; the check makes sure those are develop's.
 - **compare, confirm, report:** as in Phase 1. A matrix over one reusable workflow is allowed
   (`uses` is fixed, `with` takes the matrix), so the confirm stage is one job per harness, skipped
@@ -163,12 +188,26 @@ same file on the maintainers' own branches.
     round; run it again".
 - **Summary:** each harness's new, gone, both and noise, so an author reads the result without
   downloading anything. Each confirmed finding's evidence dump (`evidence/<job>.zip`) is an
-  artifact, as the nightly keeps it.
+  artifact, as the nightly keeps it. Only three harnesses upload one today (field, field job,
+  Vehicle & Tool); the report names the artifact for every harness, so the others need theirs added.
+- **Job conditions:** the jobs after the reruns are `!cancelled()`: GitHub skips a job when a job
+  before it in the chain was skipped, and the reruns are skipped when nothing is new.
+- **Tried 2026-12-22 on upstream** (a temporary push trigger, three harnesses: field, ISOBUS, machine
+  module; removed before merge):
+  - clean: the report was signed and pushed as the branch's last commit;
+  - a planted machine module finding: rerun twice on each side, confirmed `fix [1,1,1]`,
+    `base [0,0,0]`, verdict `findings`, nothing pushed, the run failed with "Not clean";
+  - a branch behind develop that conflicts with it: stopped in resolve with the conflict message.
+  The full eleven run first in Phase 4, which measures the wall time.
 
 ## Phase 3: `harness-report.yml`, the check upstream
 
-Runs on `pull_request` (opened, synchronize, reopened) for every PR into `develop`: read-only, no
-secrets, reading only the PR. It fails, naming the reason, unless all of these hold:
+Runs on `pull_request_target` (opened, synchronize, reopened, ready for review) for every PR into `develop`: read-only, no
+secrets. On `pull_request` GitHub would run the workflow and the tools as the PR has them, so a PR could
+soften the check that judges it; on `pull_request_target` they are develop's. It never checks out or
+runs the PR's code: it fetches `pull/<n>/head` and reads the commits as git objects
+(`.github/scripts/harness-report-check.sh`, then `round.py verify`). It fails, naming the reason, unless
+all of these hold:
 
 1. **The package's shape.** The head commit adds only `HarnessReports/<parent>/` with the two files.
    Reason: "no report", "the last commit is not a report commit", "the report is not for this code".
@@ -192,6 +231,30 @@ secrets, reading only the PR. It fails, naming the reason, unless all of these h
 It is made required on `develop` the day Sprint 1 opens, for every PR, the maintainers' included.
 Before then it runs as a check that is not required, so contributors can try it.
 
+**Built 2026-12-22.** As built:
+- Until the repository variable `HARNESS_REPORT_REQUIRED` is `true` (set the day Sprint 1 opens, with
+  the branch protection), a PR with no report passes with "Not required yet". A report that is there is
+  checked all the same. A merge as the PR's last commit (GitHub's "Update branch") is no report.
+- The signature: `gh attestation verify --repo <head repo> --signer-workflow
+  github.com/<head repo>/.github/workflows/pr-harness.yml --source-digest <parent>
+  --deny-self-hosted-runners`; the round's time is the earliest of Sigstore's verified timestamps. When it
+  does not hold, `round.py verify` names it ("signature does not hold") after the package's shape.
+- Tried on the report a short round signed on upstream (d9ee5670, Phase 2): against develop it fails
+  with "tooling changed in this PR: maintainer review" (that branch is the tooling); against the
+  branch's own tooling it holds. The report edited after signing, the same report claimed from another
+  repository, and a report commit carrying new code all fail with their reasons.
+- **It never ran on a PR until 22 Dec 2026.** GitHub blocks `pull_request_target` in public
+  repositories by default since 2 Dec 2026: every run ended in `startup_failure`, a one-step workflow
+  too, in the fork as upstream. The repository's Actions policy "allow pull_request_target:
+  harness-report" (Settings > Actions > Policies, made by the maintainer 22 Dec) allows it for
+  `.github/workflows/harness-report.yml` only. A new `pull_request_target` workflow needs its own place
+  in that policy. The trigger always takes the workflow from the default branch, so trying a change to
+  it means changing `develop`.
+- **The report's push starts nothing upstream** (Phase 4): pushed with the fork's workflow token, it
+  left upstream CI waiting for a maintainer's approval and the check not started at all. So the author
+  opens the PR as a draft, runs the round, and marks the PR ready for review when the report is in; the
+  check also runs on `ready_for_review`. Closing and reopening the PR does the same.
+
 ## Phase 4: trial in a test fork
 
 1. **Fork set-up:** a fork under the maintainer's personal account (outside the upstream org, as a
@@ -211,6 +274,24 @@ Before then it runs as a check that is not required, so contributors can try it.
 
    Each must fail with its reason.
 
+**Run 22 Dec 2026** in chriskinal/AgOpenWeb, a fork under the maintainer's personal account:
+- **Three rounds of develop against develop**, all clean, nothing confirmed:
+  - `round-trial-1`, develop at de6cbf74: `BACKEND-NOT-FREED-AFTER-EXIT` (working day) on the first fix
+    run only; the reruns gave fix 0 of 2 and base 0 of 3, so it was noise.
+  - `round-trial-2`, develop 2b7a79dd plus a blank line, for the draft PR #1137:
+    `WORK-STOPPED-WITH-THE-LINK-UP` (web client) on the base side only.
+  - `round-trial-3`, develop 2b7a79dd: nothing.
+  - `CONTROL-TICK-OVER-10-MS` on the base side in all three (on the noise list). No other code came and
+    went, so the list stays as it is.
+- **Wall time:** 2 h 49 alone (`round-trial-1`: 2 h 06 for both sides of the eleven, 41 min for the
+  working day's reruns, 1 min for the report); 2 h 19 and 2 h 49 for two rounds side by side. A
+  personal account runs 20 jobs at once, so jobs queue. 1,312 runner-minutes a round, free on a public
+  fork.
+- **The check on a real report from the fork:** "The harness report holds" on #1137 (dcc38bb7), after
+  the PR was reopened.
+- **The report's push starts no check** upstream (see Phase 3): hence the draft and "Ready for review".
+- The planted bug (Phase 2) and the tampering cases (Phase 3) were tried before, on upstream and locally.
+
 ## Phase 5: the guide and the rules
 
 - `Docs/HARNESS_ROUND.md`, for contributors:
@@ -219,6 +300,8 @@ Before then it runs as a check that is not required, so contributors can try it.
   - what to do with an incomplete round, a moved branch or an old base
 - CONTRIBUTING.md rule 3 links the guide in place of the preview. Discussions #1122 gets an update.
   CLAUDE.md, `Docs/CI.md` and `Docs/HARNESSES.md` name the workflow and the check.
+- **Done 2026-12-22.** The guide has Phase 4's wall time (about 3 hours) and the draft PR marked ready
+  for review once the report is in, since the report's push starts no check.
 
 ## Order and PRs
 

@@ -2270,7 +2270,8 @@ The desktop window's page is `StartupSplash.Html` (the logo inline as a data URI
 (`MainActivity.BuildContent`, a `LinearLayout` with an `ImageView` over the `TextView`) and iOS (`LauncherViewController`,
 a `UIStackView`) decode `StartupSplash.Logo` into their own views. A logo that can't be read or decoded leaves the text alone;
 the app starts as before. The iOS launch screen (`LaunchScreen.storyboard`) and Android 12's system splash (the launcher
-icon) are as they were. Drawing only. Tests: `StartupSplashTests`.
+icon) are as they were. Drawing only. Official since #1119 (its logo has the green pin, its text no "(fork)"): at a sync keep the
+fork's `startup-logo.png` and `StartingText`. Tests: `StartupSplashTests`.
 
 **A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
 bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the
@@ -2285,7 +2286,7 @@ wizard's 96 px cards, the 68 px edit bars, the tool and vehicle pages' diagrams)
 its original's ratio, so every place that sizes them is unchanged (`Tools/hires-icons.py`: 15 icons, `AutoSteerConf.png`
 now 256 px; and the AutoSteer page's four teal tabs, Hardware, Algorithm, Speed Limits and Display, in colours like
 the tabs beside them); the 72 × 48 wheels in square boxes are cropped, not squashed (`#bm-drivearound img`, `#as-wizard`'s inline
-style); icons drawn dark for AgOpenGPS's light buttons are lit up on the night theme only (`css/fork-extras.css`, by
+style); icons drawn dark for AgOpenGPS's light buttons are lit up on the night theme only (`css/base.css`, by
 `img[src$=...]`); and the vehicles' side pictures say AgOpenWeb on the bonnet, not AgOpenGPS (`Tools/agopenweb-decals.py`,
 run once). Found by measuring every icon in headless Chromium at 150 % and 200 %. **The map bars' icons** (the same day; Renato:
 beside the ones drawn again they looked small, being only blurred) are made 4 times larger with the same drawing
@@ -2293,8 +2294,8 @@ beside the ones drawn again they looked small, being only blurred) are made 4 ti
 corrected until a 4 × 4 average of the result gives back the original's pixels within a third of a colour step; the model
 is fetched from its release, checked by SHA-256, and is not in the repo; `IsobusSectionControlIdle.png` is left as it was,
 its letters' pixels on or off came out beaded), and the AutoSteer page's gauge tab with them; that page's three 72 × 48 tab
-pictures are cropped to their 38 px square (`.as-tabrow .cfg-tab img`, `css/fork-extras.css`), and the Steer Wizard button's
-is 30 px: fitted whole their drawings were some 20 px tall beside the 38 px bar icons. The bar icons still dark on the night theme's buttons (dark greens, reds and blues, Contour off's greys: Section Master, the U-turn button, ISOBUS SC, Headland sections, B++ / B--, ...) are brighter at night only (`filter: brightness(1.45) saturate(1.15)` in `css/fork-extras.css`; no halo, which blurs their edges), as are the Track menu's and quick buttons' pictures, Auto Track, AutoSteer on and the nudge arrows; the skip button's grey lines take `brightness(1.8)` (their white halo of the same day is gone); the grey AutoSteer wheel is left as drawn, as grey says it can't be used. Drawing only. Tests: `IconSharpnessTests`, `AutoSteerConfigIconTests`.
+pictures are cropped to their 38 px square (`.as-tabrow .cfg-tab img`, `css/panels.css`), and the Steer Wizard button's
+is 30 px: fitted whole their drawings were some 20 px tall beside the 38 px bar icons. The bar icons still dark on the night theme's buttons (dark greens, reds and blues, Contour off's greys: Section Master, the U-turn button, ISOBUS SC, Headland sections, B++ / B--, ...) are brighter at night only (`filter: brightness(1.45) saturate(1.15)` in `css/base.css`; no halo, which blurs their edges), as are the Track menu's and quick buttons' pictures, Auto Track, AutoSteer on and the nudge arrows; the skip button's grey lines take `brightness(1.8)` (their white halo of the same day is gone); the grey AutoSteer wheel is left as drawn, as grey says it can't be used. Official since #1123, #1124, #1125 and #1138 but for the fork's own icons, kept at a sync: `AutoSteerConf.png` (`Tools/hires-icons.py`), `ABDrawStraight.png` (`Tools/hires-bar-icons.py`) and the two quick buttons' pictures, brighter at night by `css/fork-extras.css`. Drawing only. Tests: `IconSharpnessTests`, `VehicleDecalTests`, `AutoSteerConfigIconTests`.
 
 ## The installer lock
 File / Application Menu › *Installer Lock* (fork only; Derek, an installer, 19 Dec 2026: "the amount of people that press
@@ -2508,7 +2509,7 @@ and `untrack`). The map's area is set by `setMapArea(l, r)`; what that means for
 Every PR follows the rules in `CONTRIBUTING.md` ("Before you open a pull request"), the maintainers' included:
 an accepted issue first, the whole feature in one PR, its own tests (a fix's test fails on develop), no budget
 raised, and the author fixes what review finds. After Release 1 a PR also carries a signed, clean harness round
-as its last commit (`Plans/CONTRIBUTION_GATE_PLAN.md`). An agent working for a contributor tells its user
+as its last commit (`Docs/HARNESS_ROUND.md`). An agent working for a contributor tells its user
 these rules before it opens a PR.
 
 ## Testing
@@ -4132,6 +4133,9 @@ GitHub Actions workflows, split by purpose:
   - on a manual dispatch, by its `publish` input: `beta` (default) refreshes the rolling
     beta from `develop` right away (title carries build time + commit); `release` publishes
     the Release named by `release_tag`; `none` builds + uploads artifacts only (dry run).
+
+- **`pr-harness.yml`** and **`harness-report.yml`** — a PR's harness round, run in the author's fork, and the check of its
+  signed report on PRs into the official `develop` (`Docs/HARNESS_ROUND.md`); not on this fork's own PRs.
 
 - **Scenario harnesses, nightly** — eleven workflows, each running its harness on `develop` (when it has a
   commit from the last 25 hours) or by hand, keeping its findings report as an artifact and in the run's

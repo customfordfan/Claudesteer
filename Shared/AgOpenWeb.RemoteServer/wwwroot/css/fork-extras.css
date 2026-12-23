@@ -297,41 +297,7 @@ body.fx-off-barButtons [data-fx="barButtons"] { display: none !important; }
 #bottomnav .bn-qb:not(.qb-on), #bn-qsep:not(.qb-on) { display: none; }
 #bn-qsep { flex: none; width: 2px; align-self: stretch; margin: 6px 2px; border-radius: 1px; background: rgba(var(--ov), 0.35); }
 #bb-quick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 420px; }
-/* Icons drawn for AgOpenGPS's light buttons, dark on the night theme's dark buttons (Renato, 21 Dec 2026; fork only):
-   lit up at night, as they are by day (the AutoSteer page's four teal tabs are drawn again in colours instead,
-   Tools/hires-icons.py). The teal ones brighter; the black ones turned light; those with
-   colours that must stay (a red dot, red crosses, the boundary's red) get a light halo instead. */
-:root:not([data-theme="day"]) img[src$="/Con_UTurnMenu.png"] {
-  filter: brightness(2.3) saturate(0.85);
-}
-:root:not([data-theme="day"]) :is(img[src$="/ConD_HeadlandDistance.png"], img[src$="/ConD_Grid.png"]) {
-  filter: invert(0.88);
-}
-:root:not([data-theme="day"]) :is(img[src$="/BoundaryRecord.png"], img[src$="/RecPathRecord.png"],
-  img[src$="/Boundary.png"]) {
-  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.6));
-}
-/* The bars' icons that are still dark on the night theme's dark buttons (Renato, 21 Dec 2026, after the bars' icons
-   were made sharp; fork only): dark greens, reds and blues, and the greys of Contour off. Made brighter at night only,
-   their drawing and colours as they are (a halo would blur their edges); by day as drawn. The grey AutoSteer wheel
-   stays as it is: grey says it can't be used, and lighter it would look on. */
-:root:not([data-theme="day"]) :is(img[src$="/SectionMasterOff.png"], img[src$="/SectionMasterOn.png"],
-  img[src$="/YouTurnNo.png"], img[src$="/YouTurnYes.png"], img[src$="/ABLineCycle.png"], img[src$="/ABLineCycleBk.png"],
-  img[src$="/YouSkipOn.png"], img[src$="/TrashContourRef.png"], img[src$="/ABSmooth.png"],
-  img[src$="/HeadlandSectionOn.png"], img[src$="/HeadlandSectionOff.png"], img[src$="/IsobusSectionControlOn.png"],
-  img[src$="/IsobusSectionControlOff.png"], img[src$="/APlusMinusB.png"], img[src$="/APlusPlusB.png"],
-  img[src$="/ContourOn.png"], img[src$="/ContourOff.png"], img[src$="/TrackOn.png"], img[src$="/SnapToPivot.png"],
-  img[src$="/FlagRed.png"], img[src$="/ABSnapNudgeMenuRef.png"], img[src$="/AutoTrack.png"],
-  img[src$="/ABTrackAB.png"], img[src$="/ABTrackAPlus.png"], img[src$="/ABTrackCurve.png"],
-  img[src$="/ABTrackBoundaryCurve.png"], img[src$="/ABTrackLongestEdge.png"], img[src$="/AutoSteerOn.png"]) {
+/* The quick buttons' own pictures (fork only) brighter on the night theme, as css/base.css makes the bars' icons. */
+:root:not([data-theme="day"]) :is(img[src$="/ABTrackBoundaryCurve.png"], img[src$="/ABTrackLongestEdge.png"]) {
   filter: brightness(1.45) saturate(1.15);
 }
-/* The skip button's grey dashed lines: brighter still, as their grey is already light (they had a white halo, which
-   blurred them). */
-:root:not([data-theme="day"]) :is(img[src$="/YouSkipOff.png"], img[src$="/YouSkipWorkedTracks.png"]) {
-  filter: brightness(1.8) saturate(1.15);
-}
-/* The AutoSteer page's tabs: the three 72 x 48 pictures (wheel, wheel and gear, gauge) were fitted whole in the 38 px
-   square, their drawing some 20 px tall beside the 32 px mode tab and the bars' icons (Renato, 21 Dec 2026; fork
-   only). Cropped to the square at their height instead, as the boundary menu's wheel: each drawing is inside the crop. */
-.as-tabrow .cfg-tab img { object-fit: cover; }

@@ -2,14 +2,14 @@
 # AgOpenWeb
 # Copyright (C) 2024-2026 AgOpenWeb Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Makes the map bars' icons 4 times larger with the same drawing, so they are sharp on big screens (fork only).
+"""Makes the map bars' icons 4 times larger with the same drawing, so they are sharp on big screens.
 
     pip install ncnn numpy pillow scipy
     python3 Tools/hires-bar-icons.py [icons_dir]
 
 The left, right and bottom bars show their icons at 40 to 64 CSS px, from files of 48 to 90 px: on a screen at 150 %
-or 200 % the browser stretched them and they were soft beside the icons Tools/hires-icons.py drew again (Renato,
-21 Dec 2026). These are not drawn again: each is made 4 times larger by Real-ESRGAN (its realesr-animevideov3-x4
+or 200 % the browser stretched them and they were soft beside the icons Tools/hires-icons.py drew again (seen on a
+Windows screen at 150 %, 21 Dec 2026). These are not drawn again: each is made 4 times larger by Real-ESRGAN (its realesr-animevideov3-x4
 model, run on the CPU by ncnn), then put back onto its own pixels (back-projection: the larger icon is corrected until
 4 x 4 of its pixels averaged give the original pixel again, to a fraction of a colour step), so the drawing, its
 colours and its margins are the original's and only the edges are sharper. A file already 4 times its original size
@@ -43,7 +43,8 @@ ICONS = {
     "FieldTools.png": (64, 64), "JobActive.png": (64, 64), "ST_NerdAdv.png": (72, 48),
     "SpecialFunctions.png": (64, 64),
     "ABLineCycle.png": (64, 64), "ABLineCycleBk.png": (64, 64),
-    "ABDraw.png": (90, 90), "ABDrawStraight.png": (90, 90), "ABSmooth.png": (64, 64),
+    "ABDraw.png": (90, 90), "ABSmooth.png": (64, 64),
+    "ABDrawStraight.png": (90, 90),  # fork only: a quick button's
     "ABSnapNudgeMenuRef.png": (90, 90), "ABTrackAB.png": (80, 80), "ABTrackAPlus.png": (80, 80),
     "ABTrackCurve.png": (80, 80), "ABTracks.png": (90, 90), "APlusMinusA.png": (72, 48),
     "APlusMinusB.png": (72, 48), "APlusPlusA.png": (72, 48), "APlusPlusB.png": (72, 48),
