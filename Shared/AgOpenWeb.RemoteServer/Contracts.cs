@@ -20,11 +20,11 @@ public record TrackDto(string Id, string Name, int Type, IReadOnlyList<Vec2Dto> 
 public record TrackInfoDto(int Index, string Name, string Type, bool Active, bool Visible,
     string? RowSetId = null, string? RowSetName = null);
 
-/// <summary>Summary of an available AutoPath row set in the open field.</summary>
+/// <summary>Summary of an available SureTrack row set in the open field.</summary>
 public record RowSetSummaryDto(string Id, string Name, int RowCount, int SourcePassCount, double SpacingMeters);
 
-/// <summary>Projected cross-width AutoPath guidance overlay for the Scene frame.</summary>
-public record AutoPathGuidanceSceneDto(
+/// <summary>Projected cross-width SureTrack guidance overlay for the Scene frame.</summary>
+public record SureTrackGuidanceSceneDto(
     string ActiveRowSetId,
     int PassCount,
     int ActivePassNumber,
@@ -88,12 +88,12 @@ public record SceneDto(
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? TramPasses = null, // the tram passes highlighted near the pass shown (fork only, TramPassLines)
     bool OnTramPass = false, // the pass shown is one of them
     int TramEvery = 0, // one pass in how many is (0: none highlighted)
-    IReadOnlyList<IReadOnlyList<Vec2Dto>>? RowPaths = null, // visible inactive finite row paths (AutoPath)
-    bool IsAutoPathRecording = false, // AutoPath source-pass recording on
-    string AutoPathActiveRowSetId = "", // active cross-width AutoPath row set, "" when off
-    int AutoPathPassCount = 0, // synthesized downstream pass count when on
-    int AutoPathActivePassNumber = 0, // 1-based active synthesized pass, else 0
-    IReadOnlyList<IReadOnlyList<Vec2Dto>>? AutoPathPasses = null, // inactive synthesized downstream passes
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? RowPaths = null, // visible inactive finite row paths (SureTrack)
+    bool IsSureTrackRecording = false, // SureTrack source-pass recording on
+    string SureTrackActiveRowSetId = "", // active cross-width SureTrack row set, "" when off
+    int SureTrackPassCount = 0, // synthesized downstream pass count when on
+    int SureTrackActivePassNumber = 0, // 1-based active synthesized pass, else 0
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? SureTrackPasses = null, // inactive synthesized downstream passes
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? GuessRowLines = null, // guess-row seams between source passes
     IReadOnlyList<RowSetSummaryDto>? RowSets = null); // row sets in the open field
 
@@ -710,18 +710,18 @@ public record AutoSteerConfigDto(
     double WheelSpeedDegS = 0,
     // Fork: the XTE display filter, cm and s (the light bar's number only). Written in the Config frame's tail, not here.
     double XteFilterMinCm = 1.5, double XteFilterSeconds = 2.0,
-    // AutoPath: finite row acquisition, the planter's rows, and cross-width guidance.
+    // SureTrack: finite row acquisition, the planter's rows, and cross-width guidance.
     bool IsAutoSelectRowEnabled = false,
     double RowCaptureDistance = 1.5,
     double RowCaptureHeadingDegrees = 30.0,
-    int AutoPathRowCount = 12,
-    double AutoPathRowSpacing = 0.762,
-    double AutoPathRowLateralOffset = 0.0,
-    double AutoPathRowLongitudinalOffset = 0.0,
-    int AutoPathAlignmentMode = 0,
-    bool AutoPathAvoidGuessRows = false,
-    int AutoPathRowPhaseShift = 0,
-    bool AutoPathShowGuessRows = true);
+    int SureTrackRowCount = 12,
+    double SureTrackRowSpacing = 0.762,
+    double SureTrackRowLateralOffset = 0.0,
+    double SureTrackRowLongitudinalOffset = 0.0,
+    int SureTrackAlignmentMode = 0,
+    bool SureTrackAvoidGuessRows = false,
+    int SureTrackRowPhaseShift = 0,
+    bool SureTrackShowGuessRows = true);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start

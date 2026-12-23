@@ -768,20 +768,20 @@ document.getElementById('dlg-qab-cancel').addEventListener('pointerdown', e => {
 let trkSel = -1; // index into scene.trackList, or -1
 const expandedRowSets = new Set(); // rowSetIds currently expanded in Tracks Manager
 function renderRowCaptureControls() {
-  // AutoPath keeps to two buttons: the closest line, the rows, the alignment and the guess lines are automatic, and
-  // the row spacing is the implement's (Tool settings; Docs/AUTOPATH.md).
+  // SureTrack keeps to two buttons: the closest line, the rows, the alignment and the guess lines are automatic, and
+  // the row spacing is the implement's (Tool settings; Docs/SURETRACK.md).
   const apBtn = document.getElementById('trk-ap-toggle');
   if (apBtn) {
-    const rec = !!(scene && scene.isAutoPathRecording);
-    apBtn.textContent = rec ? tr('Stop AutoPath') : tr('Record AutoPath');
+    const rec = !!(scene && scene.isSureTrackRecording);
+    apBtn.textContent = rec ? tr('Stop SureTrack') : tr('Record SureTrack');
     apBtn.style.background = rec ? '#b91c1c' : '';
   }
   const gBtn = document.getElementById('trk-apg-toggle');
   const rsets = (scene && scene.rowSets) || [];
-  const guiding = ((scene && scene.autoPathActiveRowSetId) || '').length > 0;
+  const guiding = ((scene && scene.sureTrackActiveRowSetId) || '').length > 0;
   if (gBtn) {
     gBtn.disabled = !rsets.length && !guiding;
-    gBtn.textContent = guiding ? tr('Stop Guide') : tr('Guide AutoPath');
+    gBtn.textContent = guiding ? tr('Stop Guide') : tr('Guide SureTrack');
     gBtn.style.background = guiding ? '#0284c7' : '';
   }
 }
@@ -824,7 +824,7 @@ function renderTracksList() {
   if (!tl.length) { list.innerHTML = '<div class="trk-empty">No tracks in this field</div>'; return; }
   list.innerHTML = '';
 
-  // Group AutoPath rows sharing a rowSetId under collapsible headers; keep normal tracks flat.
+  // Group SureTrack rows sharing a rowSetId under collapsible headers; keep normal tracks flat.
   const groups = new Map();
   const order = [];
   tl.forEach((t, i) => {
@@ -848,7 +848,7 @@ function renderTracksList() {
     }
     const g = entry.group;
     const allVis = g.items.every(x => x.t.visible);
-    const isGuidingSet = !!(scene && scene.autoPathActiveRowSetId === g.id);
+    const isGuidingSet = !!(scene && scene.sureTrackActiveRowSetId === g.id);
     const anyActive = isGuidingSet || g.items.some(x => x.t.active);
     const expanded = expandedRowSets.has(g.id);
     const hdr = document.createElement('div');
@@ -871,18 +871,18 @@ function renderTracksList() {
     hdr.querySelector('.trk-set-guide').addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (!iHoldControl) return;
-      transport.send(isGuidingSet ? 'autopath.guideDisable' : ('autopath.guideEnable|' + g.id));
+      transport.send(isGuidingSet ? 'suretrack.guideDisable' : ('suretrack.guideEnable|' + g.id));
     });
     const cb = hdr.querySelector('.trk-vis');
     cb.addEventListener('change', e => {
       e.stopPropagation();
-      transport.send('autopath.setVisible|' + g.id + ',' + (cb.checked ? 1 : 0));
+      transport.send('suretrack.setVisible|' + g.id + ',' + (cb.checked ? 1 : 0));
     });
     hdr.querySelector('.trk-set-del').addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (!iHoldControl) return;
       showConfirm(tr('Delete Row Set'), tr("Delete '{name}' ({count} rows)? This cannot be undone.", { name: g.name, count: g.items.length }),
-        () => { transport.send('autopath.deleteSet|' + g.id); trkSel = -1; },
+        () => { transport.send('suretrack.deleteSet|' + g.id); trkSel = -1; },
         () => { renderTracksList(); openDialog('dlg-tracks'); });
     });
     list.appendChild(hdr);
@@ -941,13 +941,13 @@ document.getElementById('trk-new').addEventListener('pointerdown', e => {
 document.getElementById('trk-recpaths').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('track.toggleRecPaths'); });
 document.getElementById('trk-ap-toggle').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  const rec = !!(scene && scene.isAutoPathRecording);
-  transport.send(rec ? 'autopath.stop' : 'autopath.start');
+  const rec = !!(scene && scene.isSureTrackRecording);
+  transport.send(rec ? 'suretrack.stop' : 'suretrack.start');
 });
 document.getElementById('trk-apg-toggle').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  const activeSetId = (scene && scene.autoPathActiveRowSetId) || '';
-  transport.send(activeSetId ? 'autopath.guideDisable' : 'autopath.guideEnable|');
+  const activeSetId = (scene && scene.sureTrackActiveRowSetId) || '';
+  transport.send(activeSetId ? 'suretrack.guideDisable' : 'suretrack.guideEnable|');
 });
 document.getElementById('trk-import').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); lnOpen('importtracks'); });
 document.getElementById('dlg-tracks-close').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });

@@ -612,21 +612,21 @@ public static class WireCodec
         w.Write(c.Tram.HighlightFirstPass);
         // The quick buttons on the bottom bar, picked on the Bar Buttons page (fork only): QuickButton bits (i32).
         w.Write((int)c.QuickButtons);
-        // AutoPath rows (from GeminiSteer): nearest-row capture (u8, f64, f64), then the row units' count (i32), spacing,
+        // SureTrack rows (from GeminiSteer): nearest-row capture (u8, f64, f64), then the row units' count (i32), spacing,
         // lateral and fore-aft offset (f64 each). Last in the frame; the page reads them only when the frame has them.
         DB(a.IsAutoSelectRowEnabled);
         w.Write(a.RowCaptureDistance);
         w.Write(a.RowCaptureHeadingDegrees);
-        w.Write(a.AutoPathRowCount);
-        w.Write(a.AutoPathRowSpacing);
-        w.Write(a.AutoPathRowLateralOffset);
-        w.Write(a.AutoPathRowLongitudinalOffset);
-        // AutoPath cross-width guidance: alignment mode (i32: 0 auto, 1 between rows, 2 on a row), avoid the guess rows
+        w.Write(a.SureTrackRowCount);
+        w.Write(a.SureTrackRowSpacing);
+        w.Write(a.SureTrackRowLateralOffset);
+        w.Write(a.SureTrackRowLongitudinalOffset);
+        // SureTrack cross-width guidance: alignment mode (i32: 0 auto, 1 between rows, 2 on a row), avoid the guess rows
         // (u8), the phase shift in rows (i32) and show the guess rows (u8).
-        w.Write(a.AutoPathAlignmentMode);
-        DB(a.AutoPathAvoidGuessRows);
-        w.Write(a.AutoPathRowPhaseShift);
-        DB(a.AutoPathShowGuessRows);
+        w.Write(a.SureTrackAlignmentMode);
+        DB(a.SureTrackAvoidGuessRows);
+        w.Write(a.SureTrackRowPhaseShift);
+        DB(a.SureTrackShowGuessRows);
         return ms.ToArray();
     }
 
@@ -794,14 +794,14 @@ public static class WireCodec
         foreach (var line in tram) WritePts(w, line);
         w.Write((byte)(s.OnTramPass ? 1 : 0));
         w.Write(s.TramEvery);
-        // AutoPath rows (from GeminiSteer), last: the visible finite row paths (i32 count, each its points), whether a
+        // SureTrack rows (from GeminiSteer), last: the visible finite row paths (i32 count, each its points), whether a
         // source pass is being recorded (u8), then the row set of each entry of the track list, in its order (i32
         // count, then str id and str name each; "" for a track in no row set).
         var rows = s.RowPaths;
         w.Write(rows?.Count ?? 0);
         if (rows != null)
             foreach (var line in rows) WritePts(w, line);
-        w.Write((byte)(s.IsAutoPathRecording ? 1 : 0));
+        w.Write((byte)(s.IsSureTrackRecording ? 1 : 0));
         var listed = s.TrackList ?? Array.Empty<TrackInfoDto>();
         w.Write(listed.Count);
         foreach (var ti in listed)
@@ -809,14 +809,14 @@ public static class WireCodec
             WriteStr(w, ti.RowSetId ?? "");
             WriteStr(w, ti.RowSetName ?? "");
         }
-        // AutoPath cross-width guidance: the active row set (str, "" off), the passes made from it (i32) and the one
+        // SureTrack cross-width guidance: the active row set (str, "" off), the passes made from it (i32) and the one
         // steered (i32, 1-based, 0 none), the passes not steered (i32 count, each its points), the guess-row seams
         // (the same), then the row sets of the field (i32 count; str id, str name, i32 rows, i32 source passes,
         // f64 spacing each).
-        WriteStr(w, s.AutoPathActiveRowSetId ?? "");
-        w.Write(s.AutoPathPassCount);
-        w.Write(s.AutoPathActivePassNumber);
-        var apPasses = s.AutoPathPasses ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
+        WriteStr(w, s.SureTrackActiveRowSetId ?? "");
+        w.Write(s.SureTrackPassCount);
+        w.Write(s.SureTrackActivePassNumber);
+        var apPasses = s.SureTrackPasses ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
         w.Write(apPasses.Count);
         foreach (var line in apPasses) WritePts(w, line);
         var guess = s.GuessRowLines ?? Array.Empty<IReadOnlyList<Vec2Dto>>();

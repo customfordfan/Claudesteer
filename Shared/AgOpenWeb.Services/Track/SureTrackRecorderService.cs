@@ -44,7 +44,7 @@ public sealed class ToolPositionImplementPoseSource : IImplementPoseSource
 /// Threading: owned by the host loop (called from the UI/host GPS-result handler and user
 /// Start/Stop commands). Completely decoupled from <c>GuidanceStep</c> / <c>PoseStep</c>.
 /// </summary>
-public sealed class AutoPathRecorderService : IAutoPathRecorderService
+public sealed class SureTrackRecorderService : ISureTrackRecorderService
 {
     private const double MinSampleSpacingMeters = 0.75;
     private const double MinSampleSpacingSq = MinSampleSpacingMeters * MinSampleSpacingMeters;
@@ -67,7 +67,7 @@ public sealed class AutoPathRecorderService : IAutoPathRecorderService
     private int _completedRowCount;
     private List<Vec3>[] _activeBuffers = Array.Empty<List<Vec3>>();
 
-    public AutoPathRecorderService(
+    public SureTrackRecorderService(
         ConfigurationStore configStore,
         IImplementPoseSource poseSource,
         ISectionControlService sectionControlService)
@@ -86,14 +86,14 @@ public sealed class AutoPathRecorderService : IAutoPathRecorderService
     public void Start(string? rowSetName = null)
     {
         var tool = _configStore.Tool;
-        _rowCount = Math.Clamp(tool.AutoPathRowCount, 1, 96);
-        _rowSpacing = tool.AutoPathRowSpacing > 0 ? tool.AutoPathRowSpacing : ToolConfig.DefaultAutoPathRowSpacing;
-        _lateralOffset = tool.AutoPathRowLateralOffset;
-        _longitudinalOffset = tool.AutoPathRowLongitudinalOffset;
+        _rowCount = Math.Clamp(tool.SureTrackRowCount, 1, 96);
+        _rowSpacing = tool.SureTrackRowSpacing > 0 ? tool.SureTrackRowSpacing : ToolConfig.DefaultSureTrackRowSpacing;
+        _lateralOffset = tool.SureTrackRowLateralOffset;
+        _longitudinalOffset = tool.SureTrackRowLongitudinalOffset;
 
         _rowSetId = $"ap-{DateTime.UtcNow:yyyyMMdd-HHmmss}";
         _rowSetName = string.IsNullOrWhiteSpace(rowSetName)
-            ? $"AutoPath {_rowCount}R ({_rowSpacing * 100.0:F0} cm)"
+            ? $"SureTrack {_rowCount}R ({_rowSpacing * 100.0:F0} cm)"
             : rowSetName.Trim();
 
         _currentPassIndex = 1;

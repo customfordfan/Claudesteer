@@ -92,7 +92,7 @@ public partial class MainViewModel
     /// True when the active track is a closed loop (polygon / boundary curve /
     /// water pivot). U-turns make no sense on a closed track — there's no field
     /// end to turn at, you just drive the loop continuously — so they're disabled
-    /// and the U-turn button is hidden in that case (#421). An AutoPath row is one too: it ends, and
+    /// and the U-turn button is hidden in that case (#421). An SureTrack row is one too: it ends, and
     /// AutoSteer goes off there, with no next pass to turn onto.
     /// </summary>
     public bool IsActiveTrackClosed => SelectedTrack?.IsClosed == true || SelectedTrack?.IsRow == true;

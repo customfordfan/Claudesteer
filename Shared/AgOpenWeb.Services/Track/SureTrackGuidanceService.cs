@@ -16,7 +16,7 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 namespace AgOpenWeb.Services.Track;
 
 /// <summary>
-/// Cross-width AutoPath downstream guidance service (Phase 4 of PR #292 / Issue #954).
+/// Cross-width SureTrack downstream guidance service (Phase 4 of PR #292 / Issue #954).
 /// Indexes planted/recorded <see cref="TrackType.Row"/> sets laterally across the field,
 /// detects guess-row seams between source passes, and synthesizes centered finite guidance
 /// passes for downstream implements of any row count (e.g., 12-row combine or 36-row sprayer
@@ -24,11 +24,11 @@ namespace AgOpenWeb.Services.Track;
 ///
 /// <para><b>Thread.</b> Owned and mutated on the host loop (<c>MainViewModel</c> /
 /// <c>RemoteServerWiring</c>) under an internal lock. Publishes an immutable
-/// <see cref="AutoPathGuidanceSnapshot"/> via <see cref="Volatile"/> so the web broadcaster
+/// <see cref="SureTrackGuidanceSnapshot"/> via <see cref="Volatile"/> so the web broadcaster
 /// (<c>SceneProjector</c>) reads <see cref="CurrentSnapshot"/> lock-free with zero allocations
 /// on the GPS cycle hot path.</para>
 /// </summary>
-public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
+public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
 {
     public const string UngroupedRowSetId = "__ungrouped__";
     public const string UngroupedRowSetName = "Recorded Rows";
@@ -42,7 +42,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
     private readonly RowSelectionService _passSelector = new();
     private readonly object _lock = new();
 
-    private AutoPathGuidanceSnapshot _snapshot = AutoPathGuidanceSnapshot.Disabled;
+    private SureTrackGuidanceSnapshot _snapshot = SureTrackGuidanceSnapshot.Disabled;
     private List<TrackModel> _passTracks = new();
     private HashSet<TrackModel> _ownedTrackSet = new(ReferenceEqualityComparer.Instance);
     private Dictionary<TrackModel, int> _passNumberByTrack = new(ReferenceEqualityComparer.Instance);
@@ -52,14 +52,14 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
     private long _nextVersion = 1;
     private long _cachedFingerprint = -1;
 
-    public AutoPathGuidanceService(ConfigurationStore configStore)
+    public SureTrackGuidanceService(ConfigurationStore configStore)
     {
         _configStore = configStore;
     }
 
     public bool IsEnabled => Volatile.Read(ref _snapshot).IsEnabled;
     public string? ActiveRowSetId => Volatile.Read(ref _snapshot).ActiveRowSetId;
-    public AutoPathGuidanceSnapshot CurrentSnapshot => Volatile.Read(ref _snapshot);
+    public SureTrackGuidanceSnapshot CurrentSnapshot => Volatile.Read(ref _snapshot);
 
     public IReadOnlyList<RowSetSummary> GetAvailableRowSets(IReadOnlyList<TrackModel> fieldTracks)
     {
@@ -123,7 +123,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
         return result;
     }
 
-    public AutoPathGuidanceSnapshot Enable(IReadOnlyList<TrackModel> fieldTracks, string? rowSetId = null)
+    public SureTrackGuidanceSnapshot Enable(IReadOnlyList<TrackModel> fieldTracks, string? rowSetId = null)
     {
         lock (_lock)
         {
@@ -155,7 +155,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
         }
     }
 
-    public AutoPathGuidanceSnapshot Refresh(IReadOnlyList<TrackModel> fieldTracks)
+    public SureTrackGuidanceSnapshot Refresh(IReadOnlyList<TrackModel> fieldTracks)
     {
         lock (_lock)
         {
@@ -238,7 +238,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
         }
     }
 
-    public AutoPathPass? StepPass(IReadOnlyList<TrackModel> fieldTracks, TrackModel? currentTrack, int delta)
+    public SureTrackPass? StepPass(IReadOnlyList<TrackModel> fieldTracks, TrackModel? currentTrack, int delta)
     {
         if (delta == 0) return null;
         lock (_lock)
@@ -288,7 +288,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
 
         double width = _configStore.ActualToolWidth > 0.1 ? _configStore.ActualToolWidth : _configStore.Tool.Width;
         int rows = Math.Clamp((int)Math.Round(width / Math.Max(0.1, spacing), MidpointRounding.AwayFromZero), 1, 96);
-        _configStore.Tool.AutoPathRowCount = rows;
+        _configStore.Tool.SureTrackRowCount = rows;
         _configStore.MarkChanged();
         Invalidate();
         if (_isEnabled)
@@ -305,26 +305,26 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
         _ownedTrackSet.Clear();
         _passNumberByTrack.Clear();
         _passSelector.Invalidate();
-        var disabled = AutoPathGuidanceSnapshot.Disabled with { Version = _nextVersion++ };
+        var disabled = SureTrackGuidanceSnapshot.Disabled with { Version = _nextVersion++ };
         Volatile.Write(ref _snapshot, disabled);
     }
 
     private double DefaultNominalSpacing() =>
-        _configStore.Tool.AutoPathRowSpacing > 0
-            ? _configStore.Tool.AutoPathRowSpacing
-            : ToolConfig.DefaultAutoPathRowSpacing;
+        _configStore.Tool.SureTrackRowSpacing > 0
+            ? _configStore.Tool.SureTrackRowSpacing
+            : ToolConfig.DefaultSureTrackRowSpacing;
 
     private long ComputeInputFingerprint(IReadOnlyList<TrackModel> fieldTracks, string rowSetId)
     {
         var tool = _configStore.Tool;
         long h = 17;
         h = h * 31 + rowSetId.GetHashCode(StringComparison.Ordinal);
-        h = h * 31 + tool.AutoPathRowCount;
-        h = h * 31 + tool.AutoPathAlignmentMode;
-        h = h * 31 + (tool.AutoPathAvoidGuessRows ? 1 : 0);
-        h = h * 31 + (tool.AutoPathShowGuessRows ? 1 : 0);
-        h = h * 31 + tool.AutoPathRowPhaseShift;
-        h = h * 31 + BitConverter.DoubleToInt64Bits(tool.AutoPathRowSpacing);
+        h = h * 31 + tool.SureTrackRowCount;
+        h = h * 31 + tool.SureTrackAlignmentMode;
+        h = h * 31 + (tool.SureTrackAvoidGuessRows ? 1 : 0);
+        h = h * 31 + (tool.SureTrackShowGuessRows ? 1 : 0);
+        h = h * 31 + tool.SureTrackRowPhaseShift;
+        h = h * 31 + BitConverter.DoubleToInt64Bits(tool.SureTrackRowSpacing);
 
         if (fieldTracks != null)
         {
@@ -356,7 +356,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
         return string.Equals(t.RowMeta?.RowSetId, rowSetId, StringComparison.Ordinal);
     }
 
-    private AutoPathGuidanceSnapshot RebuildLocked(IReadOnlyList<TrackModel> fieldTracks, long? precomputedFp = null)
+    private SureTrackGuidanceSnapshot RebuildLocked(IReadOnlyList<TrackModel> fieldTracks, long? precomputedFp = null)
     {
         string rowSetId = _activeRowSetId!;
         var rawRows = new List<SourceRowEntry>();
@@ -410,18 +410,18 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
 
         double nominalSpacing = spacingCount > 0 ? spacingSum / spacingCount : DefaultNominalSpacing();
         var tool = _configStore.Tool;
-        int mRows = Math.Clamp(tool.AutoPathRowCount, 1, 96);
-        var alignMode = Enum.IsDefined(typeof(AutoPathAlignmentMode), tool.AutoPathAlignmentMode)
-            ? (AutoPathAlignmentMode)tool.AutoPathAlignmentMode
-            : AutoPathAlignmentMode.Auto;
-        bool avoidGuessRows = tool.AutoPathAvoidGuessRows;
-        bool showGuessRows = tool.AutoPathShowGuessRows;
-        int phaseShift = Math.Clamp(tool.AutoPathRowPhaseShift, 0, 95);
+        int mRows = Math.Clamp(tool.SureTrackRowCount, 1, 96);
+        var alignMode = Enum.IsDefined(typeof(SureTrackAlignmentMode), tool.SureTrackAlignmentMode)
+            ? (SureTrackAlignmentMode)tool.SureTrackAlignmentMode
+            : SureTrackAlignmentMode.Auto;
+        bool avoidGuessRows = tool.SureTrackAvoidGuessRows;
+        bool showGuessRows = tool.SureTrackShowGuessRows;
+        int phaseShift = Math.Clamp(tool.SureTrackRowPhaseShift, 0, 95);
 
         // 1. Partition into longitudinal swath blocks so mid-field waterways keep separate finite passes.
         var blocks = PartitionSwathBlocks(rawRows, nominalSpacing);
 
-        var allPasses = new List<AutoPathPass>();
+        var allPasses = new List<SureTrackPass>();
         var allGuessSeams = new List<GuessRowSeam>();
 
         for (int b = 0; b < blocks.Count; b++)
@@ -466,7 +466,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
         _passSelector.Invalidate();
 
         _cachedFingerprint = precomputedFp ?? ComputeInputFingerprint(fieldTracks!, rowSetId);
-        var built = new AutoPathGuidanceSnapshot(
+        var built = new SureTrackGuidanceSnapshot(
             Version: _nextVersion++,
             IsEnabled: true,
             ActiveRowSetId: rowSetId,
@@ -992,7 +992,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
 
             if (count >= 2)
             {
-                var simplified = AutoPathRecorderService.SimplifyDouglasPeucker(seamPts, SimplifyToleranceMeters);
+                var simplified = SureTrackRecorderService.SimplifyDouglasPeucker(seamPts, SimplifyToleranceMeters);
                 var vec2Pts = new List<Vec2>(simplified.Count);
                 for (int k = 0; k < simplified.Count; k++)
                     vec2Pts.Add(new Vec2(simplified[k].Easting, simplified[k].Northing));
@@ -1093,10 +1093,10 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
     private static void SynthesizeSwathPasses(
         SwathSlice slice,
         int mRows,
-        AutoPathAlignmentMode alignMode,
+        SureTrackAlignmentMode alignMode,
         double nominalSpacing,
         string rowSetName,
-        List<AutoPathPass> output)
+        List<SureTrackPass> output)
     {
         var swathSlots = slice.Slots;
         int count = swathSlots.Count;
@@ -1104,8 +1104,8 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
 
         bool betweenRows = alignMode switch
         {
-            AutoPathAlignmentMode.BetweenRows => true,
-            AutoPathAlignmentMode.OnRow => false,
+            SureTrackAlignmentMode.BetweenRows => true,
+            SureTrackAlignmentMode.OnRow => false,
             _ => (mRows % 2 == 0),
         };
 
@@ -1216,7 +1216,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
         {
             if (activeRun.Count >= 2 && PolylineLength(activeRun) >= MinPassLengthMeters)
             {
-                var simplified = AutoPathRecorderService.SimplifyDouglasPeucker(activeRun, SimplifyToleranceMeters);
+                var simplified = SureTrackRecorderService.SimplifyDouglasPeucker(activeRun, SimplifyToleranceMeters);
                 var withHeadings = CurveProcessing.CalculateHeadings(simplified);
                 int passIndex = output.Count;
                 int passNum = passIndex + 1;
@@ -1226,7 +1226,7 @@ public sealed class AutoPathGuidanceService : IAutoPathGuidanceService
                     CultureInfo.InvariantCulture,
                     $"{rowSetName} Pass {passNum} (R{startRowNum}-{endRowNum})");
                 var track = TrackModel.FromRow(trackName, withHeadings);
-                output.Add(new AutoPathPass(
+                output.Add(new SureTrackPass(
                     passIndex,
                     passNum,
                     track,

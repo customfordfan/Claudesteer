@@ -13,44 +13,44 @@ using AgOpenWeb.Services.Interfaces;
 using Microsoft.Extensions.Logging;
 using Track = AgOpenWeb.Models.Track.Track;
 
-namespace AgOpenWeb.ViewModels.AutoPath;
+namespace AgOpenWeb.ViewModels.SureTrack;
 
 /// <summary>
-/// AutoPath (a row-guidance system for planted rows): finite rows recorded by driving or from
+/// SureTrack (a row-guidance system for planted rows): finite rows recorded by driving or from
 /// the implement's working sections as it plants, row sets shown or hidden, and guidance across
 /// them, either on the row nearest the tractor or on passes made across the row set
-/// (<see cref="IAutoPathGuidanceService"/>). It drives the view model through its public members
-/// only and holds every AutoPath state itself: a row is a curve recording finished with
+/// (<see cref="ISureTrackGuidanceService"/>). It drives the view model through its public members
+/// only and holds every SureTrack state itself: a row is a curve recording finished with
 /// <see cref="FinishRow"/> as the finish command's parameter, and AutoSteer going on is heard as
 /// the view model's property change, the row under the tractor chosen before the GPS cycle is told.
 /// <para><b>Thread.</b> Every member runs on the host loop (the web commands, the view model's
 /// AutoSteer engage, its property changes). The GPS cycle's result arrives on the pipeline's worker
 /// thread and is posted to the host loop before anything is read or changed.</para>
 /// </summary>
-public sealed class AutoPathController
+public sealed class SureTrackController
 {
     private readonly MainViewModel _vm;
     private readonly ConfigurationStore _store;
     private readonly IRowSelectionService _rows;
-    private readonly IAutoPathRecorderService _recorder;
-    private readonly IAutoPathGuidanceService _guidance;
+    private readonly ISureTrackRecorderService _recorder;
+    private readonly ISureTrackGuidanceService _guidance;
     private readonly IGpsPipelineService _pipeline;
     private readonly IUiDispatcher _host;
-    private readonly ILogger<AutoPathController>? _logger;
+    private readonly ILogger<SureTrackController>? _logger;
     private bool _started;
     private bool _recordingRow;
     private bool _picking;
     private bool _offerPending; // a field just opened with rows in it: asked once nothing else is shown
 
-    public AutoPathController(
+    public SureTrackController(
         MainViewModel vm,
         ConfigurationStore store,
         IRowSelectionService rows,
-        IAutoPathRecorderService recorder,
-        IAutoPathGuidanceService guidance,
+        ISureTrackRecorderService recorder,
+        ISureTrackGuidanceService guidance,
         IGpsPipelineService pipeline,
         IUiDispatcher host,
-        ILogger<AutoPathController>? logger = null)
+        ILogger<SureTrackController>? logger = null)
     {
         _vm = vm;
         _store = store;
@@ -66,7 +66,7 @@ public sealed class AutoPathController
     public bool IsRecording => _recorder.IsRecording;
 
     /// <summary>The cross-width guidance (passes over a row set), for the screens.</summary>
-    public IAutoPathGuidanceService Guidance => _guidance;
+    public ISureTrackGuidanceService Guidance => _guidance;
 
     /// <summary>The question when a field opens with saved rows: title, message, the button that uses them, the one
     /// that leaves them, and what using them does (the backend joins it to the view model's confirmation dialog).</summary>
@@ -124,7 +124,7 @@ public sealed class AutoPathController
         _offerPending = false;
         if (!_vm.IsFieldOpen || _guidance.IsEnabled || _recorder.IsRecording || _vm.IsAutoSteerEngaged) return;
         if (!HasRowsToOffer(_vm.SavedTracks)) return;
-        _logger?.LogInformation("[AutoPath] Field opened with saved rows: offered");
+        _logger?.LogInformation("[SureTrack] Field opened with saved rows: offered");
         Ask?.Invoke("Autoguide Lines Available", "Autoguide Lines Available - Use them?", "Use them", "Not now",
             () => EnableGuidance(null));
     }
@@ -160,7 +160,7 @@ public sealed class AutoPathController
         _vm.SelectedTrack = row;
         _vm.SaveTracksToFile();
         _vm.StatusMessage = $"Created row with {rowPoints.Count} points: {row.Name}";
-        _logger?.LogDebug("[AutoPath] Row recorded: {Name}, {Count} points", row.Name, rowPoints.Count);
+        _logger?.LogDebug("[SureTrack] Row recorded: {Name}, {Count} points", row.Name, rowPoints.Count);
     }
 
     /// <summary>Choose the row (or, with cross-width guidance on, the pass) nearest the tractor.</summary>
@@ -168,7 +168,7 @@ public sealed class AutoPathController
     {
         if (TryNearest(out var track, out var distance, out var what))
         {
-            ChangeTrack(track, "AutoPath pass changed");
+            ChangeTrack(track, "SureTrack pass changed");
             _vm.StatusMessage = $"Selected {track.Name} ({distance:F2} m)";
         }
         else _vm.ReportFailure($"No {what} within capture distance");
@@ -176,31 +176,31 @@ public sealed class AutoPathController
 
     public void StartRecording(string? rowSetName)
     {
-        if (!_vm.IsFieldOpen) { _vm.ReportFailure("Open a field before recording AutoPath rows"); return; }
+        if (!_vm.IsFieldOpen) { _vm.ReportFailure("Open a field before recording SureTrack rows"); return; }
         if (_recorder.IsRecording)
         {
-            _vm.StatusMessage = $"AutoPath recording already active ({_recorder.ActiveRowSetName})";
+            _vm.StatusMessage = $"SureTrack recording already active ({_recorder.ActiveRowSetName})";
             return;
         }
         FitRowCountToTool(); // the number of rows follows the implement's width: no setting for it
         _recorder.Start(rowSetName);
-        _vm.StatusMessage = $"AutoPath recording started: {_recorder.ActiveRowSetName}";
+        _vm.StatusMessage = $"SureTrack recording started: {_recorder.ActiveRowSetName}";
     }
 
     private void FitRowCountToTool()
     {
-        double spacing = _store.Tool.AutoPathRowSpacing;
+        double spacing = _store.Tool.SureTrackRowSpacing;
         double width = _store.ActualToolWidth;
         if (spacing <= 0.0 || width <= 0.1) return;
-        _store.Tool.AutoPathRowCount = Math.Clamp((int)Math.Round(width / Math.Max(0.1, spacing), MidpointRounding.AwayFromZero), 1, 96);
+        _store.Tool.SureTrackRowCount = Math.Clamp((int)Math.Round(width / Math.Max(0.1, spacing), MidpointRounding.AwayFromZero), 1, 96);
     }
 
     public void StopRecording()
     {
         if (!_recorder.IsRecording) return;
-        string setName = _recorder.ActiveRowSetName ?? "AutoPath";
+        string setName = _recorder.ActiveRowSetName ?? "SureTrack";
         Commit(_recorder.Stop());
-        _vm.StatusMessage = $"AutoPath stopped: {setName} ({_recorder.CompletedRowCount} rows)";
+        _vm.StatusMessage = $"SureTrack stopped: {setName} ({_recorder.CompletedRowCount} rows)";
     }
 
     public void SetRowSetVisible(string rowSetId, bool visible)
@@ -232,14 +232,14 @@ public sealed class AutoPathController
             && (toRemove.Contains(_vm.SelectedTrack)
                 || (_guidance.IsEnabled && _guidance.OwnsTrack(_vm.SelectedTrack)
                     && string.Equals(_guidance.ActiveRowSetId, rowSetId, StringComparison.Ordinal)));
-        if (steeredOnIt) ChangeTrack(null, "AutoPath row set deleted");
+        if (steeredOnIt) ChangeTrack(null, "SureTrack row set deleted");
         if (_guidance.IsEnabled && string.Equals(_guidance.ActiveRowSetId, rowSetId, StringComparison.Ordinal))
             _guidance.Disable();
 
         foreach (var t in toRemove) _vm.SavedTracks.Remove(t);
         Invalidate();
         _vm.SaveTracksToFile();
-        _vm.StatusMessage = $"Deleted {toRemove.Count} AutoPath rows";
+        _vm.StatusMessage = $"Deleted {toRemove.Count} SureTrack rows";
     }
 
     // ---- Cross-width guidance --------------------------------------------------------------
@@ -250,24 +250,24 @@ public sealed class AutoPathController
         var snap = _guidance.Enable(_vm.SavedTracks, rowSetId);
         if (!snap.IsEnabled || snap.Passes.Count == 0)
         {
-            _vm.ReportFailure("No planted rows available to build AutoPath passes");
+            _vm.ReportFailure("No planted rows available to build SureTrack passes");
             return;
         }
         _vm.IsAutoTrackEnabled = false; // Auto Track picks among the saved tracks, which the passes are not
         var v = _vm.State.Vehicle;
         var near = _guidance.FindNearestPass(_vm.SavedTracks, new Vec2(v.Easting, v.Northing),
             v.Heading * Math.PI / 180.0, maxCaptureDistanceMeters: 1000.0, maxHeadingDiffDegrees: 89.0);
-        ChangeTrack(near?.Track ?? snap.Passes[0].Track, "AutoPath enabled");
-        _vm.StatusMessage = $"AutoPath ready: {snap.Passes.Count} pass(es) ({snap.GuidanceRowCount} rows)";
+        ChangeTrack(near?.Track ?? snap.Passes[0].Track, "SureTrack enabled");
+        _vm.StatusMessage = $"SureTrack ready: {snap.Passes.Count} pass(es) ({snap.GuidanceRowCount} rows)";
     }
 
     public void DisableGuidance()
     {
         if (!_guidance.IsEnabled) return;
         bool owned = _guidance.OwnsTrack(_vm.SelectedTrack);
-        if (owned) ChangeTrack(null, "AutoPath disabled");
+        if (owned) ChangeTrack(null, "SureTrack disabled");
         _guidance.Disable();
-        _vm.StatusMessage = "AutoPath cross-width guidance off";
+        _vm.StatusMessage = "SureTrack cross-width guidance off";
     }
 
     /// <summary>Whether the cross-width passes steer now: on, with one of them chosen or none.</summary>
@@ -289,9 +289,9 @@ public sealed class AutoPathController
     {
         if (!_guidance.IsEnabled) return;
         var next = _guidance.StepPass(_vm.SavedTracks, _vm.SelectedTrack, delta);
-        if (next == null) { _vm.ReportFailure("No AutoPath passes available"); return; }
+        if (next == null) { _vm.ReportFailure("No SureTrack passes available"); return; }
         if (ReferenceEquals(next.Track, _vm.SelectedTrack)) return;
-        ChangeTrack(next.Track, "AutoPath pass changed");
+        ChangeTrack(next.Track, "SureTrack pass changed");
         _vm.StatusMessage = $"Active pass: {next.Track.Name}";
     }
 
@@ -299,22 +299,22 @@ public sealed class AutoPathController
     {
         int rows = _guidance.FitRowCountToToolWidth(_vm.SavedTracks, rowSetId);
         RefreshAfterConfigChange();
-        _vm.StatusMessage = $"AutoPath width matched to tool: {rows} row(s)";
+        _vm.StatusMessage = $"SureTrack width matched to tool: {rows} row(s)";
     }
 
-    /// <summary>An AutoPath setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>
+    /// <summary>An SureTrack setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>
     public void RefreshAfterConfigChange()
     {
         if (!_guidance.IsEnabled) return;
         bool wasOwned = OwnsSteering;
         var snap = _guidance.Refresh(_vm.SavedTracks);
         if (!wasOwned) return;
-        if (!snap.IsEnabled || snap.Passes.Count == 0) { ChangeTrack(null, "AutoPath layout updated"); return; }
+        if (!snap.IsEnabled || snap.Passes.Count == 0) { ChangeTrack(null, "SureTrack layout updated"); return; }
         if (_guidance.OwnsTrack(_vm.SelectedTrack)) return;
         var v = _vm.State.Vehicle;
         var near = _guidance.FindNearestPass(_vm.SavedTracks, new Vec2(v.Easting, v.Northing),
             v.Heading * Math.PI / 180.0, maxCaptureDistanceMeters: 1000.0, maxHeadingDiffDegrees: 89.0);
-        ChangeTrack(near?.Track ?? snap.Passes[0].Track, "AutoPath layout updated");
+        ChangeTrack(near?.Track ?? snap.Passes[0].Track, "SureTrack layout updated");
     }
 
     // ---- Hooks -----------------------------------------------------------------------------
@@ -372,13 +372,13 @@ public sealed class AutoPathController
             // AutoSteer just went on (any door: a screen, the steer switch, a hotkey): the row under the tractor
             // is chosen now, before the view model tells the GPS cycle, or AutoSteer goes off again with why.
             _picking = true;
-            try { if (!BeforeEngage()) _vm.ToggleAutoSteerCommand?.Execute("AutoPath: no row within capture distance"); }
+            try { if (!BeforeEngage()) _vm.ToggleAutoSteerCommand?.Execute("SureTrack: no row within capture distance"); }
             finally { _picking = false; }
             return;
         }
         if (e.PropertyName != nameof(MainViewModel.IsFieldOpen) || _vm.IsFieldOpen) return;
         // The field closed: its rows went with it.
-        if (_recorder.IsRecording) _logger?.LogInformation("[AutoPath] Field closed while recording a row set: recording dropped");
+        if (_recorder.IsRecording) _logger?.LogInformation("[SureTrack] Field closed while recording a row set: recording dropped");
         _recorder.Reset();
         _guidance.Reset();
         _rows.Invalidate();
@@ -396,13 +396,13 @@ public sealed class AutoPathController
                 _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees)
             : _rows.FindNearestRow(_vm.SavedTracks, pivot, heading,
                 _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees);
-        what = _guidance.IsEnabled ? "AutoPath pass" : "row";
+        what = _guidance.IsEnabled ? "SureTrack pass" : "row";
         track = match?.Track!;
         distance = match?.DistanceMeters ?? double.NaN;
         return match != null;
     }
 
-    /// <summary>Another track chosen by AutoPath: AutoSteer goes off first, so the tractor never swings onto it by itself.</summary>
+    /// <summary>Another track chosen by SureTrack: AutoSteer goes off first, so the tractor never swings onto it by itself.</summary>
     private void ChangeTrack(Track? track, string why)
     {
         if (ReferenceEquals(track, _vm.SelectedTrack)) return;

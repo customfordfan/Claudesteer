@@ -9,11 +9,11 @@ using NUnit.Framework;
 namespace AgOpenWeb.RemoteServer.Tests;
 
 /// <summary>
-/// AutoPath (from GeminiSteer): its settings end the Config frame's tail and its rows, row sets and passes end the Scene
+/// SureTrack (from GeminiSteer): its settings end the Config frame's tail and its rows, row sets and passes end the Scene
 /// frame, after every field written before them, so a page from before reads every byte it knows where it was.
 /// </summary>
 [TestFixture]
-public class AutoPathFrameTests
+public class SureTrackFrameTests
 {
     /// <summary>Its bytes at the end of the Config frame: row capture (u8, f64, f64), the row units (i32, f64, f64, f64),
     /// then the cross-width guidance (i32, u8, i32, u8).</summary>
@@ -31,15 +31,15 @@ public class AutoPathFrameTests
         var p = TramPassFrameTests.Projector(config, new ApplicationState());
         byte[] byDefinition = WireCodec.EncodeConfig(p.BuildConfig());
         long before = p.ConfigFingerprint();
-        config.Tool.AutoPathRowCount = 16;
-        config.Tool.AutoPathRowPhaseShift = 3;
+        config.Tool.SureTrackRowCount = 16;
+        config.Tool.SureTrackRowPhaseShift = 3;
         Assert.That(p.ConfigFingerprint(), Is.Not.EqualTo(before), "a change sends the frame again");
         byte[] set = WireCodec.EncodeConfig(p.BuildConfig());
         int rows = set.Length - ConfigTail + 1 + 8 + 8;
         int shift = set.Length - 1 - 4;
         Assert.Multiple(() =>
         {
-            Assert.That(BitConverter.ToInt32(byDefinition, rows), Is.EqualTo(ToolConfig.DefaultAutoPathRowCount));
+            Assert.That(BitConverter.ToInt32(byDefinition, rows), Is.EqualTo(ToolConfig.DefaultSureTrackRowCount));
             Assert.That(BitConverter.ToInt32(set, rows), Is.EqualTo(16));
             Assert.That(BitConverter.ToInt32(set, shift), Is.EqualTo(3));
             Assert.That(set[..^ConfigTail], Is.EqualTo(byDefinition[..^ConfigTail]), "every byte before them as before");
@@ -48,7 +48,7 @@ public class AutoPathFrameTests
         var codec = File.ReadAllText(Path.Combine(RepoRoot(), "Shared", "AgOpenWeb.RemoteServer", "WireCodec.cs")).Replace("\r\n", "\n");
         var encode = codec[codec.IndexOf("public static byte[] EncodeConfig(", StringComparison.Ordinal)..];
         encode = encode[..encode.IndexOf("return ms.ToArray();", StringComparison.Ordinal)].TrimEnd();
-        Assert.That(encode, Does.EndWith("DB(a.AutoPathShowGuessRows);"), "last in the frame (a setting added later goes after it)");
+        Assert.That(encode, Does.EndWith("DB(a.SureTrackShowGuessRows);"), "last in the frame (a setting added later goes after it)");
     }
 
     [Test]

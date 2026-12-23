@@ -286,7 +286,7 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(ABCreationInstructions));
         });
 
-        // A row (AutoPath) is finished with its maker as the parameter: its points as driven go there.
+        // A row (SureTrack) is finished with its maker as the parameter: its points as driven go there.
         FinishCurveRecordingCommand = new RelayCommand<Action<List<Vec3>>?>(rowDone =>
         {
             if (CurrentABCreationMode != ABCreationMode.Curve)
@@ -311,7 +311,7 @@ public partial class MainViewModel
                 return;
             }
 
-            // A row (AutoPath): its points as driven go to AutoPathController, which makes the track.
+            // A row (SureTrack): its points as driven go to SureTrackController, which makes the track.
             if (rowDone != null) { var rowPoints = new List<Vec3>(_recordedCurvePoints); EndCurveRecording(); rowDone(rowPoints); return; }
 
             if (_recordingPivot)

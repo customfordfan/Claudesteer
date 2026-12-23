@@ -369,18 +369,18 @@ public static partial class RemoteServerWiring
             case "tool.offset": if (D(out var t8)) tool.Offset = t8; return;
             case "tool.overlap": if (D(out var t9)) tool.Overlap = t9; return;
             case "tool.trailingToolToPivotLength": if (D(out var t10)) tool.TrailingToolToPivotLength = t10; return;
-            // --- AutoPath rows (#292 / #954): capture of the nearest row, and the passes across a row set ---
+            // --- SureTrack rows (#292 / #954): capture of the nearest row, and the passes across a row set ---
             case "row.autoSelect": gd.IsAutoSelectRowEnabled = B(); store.MarkChanged(); return;
             case "row.captureDistance": if (D(out var rcd)) { gd.RowCaptureDistance = rcd; store.MarkChanged(); } return;
             case "row.captureHeading": if (D(out var rch)) { gd.RowCaptureHeadingDegrees = rch; store.MarkChanged(); } return;
-            case "autopath.rowCount": if (I(out var aprc)) { tool.AutoPathRowCount = aprc; store.MarkChanged(); } return;
-            case "autopath.rowSpacing": if (D(out var aprs)) { tool.AutoPathRowSpacing = aprs; store.MarkChanged(); } return;
-            case "autopath.lateralOffset": if (D(out var aplo)) { tool.AutoPathRowLateralOffset = aplo; store.MarkChanged(); } return;
-            case "autopath.longitudinalOffset": if (D(out var apxo)) { tool.AutoPathRowLongitudinalOffset = apxo; store.MarkChanged(); } return;
-            case "autopath.alignment": if (I(out var apal)) { tool.AutoPathAlignmentMode = apal; store.MarkChanged(); } return;
-            case "autopath.avoidGuessRows": tool.AutoPathAvoidGuessRows = B(); store.MarkChanged(); return;
-            case "autopath.rowPhaseShift": if (I(out var apps)) { tool.AutoPathRowPhaseShift = apps; store.MarkChanged(); } return;
-            case "autopath.showGuessRows": tool.AutoPathShowGuessRows = B(); store.MarkChanged(); return;
+            case "suretrack.rowCount": if (I(out var aprc)) { tool.SureTrackRowCount = aprc; store.MarkChanged(); } return;
+            case "suretrack.rowSpacing": if (D(out var aprs)) { tool.SureTrackRowSpacing = aprs; store.MarkChanged(); } return;
+            case "suretrack.lateralOffset": if (D(out var aplo)) { tool.SureTrackRowLateralOffset = aplo; store.MarkChanged(); } return;
+            case "suretrack.longitudinalOffset": if (D(out var apxo)) { tool.SureTrackRowLongitudinalOffset = apxo; store.MarkChanged(); } return;
+            case "suretrack.alignment": if (I(out var apal)) { tool.SureTrackAlignmentMode = apal; store.MarkChanged(); } return;
+            case "suretrack.avoidGuessRows": tool.SureTrackAvoidGuessRows = B(); store.MarkChanged(); return;
+            case "suretrack.rowPhaseShift": if (I(out var apps)) { tool.SureTrackRowPhaseShift = apps; store.MarkChanged(); } return;
+            case "suretrack.showGuessRows": tool.SureTrackShowGuessRows = B(); store.MarkChanged(); return;
             case "tool.slowSpeedCutoff": if (D(out var t11)) tool.SlowSpeedCutoff = t11; return;
             case "tool.coverageMargin": if (D(out var t12)) tool.CoverageMargin = t12; return;
             // The operator's section count and default width set every section (#676).

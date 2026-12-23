@@ -5,16 +5,16 @@
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Track;
-using AgOpenWeb.ViewModels.AutoPath;
+using AgOpenWeb.ViewModels.SureTrack;
 
 namespace AgOpenWeb.ViewModels.Tests;
 
 /// <summary>
-/// A field that opens with saved AutoPath rows asks "Autoguide Lines Available - Use them?" (fork only,
-/// <c>AutoPathController</c>); closest-line finding needs no setting, so it is on by default.
+/// A field that opens with saved SureTrack rows asks "Autoguide Lines Available - Use them?" (fork only,
+/// <c>SureTrackController</c>); closest-line finding needs no setting, so it is on by default.
 /// </summary>
 [TestFixture]
-public class AutoPathOfferTests
+public class SureTrackOfferTests
 {
     private static Track Row(bool visible = true) =>
         Track.FromRow("Row 1", new List<Vec3> { new(0, 0, 0), new(0, 50, 0) }).With(t => t.IsVisible = visible);
@@ -22,15 +22,15 @@ public class AutoPathOfferTests
     [Test]
     public void A_shown_row_is_worth_offering()
     {
-        Assert.That(AutoPathController.HasRowsToOffer(new[] { Row() }), Is.True);
+        Assert.That(SureTrackController.HasRowsToOffer(new[] { Row() }), Is.True);
     }
 
     [Test]
     public void Hidden_rows_and_plain_lines_are_not_offered()
     {
         var line = new Track { Name = "AB", Points = new List<Vec3> { new(0, 0, 0), new(0, 100, 0) } };
-        Assert.That(AutoPathController.HasRowsToOffer(new[] { Row(visible: false), line }), Is.False);
-        Assert.That(AutoPathController.HasRowsToOffer(Array.Empty<Track>()), Is.False);
+        Assert.That(SureTrackController.HasRowsToOffer(new[] { Row(visible: false), line }), Is.False);
+        Assert.That(SureTrackController.HasRowsToOffer(Array.Empty<Track>()), Is.False);
     }
 
     [Test]
