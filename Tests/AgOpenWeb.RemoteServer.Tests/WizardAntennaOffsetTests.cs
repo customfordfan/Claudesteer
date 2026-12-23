@@ -10,7 +10,7 @@ namespace AgOpenWeb.RemoteServer.Tests;
 /// <summary>
 /// The steer wizard's Antenna Position step has a box for the antenna's distance from the centre line
 /// (<c>vehicle.antennaOffset</c>), beside Left / Center / Right. With the buttons alone a centred antenna moved to a side
-/// was set 0.5 m out, whatever the tractor, and the step had no way to type the real distance (Renato, 21 Dec 2026).
+/// was set 0.5 m out, whatever the tractor, and the step had no way to type the real distance (seen 21 Dec 2026).
 /// The motor test's and the maximum angle's Start buttons sit at the same place. The page's own
 /// <c>buildWizardContent</c> is run in node.
 /// </summary>
@@ -33,7 +33,7 @@ public class WizardAntennaOffsetTests
     [Test]
     public void The_motor_test_and_the_maximum_angle_have_their_Start_button_at_the_same_place()
     {
-        // centred in a column of text, the step with less text below had its button lower (Renato, 21 Dec 2026)
+        // centred in a column of text, the step with less text below had its button lower (seen 21 Dec 2026)
         foreach (var kind in new[] { "motor", "maxangle" })
         {
             string html = Run("{ vehicle: { type: 0 } }", kind);
