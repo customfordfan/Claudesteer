@@ -135,6 +135,13 @@ document.getElementById('hk-reset').addEventListener('pointerdown', e => { e.sto
 // Help — external links open in a new tab.
 // External links. Inside the desktop launcher (Photino) window.open can't leave the web view,
 // so the page asks its host to open the system browser over Photino's message channel.
+// App Settings › Export Elevation: the open field's ground points as a table for a spreadsheet.
+document.getElementById('as-elevcsv').addEventListener('click', async () => {
+  let there = false;
+  try { there = (await fetch('/elevation.csv')).ok; } catch { /* told below */ }
+  if (there) openExternal(location.origin + '/elevation.csv');
+  else showToast(tr('No elevation logged in an open field yet'));
+});
 function openExternal(url) {
   if (window.external && typeof window.external.sendMessage === 'function') window.external.sendMessage('open|' + url);
   else window.open(url, '_blank');

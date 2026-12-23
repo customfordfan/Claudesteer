@@ -10,9 +10,9 @@ using NUnit.Framework;
 namespace AgOpenWeb.Services.Tests;
 
 /// <summary>
-/// The elevation map (elevation.csv and the live ground points) is built only from the tractor's own receiver.
+/// The elevation map (elevation.bin and the live ground points) is built only from the tractor's own receiver.
 /// The implement's receiver moves with the working height, so its height is not ground. This holds the wiring:
-/// the only code that writes elevation rows or feeds the ground map is the tractor's GPS cycle path.
+/// the only code that writes ground points or feeds the ground map is the tractor's GPS cycle path.
 /// </summary>
 [TestFixture]
 public class ElevationMapTractorOnlyTests
@@ -36,11 +36,11 @@ public class ElevationMapTractorOnlyTests
             .ToArray();
 
     [Test]
-    public void Elevation_rows_are_written_only_from_the_tractor_cycle()
+    public void The_ground_file_is_written_only_by_the_ground_map()
     {
-        var files = FilesCalling(RepoRoot(), "_elevationLogService.LogPoint(");
-        Assert.That(files, Is.EqualTo(new[] { "Shared/AgOpenWeb.ViewModels/MainViewModel.GpsHandling.cs" }),
-            "elevation.csv rows must come from the tractor's position only; check what now writes them.");
+        var files = FilesCalling(RepoRoot(), "GroundFile.Open(");
+        Assert.That(files, Is.EqualTo(new[] { "Shared/AgOpenWeb.Services/Fields/GroundExport.cs", "Shared/AgOpenWeb.Services/Fields/TerrainSurfaceService.cs" }),
+            "The ground file's points must come from the tractor's position only (the export only reads); check what now opens it.");
     }
 
     [Test]
@@ -59,7 +59,7 @@ public class ElevationMapTractorOnlyTests
         foreach (var file in Directory.EnumerateFiles(implementDir, "*.cs"))
         {
             var src = File.ReadAllText(file);
-            Assert.That(src.Contains("TerrainSurfaceService") || src.Contains("ElevationLogService"), Is.False,
+            Assert.That(src.Contains("TerrainSurfaceService") || src.Contains("GroundFile"), Is.False,
                 $"{Path.GetFileName(file)} must not touch the elevation log or the ground map.");
         }
     }

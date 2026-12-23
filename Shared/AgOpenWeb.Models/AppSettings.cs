@@ -76,7 +76,9 @@ namespace AgOpenWeb.Models
         public bool GridVisible { get; set; } = true;
         public bool CompassVisible { get; set; } = true;
         public bool SpeedVisible { get; set; } = true;
-        public bool ElevationLogEnabled { get; set; } = false;
+        /// <summary>The Elevation Log. A name of its own, so a settings file from when it was off by default opens with it on;
+        /// one switched off since stays off.</summary>
+        public bool GroundLogEnabled { get; set; } = true;
 
         // Display option toggles (preferences). Defaults mirror DisplayConfig.
         public bool PolygonsVisible { get; set; } = true;

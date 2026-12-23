@@ -97,7 +97,7 @@ public class MapHealingTests
     }
 
     [Test]
-    public void Agreeing_with_the_map_on_a_slope_proves_the_roll_and_a_bump_is_no_changed_ground()
+    public void Agreeing_with_the_map_on_a_slope_proves_the_roll_and_a_short_disagreement_waits_too()
     {
         var healing = new MapHealing();
         for (int i = 0; i <= 220; i++)
@@ -107,7 +107,7 @@ public class MapHealingTests
                 bump ? TerrainCheckOutcome.Disagrees : TerrainCheckOutcome.Agrees, 3);
         }
         Assert.That(healing.Proved, Is.True);
-        Assert.That(healing.Waiting, Is.Zero, "the bump");
+        Assert.That(healing.Waiting, Is.EqualTo(5), "a bank between two passes: the ground as it is, once the roll is proved");
     }
 
     [Test]

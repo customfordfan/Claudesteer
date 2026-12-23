@@ -7,11 +7,13 @@ using System.Globalization;
 using System.Text;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.GPS;
 using AgOpenWeb.Models.ImplementSteer;
 using AgOpenWeb.Models.State;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.Fields;
 using AgOpenWeb.Services.Threading;
+using AgOpenWeb.SlideSimulator;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace AgOpenWeb.Services.Tests;
@@ -86,10 +88,13 @@ public class TerrainSurfaceServiceTests
             }
         }
         File.WriteAllText(Path.Combine(_dir, ElevationLogService.FileName), sb.ToString());
+        _oldSources = GroundFile.FromRows(ElevationLogService.Read(_dir, 3)).Select(p => (int)p.Source).DefaultIfEmpty().Max();
     }
 
+    private int _oldSources;
+
     // a fix of the cycle: the tractor heading north on the plane, its antenna 3 m above the ground under it
-    private GpsCycleResult Fix(double e, double n, double rollDeg = double.NaN, int quality = 4, double speed = 2.0)
+    private GpsCycleResult Fix(double e, double n, double rollDeg = double.NaN, int quality = 4, double speed = 2.0, bool simulated = false)
     {
         double roll = double.IsFinite(rollDeg) ? rollDeg : PlaneRollDeg;
         // the antenna leans with the roll: up axis tilted to the right by the roll (right side down positive)
@@ -99,7 +104,7 @@ public class TerrainSurfaceServiceTests
         {
             Easting = e, Northing = n, Heading = 0, Speed = speed, FixQuality = quality,
             AntennaEasting = ae, AntennaNorthing = n, Altitude = up,
-            RollDegrees = roll, RollValid = true, PitchDegrees = 0,
+            RollDegrees = roll, RollValid = true, PitchDegrees = 0, Simulated = simulated,
         };
     }
 
@@ -240,11 +245,22 @@ public class TerrainSurfaceServiceTests
     }
 
     // the pass at e, the ground from 30 to 90 m north cut since the log was made: it now falls to the east there
-    private void DriveChanged(double e, double sign = 1)
+    private void DriveChanged(double e, double sign = 1, bool simulated = false)
     {
         for (double n = 0; n <= 116; n += 0.2, _now += 0.1)
-            _service.OnCycle(Fix(e, n, rollDeg: sign * (n is >= 30 and <= 90 ? -PlaneRollDeg : PlaneRollDeg)));
+            _service.OnCycle(Fix(e, n, rollDeg: sign * (n is >= 30 and <= 90 ? -PlaneRollDeg : PlaneRollDeg), simulated: simulated));
     }
+
+    private List<TerrainPoint> Points()
+    {
+        var all = new List<TerrainPoint>();
+        GroundFile.Open(_dir, 3, all.Add, (_, _) => { }, readOnly: true);
+        return all;
+    }
+
+    // points of the log written before this job, on the line driven at (e, n)
+    private int OldPointsAt(double e, double n) =>
+        Points().Count(p => p.Source <= _oldSources && Math.Abs(p.E - e) < 1 && Math.Abs(p.N - n) < 15);
 
     private void Settle()
     {
@@ -263,15 +279,14 @@ public class TerrainSurfaceServiceTests
         {
             var map = _service.Surface;
             Assert.That(map.TryAttitude(30, 60, 0, out var now), Is.True, when);
-            Assert.That(now.RollDeg, Is.EqualTo(-PlaneRollDeg).Within(0.4), when + ": the ground as it is");
+            Assert.That(now.RollDeg, Is.EqualTo(-PlaneRollDeg).Within(1.0), when + ": the ground as it is, its neighbours 6 m off still rising");
             Assert.That(map.TryAttitude(6, 60, 0, out var same), Is.True, when);
             Assert.That(same.RollDeg, Is.EqualTo(PlaneRollDeg).Within(0.3), when + ": the rest as it was");
         }
         Right("this job");
-        Assert.That(File.ReadAllLines(Path.Combine(_dir, ElevationLogService.ReplacedFileName)), Has.Length.GreaterThan(20),
-            "the old rows are kept aside");
         _field.ActiveField = null;
         _timer.Fire();
+        Assert.That(OldPointsAt(30, 60), Is.EqualTo(0), "the old points are out of the file");
         Open();
         Right("the next job");
         int takeOuts = _service.TakeOuts;
@@ -280,11 +295,48 @@ public class TerrainSurfaceServiceTests
     }
 
     [Test]
+    public void The_simulator_driven_on_a_field_leaves_its_file_as_it_was()
+    {
+        // the simulator's ground is not the field's: driven as real ground, its slopes were proved and took the field's
+        WriteElevation();
+        Open();
+        var before = Directory.GetFiles(_dir).ToDictionary(f => f, f => Convert.ToHexString(File.ReadAllBytes(f)));
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n, simulated: true));
+        DriveChanged(30, simulated: true);
+        Settle();
+        Assert.That(_service.Surface.TryAttitude(30, 60, 0, out var simulated), Is.True);
+        Assert.That(simulated.RollDeg, Is.EqualTo(-PlaneRollDeg).Within(1.0), "the simulator's own map is its own ground");
+        void Unchanged(string when) =>
+            Assert.That(Directory.GetFiles(_dir).ToDictionary(f => f, f => Convert.ToHexString(File.ReadAllBytes(f))), Is.EquivalentTo(before), when);
+        Unchanged("while it drives");
+
+        // the receiver again: the field's own ground, nothing of the simulator's
+        _service.OnCycle(Fix(30, 60));
+        _timer.Fire();
+        Assert.That(_service.Surface.TryAttitude(30, 60, 0, out var real), Is.True);
+        Assert.That(real.RollDeg, Is.EqualTo(PlaneRollDeg).Within(0.2), "the simulator switched off");
+        _service.Stop();
+        Unchanged("the backend stopped");
+    }
+
+    [Test]
+    public void The_simulator_switched_on_keeps_the_ground_put_right_before_it()
+    {
+        WriteElevation();
+        Open();
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n));
+        DriveChanged(30);
+        _service.OnCycle(Fix(30, 60, simulated: true));
+        _timer.Fire();
+        Assert.That(OldPointsAt(30, 60), Is.EqualTo(0));
+    }
+
+    [Test]
     public void A_roll_the_wrong_way_round_never_changes_the_field_s_log()
     {
         WriteElevation();
-        string before = File.ReadAllText(Path.Combine(_dir, ElevationLogService.FileName));
         Open();
+        var before = Points();
         for (int pass = 0; pass < 4; pass++)
         {
             for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(3 + pass * 12, n, rollDeg: -PlaneRollDeg));
@@ -293,8 +345,7 @@ public class TerrainSurfaceServiceTests
         Settle();
         _field.ActiveField = null;
         _timer.Fire();
-        Assert.That(File.ReadAllText(Path.Combine(_dir, ElevationLogService.FileName)), Is.EqualTo(before));
-        Assert.That(File.Exists(Path.Combine(_dir, ElevationLogService.ReplacedFileName)), Is.False);
+        Assert.That(Points(), Is.EqualTo(before));
     }
 
     [Test]
@@ -305,7 +356,185 @@ public class TerrainSurfaceServiceTests
         for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n));
         DriveChanged(30);
         _service.Stop();
-        Assert.That(File.Exists(Path.Combine(_dir, ElevationLogService.ReplacedFileName)), Is.True);
+        Assert.That(OldPointsAt(30, 60), Is.EqualTo(0));
+    }
+
+    // --- the ground logged (T, 23 Dec 2026) ---
+
+    private readonly TerraceField _terraces = new();
+    private const double FirstRidgeE = 21.7;   // the first terrace's line, east of the ridge
+
+    // a fix on any ground, an antenna 3 m up a tractor heading north, with an RTK receiver's and an IMU's noise
+    private GpsCycleResult On(Func<double, double, double> height, double e, double n, Random noise, double dayUp = 0)
+    {
+        double east = (height(e + 0.9, n) - height(e - 0.9, n)) / 1.8, north = (height(e, n + 0.9) - height(e, n - 0.9)) / 1.8;
+        var g = new GroundGradient(east, north);
+        double roll = g.RollDeg(0) + Gauss(noise) * 0.15, pitch = g.PitchDeg(0) + Gauss(noise) * 0.15;
+        var (dE, dN, dUp) = GroundPoint.FromAntenna(0, g.RollDeg(0), g.PitchDeg(0), 3.0);
+        return new GpsCycleResult
+        {
+            Easting = e, Northing = n, Heading = 0, Speed = 2.5, FixQuality = 4,
+            AntennaEasting = e - dE + Gauss(noise) * 0.008, AntennaNorthing = n - dN + Gauss(noise) * 0.008,
+            Altitude = height(e, n) - dUp + dayUp + Gauss(noise) * 0.012,
+            RollDegrees = roll, RollValid = true, PitchDegrees = pitch,
+        };
+    }
+
+    private static double Gauss(Random r) => Math.Sqrt(-2 * Math.Log(1 - r.NextDouble())) * Math.Cos(2 * Math.PI * r.NextDouble());
+
+    private void Drive(Func<double, double, double> height, double e, Random noise, double from = 20, double to = 120, double dayUp = 0)
+    {
+        int k = 0;
+        for (double n = from; n <= to; n += 0.25, _now += 0.1)
+        {
+            _service.OnCycle(On(height, e, n, noise, dayUp));
+            if (++k % 10 == 0) _timer.Fire();
+        }
+    }
+
+    // the next job, another day
+    private void Reopen()
+    {
+        _field.ActiveField = null;
+        _timer.Fire();
+        _now += 1000;
+        Open();
+    }
+
+    private static double RollAt(Func<double, double, double> height, double e, double n) =>
+        new GroundGradient((height(e + 0.9, n) - height(e - 0.9, n)) / 1.8, 0).RollDeg(0);
+
+    [Test]
+    public void A_drive_is_logged_with_a_point_every_2_feet_and_the_same_line_again_adds_next_to_nothing()
+    {
+        var noise = new Random(3);
+        Open();
+        Drive(_terraces.Height, 60, noise);
+        Reopen();
+        var first = Points();
+        Assert.That(first, Has.Count.InRange(125, 140), "0.61 m, at fixes 0.25 m apart");
+        Assert.That(first.All(p => p.Source == 1), Is.True);
+        for (int year = 0; year < 4; year++) { Drive(_terraces.Height, 60, noise); Reopen(); }
+        Assert.That(Points(), Has.Count.LessThan(first.Count * 1.5), "four years on the same line");
+    }
+
+    [Test]
+    public void Two_passes_5_feet_apart_across_a_terrace_both_stay_and_both_give_their_own_roll()
+    {
+        // the pass beside an old one took its rows out in 7 places of 8, and the map was up to 11 degrees wrong
+        // where the bank lies between them
+        double known = 76;   // the slope between two terraces
+        for (double at = -6; at <= 6; at += 1.5)
+        {
+            TearDown();
+            SetUp();
+            var noise = new Random(7);
+            double a = FirstRidgeE + 36.6 + at, b = a + 1.524;
+            Open();
+            Drive(_terraces.Height, known, noise, 0, 130);
+            Drive(_terraces.Height, a, noise);
+            Reopen();
+            int before = Points().Count(p => Math.Abs(p.E - a) < 0.4);
+            Drive(_terraces.Height, known, noise, 0, 130);   // a line driven before, as any job begins
+            Drive(_terraces.Height, b, noise);
+            Reopen();
+            var points = Points();
+            Assert.That(points.Count(p => Math.Abs(p.E - a) < 0.4 && p.Source == 1), Is.EqualTo(before), $"{at}: the old pass");
+            Assert.That(points.Count(p => Math.Abs(p.E - b) < 0.4 && p.Source == 2), Is.GreaterThan(100), $"{at}: the new pass");
+            foreach (double e in new[] { a, b })
+                for (double n = 40; n <= 100; n += 10)
+                {
+                    Assert.That(_service.Surface.TryAttitude(e, n, 0, out var t), Is.True, $"{at}: {e},{n}");
+                    Assert.That(t.RollDeg, Is.EqualTo(RollAt(_terraces.Height, e, n)).Within(at == 0 ? 2.5 : 1.5),
+                        $"{at}: {e},{n}");   // at the ridge itself the roll turns 5 degrees a metre
+                }
+        }
+    }
+
+    // a hollow 8 m wide cut 0.4 m deep with a flat middle, from 50 to 90 m north, round 60 m east
+    private double Cut(double e, double n)
+    {
+        double x = Math.Clamp((5 - Math.Abs(e - 60)) / 2, 0, 1), y = Math.Clamp(Math.Min(n - 50, 90 - n) / 3, 0, 1);
+        return Plain(e, n) - 0.4 * x * x * (3 - 2 * x) * y * y * (3 - 2 * y);
+    }
+
+    private static double Plain(double e, double n) => 0.05 * e + 0.01 * n;
+
+    [TestCase(0.0)]
+    [TestCase(0.04)]
+    public void A_cut_gets_its_new_height_all_the_way_across_its_flat_middle_too(double dayUp)
+    {
+        var noise = new Random(5);
+        Open();
+        for (double e = 48; e <= 72; e += 3) Drive(Plain, e, noise);
+        Reopen();
+        for (double e = 48; e <= 72; e += 3) Drive(Cut, e, noise, dayUp: dayUp);
+        Reopen();
+        var points = Points();
+        // in the flat middle no slope tells the change: only the height does
+        var middle = points.Where(p => Math.Abs(p.E - 60) < 2.5 && p.N is > 55 and < 85).ToList();
+        Assert.That(middle, Has.Count.GreaterThan(20));
+        Assert.That(middle.Count(p => p.Source == 1), Is.EqualTo(0), "none of the old ground left");
+        Assert.That(points.Count(p => p.Source == 1 && Math.Abs(p.E - 60) > 8), Is.GreaterThan(530), "beside it nothing went");
+        foreach (double e in new[] { 57.0, 58.5, 60, 61.5, 63 })
+        {
+            Assert.That(_service.Surface.TryAttitude(e, 70, 0, out var t), Is.True);
+            Assert.That(t.RollDeg, Is.EqualTo(RollAt(Cut, e, 70)).Within(1.5), $"{e}");
+        }
+    }
+
+    [TestCase(0.05)]
+    [TestCase(-0.05)]
+    public void A_day_whose_RTK_reads_a_few_centimetres_off_changes_nothing(double dayUp)
+    {
+        var noise = new Random(9);
+        Open();
+        for (double e = 48; e <= 72; e += 3) Drive(_terraces.Height, e, noise);
+        Reopen();
+        var before = Points();
+        for (double e = 48; e <= 72; e += 3) Drive(_terraces.Height, e + 0.5, noise, dayUp: dayUp);
+        Reopen();
+        var kept = Points().Where(p => p.Source == 1).ToList();
+        Assert.That(kept, Has.Count.EqualTo(before.Count));
+    }
+
+    [Test]
+    public void One_bad_reading_changes_nothing()
+    {
+        var noise = new Random(11);
+        Open();
+        for (double e = 48; e <= 60; e += 3) Drive(Plain, e, noise);
+        Reopen();
+        int before = Points().Count;
+        for (double e = 48; e <= 60; e += 3)
+            Drive((x, n) => Plain(x, n) + (n is > 69.8 and < 70.9 ? 0.5 : 0), e, noise);
+        Reopen();
+        Assert.That(Points().Count(p => p.Source == 1), Is.EqualTo(before));
+    }
+
+    [Test]
+    public void With_the_log_off_new_ground_is_not_written_but_ground_put_right_is()
+    {
+        var noise = new Random(5);
+        Open();
+        for (double e = 48; e <= 72; e += 3) Drive(Plain, e, noise);
+        Reopen();
+        _config.Display.ElevationLogEnabled = false;
+        Drive(Plain, 90, noise);
+        for (double e = 48; e <= 72; e += 3) Drive(Cut, e, noise);
+        Reopen();
+        var points = Points();
+        Assert.That(points.Any(p => p.E > 80), Is.False);
+        Assert.That(points.Where(p => Math.Abs(p.E - 60) < 2 && p.N is > 55 and < 85).All(p => p.Source == 2), Is.True);
+        Assert.That(points.Any(p => p.Source == 2), Is.True);
+    }
+
+    [Test]
+    public void What_is_driven_is_on_the_disk_within_half_a_minute()
+    {
+        Open();
+        Drive(Plain, 60, new Random(1), 0, 100);   // 40 s, no stop and no field closed: the power goes
+        Assert.That(Points().Max(p => p.N), Is.GreaterThan(100 - 2.5 * 31));
     }
 
     [Test]
@@ -330,7 +559,7 @@ public class TerrainSurfaceServiceTests
         WriteElevation();
         Open();
         var fixes = new GpsCycleResult[3000];
-        for (int i = 0; i < fixes.Length; i++) fixes[i] = Fix(21.5, (i % 500) * 0.2);
+        for (int i = 0; i < fixes.Length; i++) fixes[i] = Fix(24, (i % 500) * 0.2);
         for (int i = 0; i < 1000; i++) { _now = i * 0.1; _service.OnCycle(fixes[i]); }
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 1000; i < fixes.Length; i++) { _now = i * 0.1; _service.OnCycle(fixes[i]); }

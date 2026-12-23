@@ -27,12 +27,13 @@ public class MapPreviewGateTests
 
     internal static (Score Score, ImplementLineSteerer Steerer) RunWithMap(Course course, ImplementSpec implement, double mph,
         double hz, MapSource map, double from = 40, SensorSpec? sensors = null, Conditions? world = null,
-        double? fixedTrust = null, Func<PlannerMachine, PlannerMachine>? machine = null)
+        double? fixedTrust = null, Func<PlannerMachine, PlannerMachine>? machine = null,
+        ChainSlips? slips = null)
     {
         var w = world ?? Conditions.FromEnv;
         var known = TractorSpec.RowCrop with { Steering = TractorSpec.RowCrop.PhysicsOff((1 + w.Off) * (1 + w.SteeringWrong) - 1).Steering };
         var steerer = new ImplementLineSteerer(known, implement, course.Path, Tuning, effort: EnvEffort.Effort,
-            knots: EnvEffort.Knots, machine: m => (machine ?? (x => x))(EnvMachine!(m)))
+            knots: EnvEffort.Knots, machine: m => (machine ?? (x => x))(EnvMachine!(m)), slips: slips)
         {
             FixedMapTrust = fixedTrust,
         };
@@ -184,9 +185,11 @@ public class MapPreviewGateTests
             (TractorLost ? " (tractor-only loses the machine: not judged)" : "");
     }
 
-    internal static Compared[] Compare(IEnumerable<Func<Course>> courses, double[] mphs, string map, Conditions world, int seeds)
+    /// <summary>With <paramref name="against"/> the second column is not phase 5 but the map preview with those slips.</summary>
+    internal static Compared[] Compare(IEnumerable<Func<Course>> courses, double[] mphs, string map, Conditions world, int seeds,
+        ChainSlips? against = null, IEnumerable<ImplementSpec>? implements = null)
     {
-        var jobs = (from c in courses from i in Implements from mph in mphs select (c, i, mph)).ToList();
+        var jobs = (from c in courses from i in implements ?? Implements from mph in mphs select (c, i, mph)).ToList();
         var runs = (from j in Enumerable.Range(0, jobs.Count) from k in Enumerable.Range(1, seeds) select (j, k)).ToList();
         var r = new double[jobs.Count, seeds, 6];
         var source = MapNamed(map);
@@ -195,7 +198,7 @@ public class MapPreviewGateTests
             var (c, i, mph) = jobs[x.j];
             var spec = Sensors(10, x.k);
             var t = RunTractorOnly(c(), i, mph, 10, sensors: spec, world: world);
-            var p = RunWithMap(c(), i, mph, 10, new MapSource.None(), sensors: spec, world: world).Score;
+            var p = RunWithMap(c(), i, mph, 10, against is null ? new MapSource.None() : source, sensors: spec, world: world, slips: against).Score;
             var m = RunWithMap(c(), i, mph, 10, source, sensors: spec, world: world).Score;
             r[x.j, x.k - 1, 0] = t.Mean; r[x.j, x.k - 1, 1] = t.P95;
             r[x.j, x.k - 1, 2] = p.Mean; r[x.j, x.k - 1, 3] = p.P95;
@@ -219,6 +222,16 @@ public class MapPreviewGateTests
             TestContext.Out.WriteLine($"LEVEL {c.Name}: map - tractor-only {(c.MapMean - c.TractorMean) * 1e6:0.0} / {(c.MapP95 - c.TractorP95) * 1e6:0.0} µm, " +
                 $"phase 5 - tractor-only {(c.P5Mean - c.TractorMean) * 1e6:0.0} / {(c.P5P95 - c.TractorP95) * 1e6:0.0} µm");
     }
+
+    /// <summary>Curves on a grade: a nosedive into one, all the way downhill, and uphill.</summary>
+    internal static readonly Func<Course>[] GradeCurves =
+        [() => Courses.NoseDive(), () => Courses.DownhillCurve(), () => Courses.DownhillCurve(gradePercent: -14)];
+
+    /// <summary>A look: <see cref="Compare"/> on the curves on a grade (<c>MAP</c>, <c>WORLD</c>, <c>SEEDS</c>).</summary>
+    [Test, Explicit("a look")]
+    public void GradeLook() =>
+        Compare(GradeCurves, [6, 12], Environment.GetEnvironmentVariable("MAP") ?? "logged",
+            WorldNamed(Environment.GetEnvironmentVariable("WORLD") ?? "first"), (int)Env("SEEDS", 4));
 
     private static double GeoMean(IEnumerable<double> ratios)
     {
@@ -256,6 +269,28 @@ public class MapPreviewGateTests
             Assert.That(mean, Is.LessThan(0.97), "mean");
             Assert.That(p95, Is.LessThan(0.98), "p95");
             Assert.That(PastTheAllowance(cases), Is.Empty, "worse than phase 5 past T's allowance");
+            Assert.That(WorseThanTractorOnly(cases), Is.Empty);
+        });
+    }
+
+    /// <summary>T, 23 Dec 2026: "account for a nosedive in a curve". Diving into a curve and going down one, what a grade
+    /// does to the pull of the load behind (<see cref="ChainSlips.For"/>) steers the tow-between better than the level
+    /// ground's numbers (<see cref="ChainSlips.Default"/>, as before), on both worlds, and never worse than tractor-only.
+    /// The other implements keep the level's numbers.</summary>
+    [TestCase("first")]
+    [TestCase("second")]
+    [Category("MapPreview")]
+    public void Diving_into_a_curve_and_down_one_the_pull_on_a_grade_steers_better_than_the_level_s_numbers(string world)
+    {
+        var cases = Compare(GradeCurves, [6, 12], "logged", WorldNamed(world), HardeningGateTests.Seeds,
+            ChainSlips.Default, [ImplementSpec.TowBetweenSeeder]);
+        double mean = GeoMean(cases.Select(c => c.MapMean / c.P5Mean)), p95 = GeoMean(cases.Select(c => c.MapP95 / c.P5P95));
+        TestContext.Out.WriteLine($"the pull on a grade / the level's numbers: mean {mean:0.000} p95 {p95:0.000}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(mean, Is.LessThan(0.95), "mean");
+            Assert.That(p95, Is.LessThan(0.95), "p95");
+            Assert.That(PastTheAllowance(cases), Is.Empty, "worse than with the level's numbers past T's allowance");
             Assert.That(WorseThanTractorOnly(cases), Is.Empty);
         });
     }

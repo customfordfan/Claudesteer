@@ -151,17 +151,18 @@ public class EstimatorGateTests
             if (frame.T < 10 || _n++ % 5 != 0) return;
             double v = r.Speed, k = v > 0.5 ? r.YawRate / v : 0, vk = v * v * k;
             var (tr, tp) = r.TractorAttitude;
-            rows[0].Add(Row(tr, tp, vk, k, r.RearSlip));
+            rows[0].Add(Row(tr, tp, vk, k, r.RearSlip, r.TrailedBodies > 0 ? r.Heading - r.BodyHeading(0) : 0));
             for (int b = 0; b < r.TrailedBodies; b++)
             {
                 var (br, bp) = r.BodyAttitude(b);
-                rows[1 + b].Add(Row(br, bp, vk, v > 0.5 ? rates[b] / v : 0, r.BodySlip(b)));
+                rows[1 + b].Add(Row(br, bp, vk, v > 0.5 ? rates[b] / v : 0, r.BodySlip(b),
+                    b + 1 < r.TrailedBodies ? r.BodyHeading(b) - r.BodyHeading(b + 1) : 0));
             }
         }
-        private static double[] Row(double roll, double pitch, double vk, double rate, double y)
+        private static double[] Row(double roll, double pitch, double vk, double rate, double y, double joint)
         {
             double c = Math.Sin(roll * Math.PI / 180), d = Math.Max(0, -Math.Sin(pitch * Math.PI / 180));
-            return new[] { c, -vk, d * c, rate, y };
+            return new[] { c, -vk, d * c, rate, y, -Math.Sin(pitch * Math.PI / 180), Math.Sin(joint) };
         }
     }
 
@@ -197,12 +198,48 @@ public class EstimatorGateTests
             for (int b = 0; b < 3; b++)
             {
                 if (rows[b].Count == 0) continue;
-                var x = Solve(rows[b], 3);
+                var fit = rows[b].Select(r => r[..5]).ToList();
+                var x = Solve(fit, 3);
                 TestContext.Out.WriteLine($"  {(b == 0 ? "rear" : "body " + (b - 1))}: gravity {x[0]:0.0000} curve {x[1]:0.0000} push {x[2]:0.0000}");
-                x = Solve(rows[b], 4);
+                x = Solve(fit, 4);
                 TestContext.Out.WriteLine($"  {(b == 0 ? "rear" : "body " + (b - 1))}: gravity {x[0]:0.0000} curve {x[1]:0.0000} push {x[2]:0.0000} rate {x[3]:0.0000}");
             }
         }
+    }
+
+    /// <summary>The slips' fit with downhill curves in it, with and without what the grade does in a curve.</summary>
+    [Test, Explicit("a fit")]
+    public void FitGrade()
+    {
+        foreach (var world in new DynamicWorld?[] { null, DynamicWorld.Default })
+            foreach (var impl in new[] { ImplementSpec.DrawbarPlanter, ImplementSpec.TowBetweenSeeder, ImplementSpec.SemiMountedDrill })
+            {
+                var rows = new[] { new List<double[]>(), new List<double[]>(), new List<double[]>() };
+                foreach (var course in new[] { Courses.SideHill(8), Courses.TerraceCurve(40, 8, 4), Courses.SCurve(25, 5), Courses.TerraceCurve(40, 0, 0),
+                    Courses.DownhillCurve(40, 14), Courses.DownhillCurve(25, 14), Courses.NoseDive(), Courses.DownhillCurve(40, -14), Courses.TerraceCurve(40, 6, 14) })
+                    foreach (double mph in new[] { 5.0, 8.0, 12.0 })
+                    {
+                        if (course.Name.Contains("R25") && mph > 8) continue;
+                        var sim = Sim.On(course, impl, Units.Mph(mph), null, world: world);
+                        sim.Run(300, new FitLog(sim, rows));
+                    }
+                TestContext.Out.WriteLine($"FIT {(world is null ? "first" : "second")} {impl.Name}");
+                for (int b = 0; b < 3; b++)
+                {
+                    if (rows[b].Count == 0) continue;
+                    foreach (var cols in new[] { new[] { 0, 1, 3 }, new[] { 0, 1, 2, 3 }, new[] { 0, 1, 3, 4 }, new[] { 0, 1, 3, 5 }, new[] { 0, 1, 3, 6 }, new[] { 0, 1, 3, 7 }, new[] { 0, 1, 3, 6, 7 } })
+                    {
+                        var part = rows[b].Select(r =>
+                        {
+                            var all = new[] { r[0], r[1], r[2], r[3], r[5] * r[1], r[5] * r[3], r[6], r[5] * r[6] };
+                            return cols.Select(c => all[c]).Append(r[4]).ToArray();
+                        }).ToList();
+                        var x = Solve(part, cols.Length);
+                        double rss = part.Average(r => { double e = r[^1]; for (int i = 0; i < x.Length; i++) e -= x[i] * r[i]; return e * e; });
+                        TestContext.Out.WriteLine($"FIT  {(b == 0 ? "rear" : "body " + (b - 1))} [{string.Join(",", cols)}] {string.Join(" ", x.Select(v => v.ToString("0.0000")))} rms {Math.Sqrt(rss) * 180 / Math.PI:0.000}°");
+                    }
+                }
+            }
     }
 
     /// <summary>The plan's terrace curve (40 m radius, 120°, 8° across, 4 % down) all in sand (grip 0.6): a curve long

@@ -79,7 +79,10 @@ public sealed class MapHealing
                 if (_waiting.Count + _spell.Count <= MaxWaiting) _waiting.AddRange(_spell);
                 _spell.Clear();
                 break;
-            default: _spell.Clear(); break;   // a bump, not a stretch
+            default:   // a short one: a bank between two passes, a bump
+                if (_waiting.Count + _spell.Count <= MaxWaiting) _waiting.AddRange(_spell);
+                _spell.Clear();
+                break;
         }
         if (!Proved) Prove(t, p);
     }

@@ -101,15 +101,17 @@ public sealed class SoftSpots
 
     /// <summary>A tractor fix, as <see cref="GroundLearning.AddTractor"/>'s, <paramref name="dt"/> seconds after the one
     /// before. <paramref name="taken"/>: the fix good enough and the wheels off their lock. <paramref name="curvature"/>:
-    /// the path's as last read over a second (NaN: this reading's own).</summary>
+    /// the path's as last read over a second (NaN: this reading's own). <paramref name="joint"/>: the angle from the body
+    /// behind to the tractor (radians).</summary>
     public void Add(double t, double e, double n, double headingRad, double rollDeg, double pitchDeg, double speed,
-        bool taken, SlipCoefficients tractor, double learnsFrom, double dt, double curvature)
+        bool taken, SlipCoefficients tractor, double learnsFrom, double dt, double curvature,
+        double joint = 0)
     {
         if (speed > 0) _way += speed * dt;
         _reader.WindowSeconds = Math.Clamp(WindowM / Math.Max(0.1, speed), 0.3, 2);
         if (!_reader.Add(t, e, n, headingRad, rollDeg, pitchDeg, speed, out var rd) || !taken || !(rd.T >= learnsFrom)) return;
         double k = double.IsFinite(curvature) ? curvature : rd.Curvature;
-        double extra = rd.SlipRad - tractor.Rate * k - tractor.Slip(rd.RollDeg, rd.PitchDeg, rd.Speed, k) - _slow;
+        double extra = rd.SlipRad - tractor.Rate * k - tractor.PullSlip(joint, rd.PitchDeg) - tractor.Slip(rd.RollDeg, rd.PitchDeg, rd.Speed, k) - _slow;
         if (!double.IsFinite(extra)) return;
         if (dt > 0)
         {

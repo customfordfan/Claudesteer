@@ -669,6 +669,9 @@ public sealed class RemoteServerHost
                                  : SimpleWebServer.Response.NotFound;
         });
 
+        // The open field's ground points as a table for a spreadsheet, as a download.
+        server.MapGet("/elevation.csv", ElevationTable);
+
         // Satellite tile proxy (Phase MT — Draw boundary on map). Quadkey-addressed,
         // served same-origin (no CORS taint) + hard browser cache.
         server.MapGetPrefix("/sattile/", async quadkey =>
@@ -751,6 +754,13 @@ public sealed class RemoteServerHost
         _broadcaster.Start(BroadcastLoop);
         _server = server;
     }
+
+    /// <summary>The open field's ground points as a table, or null with none (<c>/elevation.csv</c>).</summary>
+    public Func<string?>? ElevationCsvProvider { get; set; }
+
+    internal SimpleWebServer.Response ElevationTable() => ElevationCsvProvider?.Invoke() is { } csv
+        ? SimpleWebServer.Response.Text(csv, "text/csv", new[] { ("Content-Disposition", "attachment"), ("Cache-Control", "no-store") })
+        : SimpleWebServer.Response.NotFound;
 
     /// <summary>TEMPORARY (the tuning page).</summary>
     public Func<string>? TuningProvider { get; set; }

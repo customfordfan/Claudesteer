@@ -67,7 +67,7 @@ public class ConfigurationServiceMappingTests
         d.StartFullscreen = true;
         d.ImageryVisible = false; // default on
         d.RollingWheels = false; // default on
-        d.ElevationLogEnabled = true;
+        d.ElevationLogEnabled = false; // default on
         d.FieldTextureVisible = false;
         d.FieldTextureMoveable = true;
         d.ExtraGuidelines = true;
@@ -106,7 +106,7 @@ public class ConfigurationServiceMappingTests
             Assert.That(r.StartFullscreen, Is.True);
             Assert.That(r.ImageryVisible, Is.False);
             Assert.That(r.RollingWheels, Is.False);
-            Assert.That(r.ElevationLogEnabled, Is.True);
+            Assert.That(r.ElevationLogEnabled, Is.False);
             Assert.That(r.FieldTextureVisible, Is.False);
             Assert.That(r.FieldTextureMoveable, Is.True);
             Assert.That(r.ExtraGuidelines, Is.True);
@@ -338,7 +338,10 @@ public class ConfigurationServiceMappingTests
         // (Empty today — all DisplayConfig members are config preferences that
         // map to AppSettings; view/window STATE was moved to PersistentAppState
         // and is no longer part of DisplayConfig.)
-        var notPersistedViaAppSettings = new System.Collections.Generic.HashSet<string>();
+        var notPersistedViaAppSettings = new System.Collections.Generic.HashSet<string>
+        {
+            "ElevationLogEnabled", // kept as GroundLogEnabled: on in a settings file from when it was off by default
+        };
 
         var displayProps = typeof(DisplayConfig)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)

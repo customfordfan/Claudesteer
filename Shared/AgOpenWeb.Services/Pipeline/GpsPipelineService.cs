@@ -2907,6 +2907,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             Easting = driftedEasting,
             Northing = driftedNorthing,
             Plane = headingPlane, // the plane those metres are in (fork only)
+            // chosen as the source, or a fix of its own still on its way as it is switched off
+            Simulated = simulatorEnabled || double.IsFinite(data.SimulatorWheelDeg),
             Heading = pos.Heading,
             Speed = pos.Speed,
             RollDegrees = _poseStep.Roll,

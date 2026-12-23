@@ -174,10 +174,9 @@ public class MapPreviewTrustTests
             for (double n = 0; n <= 120; n += 2.9)
                 b.Add(new TerrainPoint(k * 3.05, n, 100 + Bank(k * 3.05), 0, Roll(k * 3.05), 0, 0));
         var map = b.Build();
-        Assert.That(map.CellAt(0.2, 60).State, Is.EqualTo(TerrainCellState.PoorFit), "the bank");
+        Assert.That(map.CellAt(0.2, 60).SlopeSigmaDeg, Is.LessThan(TerrainSurfaceBuilder.CheckSigmaDeg), "the bank, driven before");
         var trust = new MapPreviewTrust();
         for (double n = 10; n <= 100; n += 0.5) trust.Look(map, 0.2, n, 0, Roll(0.2) + regradedDeg, 0, 3, 3);
         Assert.That(trust.Trust >= 0.5, Is.EqualTo(agrees));
-        Assert.That(map.TryAttitude(0.2, 60, 0, out _), Is.False, "the planner still reads nothing there");
     }
 }

@@ -520,15 +520,6 @@ public partial class MainViewModel
         return Task.CompletedTask;
     }
 
-    // ── Elevation log ─────────────────────────────────────────────────────────────────────────────
-
-    private Task OpenElevationLog(FieldOpening o)
-    {
-        // Sync elevation log enabled state from config
-        _elevationLogService.IsEnabled = _configStore.Display.ElevationLogEnabled;
-        return Task.CompletedTask;
-    }
-
     // ── AutoSteer, sections and recordings (close only) ───────────────────────────────────────────
 
     private void CloseAutoSteer()

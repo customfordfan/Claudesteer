@@ -315,6 +315,39 @@ public class StrongerLearningTests
         Assert.That(back.InUse, Is.Null);
     }
 
+    /// <summary>Coming to where the ground tips down, the learning reads the pitch the map shows where the tractor will be
+    /// when the implement is there, not the level ground the tractor stands on.</summary>
+    [Test]
+    public void The_learning_reads_the_pitch_ahead_where_a_map_shows_it()
+    {
+        // a model of the pitch alone: steeper down, more slip
+        var steep = new double[D];
+        SlipFeatures.Fill(steep, 0, -8, 0, 3, 1);
+        var g = new SparseGp { Inducing = steep, Alpha = [0.02], VarianceForm = [1], SignalVar = 1, NoiseVar = 0.1, Length = 3 };
+        var slip = new LearnedSlip();
+        slip.Restore(new LearnedSlipState(g, [true, true, true, true], new double[4], new double[4], new int[4]));
+        Assert.That(slip.InUse, Is.Not.Null);
+
+        // north along a straight; from 12 m on the ground falls 8° ahead. The implement at 0, the tractor 6 m ahead of it
+        var line = new LinePreview();
+        line.Clear(-5);
+        for (int i = 0; i < 90; i++) line.Add(0, -5 + i * LinePreview.Spacing, 0, 0);
+        double At(double station, double trust)
+        {
+            line.TakeLearnedFrom(slip, 0, 6, 0, 0, 0, 3, 1, trust);
+            return line.LearnedAt(station);
+        }
+        Assert.That(At(7, 1), Is.Zero, "no map: the pitch as now");
+
+        for (int i = 0; i < line.Count; i++)
+            line.SetGround(i, new GroundGradient(0, line.N(i) >= 12 ? -Math.Tan(8 * Math.PI / 180) : 0));
+        double there = At(7, 1);
+        Assert.That(Math.Abs(there), Is.GreaterThan(0.001), "the implement at 7 m: the tractor is over the edge");
+        Assert.That(At(4, 1), Is.Zero.Within(1e-9), "the implement at 4 m: the tractor is still on the level");
+        Assert.That(Math.Abs(At(7, 0.5)), Is.LessThan(Math.Abs(there)).And.GreaterThan(0), "half trusted, less of it");
+        Assert.That(At(7, 0), Is.Zero, "a map not trusted: the pitch as now");
+    }
+
     private sealed class Held : ISlipModelTrainer
     {
         public (double[] Miss, double[] Sens, double[] X, int N, Action<SparseGp?> Done)? Job;

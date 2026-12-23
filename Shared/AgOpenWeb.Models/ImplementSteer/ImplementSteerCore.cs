@@ -263,12 +263,6 @@ public sealed class ImplementSteerCore
         line.SideShift = 0;
         var (e, n, _) = Pivot(fix);
         line.TakeRollFrom(_track);
-        if (Ground is not null)
-        {
-            double pivotStation = line.Project(e, n, ref _memoryHint, out _);
-            Ground.Fill(line, pivotStation, fix.T);
-            Ground.FillLearned(line, Estimator, pivotStation, fix.T, MayLearnAt(fix.T));
-        }
         // no map with the ground under the tractor not in it: the planner puts the map ahead right by what the tractor feels
         // against the map there, and with none there a map tilted as a whole went in with its whole tilt
         bool mapHere = true;
@@ -282,6 +276,13 @@ public sealed class ImplementSteerCore
             for (int i = 0; i < line.Count; i++) line.SetGround(i, TrueGround(line.E(i), line.N(i)));
         double mapTrust = !mapHere ? 0 : Map is not null ? FixedMapTrust ?? MapTrust.Trust : TrueGround is not null ? FixedMapTrust ?? 1 : 0;
         LastMapTrust = mapTrust;
+        // after the map: what was learned is read for the pitch ahead, not the pitch now
+        if (Ground is not null)
+        {
+            double pivotStation = line.Project(e, n, ref _memoryHint, out _);
+            Ground.Fill(line, pivotStation, fix.T);
+            Ground.FillLearned(line, Estimator, pivotStation, fix.T, MayLearnAt(fix.T), mapTrust);
+        }
         _hint = 0;
         double arrived = double.IsFinite(arrivedAt) ? arrivedAt : fix.T;
 

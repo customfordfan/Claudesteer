@@ -58,6 +58,7 @@ namespace AgOpenWeb.Services
             // The recorded-data files go across as they are; an AgOpenGPS source's own
             // (Elevation.txt, RecPath.txt, *.rec, Contour.txt) are imported when the copy opens.
             Copy(sourceDirectory, newDirectory, "field.origin");
+            Copy(sourceDirectory, newDirectory, Fields.GroundFile.FileName);
             Copy(sourceDirectory, newDirectory, ElevationLogService.FileName);
             Copy(sourceDirectory, newDirectory, "Elevation.txt");
 
