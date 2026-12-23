@@ -29,4 +29,4 @@ AutoSteer steers). *Use them* turns the passes on (`EnableGuidance`) with the cl
 (`GuidanceConfig.IsAutoSelectRowEnabled`), and the Tracks screen no longer shows it, the capture distance and heading, the
 row-set list, Nearest Row, Align, Avoid guess, Guess lines, Shift, Rows or From Tool (their settings keep their
 defaults and stay in the files). The number of rows is made from the implement's width and the row spacing as a recording
-starts. What is left: Record AutoPath, the row spacing, Guide AutoPath and the pass arrows. Tests: `AutoPathOfferTests`.
+starts. What is left on the screen: the line list, Record AutoPath and Guide AutoPath; the pass arrows and the pass status went too (the closest pass is always chosen by itself). The row spacing is the implement's: Tool › Offset, *Crop row spacing*, in metres or feet as the units are set (`autopath.rowSpacing`). Tests: `AutoPathOfferTests`.

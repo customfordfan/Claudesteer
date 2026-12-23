@@ -24,6 +24,8 @@ function cfgGet(key) {
     if (!a || typeof a.minPwm !== 'number' || typeof a.sideMinExtra !== 'number') return undefined;
     return key === 'autosteer.minPwmRight' ? a.minPwm + Math.max(a.sideMinExtra, 0) : a.minPwm - Math.min(a.sideMinExtra, 0);
   }
+  // The planted rows' spacing is the implement's (AutoPath): the Config frame carries it with the AutoSteer part.
+  if (key === 'autopath.rowSpacing') return config.autosteer && config.autosteer.autoPathRowSpacing;
   const p = key.split('.'); return config[p[0]] && config[p[0]][p[1]];
 }
 // The range a side's Minimum To Move slider can take beside the other side's (AutoSteerConfig

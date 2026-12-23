@@ -768,11 +768,8 @@ document.getElementById('dlg-qab-cancel').addEventListener('pointerdown', e => {
 let trkSel = -1; // index into scene.trackList, or -1
 const expandedRowSets = new Set(); // rowSetIds currently expanded in Tracks Manager
 function renderRowCaptureControls() {
-  // AutoPath keeps to two buttons, the row spacing and the pass arrows: the closest line, the number of rows, the
-  // alignment and the guess lines are automatic (Docs/AUTOPATH.md).
-  const a = config && config.autosteer;
-  const apSp = document.getElementById('trk-ap-spacing');
-  if (a && apSp && document.activeElement !== apSp) apSp.value = (a.autoPathRowSpacing ?? 0.762).toFixed(3);
+  // AutoPath keeps to two buttons: the closest line, the rows, the alignment and the guess lines are automatic, and
+  // the row spacing is the implement's (Tool settings; Docs/AUTOPATH.md).
   const apBtn = document.getElementById('trk-ap-toggle');
   if (apBtn) {
     const rec = !!(scene && scene.isAutoPathRecording);
@@ -780,9 +777,6 @@ function renderRowCaptureControls() {
     apBtn.style.background = rec ? '#b91c1c' : '';
   }
   const gBtn = document.getElementById('trk-apg-toggle');
-  const gStatus = document.getElementById('trk-apg-status');
-  const gPrev = document.getElementById('trk-apg-prev');
-  const gNext = document.getElementById('trk-apg-next');
   const rsets = (scene && scene.rowSets) || [];
   const guiding = ((scene && scene.autoPathActiveRowSetId) || '').length > 0;
   if (gBtn) {
@@ -790,13 +784,6 @@ function renderRowCaptureControls() {
     gBtn.textContent = guiding ? tr('Stop Guide') : tr('Guide AutoPath');
     gBtn.style.background = guiding ? '#0284c7' : '';
   }
-  if (gStatus) {
-    const pCnt = (scene && scene.autoPathPassCount) || 0;
-    const pNum = (scene && scene.autoPathActivePassNumber) || 0;
-    gStatus.textContent = !guiding ? tr('Off') : pNum > 0 ? tr('Pass {n}/{total}', { n: pNum, total: pCnt }) : tr('{total} passes', { total: pCnt });
-  }
-  if (gPrev) gPrev.disabled = !guiding;
-  if (gNext) gNext.disabled = !guiding;
 }
 function openTracksManager() { trkSel = -1; renderTracksList(); renderRowCaptureControls(); openDialog('dlg-tracks'); }
 function renderTrackRow(list, t, i, indented) {
@@ -957,13 +944,10 @@ document.getElementById('trk-ap-toggle').addEventListener('pointerdown', e => {
   const rec = !!(scene && scene.isAutoPathRecording);
   transport.send(rec ? 'autopath.stop' : 'autopath.start');
 });
-document.getElementById('trk-ap-spacing').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v > 0) transport.send('config.set|autopath.rowSpacing:' + v); });
 document.getElementById('trk-apg-toggle').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   const activeSetId = (scene && scene.autoPathActiveRowSetId) || '';
   transport.send(activeSetId ? 'autopath.guideDisable' : 'autopath.guideEnable|');
 });
-document.getElementById('trk-apg-prev').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('autopath.stepPass|-1'); });
-document.getElementById('trk-apg-next').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('autopath.stepPass|1'); });
 document.getElementById('trk-import').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); lnOpen('importtracks'); });
 document.getElementById('dlg-tracks-close').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });
