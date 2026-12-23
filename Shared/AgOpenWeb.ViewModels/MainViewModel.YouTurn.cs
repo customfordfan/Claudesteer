@@ -49,7 +49,7 @@ public partial class MainViewModel
         if (on) return;
         _gpsPipelineService.SetYouTurnEnabled(false);
         if (IsAutoSteerEngaged && SelectedTrack is { IsClosed: false } && !IsContourModeOn)
-            ReportFailure("Automatic U-turns off: AutoSteer will not turn at the end of the pass");
+            ReportFailure(State.YouTurn.IsExecuting ? "Automatic U-turns off: this U-turn is finished, and no other is made" : "Automatic U-turns off: AutoSteer will not turn at the end of the pass");
     }
 
     /// <summary>

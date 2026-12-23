@@ -50,6 +50,19 @@ public class YouTurnSwitchLogTests
     }
 
     [Test]
+    public void Switched_off_in_a_U_turn_being_driven_the_toast_says_it_is_finished()
+    {
+        var (vm, _, toasts) = Build();
+        vm.IsYouTurnEnabled = true;
+        vm.IsAutoSteerEngaged = true;
+        vm.State.YouTurn.IsExecuting = true;
+
+        vm.ToggleYouTurnCommand!.Execute(null);
+
+        Assert.That(toasts, Has.Some.EqualTo("Automatic U-turns off: this U-turn is finished, and no other is made"));
+    }
+
+    [Test]
     public void Switched_off_the_pipeline_is_told_before_the_screens()
     {
         // The screens are told through FailureReported; one that threw there left the caller's push to the pipeline
