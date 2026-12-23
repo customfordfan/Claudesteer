@@ -30,7 +30,8 @@ public sealed class TractorSlipReader
     /// <param name="windowSeconds">The window the slip is read over (the reading is half of it late).</param>
     public TractorSlipReader(double windowSeconds = 1.0) { WindowSeconds = windowSeconds; }
 
-    public double WindowSeconds { get; }
+    /// <summary>The window; one that follows the speed is set before each <see cref="Add"/> (<see cref="SoftSpots"/>).</summary>
+    public double WindowSeconds { get; set; }
 
     /// <summary>Under this speed nothing is read (m/s).</summary>
     public const double MinSpeed = 0.5;

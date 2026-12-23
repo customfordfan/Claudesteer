@@ -98,6 +98,10 @@ public sealed class PlannedSlipBiases
         _d = damping;
     }
 
+    /// <summary>How far the biases are smoothed over no more than <see cref="SoftSpots.QuickSeconds"/> (0 as tuned, 1
+    /// whole): beside a soft spot.</summary>
+    public double QuickShare { get; set; }
+
     /// <summary>The share of the trailed bodies' biases last planned with (0 to 1).</summary>
     public double TrailedShare { get; private set; } = 1;
     /// <summary>How far the plan is followed (<see cref="BiasDamping.LevelHandsBack"/>): 1 where a slip shows (a slope, a
@@ -148,8 +152,10 @@ public sealed class PlannedSlipBiases
                 double bend = Math.Min(1, BendAhead(line) / _d.ShownByBend) * (1 - onSlope);
                 tauAll += (_d.BendSeconds - tauAll) * bend;
             }
+            tauAll = Quick(tauAll);
             double a = tauAll > 0 ? 1 - Math.Exp(-t / tauAll) : 1;
             double tau = tauAll + (_d.MountedShownSeconds - tauAll) * mountedShown;
+            tau = Quick(tau);
             double aT = tau > 0 ? 1 - Math.Exp(-t / tau) : 1;
             _curve += (now.CurveBias - _curve) * aT;
             _rear += (now.RearBias - _rear) * aT;
@@ -179,6 +185,8 @@ public sealed class PlannedSlipBiases
     public const double BendSlopeFromDeg = 3, BendSlopeWholeDeg = 6;
 
     private static double Abs(double x) => double.IsFinite(x) ? Math.Abs(x) : 0;
+
+    private double Quick(double seconds) => seconds + (Math.Min(seconds, SoftSpots.QuickSeconds) - seconds) * QuickShare;
 
     /// <summary>m² over the larger of the noise and the floor squared: how far a bias stands out (∞ with no noise to
     /// judge by).</summary>

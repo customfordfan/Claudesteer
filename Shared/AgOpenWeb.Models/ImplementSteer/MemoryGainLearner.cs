@@ -12,6 +12,9 @@ public sealed record MemoryGainState(double Gain, double[] Scores, int Replays)
 {
     /// <summary>The stronger learning's model and record (phase 11, <see cref="LearnedSlip"/>); null: none yet.</summary>
     public LearnedSlipState? Slip { get; init; }
+    /// <summary>The gain is on the soft spots' memory (<see cref="SoftSpots"/>), not on the whole ground's: neither says
+    /// anything of the other.</summary>
+    public bool OnSoftSpots { get; init; }
 }
 
 /// <summary>
@@ -41,7 +44,8 @@ public sealed class MemoryGainLearner
 {
     /// <summary>The gains tried.</summary>
     public static readonly double[] Candidates = [0, 0.5, 1, 1.5, 2, 2.5, 3];
-    /// <summary>The gain in use before anything is learned: physics with the live bias.</summary>
+    /// <summary>The gain on the whole ground's memory before anything is learned: physics with the live bias. On the soft
+    /// spots' it is <see cref="SoftSpots.Gain"/>.</summary>
     public const double PriorGain = 0;
     /// <summary>Seconds ahead each replay is scored at.</summary>
     public const double Horizon = 2.0;
@@ -80,18 +84,26 @@ public sealed class MemoryGainLearner
     private readonly ChainGeometry _g;
     private ChainSlips _k;
 
-    public MemoryGainLearner(ChainGeometry geometry, ChainSlips slips)
+    /// <param name="onSoftSpots">The gain is learned on the soft spots' memory, from <see cref="SoftSpots.Gain"/>.</param>
+    public MemoryGainLearner(ChainGeometry geometry, ChainSlips slips, bool onSoftSpots = false)
     {
         _g = geometry;
         _k = slips;
+        OnSoftSpots = onSoftSpots;
+        Gain = onSoftSpots ? SoftSpots.Gain : PriorGain;
     }
+
+    /// <summary>Which memory the gain is on (<see cref="MemoryGainState.OnSoftSpots"/>).</summary>
+    public bool OnSoftSpots { get; }
 
     /// <summary><see cref="BeatShare"/> and <see cref="BeatSeconds"/> as set (TEMPORARY, TemporaryTuning).</summary>
     public double Beats { get; set; } = BeatShare;
     public double BeatsFor { get; set; } = BeatSeconds;
 
     /// <summary>The gain in use on the implement's and a tank's memory.</summary>
-    public double Gain { get; private set; } = PriorGain;
+    public double Gain { get; private set; }
+    /// <summary>The gain in use is a learned one, not the one it started from.</summary>
+    public bool Learned => Gain != (OnSoftSpots ? SoftSpots.Gain : PriorGain);
     /// <summary>The replays counted.</summary>
     public int Replays => _replays;
     /// <summary>A candidate's score: the mean square of its working point's miss two seconds on (m²).</summary>
@@ -102,14 +114,18 @@ public sealed class MemoryGainLearner
     /// <summary>The stronger learning (phase 11), scored on the same replays; null: none.</summary>
     public LearnedSlip? Slip { get; set; }
 
-    public MemoryGainState Save() => new(Gain, (double[])_scores.Clone(), _replays) { Slip = Slip?.Save() };
+    public MemoryGainState Save() => new(Gain, (double[])_scores.Clone(), _replays) { Slip = Slip?.Save(), OnSoftSpots = OnSoftSpots };
 
     public void Restore(MemoryGainState state)
     {
         if (state.Scores.Length != _scores.Length) return;
-        Gain = double.IsFinite(state.Gain) ? Math.Clamp(state.Gain, Candidates[0], Candidates[^1]) : PriorGain;
-        Array.Copy(state.Scores, _scores, _scores.Length);
-        _replays = Math.Max(0, state.Replays);
+        // a gain learned on the other memory is none on this one; the stronger learning's model is of the ground itself
+        if (state.OnSoftSpots == OnSoftSpots)
+        {
+            if (double.IsFinite(state.Gain)) Gain = Math.Clamp(state.Gain, Candidates[0], Candidates[^1]);
+            Array.Copy(state.Scores, _scores, _scores.Length);
+            _replays = Math.Max(0, state.Replays);
+        }
         Slip?.Restore(state.Slip);
     }
 
