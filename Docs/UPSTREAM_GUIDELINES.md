@@ -139,7 +139,7 @@ beside ours as read in the code on 23 Dec 2026:
 | 6. No simulator-only code in the live paths | Mostly: the simulated implement is in `Services/Simulation` and arrives as a board's sentence. **To check when sending**: `GpsData.SimulatorWheelDeg`, read in the cycle, and `ImplementGpsService.TakeSimulated` |
 | 7. A comment where the tool offset is set to 0 | Not ours: the offset is not set to 0 |
 | 8. No vehicle and guidance settings copied into the tool's | Done: what was learned is a file per tractor and implement pair |
-| 9. The licence of code taken from elsewhere confirmed in writing (Twol, a nested GPL-3.0 file) | None of its code is known to be in ours; name every source when sending |
+| 9. The licence of code taken from elsewhere confirmed in writing (there, a file in the Twol repository under another licence) | None of its code is known to be in ours; name every source when sending |
 
 **One difference to settle with Chris first.** He approved shifting the tractor's line by a bounded offset. Ours sets
 the wheel angle itself, from a model of the tractor and implement. It is not what he approved, so it needs his word,
