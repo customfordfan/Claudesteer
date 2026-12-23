@@ -120,6 +120,22 @@ public class SimulatorFixThroughGpsCycleTests
     });
 
     [Test]
+    public void A_cycle_says_whether_its_fix_is_the_simulators_whatever_the_fix_is_named()
+    {
+        var sim = new GpsSimulationService(ConfigurationStore.Instance);
+        sim.Initialize(Start);
+        sim.StepDistance = 0.15;
+        SimulatedGpsData? fix = null;
+        sim.GpsDataUpdated += (_, e) => fix = e.Data;
+        sim.Tick(0);
+        Feed(fix!);
+        Assert.That(_results[^1].Simulated, Is.True, "the simulator is the source");
+        _pipeline.SetSimulatorEnabled(false);
+        Feed(fix!);   // a receiver's fix, as the scenario rigs feed theirs
+        Assert.That(_results[^1].Simulated, Is.False, "the simulator is off");
+    }
+
+    [Test]
     public void The_GPS_cycle_puts_the_tractor_on_the_rear_axle_the_simulator_drove()
     {
         var sim = new GpsSimulationService(ConfigurationStore.Instance);

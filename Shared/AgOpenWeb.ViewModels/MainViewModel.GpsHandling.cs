@@ -202,7 +202,7 @@ public partial class MainViewModel
         }
 
         // Log elevation data if enabled (#120)
-        if (_configStore.Display.ElevationLogEnabled && IsFieldOpen)
+        if (_configStore.Display.ElevationLogEnabled && IsFieldOpen && !IsSimulatorEnabled)   // the simulator's ground is made up
         {
             _elevationLogService.IsEnabled = true;
             var config = _configStore;

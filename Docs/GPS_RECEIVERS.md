@@ -256,6 +256,10 @@ nothing, switches nothing off and shows nothing yet**: later phases read it. The
   round or its zero 2.5° out is never proved, and changes nothing. What a pass did not come within 6 m of stays as it
   was until one does. Tests: `MapHealingTests` (Models), `TerrainSurfaceServiceTests`.
 
+- **The simulator's ground stays out of the field's file.** Its fixes (`GpsCycleResult.Simulated`) make their map in
+  memory only: nothing driven in the simulator is logged or puts the field's ground right, and when it is switched on or
+  off the map is loaded again from the file.
+
 Its work on each fix is about half a microsecond on a PC with nothing allocated; a 200 ha field's map takes
 about 20 s in the background. On a slow host nothing is switched off: a build over 2 s is written in the log.
 The values (radii, limits, the 2° and 3 s, the 20 s wait) are tuned on the slide simulator only, until real logs

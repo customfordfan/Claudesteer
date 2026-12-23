@@ -32,6 +32,11 @@ namespace AgOpenWeb.Services.Fields;
 /// <see cref="SaveHealedEverySeconds"/>, and when the field closes or the backend stops), whether elevation recording is
 /// on or not, so the next job starts with the ground as it is.</para>
 ///
+/// <para><b>The simulator's ground stays out of the file.</b> The simulator's own fixes
+/// (<see cref="GpsCycleResult.Simulated"/>) make their map in memory only: nothing driven in it is written to a field or
+/// puts its ground right, and when the simulator is switched on or off the field's map is loaded again from its file, so
+/// no made-up ground is left under a real tractor.</para>
+///
 /// <para><b>Thread.</b> Three threads, each with its own part. <see cref="OnCycle"/> runs on the GPS pipeline's worker
 /// (inline on the host loop in the simulator's time-lapse), once per fix, allocating nothing once warm: under
 /// <c>_gate</c> it adds to the tractor's track, to the ring of live points waiting <see cref="LiveDelaySeconds"/>, and
@@ -94,6 +99,8 @@ public sealed class TerrainSurfaceService
     private bool _takeOutChanged;
     private int _takeOutsLogged;
     private bool _fieldOpen;
+    private bool? _simulated;        // whose ground this map is being driven on; null until the first fix
+    private bool _sourceChanged;     // the simulator switched on or off: the map is loaded again at the next tick
     private List<TerrainPoint> _ready = new();
 
     // host loop
@@ -165,6 +172,7 @@ public sealed class TerrainSurfaceService
         LocalPlane? plane;
         lock (_gate)
         {
+            if (_simulated != false) return;
             _healing.Take(double.PositiveInfinity, changed);
             plane = _plane;
         }
@@ -186,7 +194,12 @@ public sealed class TerrainSurfaceService
         double t = Seconds();
         lock (_gate)
         {
-            if (!_fieldOpen) return;
+            if (!_fieldOpen || _sourceChanged) return;
+            if (_simulated != r.Simulated)
+            {
+                if (_simulated != null) { _sourceChanged = true; return; }
+                _simulated = r.Simulated;
+            }
             _plane = r.Plane ?? _plane;
             var (dE, dN, dUp) = GroundPoint.FromAntenna(headingRad, roll, pitch, _config.Vehicle.AntennaHeight);
             double ae = r.AntennaEasting - r.DriftEasting, an = r.AntennaNorthing - r.DriftNorthing;
@@ -245,7 +258,9 @@ public sealed class TerrainSurfaceService
     {
         OwnerThread.Assert(_host, "The ground map's field");
         var active = _field.ActiveField;
-        if (!ReferenceEquals(active, _followed))
+        bool sourceChanged;
+        lock (_gate) sourceChanged = _sourceChanged;
+        if (sourceChanged || !ReferenceEquals(active, _followed))
         {
             _followed = active;
             KeepWhatWaits();
@@ -255,6 +270,8 @@ public sealed class TerrainSurfaceService
             lock (_gate)
             {
                 _fieldOpen = active != null;
+                _simulated = null;
+                _sourceChanged = false;
                 _track = new TractorTrack();
                 _pendingCount = 0;
                 _lastKeptE = _lastKeptN = double.NaN;
@@ -283,6 +300,7 @@ public sealed class TerrainSurfaceService
         if (_builder == null) return;
         List<TerrainPoint>? batch = null, changed = null;
         LocalPlane? plane = null;
+        bool simulated = false;
         HashSet<long>? notUsed = null;
         double t = Seconds();
         lock (_gate)
@@ -309,6 +327,7 @@ public sealed class TerrainSurfaceService
                     _takeOutChanged = true;
                     liveDue = true;
                     plane = _plane;
+                    simulated = _simulated != false;
                 }
                 else changed = null;
             }
@@ -331,7 +350,7 @@ public sealed class TerrainSurfaceService
             SaveHealed(h, wait: false);
         }
         if (batch == null) return;
-        if (changed != null) Keep(changed, plane);
+        if (changed != null && !simulated) Keep(changed, plane);
         if (batch.Count == 0 && notUsed != null && changed == null)
         {   // only cells taken out: the same tiles with them left out
             _surface = _surface.WithNotUsed(notUsed);

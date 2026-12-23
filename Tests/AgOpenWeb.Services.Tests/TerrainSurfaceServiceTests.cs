@@ -89,7 +89,7 @@ public class TerrainSurfaceServiceTests
     }
 
     // a fix of the cycle: the tractor heading north on the plane, its antenna 3 m above the ground under it
-    private GpsCycleResult Fix(double e, double n, double rollDeg = double.NaN, int quality = 4, double speed = 2.0)
+    private GpsCycleResult Fix(double e, double n, double rollDeg = double.NaN, int quality = 4, double speed = 2.0, bool simulated = false)
     {
         double roll = double.IsFinite(rollDeg) ? rollDeg : PlaneRollDeg;
         // the antenna leans with the roll: up axis tilted to the right by the roll (right side down positive)
@@ -99,7 +99,7 @@ public class TerrainSurfaceServiceTests
         {
             Easting = e, Northing = n, Heading = 0, Speed = speed, FixQuality = quality,
             AntennaEasting = ae, AntennaNorthing = n, Altitude = up,
-            RollDegrees = roll, RollValid = true, PitchDegrees = 0,
+            RollDegrees = roll, RollValid = true, PitchDegrees = 0, Simulated = simulated,
         };
     }
 
@@ -240,10 +240,10 @@ public class TerrainSurfaceServiceTests
     }
 
     // the pass at e, the ground from 30 to 90 m north cut since the log was made: it now falls to the east there
-    private void DriveChanged(double e, double sign = 1)
+    private void DriveChanged(double e, double sign = 1, bool simulated = false)
     {
         for (double n = 0; n <= 116; n += 0.2, _now += 0.1)
-            _service.OnCycle(Fix(e, n, rollDeg: sign * (n is >= 30 and <= 90 ? -PlaneRollDeg : PlaneRollDeg)));
+            _service.OnCycle(Fix(e, n, rollDeg: sign * (n is >= 30 and <= 90 ? -PlaneRollDeg : PlaneRollDeg), simulated: simulated));
     }
 
     private void Settle()
@@ -277,6 +277,43 @@ public class TerrainSurfaceServiceTests
         int takeOuts = _service.TakeOuts;
         DriveChanged(30);
         Assert.That(_service.TakeOuts, Is.EqualTo(takeOuts), "and the map agrees with the tractor there");
+    }
+
+    [Test]
+    public void The_simulator_driven_on_a_field_leaves_its_file_as_it_was()
+    {
+        // the simulator's ground is not the field's: driven as real ground, its slopes were proved and took the field's
+        WriteElevation();
+        var before = Directory.GetFiles(_dir).ToDictionary(f => f, File.ReadAllText);
+        Open();
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n, simulated: true));
+        DriveChanged(30, simulated: true);
+        Settle();
+        Assert.That(_service.Surface.TryAttitude(30, 60, 0, out var simulated), Is.True);
+        Assert.That(simulated.RollDeg, Is.EqualTo(-PlaneRollDeg).Within(0.4), "the simulator's own map is its own ground");
+        void Unchanged(string when) =>
+            Assert.That(Directory.GetFiles(_dir).ToDictionary(f => f, File.ReadAllText), Is.EquivalentTo(before), when);
+        Unchanged("while it drives");
+
+        // the receiver again: the field's own ground, nothing of the simulator's
+        _service.OnCycle(Fix(30, 60));
+        _timer.Fire();
+        Assert.That(_service.Surface.TryAttitude(30, 60, 0, out var real), Is.True);
+        Assert.That(real.RollDeg, Is.EqualTo(PlaneRollDeg).Within(0.2), "the simulator switched off");
+        _service.Stop();
+        Unchanged("the backend stopped");
+    }
+
+    [Test]
+    public void The_simulator_switched_on_keeps_the_ground_put_right_before_it()
+    {
+        WriteElevation();
+        Open();
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n));
+        DriveChanged(30);
+        _service.OnCycle(Fix(30, 60, simulated: true));
+        _timer.Fire();
+        Assert.That(File.Exists(Path.Combine(_dir, ElevationLogService.ReplacedFileName)), Is.True);
     }
 
     [Test]
