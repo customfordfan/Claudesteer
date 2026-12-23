@@ -725,7 +725,6 @@
   "Host IPs": "Host IPs",
   "Hotkeys": "Hotkeys",
   "How did the test go?": "How did the test go?",
-  "How far apart this implement plants its rows. Used to record and follow planted rows.": "How far apart this implement plants its rows. Used to record and follow planted rows.",
   "How fast GPS corrects the IMU heading": "How fast GPS corrects the IMU heading",
   "How fast the steering turns the wheels. Tune steering measures it; the warning to slow down before a U-turn and the simulator use it. 0 = not measured (a slow 15°/s is taken).": "How fast the steering turns the wheels. Tune steering measures it; the warning to slow down before a U-turn and the simulator use it. 0 = not measured (a slow 15°/s is taken).",
   "How fast the wheels turn at the Max Limit: 15, 25 or 35°/s": "How fast the wheels turn at the Max Limit: 15, 25 or 35°/s",
