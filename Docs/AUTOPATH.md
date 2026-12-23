@@ -7,7 +7,7 @@ fork, 21 Dec 2026: a John Deere AutoPath-like feature). **A row** is a track of 
 no offset passes, nudge or U-turn (`IsActiveTrackClosed` counts it). **Recorded** two ways: *Row* in the quick-line
 buttons (`track.recordRow`) is a curve recording whose Finish makes one row (`track.finishCurve` routed to
 `AutoPathController.FinishRowRecording`, 2 points enough); the Tracks dialog's row bar records every row of the
-implement while its sections are on (`AutoPathRecorderService`: one row per row unit at the tool's row spacing, sampled
+implement while its sections are on (`AutoPathRecorderService`: one row per row of the implement, sampled
 after each GPS cycle). **Chosen**: with *auto-select row* on, the row nearest the tractor within the capture distance and
 heading (`RowSelectionService`, `track.selectNearestRow`), also as AutoSteer goes on (the screen's button,
 `AutoPathController.PrepareEngage`, and any engage by the view model's property change; none in reach takes AutoSteer
@@ -20,3 +20,16 @@ model holds none of it: `AutoPathController` (`ViewModels/AutoPath`, registered 
 by `WebBackend`) drives it through the view model's public members, and the finish command takes the row's maker as its
 parameter. GeminiSteer's own passive implement steering was not brought. Tests: `AutoPathGuidanceTests`,
 `AutoPathRecorderTests`, `FiniteRowPathTests`, `AutoPathFrameTests` (RemoteServer).
+
+**The implement's rows are its sections'** (`ImplementRows` in Models): there is no row count and no row spacing to set.
+Tool › Sections › *Rows per section* (`ToolConfig.RowsPerSection`, `tool.rowsPerSection`, 1 to 48, 1 by default, saved
+with the tool profile as `rowsPerSection`, last in the Config frame) says how many rows one section works, for a planter
+whose clutch drives several; zones can't say it, as they only group sections for the zone buttons and the switch box, and
+each section still goes on and off by itself. A row recorded lies evenly in its own section's width
+(`SectionControlState.PositionLeft` and `PositionRight`, so sections of other widths and the implement's offset are in
+it, and `WorkSideShift`) and is recorded while that section is on. The row set keeps the mean spacing. **Steering along
+them** takes as many recorded rows as the implement in use is wide (`ConfigurationStore.ActualToolWidth` over the
+recorded rows' own spacing, `ImplementRows.Covered`), so a sprayer or a header needs no rows of its own set; rows
+recorded one by one carry no spacing, and it is measured between them (`AutoPathGuidanceService.MeasuredSpacing`). The
+page shows the count and the spacing (Tool › Sections and the Tracks dialog's AutoPath bar, `implementRowsText`). A tool
+profile's `autoPathRowCount` and `autoPathRowSpacing` from before are left unread.

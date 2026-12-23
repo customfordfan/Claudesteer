@@ -8,6 +8,7 @@ using System.IO;
 using System.Linq;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.GeoJson;
 using AgOpenWeb.Services.Interfaces;
@@ -53,22 +54,70 @@ public class AutoPathRecorderTests
     private static ISectionControlService CreateMockSections(SectionControlState[] states) =>
         new FakeSectionControlService(states);
 
+    /// <summary>Each row lies in its own section, wherever that is: sections of other widths, an offset implement.</summary>
     [Test]
-    public void RowLateralPosition_CentersSymmetricArray()
+    public void A_row_lies_in_its_section_and_follows_it_on_and_off()
     {
-        // 4 rows at 0.762 m -> -1.143, -0.381, +0.381, +1.143
-        Assert.That(AutoPathRecorderService.RowLateralPosition(0, 4, 0.762, 0), Is.EqualTo(-1.143).Within(1e-6));
-        Assert.That(AutoPathRecorderService.RowLateralPosition(1, 4, 0.762, 0), Is.EqualTo(-0.381).Within(1e-6));
-        Assert.That(AutoPathRecorderService.RowLateralPosition(2, 4, 0.762, 0), Is.EqualTo(0.381).Within(1e-6));
-        Assert.That(AutoPathRecorderService.RowLateralPosition(3, 4, 0.762, 0), Is.EqualTo(1.143).Within(1e-6));
+        var store = new ConfigurationStore { NumSections = 3 };
+        store.Tool.RowsPerSection = 2;
+        store.Tool.SetSectionWidth(0, 100);
+        store.Tool.SetSectionWidth(1, 200);
+        store.Tool.SetSectionWidth(2, 100);
+        // 4 m wide, 0.5 m to the right of the tractor's line.
+        var states = new[]
+        {
+            new SectionControlState { Index = 0, PositionLeft = -1.5, PositionRight = -0.5, IsOn = true },
+            new SectionControlState { Index = 1, PositionLeft = -0.5, PositionRight = 1.5, IsOn = false },
+            new SectionControlState { Index = 2, PositionLeft = 1.5, PositionRight = 2.5, IsOn = true },
+        };
+        var pose = new FakeImplementPoseSource();
+        var recorder = new AutoPathRecorderService(store, pose, CreateMockSections(states));
+
+        recorder.Start();
+        for (double n = 0; n <= 20; n += 1.0)
+        {
+            pose.Current = new ImplementPose(0, n, 0, IsReady: true);
+            recorder.Sample();
+        }
+        var rows = recorder.Stop();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows.Select(r => r.RowMeta!.RowIndexInPass), Is.EqualTo(new[] { 0, 1, 4, 5 }), "the middle section was off");
+            Assert.That(rows.Select(r => r.Points[0].Easting), Is.EqualTo(new[] { -1.25, -0.75, 1.75, 2.25 }).Within(1e-9));
+            Assert.That(rows[0].RowMeta!.RowSpacingMeters, Is.EqualTo(0.7).Within(1e-9), "3.5 m from the first row to the sixth");
+        });
+    }
+
+    [Test]
+    public void With_one_row_a_section_the_rows_are_the_sections()
+    {
+        var store = new ConfigurationStore { NumSections = 24 };
+        store.Tool.SetAllSectionWidths(76.2);
+        Assert.Multiple(() =>
+        {
+            Assert.That(store.Tool.RowsPerSection, Is.EqualTo(1), "by default");
+            Assert.That(ImplementRows.Count(store), Is.EqualTo(24));
+            Assert.That(ImplementRows.Spacing(store), Is.EqualTo(0.762).Within(1e-9));
+        });
+        // The same planter with a clutch on every two rows.
+        store.NumSections = 12;
+        store.Tool.SetAllSectionWidths(152.4);
+        store.Tool.RowsPerSection = 2;
+        Assert.Multiple(() =>
+        {
+            Assert.That(ImplementRows.Count(store), Is.EqualTo(24));
+            Assert.That(ImplementRows.Spacing(store), Is.EqualTo(0.762).Within(1e-9));
+        });
     }
 
     [Test]
     public void SourcePass_GeneratesSplitFiniteRowsPerSectionAndIncrementsPassIndex()
     {
         var store = new ConfigurationStore();
-        store.Tool.AutoPathRowCount = 6;
-        store.Tool.AutoPathRowSpacing = 0.762;
+        store.NumSections = 2;
+        store.Tool.SetAllSectionWidths(228.6);
+        store.Tool.RowsPerSection = 3;
         store.Tool.AutoPathRowLateralOffset = 0.0;
         store.Tool.AutoPathRowLongitudinalOffset = 0.0;
 
@@ -135,8 +184,9 @@ public class AutoPathRecorderTests
     public void ShortClutchChatter_UnderMinLengthIsDiscarded()
     {
         var store = new ConfigurationStore();
-        store.Tool.AutoPathRowCount = 2;
-        store.Tool.AutoPathRowSpacing = 0.762;
+        store.NumSections = 1;
+        store.Tool.SetSectionWidth(0, 400);
+        store.Tool.RowsPerSection = 2;
 
         var sec = new SectionControlState { Index = 0, PositionLeft = -2.0, PositionRight = 2.0, IsOn = true };
         var pose = new FakeImplementPoseSource();

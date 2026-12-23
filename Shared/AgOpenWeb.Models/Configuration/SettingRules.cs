@@ -238,8 +238,7 @@ public static class SettingRules
         R<SimulatorConfig>(nameof(SimulatorConfig.Heading), null, "Simulator heading", -Inf, Inf),
 
         // ── AutoPath (rows recorded while planting, from GeminiSteer) ──
-        R<ToolConfig>(nameof(ToolConfig.AutoPathRowCount), null, "AutoPath row count", 1, 96, whole: true),
-        R<ToolConfig>(nameof(ToolConfig.AutoPathRowSpacing), null, "AutoPath row spacing", 0.1, 5.0, SettingUnit.Metre),
+        R<ToolConfig>(nameof(ToolConfig.RowsPerSection), "tool.rowsPerSection", "Rows per section", 1, ToolConfig.MaxRowsPerSection, whole: true),
         R<ToolConfig>(nameof(ToolConfig.AutoPathRowLateralOffset), null, "AutoPath row lateral offset", -5, 5, SettingUnit.Metre),
         R<ToolConfig>(nameof(ToolConfig.AutoPathRowLongitudinalOffset), null, "AutoPath row longitudinal offset", -10, 10, SettingUnit.Metre),
         R<ToolConfig>(nameof(ToolConfig.AutoPathAlignmentMode), null, "AutoPath alignment mode", 0, 2, whole: true),

@@ -240,13 +240,6 @@ public sealed class AutoPathController
         _vm.StatusMessage = $"Active pass: {next.Track.Name}";
     }
 
-    public void FitRowsToTool(string? rowSetId)
-    {
-        int rows = _guidance.FitRowCountToToolWidth(_vm.SavedTracks, rowSetId);
-        RefreshAfterConfigChange();
-        _vm.StatusMessage = $"AutoPath width matched to tool: {rows} row(s)";
-    }
-
     /// <summary>An AutoPath setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>
     public void RefreshAfterConfigChange()
     {

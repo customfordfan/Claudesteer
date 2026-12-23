@@ -230,6 +230,13 @@ function populateToolCfg(force) {
   }
   for (const sel of document.querySelectorAll('#tc-pins select')) if (document.activeElement !== sel) sel.value = config.machine.pinAssignments[+sel.dataset.idx];
   document.getElementById('tc-totalwidth').textContent = tr('Total width: {width}', { width: fmtUnit(t.totalWidth || 0, 'm') });
+  document.getElementById('tc-rows').textContent = implementRowsText(config.autosteer);
+}
+
+// The implement's rows as its sections give them (Tool > Sections, and the Tracks dialog's AutoPath bar).
+function implementRowsText(a) {
+  const n = a.autoPathRowCount;
+  return n > 1 ? tr('{n} rows, {spacing} apart', { n, spacing: fmtUnit((a.autoPathRowSpacing || 0) * 100, 'cm', 1) }) : tr('1 row');
 }
 
 // ---- AutoSteer config panel — 9 tabs + live Test Mode ----

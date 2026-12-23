@@ -774,7 +774,6 @@ function renderRowCaptureControls() {
     const dist = document.getElementById('trk-row-dist');
     const hdg = document.getElementById('trk-row-hdg');
     const apRows = document.getElementById('trk-ap-rows');
-    const apSp = document.getElementById('trk-ap-spacing');
     const apAlign = document.getElementById('trk-apg-align');
     const apAvoid = document.getElementById('trk-apg-avoid');
     const apGuess = document.getElementById('trk-apg-showguess');
@@ -782,8 +781,7 @@ function renderRowCaptureControls() {
     if (cb) cb.checked = !!a.isAutoSelectRowEnabled;
     if (dist && document.activeElement !== dist) dist.value = (a.rowCaptureDistance ?? 1.5).toFixed(2);
     if (hdg && document.activeElement !== hdg) hdg.value = Math.round(a.rowCaptureHeadingDegrees ?? 30);
-    if (apRows && document.activeElement !== apRows) apRows.value = a.autoPathRowCount ?? 12;
-    if (apSp && document.activeElement !== apSp) apSp.value = (a.autoPathRowSpacing ?? 0.762).toFixed(3);
+    if (apRows) apRows.textContent = implementRowsText(a);
     if (apAlign && document.activeElement !== apAlign) apAlign.value = String(a.autoPathAlignmentMode ?? 0);
     if (apAvoid) apAvoid.checked = !!a.autoPathAvoidGuessRows;
     if (apGuess) apGuess.checked = a.autoPathShowGuessRows !== false;
@@ -1000,13 +998,6 @@ document.getElementById('trk-ap-toggle').addEventListener('pointerdown', e => {
   const rec = !!(scene && scene.isAutoPathRecording);
   transport.send(rec ? 'autopath.stop' : 'autopath.start');
 });
-document.getElementById('trk-ap-rows').addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (isFinite(v) && v >= 1) transport.send('config.set|autopath.rowCount:' + v); });
-document.getElementById('trk-ap-fit').addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation();
-  const sel = document.getElementById('trk-apg-set');
-  transport.send('autopath.fitToolWidth|' + (sel && sel.value ? sel.value : ''));
-});
-document.getElementById('trk-ap-spacing').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v > 0) transport.send('config.set|autopath.rowSpacing:' + v); });
 document.getElementById('trk-apg-toggle').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
   const activeSetId = (scene && scene.autoPathActiveRowSetId) || '';
