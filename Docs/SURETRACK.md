@@ -21,6 +21,19 @@ by `WebBackend`) drives it through the view model's public members, and the fini
 parameter. GeminiSteer's own passive implement steering was not brought. Tests: `SureTrackGuidanceTests`,
 `SureTrackRecorderTests`, `FiniteRowPathTests`, `SureTrackFrameTests` (RemoteServer).
 
+**Each planted pass has its own line** (T, 23 Dec 2026: "its making a clone beside the original line for me to drive on
+... every line is its on unique path"). The lines across the width were made by moving the first row of the set sideways,
+so every pass had the first one's shape: beside a pass driven round a bend or a wet spot the line steered was up to 1.5 m
+from the pass the tractor was on. Now the line for a pass an implement takes whole is worked out from the rows recorded on
+that pass and from no other (`SureTrackPassLines`: at each metre the mean of where its rows say the implement's middle
+was, `RowMetadata.RowsInPass`, `rowsInPass` in the field file, saying how many rows it had), within 3 cm of the pass as
+driven. A narrower implement takes whole parts of a pass, each from its own rows; one that reaches over two passes, a
+different alignment, or rows recorded one by one are laid out across the width as before
+(`SureTrackGuidanceService.PlantedPasses.cs`). A row missing or broken in a pass changes nothing, and a gap of more than
+3.5 m ends the line there. With more than one row set shown all of them are guided together (`AllRowSetsId`), so the
+nearest line is found whichever day it was planted on, and a set hidden or deleted lets go of a line over it, AutoSteer
+off first. Tests: `SureTrackOwnPassLineTests`.
+
 **Saved rows are offered when a field opens, and the screen is kept small** (fork only; T, 23 Dec 2026). A field that opens
 with shown rows asks "Autoguide Lines Available - Use them?" (`SureTrackController.Ask`, joined to the view model's
 confirmation dialog in `WebBackend`; asked once the field has finished opening and no other dialog is shown, never while

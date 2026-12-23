@@ -222,7 +222,8 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
             _rowSetName!,
             _rowSpacing,
             _currentPassIndex,
-            rowIndexInPass);
+            rowIndexInPass,
+            _rowCount);
 
         string name = $"{_rowSetName} P{_currentPassIndex} R{rowIndexInPass + 1}";
         return TrackModel.FromRow(name, withHeadings, meta);

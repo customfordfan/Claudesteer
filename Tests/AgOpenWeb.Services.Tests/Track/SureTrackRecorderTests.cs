@@ -85,6 +85,7 @@ public class SureTrackRecorderTests
         {
             Assert.That(rows.Select(r => r.RowMeta!.RowIndexInPass), Is.EqualTo(new[] { 0, 1, 4, 5 }), "the middle section was off");
             Assert.That(rows.Select(r => r.Points[0].Easting), Is.EqualTo(new[] { -1.25, -0.75, 1.75, 2.25 }).Within(1e-9));
+            Assert.That(rows.Select(r => r.RowMeta!.RowsInPass), Is.All.EqualTo(6), "the implement's six, whichever were on");
             Assert.That(rows[0].RowMeta!.RowSpacingMeters, Is.EqualTo(0.7).Within(1e-9), "3.5 m from the first row to the sixth");
         });
     }
@@ -209,7 +210,7 @@ public class SureTrackRecorderTests
         Directory.CreateDirectory(dir);
         try
         {
-            var meta = new RowMetadata("ap-20260420", "2026 Corn 24R", 0.762, SourcePassIndex: 3, RowIndexInPass: 11);
+            var meta = new RowMetadata("ap-20260420", "2026 Corn 24R", 0.762, SourcePassIndex: 3, RowIndexInPass: 11, RowsInPass: 24);
             var row = TrackModel.FromRow("2026 Corn 24R P3 R12", new List<Vec3>
             {
                 new(0, 0, 0),
@@ -233,11 +234,34 @@ public class SureTrackRecorderTests
             Assert.That(loaded[0].RowMeta.RowSpacingMeters, Is.EqualTo(0.762).Within(1e-6));
             Assert.That(loaded[0].RowMeta.SourcePassIndex, Is.EqualTo(3));
             Assert.That(loaded[0].RowMeta.RowIndexInPass, Is.EqualTo(11));
+            Assert.That(loaded[0].RowMeta.RowsInPass, Is.EqualTo(24));
         }
         finally
         {
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [TestCase(0)]
+    [TestCase(-4)]
+    [TestCase(1_000_000)]
+    public void A_row_count_no_implement_has_is_read_as_not_known(int rowsInPass)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "aow-st-rows-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var row = TrackModel.FromRow("R", new List<Vec3> { new(0, 0, 0), new(0, 50, 0) },
+                new RowMetadata("st", "Corn", 0.762, 1, 0, RowsInPass: 24));
+            GeoJsonFieldService.Save(new Models.Field { Name = "F", DirectoryPath = dir,
+                Origin = new Models.Position { Latitude = 41.5, Longitude = -93.5 } }, new[] { row });
+            var file = Path.Combine(dir, "field.geojson");
+            var text = File.ReadAllText(file);
+            Assert.That(text, Does.Match("\"rowsInPass\": ?24"));
+            File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(text, "(\"rowsInPass\": ?)24", "${1}" + rowsInPass));
+            Assert.That(TrackFile.Load(dir, passWidth: 18.288)[0].RowMeta!.RowsInPass, Is.Zero);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 
     [Test]

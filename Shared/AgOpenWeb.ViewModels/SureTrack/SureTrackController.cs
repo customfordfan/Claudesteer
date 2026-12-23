@@ -197,6 +197,7 @@ public sealed class SureTrackController
     public void SetRowSetVisible(string rowSetId, bool visible)
     {
         if (string.IsNullOrWhiteSpace(rowSetId)) return;
+        bool passesSteer = OwnsSteering;
         bool changed = false;
         foreach (var t in _vm.SavedTracks)
         {
@@ -209,6 +210,7 @@ public sealed class SureTrackController
         if (!changed) return;
         Invalidate();
         _vm.OnTrackVisibilityChanged(); // a hidden row being steered stops guidance, and the tracks are saved
+        PutOnRemadePasses(passesSteer, "SureTrack row set shown or hidden"); // the passes run over the rows shown
     }
 
     public void DeleteRowSet(string? rowSetId)
@@ -223,12 +225,15 @@ public sealed class SureTrackController
             && (toRemove.Contains(_vm.SelectedTrack)
                 || (_guidance.IsEnabled && _guidance.OwnsTrack(_vm.SelectedTrack)
                     && string.Equals(_guidance.ActiveRowSetId, rowSetId, StringComparison.Ordinal)));
+        bool passesSteer = !steeredOnIt && OwnsSteering;
         if (steeredOnIt) ChangeTrack(null, "SureTrack row set deleted");
         if (_guidance.IsEnabled && string.Equals(_guidance.ActiveRowSetId, rowSetId, StringComparison.Ordinal))
             _guidance.Disable();
 
         foreach (var t in toRemove) _vm.SavedTracks.Remove(t);
         Invalidate();
+        // guiding over several sets: a pass over the rows deleted is let go, the others' stay as they were
+        PutOnRemadePasses(passesSteer, "SureTrack row set deleted");
         _vm.SaveTracksToFile();
         _vm.StatusMessage = $"Deleted {toRemove.Count} SureTrack rows";
     }
@@ -287,18 +292,23 @@ public sealed class SureTrackController
     }
 
     /// <summary>An SureTrack setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>
-    public void RefreshAfterConfigChange()
+    public void RefreshAfterConfigChange() => PutOnRemadePasses(OwnsSteering, "SureTrack layout updated");
+
+    /// <summary>The passes made again after a change of their rows or settings. With them steering before it
+    /// (<paramref name="steered"/>, asked before the change: the web server's thread may make them again first) and the
+    /// pass chosen no longer one of them, the nearest is chosen, AutoSteer off first (<see cref="ChangeTrack"/>); with
+    /// none left, none is.</summary>
+    private void PutOnRemadePasses(bool steered, string why)
     {
         if (!_guidance.IsEnabled) return;
-        bool wasOwned = OwnsSteering;
         var snap = _guidance.Refresh(_vm.SavedTracks);
-        if (!wasOwned) return;
-        if (!snap.IsEnabled || snap.Passes.Count == 0) { ChangeTrack(null, "SureTrack layout updated"); return; }
+        if (!steered) return;
+        if (!snap.IsEnabled || snap.Passes.Count == 0) { ChangeTrack(null, why); return; }
         if (_guidance.OwnsTrack(_vm.SelectedTrack)) return;
         var v = _vm.State.Vehicle;
         var near = _guidance.FindNearestPass(_vm.SavedTracks, new Vec2(v.Easting, v.Northing),
             v.Heading * Math.PI / 180.0, maxCaptureDistanceMeters: 1000.0, maxHeadingDiffDegrees: 89.0);
-        ChangeTrack(near?.Track ?? snap.Passes[0].Track, "SureTrack layout updated");
+        ChangeTrack(near?.Track ?? snap.Passes[0].Track, why);
     }
 
     // ---- Hooks -----------------------------------------------------------------------------
