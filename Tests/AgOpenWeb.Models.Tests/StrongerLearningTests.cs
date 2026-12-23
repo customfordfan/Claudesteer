@@ -134,7 +134,7 @@ public class StrongerLearningTests
     private static double Drive(LearnedSlip slip, double from, double seconds, double on, double off)
     {
         double t = from;
-        for (; t < from + seconds; t += 0.1) slip.Steered(t, Curve, slip.TrialTurn ? on : off);
+        for (; t < from + seconds; t += 0.1) slip.Steered(t, Curve, slip.TrialTurn(Curve) ? on : off);
         return t;
     }
 
@@ -186,7 +186,7 @@ public class StrongerLearningTests
         double t = Drive(slip, 0, 2 * LearnedSlip.TrialSeconds, on: 0.03, off: 0.03);
         Assert.That(slip.OnTrialIn(Curve), Is.True, "no decision yet");
         // the next turn with the model: the implement 4 times as far off
-        while (!slip.TrialTurn) t = Drive(slip, t, 0.1, 0.03, 0.03);
+        while (!slip.TrialTurn(Curve)) t = Drive(slip, t, 0.1, 0.03, 0.03);
         t = Drive(slip, t, LearnedSlip.TrialSettle + 1, on: 0.12, off: 0.03);
         Assert.That(slip.RefusedIn(Curve), Is.True);
         Assert.That(slip.TrialsLost, Is.EqualTo(1));
@@ -199,10 +199,96 @@ public class StrongerLearningTests
         Beat(slip, 0.5, LearnedSlip.AdoptSeconds + 1);
         double[] x = [0, 0, 0, 1, 0, 0];
         double f0 = slip.InUse!.Predict(new double[D], out _), full = LearnedSlip.Change(slip.InUse, x, f0);
-        slip.Steered(0, Curve, 0.03);
-        slip.Steered(0.5, Curve, 0.03);
+        double t = 0;
+        while (!slip.TrialTurn(Curve)) t = Drive(slip, t, 0.1, 0.03, 0.03);
+        Assert.That(slip.UsedChange(x, f0), Is.EqualTo(0), "its first turn is without the model");
+        Drive(slip, t, 0.5, 0.03, 0.03);
         double part = slip.UsedChange(x, f0);
         Assert.That(Math.Abs(part), Is.GreaterThan(0).And.LessThan(Math.Abs(full)));
+    }
+
+    /// <summary>Bends of 18 s with 6 s of straight between, the implement <paramref name="start"/> metres from its line in
+    /// the first half of a bend and <paramref name="end"/> in the second, times <paramref name="withModel"/> while the
+    /// model steers.</summary>
+    private static double Bends(LearnedSlip slip, double from, int bends, double start, double end, double withModel)
+    {
+        const int Straight = 0;
+        int k = (int)Math.Round(from * 10);
+        for (int b = 0; b < bends; b++)
+        {
+            for (int i = 0; i < 180; i++, k++)
+                slip.Steered(k / 10.0, Curve, (i < 90 ? start : end) * (slip.TrialTurn(Curve) ? withModel : 1));
+            for (int i = 0; i < 60; i++, k++) slip.Steered(k / 10.0, Straight, 0.02);
+        }
+        return k / 10.0;
+    }
+
+    [Test]
+    public void A_trial_compares_whole_bends_with_whole_bends()
+    {
+        var slip = WithModel();
+        Beat(slip, 0.5, LearnedSlip.AdoptSeconds + 1);
+        // three times as far off where a bend starts as where it ends, whoever steers: turns by the clock compared one
+        // half of a bend with the other
+        Bends(slip, 0, 12, start: 0.09, end: 0.03, withModel: 0.85);
+        Assert.That(slip.TrialsLost, Is.EqualTo(0));
+        Assert.That(slip.UsedIn(Curve), Is.True, "15 % nearer its line in every bend it steered");
+    }
+
+    [Test]
+    public void A_trial_turn_is_a_whole_bend_and_never_the_same_bend_of_every_pass()
+    {
+        var slip = WithModel();
+        Beat(slip, 0.5, LearnedSlip.AdoptSeconds + 1);
+        var turns = new List<bool>();
+        double t = 0;
+        for (int b = 0; b < 4; b++)
+        {
+            turns.Add(slip.TrialTurn(Curve));
+            t = Bends(slip, t, 1, 0.05, 0.05, 1);
+        }
+        Assert.That(turns, Is.EqualTo(new[] { false, true, true, false }));
+    }
+
+    [Test]
+    public void A_model_clearly_better_wins_before_the_whole_time()
+    {
+        var slip = WithModel();
+        Beat(slip, 0.5, LearnedSlip.AdoptSeconds + 1);
+        Bends(slip, 0, LearnedSlip.TrialTurns, 0.05, 0.05, withModel: 0.6);
+        Assert.That(slip.UsedIn(Curve), Is.True);
+    }
+
+    [Test]
+    public void Coming_onto_a_line_from_far_off_is_not_measured()
+    {
+        var slip = WithModel();
+        Beat(slip, 0.5, LearnedSlip.AdoptSeconds + 1);
+        double t = 0;
+        for (int b = 0; b < 12 && slip.OnTrialIn(Curve); b++)
+        {
+            // a pass joined 2 m off, in the turns without the model only
+            if (!slip.TrialTurn(Curve)) { for (int i = 0; i < 30; i++, t += 0.1) slip.Steered(t, Curve, 2); }
+            t = Bends(slip, t + 0.05, 1, 0.05, 0.05, 1);
+        }
+        Assert.That(slip.RefusedIn(Curve), Is.True, "no better in the bends themselves");
+    }
+
+    [Test]
+    public void A_model_that_won_its_trial_gives_way_only_to_one_that_forecasts_far_better()
+    {
+        var slip = WithModel();
+        Beat(slip, 0.5, LearnedSlip.AdoptSeconds + 1);
+        Bends(slip, 0, 12, 0.05, 0.05, withModel: 0.8);
+        Assert.That(slip.UsedIn(Curve), Is.True);
+        var (miss, sens, x) = Replays(LearnedSlip.RetrainEvery, Bend, 0.002, 7);
+        for (int i = 0; i < LearnedSlip.RetrainEvery; i++) slip.AddWindow(miss[i], sens.AsSpan(i * B, B), x.AsSpan(i * Row, Row));
+        for (double s = 0; s <= 2 * LearnedSlip.PromoteSeconds; s += MemoryGainLearner.Every) slip.Replayed(Curve, 1e-4, 0.5e-4, 0.4e-4);
+        Assert.That(slip.Promotions, Is.EqualTo(0));
+        Assert.That(slip.UsedIn(Curve), Is.True, "a forecast a fifth better does not put it out of use");
+        for (double s = 0; s <= 20 * LearnedSlip.PromoteSeconds && slip.Promotions == 0; s += MemoryGainLearner.Every) slip.Replayed(Curve, 1e-4, 0.5e-4, 0.1e-4);
+        Assert.That(slip.Promotions, Is.EqualTo(1), "one that forecasts far better takes its place, on trial again");
+        Assert.That(slip.OnTrialIn(Curve), Is.True);
     }
 
     [Test]

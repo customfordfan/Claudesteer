@@ -101,7 +101,12 @@ public sealed class TerrainMapCheck
         return TerrainCheckOutcome.TakeOut;
     }
 
-    private static void Mark(double e, double n, ISet<long> into)
+    private static void Mark(double e, double n, ISet<long> into) => Cells(e, n, into, add: true);
+
+    /// <summary>The cells taken out round the point are used again: the map there was put right.</summary>
+    public static void Unmark(double e, double n, ISet<long> from) => Cells(e, n, from, add: false);
+
+    private static void Cells(double e, double n, ISet<long> set, bool add)
     {
         int r = (int)Math.Ceiling(MarkRadiusM / TerrainSurfaceBuilder.CellSize);
         int ci = TerrainSurface.CellIndex(e), cj = TerrainSurface.CellIndex(n);
@@ -110,7 +115,8 @@ public sealed class TerrainMapCheck
             for (int i = ci - r; i <= ci + r; i++)
             {
                 double de = (i + 0.5) * TerrainSurfaceBuilder.CellSize - e, dn = (j + 0.5) * TerrainSurfaceBuilder.CellSize - n;
-                if (de * de + dn * dn <= r2) into.Add(TerrainSurface.CellKey(i, j));
+                if (!(de * de + dn * dn <= r2)) continue;
+                if (add) set.Add(TerrainSurface.CellKey(i, j)); else set.Remove(TerrainSurface.CellKey(i, j));
             }
     }
 }

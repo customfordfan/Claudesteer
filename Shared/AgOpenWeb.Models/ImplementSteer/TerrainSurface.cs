@@ -128,4 +128,16 @@ public sealed class TerrainSurface
         attitude = new GroundAttitude(c.Height, c.Gradient.RollDeg(headingRad), c.Gradient.PitchDeg(headingRad), c.SlopeSigmaDeg);
         return true;
     }
+
+    /// <summary>The slope to check the map by at the point: the cell's where it is data, and on a poor fit (a terrace's
+    /// bank or channel, where no plane tells the ground) the slope logged nearest it. A tractor there can say whether the
+    /// map is this ground though the planner has no use for the cell. False with neither, or taken out.</summary>
+    public bool TryCheckSlope(double e, double n, out GroundGradient slope)
+    {
+        var c = CellAt(e, n);
+        slope = c.Gradient;
+        if (c.State == TerrainCellState.Data) return true;
+        return c.State == TerrainCellState.PoorFit && double.IsFinite(slope.East) && double.IsFinite(slope.North)
+            && !(_notUsed.Count > 0 && _notUsed.Contains(CellKey(CellIndex(e), CellIndex(n))));
+    }
 }

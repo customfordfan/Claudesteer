@@ -244,6 +244,17 @@ nothing, switches nothing off and shows nothing yet**: later phases read it. The
 - **A live check of the map**: where the IMU and the map differ by more than 2° for 3 s at walking pace or
   faster, the cells within 3 m of where it happened are taken out of the map, and a fix that disagrees is not
   put in it. A `[Terrain]` line in the log says where.
+- **A map gone wrong is put right for the next job** (`MapHealing`, `Models/ImplementSteer`; T, 22 Dec 2026). Ground
+  regraded or a terrace rebuilt since it was logged, and a tractor whose roll is set up wrong, look the same to the live
+  check, so today's points of a stretch taken out wait until the tractor's own readings are proved on this job: they
+  agreed with the map over 100 m of ground sloping 1.5° or more across the tractor, or the RTK heights of today's own
+  driving (places 3 to 20 m apart, 30 pairs) rise by what the roll and pitch say, on passes side by side or where passes
+  far apart cross a headland pass (fields of terraces are driven a pass here and a pass there), the roll reading to neither side by more
+  than 1°. Then the old points within 6 m go and today's take their place, in the map 20 s after they were driven and in
+  the field's `elevation.csv`, elevation recording on or not (`ElevationLogService.ReplaceGround`: at most once a minute,
+  and as the field closes or the app stops; the rows taken out are kept in `elevation-replaced.csv`). A roll the wrong way
+  round or its zero 2.5° out is never proved, and changes nothing. What a pass did not come within 6 m of stays as it
+  was until one does. Tests: `MapHealingTests` (Models), `TerrainSurfaceServiceTests`.
 
 Its work on each fix is about half a microsecond on a PC with nothing allocated; a 200 ha field's map takes
 about 20 s in the background. On a slow host nothing is switched off: a build over 2 s is written in the log.
@@ -384,15 +395,26 @@ phase 5's to the bit (`Solve`'s `mapTrust` 0).
   under the tractor over the last 20 m of travel. None until 10 m are checked; full while its spread is at most 0.6°,
   none from 1.2°, none while it is over 3° (a map that far off is not this ground). The planner blends from the ground
   held to the map's by the trust. Another field's map is never trusted; a map set up 15 m off is trusted about two
-  thirds of the time and is still 3 % better than phase 5 on the whole. A stretch regraded since the map was logged is
-  only found when the tractor gets there: that is the cost of a wrong map, paid where the tractor first meets it
-  (the next paragraph), and phase 3's live check then takes those cells out.
+  thirds of the time and is still 3 % better than phase 5 on the whole.
+- **Dropped at once** (`MapPreviewTrust.Stopped`; T, 22 Dec 2026: "the tractor can be used to tell if the map is bad.
+  And the instant that as soon as it tells it it's bad, it begins to stop using it"). Averaged over 20 m the trust went on
+  into ground changed since the map was logged. So the difference is also followed over the last 1.5 m, and where that
+  leaves what it was by more than 1.0° nothing more of the map is used from that fix on, until the two have agreed as
+  before for 5 m running: past the changed stretch the map is right again. Parted for 300 m, the new difference is taken
+  as the map's own and judged afresh. It asks nothing of any other pass: fields of terraces are driven a pass here and a
+  pass there, and the map is used from the first one. Nor is the map used where it has no slope under the tractor
+  itself: it is lined up with the roll felt there, and without that a map tilted as a whole went in with its whole tilt. A
+  terrace's bank or channel, which no plane fits, is still checked by the slope logged nearest there
+  (`TerrainSurface.TryCheckSlope`, within 2.5 m). What it costs: a changed stretch ahead can't be known before the tractor
+  is on it, so the plan coming to one is made for what the map promised, for a few metres, until the stretch is repaired.
+  T took that (the same day): "If a bad map makes the steering worse for a short period, that's ok, because most of the
+  time we should be dealing with good maps".
 
 The gate (`MapPreviewGateTests`, category `MapPreview`, run by `slide-hardening.yml`, about an hour; the planner reads
 only the simulated receivers, IMU, wheel angle sensor and a map logged as the elevation log logs it: passes 3 m apart,
 four seasons' tillage, a receiver's noise): on a terraced field whose hillside steepens and eases along the contour
 (`Courses.IowaTerracesCoves`, coves and spurs, 6 to 12°), the map preview beats phase 5 on both simulated worlds, every
-implement at 6 and 12 mph, 4 seeds pooled: 0.91 and 0.95 of phase 5's mean, 0.97 and 0.95 of its 95th percentile
+implement at 6 and 12 mph, 4 seeds pooled: 0.89 and 0.94 of phase 5's mean, 0.97 and 0.91 of its 95th percentile
 (with phase 5b's quicker slope smoothing, which made phase 5 itself better there; before it 0.90 / 0.94 and 0.95 / 0.92).
 The tow-between at 6 mph is 7 to 9 mm worse than phase 5 at its 95th percentile there, its mean no worse (T accepted it,
 9 Dec 2026).
@@ -404,12 +426,11 @@ slope smoothing; the slips learnt on one side of the hill planned with across th
 coming). The SW Iowa terraces' contour pass gains only 1 to 3 %: its roll hardly changes along the pass, and its
 error is the sandy strip, which no map of slopes shows (phase 7). Wrong maps (`With_a_wrong_map_the_preview_is_no_worse`):
 on the side hill, the terrace curve, the slope that changes sides and both terraced fields, never worse than
-tractor-only; against phase 5 (mean / 95th percentile, geometric mean) set up 15 m off 0.97 / 0.96, tilted 3° as a whole
-1.01 / 0.99, another field's 1.00 / 1.00 (never trusted). Regraded over 200 m since it was logged (the map level where
-the ground is not) 1.03 / 1.10 (1.02 / 1.07 before phase 5b's quicker slope smoothing; T: regraded ground is an edge
-case, 8 and 9 Dec 2026): the tractor coming to the stretch plans for the level ground the map promises, the
-worst single case on 8 Dec the 3-point cultivator on the side hill at 12 mph, 3.9 cm at its 95th percentile with phase 5, 6.5
-with the map, 13.7 with tractor-only.
+tractor-only; against phase 5 (mean / 95th percentile, geometric mean, every pass the first over that ground, 22 Dec
+2026) set up 15 m off 0.97 / 0.96, tilted 3° as a whole 0.95 / 0.95, another field's 1.00 / 1.00 (never trusted).
+Regraded over 200 m since it was logged: levelled 0.99 / 1.00, tilted 5° across one way 0.99 / 1.00 and 5° the other way 0.99 / 1.01, the
+worst case 1.3 cm at its 95th percentile (the drawbar planter on the terraces at 12 mph: 15.8 to 17.1 cm, tractor-only
+39.8); levelled, it was 1.05 / 1.12 before the map was dropped at once.
 
 ## Learning on the job (fork only)
 
@@ -460,13 +481,19 @@ the implement steer better than phase 7's linear model. `Models/ImplementSteer` 
   (`LinePreview.TakeLearnedFrom`), what it was trained over.
 - **Adopted only when better**, twice over (`LearnedSlip`). Every model is scored on the replays against the linear
   model in each part of the field (straight or curve, level or side hill). Beating it by 10 % for a minute of replays in
-  a part earns a **trial** there: the model steers 10 s, then not for 10 s, in turn, coming in and going out over 2 s,
-  and the implement's distance from its line is measured in each (the first 4 s of a turn left out). With it 10 %
-  closer over a minute each way, it is used there; otherwise, or as soon as a turn with it takes the implement twice as
-  far off as without (0.5 s), not. A part where a trial was lost is tried again only for a model forecasting far better
-  (0.6 of the linear model's score), and never after two lost. In use, it stops being used in a part as soon as it
+  a part earns a **trial** there: the model steers one whole bend (or straight) and not another, in the order off, on,
+  on, off, on, off, off, on (with two bends to a pass, turn about would give one bend always to the model; a stay over
+  30 s is several turns), coming in and going out over 2 s, and the implement's distance from its line is measured in
+  each, over 0.3 m (a pass being joined) left out. So the same places are compared: turns of 10 s, as it was until
+  22 Dec 2026, compared one half of a bend with the other, the implement is furthest off where a bend starts and ends,
+  and a model that steered 2 cm better lost every trial. After as many turns with it as without, 4 at least: with it
+  10 % closer (mean squares) over a minute each way, or 1.3 times closer after 20 s, it is used there; otherwise not, nor
+  as soon as it takes the implement both twice as far off as usual there without it and a fifth further than it ever
+  was (0.5 s). A part where a trial was lost is tried again only for a model forecasting far better (0.6 of the linear
+  model's score), and never after two lost. In use, it stops being used in a part as soon as it
   stops beating the linear model there for 10 s of replays. A newer model replaces the one in use only after beating
-  it by 5 % for two minutes of replays, and then has its own trials. Why the trial: on the slide simulator a model
+  it by 5 % for two minutes of replays (by 40 % while the one in use has won a trial: it is proved on the line, the
+  newer one only on its forecasts), and then has its own trials. Why the trial: on the slide simulator a model
   whose 2 s forecasts were twice as good as the linear model's steered worse on the S-curve, as often as it steered
   better elsewhere.
 - **Kept per vehicle and tool pair** with phase 7's state (`MemoryGainState.Slip`: the model, where it is used, its
@@ -475,9 +502,9 @@ the implement steer better than phase 7's linear model. `Models/ImplementSteer` 
 The gate (`StrongerLearningGateTests`, category `StrongerLearning`, run by `slide-hardening.yml`): each of 16 cases (the
 first world and the second with the machine 40 % off, S-curve, terrace curve, sandy strip, side hill, the drawbar
 planter and the tow-between) driven 30 times at 12 mph: never worse than tractor-only on any pass; over the last 15
-passes no case worse than phase 7 by more than 5 mm at the 95th percentile (the worst, the tow-between on the second
-world's terrace, 8.83 to 9.13 cm, the trials' cost), and the drawbar planter on the terrace curves 10.26 to 8.85 cm and
-9.09 to 8.76 cm. All its values are Simulator-only until real logs (phase 10) check them.
+passes no case worse than phase 7 by more than 5 mm at the 95th percentile (the worst, the tow-between on the terrace
+curve, 12.66 to 12.76 cm and 8.69 to 8.79 cm, the trials' cost), and the drawbar planter on the second world's terrace
+curve 10.90 to 7.50 cm, its mean 5.11 to 4.23 cm (22 Dec 2026, with the trials by whole bends). All its values are Simulator-only until real logs (phase 10) check them.
 
 ## Steering the tractor for the implement (fork only)
 
@@ -588,6 +615,11 @@ circles, the app's real cycle):
 - **The steady miss left round a bend is learned** as a gain on the line's curvature (`AimTrim`: the estimator's working
   point against its line, only on a line and round a steady bend; the planner aims `LinePreview.TrimAt`, gain × curvature,
   so nothing on a straight).
+- **The steady miss left along a side hill is learned** (`SideHillTrim`, 22 Dec 2026) as a share of the tractor's tilt
+  (the sine of its roll), and the aim shifted by it (`LinePreview.SideShift`, 8 cm at most). Only where the line is
+  straight, the tilt steady over 25 m and over 1.5°, and the working point close to its line and not swinging: a terrace,
+  a bend, a slope that changes and level ground are steered as before. It acts only once a steady miss over 1 cm is
+  measured. Tests: `SideHillTrimTests` (Models).
 
 The loop at 9 to 19 km/h, 25 to 100 m bends, the rig's drill and a tester's (discs 1.6 m ahead of the wheels): the
 implement nearer its pass than tractor-only, mean and 95th percentile, in every case, with no lasting drag either way

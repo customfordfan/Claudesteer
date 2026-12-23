@@ -49,6 +49,8 @@ public sealed class TerrainSurfaceBuilder
     /// Simulator-only.</summary>
     public const double HeightSigmaM = 0.02;
     public const double SlopeSigmaDeg = 0.4;
+    /// <summary>How near a cell of a poor fit a logged slope must be to be its (<see cref="LoggedSlope"/>).</summary>
+    public const double LoggedSlopeM = 2.5;
     /// <summary>Sources one fit tells apart; points of others in the window are left out of it.</summary>
     public const int MaxSources = 6;
 
@@ -71,10 +73,39 @@ public sealed class TerrainSurfaceBuilder
         if (!_buckets.TryGetValue(key, out var list)) _buckets[key] = list = new List<TerrainPoint>(4);
         list.Add(p);
         PointCount++;
+        MarkDirty(ci, cj);
+    }
+
+    private void MarkDirty(int ci, int cj)
+    {
         int reach = (int)Math.Ceiling(MaxReach / CellSize);
         for (int ti = (ci - reach) >> TerrainSurface.TileBits; ti <= (ci + reach) >> TerrainSurface.TileBits; ti++)
             for (int tj = (cj - reach) >> TerrainSurface.TileBits; tj <= (cj + reach) >> TerrainSurface.TileBits; tj++)
                 _dirtyTiles.Add(TerrainSurface.CellKey(ti, tj));
+    }
+
+    /// <summary>The ground changed since it was logged (<see cref="MapHealing"/>): every point within
+    /// <see cref="MaxReach"/> of one of <paramref name="points"/> that is not of their source goes, so no cell there is
+    /// fitted from the old ground, and they take its place. The number taken out.</summary>
+    public int Replace(IReadOnlyList<TerrainPoint> points)
+    {
+        int reach = (int)Math.Ceiling(MaxReach / CellSize), gone = 0;
+        foreach (var p in points)
+        {
+            int ci = TerrainSurface.CellIndex(p.E), cj = TerrainSurface.CellIndex(p.N);
+            for (int j = cj - reach; j <= cj + reach; j++)
+                for (int i = ci - reach; i <= ci + reach; i++)
+                {
+                    if (!_buckets.TryGetValue(TerrainSurface.CellKey(i, j), out var list)) continue;
+                    int n = list.RemoveAll(o => o.Source != p.Source
+                        && (o.E - p.E) * (o.E - p.E) + (o.N - p.N) * (o.N - p.N) <= MaxReach * MaxReach);
+                    if (n == 0) continue;
+                    gone += n; PointCount -= n;
+                    MarkDirty(i, j);
+                }
+        }
+        foreach (var p in points) Add(p);
+        return gone;
     }
 
     /// <summary>Build the tiles points were added near since the last build, and give the surface: every other tile is
@@ -167,9 +198,33 @@ public sealed class TerrainSurfaceBuilder
         {
             var narrow = Fit(ce, cn, NarrowRadius, near);
             if (narrow.Ok && !narrow.Poor) fit = narrow;
-            else return new TerrainCell(TerrainCellState.PoorFit, fit.Height, fit.Gradient, fit.Rms, fit.SigmaDeg, fit.Radius);
+            else return new TerrainCell(TerrainCellState.PoorFit, fit.Height, LoggedSlope(ce, cn, near), fit.Rms, fit.SigmaDeg, fit.Radius);
         }
         return new TerrainCell(TerrainCellState.Data, fit.Height, fit.Gradient, fit.Rms, fit.SigmaDeg, fit.Radius);
+    }
+
+    /// <summary>The slope logged nearest the cell's middle, within <see cref="LoggedSlopeM"/>: what a tractor read there,
+    /// where no plane tells the ground (a terrace's bank or channel). It says nothing of the ground between two passes, so
+    /// it is only for the live check (<see cref="TerrainSurface.TryCheckSlope"/>). NaN with none.</summary>
+    private static GroundGradient LoggedSlope(double ce, double cn, Neighbourhood near)
+    {
+        int ci = TerrainSurface.CellIndex(ce), cj = TerrainSurface.CellIndex(cn), reach = (int)Math.Ceiling(LoggedSlopeM / CellSize);
+        double best = LoggedSlopeM * LoggedSlopeM;
+        var slope = new GroundGradient(double.NaN, double.NaN);
+        for (int bj = cj - reach; bj <= cj + reach; bj++)
+            for (int bi = ci - reach; bi <= ci + reach; bi++)
+            {
+                if (near.At(bi, bj) is not { } list) continue;
+                foreach (var p in list)
+                {
+                    double dx = p.E - ce, dy = p.N - cn, d2 = dx * dx + dy * dy;
+                    if (!(d2 <= best) || !double.IsFinite(p.HeadingRad) || !double.IsFinite(p.RollDeg)
+                        || !double.IsFinite(p.PitchDeg)) continue;
+                    best = d2;
+                    slope = GroundGradient.FromAttitude(p.HeadingRad, p.RollDeg, p.PitchDeg);
+                }
+            }
+        return slope;
     }
 
     private readonly record struct PlaneFit(bool Ok, double Height, GroundGradient Gradient, double Rms, double SigmaDeg,

@@ -232,8 +232,8 @@ across the path), a stretch regraded since it was logged.
   16 seeds; against phase 5 a case may be at most 2.5 mm worse on its mean and 1 cm on its 95th percentile (T's
   allowance, 8 Dec 2026).
 - **No worse with a wrong map**: each wrong map on the sloped courses: never worse than tractor-only, and within 2 %
-  of phase 5 on the whole (the regraded stretch within 3 % on its mean and 11 % at its 95th percentile: a wrong stretch ahead is only found when
-  the tractor gets there).
+  of phase 5 on the whole (changed ground too, every pass the first over it: the
+  map is dropped within a metre or so of the tractor's tilt parting from it).
 
 `Look` (`MAP`, `ANCHOR`, `FT` a fixed trust, `ONLY`, `MPHS`, `SEEDS`), `Where` (where along a course the error comes
 from) and `LevelLook` are explicit looks.

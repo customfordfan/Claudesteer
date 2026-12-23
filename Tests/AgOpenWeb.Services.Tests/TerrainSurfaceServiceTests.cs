@@ -239,6 +239,75 @@ public class TerrainSurfaceServiceTests
         Assert.That(beside.RollDeg, Is.EqualTo(PlaneRollDeg).Within(0.2), "the fixes that disagree were not mapped");
     }
 
+    // the pass at e, the ground from 30 to 90 m north cut since the log was made: it now falls to the east there
+    private void DriveChanged(double e, double sign = 1)
+    {
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1)
+            _service.OnCycle(Fix(e, n, rollDeg: sign * (n is >= 30 and <= 90 ? -PlaneRollDeg : PlaneRollDeg)));
+    }
+
+    private void Settle()
+    {
+        for (int i = 0; i < 90; i++) { _now += 1; _timer.Fire(); }
+    }
+
+    [Test]
+    public void Ground_changed_since_the_log_is_put_right_in_the_map_and_for_the_next_job()
+    {
+        WriteElevation();
+        Open();
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n));   // proves the roll
+        DriveChanged(30);
+        Settle();
+        void Right(string when)
+        {
+            var map = _service.Surface;
+            Assert.That(map.TryAttitude(30, 60, 0, out var now), Is.True, when);
+            Assert.That(now.RollDeg, Is.EqualTo(-PlaneRollDeg).Within(0.4), when + ": the ground as it is");
+            Assert.That(map.TryAttitude(6, 60, 0, out var same), Is.True, when);
+            Assert.That(same.RollDeg, Is.EqualTo(PlaneRollDeg).Within(0.3), when + ": the rest as it was");
+        }
+        Right("this job");
+        Assert.That(File.ReadAllLines(Path.Combine(_dir, ElevationLogService.ReplacedFileName)), Has.Length.GreaterThan(20),
+            "the old rows are kept aside");
+        _field.ActiveField = null;
+        _timer.Fire();
+        Open();
+        Right("the next job");
+        int takeOuts = _service.TakeOuts;
+        DriveChanged(30);
+        Assert.That(_service.TakeOuts, Is.EqualTo(takeOuts), "and the map agrees with the tractor there");
+    }
+
+    [Test]
+    public void A_roll_the_wrong_way_round_never_changes_the_field_s_log()
+    {
+        WriteElevation();
+        string before = File.ReadAllText(Path.Combine(_dir, ElevationLogService.FileName));
+        Open();
+        for (int pass = 0; pass < 4; pass++)
+        {
+            for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(3 + pass * 12, n, rollDeg: -PlaneRollDeg));
+            _now += 30;
+        }
+        Settle();
+        _field.ActiveField = null;
+        _timer.Fire();
+        Assert.That(File.ReadAllText(Path.Combine(_dir, ElevationLogService.FileName)), Is.EqualTo(before));
+        Assert.That(File.Exists(Path.Combine(_dir, ElevationLogService.ReplacedFileName)), Is.False);
+    }
+
+    [Test]
+    public void Ground_put_right_just_before_the_backend_stops_is_in_the_log()
+    {
+        WriteElevation();
+        Open();
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n));
+        DriveChanged(30);
+        _service.Stop();
+        Assert.That(File.Exists(Path.Combine(_dir, ElevationLogService.ReplacedFileName)), Is.True);
+    }
+
     [Test]
     public void An_IMU_that_agrees_takes_nothing_out()
     {

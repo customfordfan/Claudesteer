@@ -88,6 +88,16 @@ public static class ElevationMaps
         return course.Terrain.Height(p.E, p.N);
     };
 
+    /// <summary>A stretch changed since, with no edge in the map to give it away: from <paramref name="from"/> to
+    /// <paramref name="to"/> metres along the path the map's slope across it is out by <paramref name="deg"/>, coming in and
+    /// going out over <paramref name="ramp"/> metres. Only the tractor's own tilt can tell.</summary>
+    public static Heights RegradedSmoothly(Course course, double from, double to, double deg, double ramp = 15) => (e, n) =>
+    {
+        var p = course.Path.Project(e, n);
+        double x = Math.Clamp(Math.Min(p.Station - from, to - p.Station) / ramp, 0, 1);
+        return course.Terrain.Height(e, n) + Math.Tan(deg * Math.PI / 180) * p.Lateral * x * x * (3 - 2 * x);
+    };
+
     private static double Gauss(Random r)
     {
         double u1 = 1 - r.NextDouble(), u2 = r.NextDouble();
