@@ -290,8 +290,9 @@ the controller that uses it (phases 5 to 7). **It steers nothing.**
   bias the filter learns. In a curve the body behind pulls the hitch at an angle; on the level that is in the curve's
   own numbers, but on a grade it changes: going downhill the load behind pulls less, or pushes, and the axle ahead of it
   slides less into the bend, uphill more (`SlipCoefficients.PullGrade`, by the angle at the hitch, not the curve of the
-  path; one value for each kind of chain, `ChainSlips.For`). The tractor also has a curve bias: on a side hill its wheels hold a straight line turned
-  a little uphill.
+  path). Only a tow-between counts it (`ChainSlips.For`): one body behind the tractor pulls it far less, and counted it
+  steered no better. The tractor also has a curve bias: on a side hill its wheels hold a straight line turned a little
+  uphill.
 - **The filter** (`ChainEstimator`): an extended Kalman filter run on every fix of either receiver, timed by the
   receivers' own clocks, its Jacobians taken on the chain model itself. It reads the tractor's antenna (its lean
   taken out through roll and pitch), heading and yaw rate, and the implement's antenna (its lean taken out through

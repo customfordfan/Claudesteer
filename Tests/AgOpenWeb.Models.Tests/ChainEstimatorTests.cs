@@ -58,9 +58,9 @@ public class ChainEstimatorTests
     [Test]
     public void Downhill_in_a_curve_the_load_behind_moves_the_axles_slip_and_on_the_level_or_straight_it_does_not()
     {
-        foreach (var kind in new[] { ChainKind.Trailed, ChainKind.TowBetween })
+        var both = ChainSlips.For(new ChainGeometry { Kind = ChainKind.TowBetween });
+        foreach (var rear in new[] { both.Tractor, both.Tank })
         {
-            var rear = ChainSlips.For(new ChainGeometry { Kind = kind }).Tractor;
             double joint = 0.2;
             Assert.That(rear.PullSlip(joint, 0), Is.Zero, "on the level it is in the curve's own term");
             Assert.That(rear.PullSlip(0, -8), Is.Zero, "in line behind the tractor nothing pulls sideways");
@@ -69,7 +69,8 @@ public class ChainEstimatorTests
             Assert.That(rear.PullSlip(-joint, -8), Is.EqualTo(-rear.PullSlip(joint, -8)).Within(1e-12), "a curve to the left");
             Assert.That(rear.PullSlip(joint, double.NaN), Is.Zero, "no pitch read is level");
         }
-        Assert.That(ChainSlips.For(new ChainGeometry { Kind = ChainKind.RearMounted }).Tractor.PullSlip(0.2, -8), Is.Zero);
+        foreach (var kind in new[] { ChainKind.RearMounted, ChainKind.Trailed })
+            Assert.That(ChainSlips.For(new ChainGeometry { Kind = kind }).Tractor.PullSlip(0.2, -8), Is.Zero, $"{kind}: counted, it steered no better");
     }
 
     [Test]

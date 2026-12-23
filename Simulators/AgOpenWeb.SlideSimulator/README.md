@@ -231,7 +231,7 @@ across the path), a stretch regraded since it was logged.
   allowance, 8 Dec 2026).
 - **Curves on a grade** (`Diving_into_a_curve_and_down_one_...`): a nose dive into a curve
   (`Courses.NoseDive`, 14 %) and a curve all the way down or up a 14 % grade (`Courses.DownhillCurve`), what a grade does
-  to the pull of the load behind (`ChainSlips.For`) against the numbers of the level (`ChainSlips.Default`), and never
+  to the pull of a tow-between's load (`ChainSlips.For`; the other implements keep the level's numbers) against the numbers of the level (`ChainSlips.Default`), and never
   worse than tractor-only.
 - **No worse with a wrong map**: each wrong map on the sloped courses: never worse than tractor-only, and within 2 %
   of phase 5 on the whole (changed ground too, every pass the first over it: the

@@ -124,23 +124,16 @@ public sealed record ChainSlips(SlipCoefficients Tractor, SlipCoefficients Tank,
     /// <summary>The simulator-only values of <see cref="SlipCoefficients"/>.</summary>
     public static readonly ChainSlips Default = new(SlipCoefficients.Tractor, SlipCoefficients.Tank, SlipCoefficients.Implement);
 
-    /// <summary>The values for a rig: <see cref="Default"/>, and how a grade changes the load's pull on the axles ahead of
-    /// it (<see cref="SlipCoefficients.PullGrade"/>). Simulator-only values: a least squares fit of the slide simulator's
-    /// rigs held on circles of 25 to 60 m on grades of 0 to 14 % (tractor -0.17 with one body behind it, -0.43 with a tank
-    /// and a tool; tank -0.3), then the tractor's nearly whole and the tank's at two fifths: with it whole, a tow-between
-    /// at 6 mph diving into a curve was 2 cm further off at its worst moments. Against the level's values, down and up a
-    /// 14 % grade in a 40 m curve, the tow-between is some 12 % closer to its line on its mean and 14 % on its 95th
-    /// percentile, up to 2 cm on its mean (<c>MapPreviewGateTests</c>). A mounted implement pulls at no angle.</summary>
-    public static ChainSlips For(ChainGeometry g) => g.Kind switch
-    {
-        ChainKind.TowBetween => Default with
-        {
-            Tractor = Default.Tractor with { PullGrade = -0.40 },
-            Tank = Default.Tank with { PullGrade = -0.12 },
-        },
-        _ when g.Bodies > 0 => Default with { Tractor = Default.Tractor with { PullGrade = -0.15 } },
-        _ => Default,
-    };
+    /// <summary>The values for a rig: <see cref="Default"/>, and for a tow-between how a grade changes the load's pull on the
+    /// axles ahead of it (<see cref="SlipCoefficients.PullGrade"/>). Simulator-only values: a least squares fit of the slide
+    /// simulator's rigs held on circles of 25 to 60 m on grades of 0 to 14 % (tractor -0.43, tank -0.3), then the tractor's
+    /// nearly whole and the tank's at two fifths: with it whole, a tow-between at 6 mph diving into a curve was 2 cm further
+    /// off at its worst moments. One body behind the tractor pulls it far less (-0.17), and counted it steered no better: a
+    /// drawbar planter in a curve down a 14 % grade gained 1 mm, and a drill coming onto a pass from the headland was up to
+    /// 3 cm further off at its worst moments. A mounted implement pulls at no angle.</summary>
+    public static ChainSlips For(ChainGeometry g) => g.Kind == ChainKind.TowBetween
+        ? Default with { Tractor = Default.Tractor with { PullGrade = -0.40 }, Tank = Default.Tank with { PullGrade = -0.12 } }
+        : Default;
 }
 
 /// <summary>

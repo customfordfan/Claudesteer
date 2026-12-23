@@ -274,16 +274,16 @@ public class MapPreviewGateTests
     }
 
     /// <summary>T, 23 Dec 2026: "account for a nosedive in a curve". Diving into a curve and going down one, what a grade
-    /// does to the pull of the load behind (<see cref="ChainSlips.For"/>) steers the implements that pull at an angle
-    /// better than the level ground's numbers (<see cref="ChainSlips.Default"/>, as before), on both worlds, and never
-    /// worse than tractor-only. A mounted implement pulls at no angle: nothing changed for it.</summary>
+    /// does to the pull of the load behind (<see cref="ChainSlips.For"/>) steers the tow-between better than the level
+    /// ground's numbers (<see cref="ChainSlips.Default"/>, as before), on both worlds, and never worse than tractor-only.
+    /// The other implements keep the level's numbers.</summary>
     [TestCase("first")]
     [TestCase("second")]
     [Category("MapPreview")]
     public void Diving_into_a_curve_and_down_one_the_pull_on_a_grade_steers_better_than_the_level_s_numbers(string world)
     {
         var cases = Compare(GradeCurves, [6, 12], "logged", WorldNamed(world), HardeningGateTests.Seeds,
-            ChainSlips.Default, Implements.Skip(1));
+            ChainSlips.Default, [ImplementSpec.TowBetweenSeeder]);
         double mean = GeoMean(cases.Select(c => c.MapMean / c.P5Mean)), p95 = GeoMean(cases.Select(c => c.MapP95 / c.P5P95));
         TestContext.Out.WriteLine($"the pull on a grade / the level's numbers: mean {mean:0.000} p95 {p95:0.000}");
         Assert.Multiple(() =>
