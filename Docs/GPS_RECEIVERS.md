@@ -471,7 +471,7 @@ Phase 7 of the passive implement steering plan: the planner learns the ground as
 The gate (`LearningGateTests`, category `Learning`, run by `slide-hardening.yml`): on the SW Iowa terraces with their
 sandy strip, three passes in a row at 12 mph, the gain carried over, the learning beats the whole memory with its gain
 set to the truth at the 95th percentile on passes 2 and 3 (drawbar planter 20.7 cm without learning, 14.6 with the
-truth, 11.0 learned; tow-between 23.8, 15.0 and 13.9; before the soft spots 17.3 and 16.5 learned); a tractor whose
+truth, 9.9 learned; tow-between 23.8, 15.0 and 10.8; before the soft spots 17.3 and 16.5 learned); a tractor whose
 steering is twice as slow as the planner is told learns the same gain within 0.5; never worse than tractor-only.
 
 With the soft spots, on the SW Iowa terraces' contour pass, the first time over that ground (mean / 95th percentile,
