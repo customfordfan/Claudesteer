@@ -414,7 +414,7 @@ The gate (`MapPreviewGateTests`, category `MapPreview`, run by `slide-hardening.
 only the simulated receivers, IMU, wheel angle sensor and a map logged as the elevation log logs it: passes 3 m apart,
 four seasons' tillage, a receiver's noise): on a terraced field whose hillside steepens and eases along the contour
 (`Courses.IowaTerracesCoves`, coves and spurs, 6 to 12°), the map preview beats phase 5 on both simulated worlds, every
-implement at 6 and 12 mph, 4 seeds pooled: 0.89 and 0.94 of phase 5's mean, 0.97 and 0.92 of its 95th percentile
+implement at 6 and 12 mph, 4 seeds pooled: 0.89 and 0.94 of phase 5's mean, 0.97 and 0.91 of its 95th percentile
 (with phase 5b's quicker slope smoothing, which made phase 5 itself better there; before it 0.90 / 0.94 and 0.95 / 0.92).
 The tow-between at 6 mph is 7 to 9 mm worse than phase 5 at its 95th percentile there, its mean no worse (T accepted it,
 9 Dec 2026).
@@ -426,11 +426,11 @@ slope smoothing; the slips learnt on one side of the hill planned with across th
 coming). The SW Iowa terraces' contour pass gains only 1 to 3 %: its roll hardly changes along the pass, and its
 error is the sandy strip, which no map of slopes shows (phase 7). Wrong maps (`With_a_wrong_map_the_preview_is_no_worse`):
 on the side hill, the terrace curve, the slope that changes sides and both terraced fields, never worse than
-tractor-only; against phase 5 (mean / 95th percentile, geometric mean) set up 15 m off 0.98 / 0.97, tilted 3° as a whole
-0.95 / 0.95, another field's 1.00 / 1.00 (never trusted). Regraded over 200 m since it was logged (the map level where
-the ground is not) 0.99 / 1.00, the pass beside driven first; it was 1.05 / 1.12 before the map had to be checked, the plan
-made for the ground the map promised. The first pass is steered to the last digit as with no map
-(`A_first_pass_is_steered_as_with_no_map`, run by CI).
+tractor-only; against phase 5 (mean / 95th percentile, geometric mean, every pass the first over that ground, 22 Dec
+2026) set up 15 m off 0.97 / 0.96, tilted 3° as a whole 0.95 / 0.95, another field's 1.00 / 1.00 (never trusted).
+Regraded over 200 m since it was logged: levelled 0.99 / 1.00, tilted 5° across one way 0.99 / 1.00 and 5° the other way 0.99 / 1.01, the
+worst case 1.3 cm at its 95th percentile (the drawbar planter on the terraces at 12 mph: 15.8 to 17.1 cm, tractor-only
+39.8); levelled, it was 1.05 / 1.12 before the map was dropped at once.
 
 ## Learning on the job (fork only)
 
