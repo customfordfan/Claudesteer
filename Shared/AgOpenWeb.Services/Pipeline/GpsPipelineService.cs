@@ -1988,8 +1988,13 @@ public sealed class GpsPipelineService : IGpsPipelineService
         passNumber = _guidance.PassNumber;
         nudgeOffset = _guidance.NudgeOffset;
 
+        // A U-turn being driven that the switch drops: AutoSteer goes off after the guidance if the tractor has left its
+        // pass (fork only, below).
+        bool turnDroppedBySwitch = false;
+        bool drivenBeforeSwitch = isInYouTurn;
         if (_uTurnStep.OnYouTurnSwitch(youTurnEnabled))
         {
+            turnDroppedBySwitch = drivenBeforeSwitch;
             isYouTurnTriggered = false;
             isInYouTurn = false;
             youTurnPath = null;
@@ -2752,6 +2757,34 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // engage on the host loop since the rules' write would be lost.
         if (engagedBeforeGuidance && !autoSteerEngaged) lock (_stateLock) _autoSteerEngaged = false;
 
+        // A U-turn being driven, dropped as automatic U-turns were switched off (the U-turn button, a screen). The pass
+        // worked moves on only when a turn completes (#588), so the line goes back to the pass the turn left, and the
+        // line guidance steered the tractor back to it from wherever the turn had taken it: the beta robot (Quinta
+        // Torta, 22 Dec 2026) pressed the button in two planner turns to a pass 15 and 19 passes over, and AutoSteer
+        // drove the tractor back 83 m and 125 m across the headland, the second time stopped only by the obstacle guard.
+        // AgOpenGPS moves the pass as the turn starts, so its reset left the tractor on the next pass. With the tractor
+        // off the pass it left (more than DroppedTurnOnPassM from its line, as this fix's guidance measured it, or a
+        // distance that is no number), AutoSteer off with the alarm before the PGNs: the operator finishes the turn by
+        // hand. Still on the pass (the turn's way in), the line goes on, and the end of the pass is looked at as with
+        // U-turns off. Only for the time AutoSteer was on when the cycle began (engagement), as the tractor in an
+        // obstacle (#696). Fork only.
+        if (turnDroppedBySwitch && autoSteerEngaged && hasGuidance && !(Math.Abs(crossTrackError) <= DroppedTurnOnPassM))
+        {
+            bool stop;
+            lock (_stateLock)
+            {
+                stop = _autoSteerEngaged && _engagements == engagement;
+                if (stop) _autoSteerEngaged = false;
+            }
+            if (stop)
+            {
+                autoSteerEngaged = false;
+                autoSteerDisengaged = true;
+                disengageReason = TurnDroppedBySwitchReason;
+                PlayStopAlarm(SoundEffect.UTurnTooClose);
+            }
+        }
+
         // ── (11b) The side a reversible plough or a centre-pivot mower conditioner works this pass (fork only) ──
         // From the pass the label names (the U-turn's landing pass while it is driven) and the way it is driven on it,
         // as the map's picture follows it: its sections, so the painted area, go there. Nothing steered changes.
@@ -3355,6 +3388,15 @@ public sealed class GpsPipelineService : IGpsPipelineService
         }
         return -1;
     }
+
+    /// <summary>What AutoSteer says when it goes off because the U-turn being driven was dropped by switching automatic
+    /// U-turns off (fork only).</summary>
+    public const string TurnDroppedBySwitchReason =
+        "AutoSteer off: automatic U-turns were switched off during the U-turn. Finish the turn by hand.";
+
+    /// <summary>How far from the line of the pass a dropped U-turn left the tractor may be and still be on it, the turn's way
+    /// in: AutoSteer is "off the line" past it elsewhere too (fork only).</summary>
+    internal const double DroppedTurnOnPassM = GoAroundOffLine;
 
     /// <summary>What AutoSteer says when it goes off with the tractor in the obstacle <paramref name="inner"/> (0-based).</summary>
     public static string TractorInObstacleReason(int inner) =>
