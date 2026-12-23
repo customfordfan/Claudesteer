@@ -304,6 +304,20 @@ public sealed class ImplementGpsService : IDisposable
             ? v.AtPlace(placedDeg, acrossM) : v.AsPlaced(on, placedDeg, acrossM);
     }
 
+    /// <summary>
+    /// Whether the implement's own receiver is trusted now, for what starts by itself with one (SureTrack's recording):
+    /// the sections follow it (<see cref="SectionsRefusal"/>), or it is the app's simulator's implement, heard and RTK
+    /// fixed with a pose. The simulator's fixes carry no receiver time, so the two are never of the same instant by it and
+    /// the sections stay on the model, which the simulator's implement runs on. On the host loop.
+    /// </summary>
+    public bool IsReceiverTrusted(long nowMs)
+    {
+        OwnerThread.Assert(_dispatcher, "Whether the implement's receiver is trusted");
+        if (SectionsViewAt(nowMs).Following) return true;
+        var v = _view;
+        return SimulatorHeard(nowMs) && v.Heard && v.HasPose && v.FixQuality == 4;
+    }
+
     /// <summary>The turn the control tick gives the sections: the one registered in the container, the tick's too; null
     /// when the service was built without one, and then the sections are always placed by the model.</summary>
     public ImplementSectionHeading? SectionHeading => _sectionHeading;

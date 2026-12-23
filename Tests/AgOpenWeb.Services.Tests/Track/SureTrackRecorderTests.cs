@@ -11,8 +11,10 @@ using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.GeoJson;
+using AgOpenWeb.Services.Implement;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Track;
+using NSubstitute;
 using NUnit.Framework;
 using TrackModel = AgOpenWeb.Models.Track.Track;
 
@@ -201,6 +203,51 @@ public class SureTrackRecorderTests
         }
         var rows = recorder.Stop();
         Assert.That(rows, Is.Empty);
+    }
+
+    /// <summary>With the implement's own receiver followed, the rows are recorded where it puts the implement, as the
+    /// painted area is; without one, at the model's place.</summary>
+    [Test]
+    public void The_rows_are_recorded_where_the_implements_receiver_puts_them()
+    {
+        var tool = Substitute.For<IToolPositionService>();
+        tool.HitchPosition.Returns(new Vec3(100, 50, 0));
+        tool.ToolPosition.Returns(new Vec3(100, 44, 0)); // 6 m behind the pin, going north
+        tool.ToolHeading.Returns(0);
+        tool.IsToolPositionReady.Returns(true);
+        var heading = new ImplementSectionHeading();
+        var source = new ToolPositionImplementPoseSource(tool, heading);
+
+        var model = source.GetCurrentPose();
+        Assert.That((model.Easting, model.Northing, model.HeadingRadians), Is.EqualTo((100.0, 44.0, 0.0)));
+
+        // Slid downhill to the left: the implement's receiver has it turned 2 degrees about the pin.
+        long now = Environment.TickCount64;
+        heading.Set(2.0 * Math.PI / 180, now);
+        heading.Place(tool.HitchPosition, tool.ToolPosition, 0, 2, now); // the control tick
+        var real = source.GetCurrentPose();
+        Assert.Multiple(() =>
+        {
+            Assert.That(real.Easting, Is.EqualTo(100 - 6 * Math.Sin(2.0 * Math.PI / 180)).Within(1e-9), "21 cm to the left");
+            Assert.That(real.Northing, Is.EqualTo(50 - 6 * Math.Cos(2.0 * Math.PI / 180)).Within(1e-9));
+            Assert.That(real.HeadingRadians, Is.EqualTo(2.0 * Math.PI / 180).Within(1e-9));
+            Assert.That(real.IsReady, Is.True);
+        });
+    }
+
+    [Test]
+    public void Two_recordings_begun_in_the_same_second_are_two_row_sets()
+    {
+        var recorder = new SureTrackRecorderService(new ConfigurationStore(), new FakeImplementPoseSource(),
+            CreateMockSections(Array.Empty<SectionControlState>()));
+        var ids = new List<string?>();
+        for (int i = 0; i < 5; i++)
+        {
+            recorder.Start();
+            ids.Add(recorder.ActiveRowSetId);
+            recorder.Stop();
+        }
+        Assert.That(ids, Is.Unique);
     }
 
     [Test]

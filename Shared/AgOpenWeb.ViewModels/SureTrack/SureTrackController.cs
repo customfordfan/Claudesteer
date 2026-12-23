@@ -65,6 +65,16 @@ public sealed class SureTrackController
     /// <summary>Whether a row set is being recorded from the implement's sections.</summary>
     public bool IsRecording => _recorder.IsRecording;
 
+    /// <summary>The row set being recorded, or the last one that was.</summary>
+    public string? RecordingRowSetId => _recorder.ActiveRowSetId;
+
+    /// <summary>The operator stopped the recording (<see cref="StopRecording"/>): it does not start by itself again in
+    /// this field (<see cref="SureTrackAutoRecord"/>). On the host loop.</summary>
+    public event Action? StoppedByOperator;
+
+    /// <summary>A field just opened with its saved rows not offered yet: nothing is recorded by itself before the answer.</summary>
+    public bool IsOfferPending => _offerPending;
+
     /// <summary>The cross-width guidance (passes over a row set), for the screens.</summary>
     public ISureTrackGuidanceService Guidance => _guidance;
 
@@ -186,7 +196,16 @@ public sealed class SureTrackController
         _vm.StatusMessage = $"SureTrack recording started: {_recorder.ActiveRowSetName}";
     }
 
+    /// <summary>The operator's stop.</summary>
     public void StopRecording()
+    {
+        if (!_recorder.IsRecording) return;
+        EndRecording();
+        StoppedByOperator?.Invoke();
+    }
+
+    /// <summary>The recording ended and its rows kept, by whoever started it.</summary>
+    public void EndRecording()
     {
         if (!_recorder.IsRecording) return;
         string setName = _recorder.ActiveRowSetName ?? "SureTrack";
