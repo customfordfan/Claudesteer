@@ -98,7 +98,8 @@ what changed, and the verdict.
 ## Forwards or reverse at the start (fork)
 
 `StartDirection.cs` drives the first metres after a start with one antenna, where the app cannot yet
-tell forwards from reverse (the first movement is taken as forwards). Each start is a short story on
+tell forwards from reverse (the first movement is taken as forwards), and with two antennas while the
+heading between them does not come (the app then works as with one). Each start is a short story on
 the truth machine, standing, backing out or driving out, with the receiver's sentences, the IMU's
 heading from a new zero at every power-up, and the steer module's wheel angle (PGN 253):
 
@@ -110,7 +111,7 @@ heading from a new zero at every power-up, and the steer module's wheel angle (P
 | S6, S17 | moved with the app off: started somewhere else, and 2 m away with RTK fixed both times |
 | S7 | parked back on the same spot the other way round, with the app off (the stated limit) |
 | S8 | one antenna and no IMU |
-| S9 | two antennas: nothing kept, nothing said, the heading the antennas' own |
+| S9 | two antennas: the heading the antennas' own and kept where it parks; nothing said, nothing turned (a bend backing with the wheel angle sensor the wrong way round) |
 | S10 | the kept heading's file cut short by a power cut |
 | S11 | careless: the wheel angle sensor the wrong way round (Invert WAS) |
 | S12 | the key off and on with the tablet left on |
@@ -118,12 +119,15 @@ heading from a new zero at every power-up, and the steer module's wheel angle (P
 | S14 | Fork Extras › *Forwards or reverse known at the start* switched off: as the official app |
 | S15 | the app opened with the tractor already backing off the spot |
 | S16 | parked with RTK fixed, started on RTK float with the position reading 2 m off |
+| S18, S19 | two antennas: the antennas' heading lost while backing, and while standing before backing out (trees, the second antenna's cable): the antennas' last heading goes on |
+| S20 | two antennas: parked, the app closed and opened, backs out before the antennas' heading comes |
+| S21 | Dual GPS on with the second antenna unplugged: backs out, then a bend |
 
 The measure is the machine's own nose and way of travel against what the app says at every fix: the
 heading's error and whether forwards or reverse is right while standing, a metre after the first
 move, and the distance from which both stay right (the report's *Starts* table, with what the
 operator was told). A start that does not go as its story says is a finding (`START-...`), with the
-app's bug report dump as evidence, like any drive. About 3 minutes; they run with the careful
+app's bug report dump as evidence, like any drive. About 4 minutes; they run with the careful
 operator, or alone with `AGOPENWEB_SCENARIO_OPERATOR=start`.
 
 ## Host-loop budget

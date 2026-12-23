@@ -5,6 +5,7 @@
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.GPS;
+using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Gps;
 using AgOpenWeb.Services.Interfaces;
 using NSubstitute;
@@ -474,13 +475,142 @@ public class StartDirectionServiceTests
     // ── Where it does not work ───────────────────────────────────────────────────────────────────────────────────
 
     [Test]
-    public void With_dual_GPS_on_nothing_is_kept_and_what_was_kept_is_forgotten()
+    public void Dual_GPS_switched_on_with_no_antennas_heading_the_way_is_learned_again_and_what_was_kept_is_forgotten()
     {
+        // The app starts the heading again when Dual GPS goes on and the receiver gives no antennas' heading (as the
+        // official app): a heading being learned again is not one to keep.
         _rig.Park();
         _rig.Config.Connections.IsDualGps = true;
         _rig.Stand(3);
         Assert.That(File.Exists(_rig.FilePath), Is.False);
         Assert.That(_rig.Told, Is.Empty);
+    }
+
+    // ── Two antennas (Dual GPS on) ───────────────────────────────────────────────────────────────────────────────
+
+    [Test]
+    public void With_two_antennas_the_heading_is_kept_where_the_tractor_parks_and_nothing_is_checked()
+    {
+        _rig.Config.Connections.IsDualGps = true;
+        _rig.DualHeading = true;
+        _rig.WheelSign = -1;                     // a wheel angle sensor the wrong way round: no bend is read
+        _rig.Stand(0.5);
+        double worst = 0;
+        void Look() => worst = Math.Max(worst, Rig.Off(_rig.Shown, _rig.Heading));
+        _rig.Drive(-3, each: Look);
+        _rig.Drive(12, wheels: 20, each: Look);
+        _rig.Drive(-150, kmh: 8, each: Look);    // nor is 100 m at speed backwards "forwards": the antennas know
+        _rig.Stand(3);
+
+        Assert.That(worst, Is.LessThan(0.01), "the antennas' heading, fix for fix");
+        Assert.That(_rig.Told, Is.Empty);
+        var kept = StartDirectionService.Read(_rig.FilePath);
+        Assert.That(kept, Is.Not.Null, "kept for a start before the antennas' heading comes");
+        Assert.That(kept!.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
+        Assert.That(Rig.Off(kept.HeadingDeg, _rig.Heading), Is.LessThan(0.01));
+    }
+
+    [Test]
+    public void With_two_antennas_a_start_before_the_antennas_heading_comes_takes_the_heading_kept()
+    {
+        _rig.Config.Connections.IsDualGps = true;
+        _rig.DualHeading = true;
+        _rig.Stand(0.5);
+        _rig.Drive(10);
+        _rig.Stand(3);                           // parked: the antennas' heading is kept
+        _rig.StopApp();
+
+        // The key on again: the receiver finds its position before its heading, and the tractor backs out.
+        _rig.StartApp(imuZero: 300);
+        _rig.DualHeading = false;
+        _rig.Stand(1);
+        Assert.That(_rig.Fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Parked));
+        double worst = 0;
+        _rig.Drive(-3, each: () => worst = Math.Max(worst, Rig.Off(_rig.Shown, _rig.Heading)));
+
+        Assert.That(worst, Is.LessThan(1), "never drawn the wrong way round");
+        Assert.That(_rig.Fusion.IsReverse, Is.True);
+        Assert.That(_rig.Told, Has.Count.EqualTo(1));
+        Assert.That(_rig.Told[0], Does.StartWith("Heading kept from where the tractor was parked."));
+
+        // The antennas' heading comes: it is the heading from that fix on.
+        _rig.DualHeading = true;
+        _rig.Drive(-0.5);
+        Assert.That(_rig.Fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
+        Assert.That(Rig.Off(_rig.Shown, _rig.Heading), Is.LessThan(0.01));
+        Assert.That(_rig.Fusion.IsReverse, Is.True);
+        Assert.That(_rig.Told, Has.Count.EqualTo(1));
+    }
+
+    [Test]
+    public void With_two_antennas_the_key_off_and_on_with_the_app_left_open_takes_the_heading_kept_again()
+    {
+        var clock = new TestClock(new DateTime(2026, 12, 23, 8, 0, 0, DateTimeKind.Utc));
+        Clock.Set(clock);
+        try
+        {
+            _rig.Config.Connections.IsDualGps = true;
+            _rig.DualHeading = true;
+            _rig.Stand(0.5);
+            _rig.Drive(10);
+            _rig.Stand(3);
+
+            // A minute with no fix; then the receiver's position without its heading, the IMU from a new zero.
+            _rig.Gap(60);
+            clock.Advance(TimeSpan.FromSeconds(60));
+            _rig.DualHeading = false;
+            _rig.ImuZero = 300;
+            _rig.Stand(1);
+            Assert.That(_rig.Fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Parked));
+            double worst = 0;
+            _rig.Drive(-3, each: () => worst = Math.Max(worst, Rig.Off(_rig.Shown, _rig.Heading)));
+
+            Assert.That(worst, Is.LessThan(1));
+            Assert.That(_rig.Fusion.IsReverse, Is.True);
+        }
+        finally { Clock.Reset(); }
+    }
+
+    [Test]
+    public void With_two_antennas_the_heading_lost_while_backing_goes_on_from_the_antennas_last_one()
+    {
+        _rig.Config.Connections.IsDualGps = true;
+        _rig.DualHeading = true;
+        _rig.Stand(0.5);
+        _rig.Drive(5);
+        _rig.Drive(-2);
+        _rig.DualHeading = false;                // trees, the second antenna's cable
+        double worst = 0;
+        bool forwards = false;
+        _rig.Drive(-5, each: () =>
+        {
+            worst = Math.Max(worst, Rig.Off(_rig.Shown, _rig.Heading));
+            forwards |= !_rig.Fusion.IsReverse;
+        });
+
+        Assert.That(worst, Is.LessThan(1));
+        Assert.That(forwards, Is.False, "it backs all the way");
+        Assert.That(_rig.Fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual), "still what the antennas said");
+        Assert.That(_rig.Told, Is.Empty);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void With_Dual_GPS_on_and_never_an_antennas_heading_the_first_bend_turns_a_wrong_start_round(bool withImu)
+    {
+        // The second antenna unplugged with Dual GPS left on in the app: a one-antenna tractor.
+        _rig.Config.Connections.IsDualGps = true;
+        _rig.HasImu = withImu;
+        _rig.Stand(1);
+        _rig.Drive(-1.5);                        // backed out first: taken as forwards
+        Assert.That(Rig.Off(_rig.Shown, _rig.Heading), Is.GreaterThan(170));
+
+        _rig.Drive(-6, wheels: 20);
+
+        Assert.That(_rig.Fusion.IsReverse, Is.True);
+        Assert.That(Rig.Off(_rig.Shown, _rig.Heading), Is.LessThan(withImu ? 3 : 12));
+        Assert.That(_rig.Fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Bend));
+        Assert.That(_rig.Told, Is.EqualTo(new[] { "Heading turned round: the first bend showed the tractor is reversing." }));
     }
 
     [Test]
@@ -795,6 +925,7 @@ public class StartDirectionServiceTests
         public double E, N, Heading;
         public double ImuZero = 123;
         public bool HasImu = true;
+        public bool DualHeading;          // the receiver gives the antennas' heading (a $PAOGI with its heading)
         public int FixQuality = 4;
         public bool AutoSteerOn, Simulator;
         public bool WheelSensor = true, ModuleSilent;
@@ -849,7 +980,9 @@ public class StartDirectionServiceTests
             _nowMs += 100;
             if (WheelSensor && !ModuleSilent) _steerTicks++;
             Service.Before(Latitude, Longitude, speedKmh, FixQuality, Simulator);
-            double fused = Fusion.FuseHeading(0, Norm(Heading + ImuZero), HasImu, speedKmh / 3.6, E, N, false);
+            double fused = DualHeading
+                ? Fusion.FuseHeading(Norm(Heading), 0, false, speedKmh / 3.6, E, N, true)
+                : Fusion.FuseHeading(0, Norm(Heading + ImuZero), HasImu, speedKmh / 3.6, E, N, false);
             return Shown = Service.After(fused, E, N, AutoSteerOn);
         }
 

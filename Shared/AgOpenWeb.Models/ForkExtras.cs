@@ -193,7 +193,8 @@ public enum ForkExtra : uint
     /// kept where the tractor is parked (<c>ParkedHeading.json</c>) and taken from there at the next start on the same
     /// spot, the first bend checks it (the side the wheels are turned to against the way the tractor turns), and 100 m
     /// at over 7 km/h read as reversing turns it round. A heading is turned round only while AutoSteer is off. Off, as
-    /// official: the first movement after a start is taken as forwards, until Reset Direction. Never with Dual GPS on.
+    /// official: the first movement after a start is taken as forwards, until Reset Direction. With Dual GPS on only while
+    /// the receiver gives no heading between its antennas: with that heading coming, nothing is checked or turned.
     /// Its bit was the background behind the light bar's number, which the official app took (#1107, 20 Dec 2026) and
     /// does always: a key saved for that one, <c>xteBackground</c>, is no key of this one. </summary>
     StartDirection = 536870912,

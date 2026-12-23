@@ -36,9 +36,15 @@ namespace AgOpenWeb.Services.Gps;
 /// heading is turned round, however it was known.</item>
 /// </list>
 /// A heading is turned round only while AutoSteer is off: found with it on, it waits until it goes off.
-/// Never with Dual GPS on (the antennas know), nor with reverse detection off (there is no reverse to tell); with the
-/// simulator as the position source nothing is kept or read (the file is the real tractor's), and the simulator
-/// switched on or off starts the heading again.
+/// Never while the antennas' heading is the heading (Dual GPS on and the receiver giving it: the antennas know), nor
+/// with reverse detection off (there is no reverse to tell); with the simulator as the position source nothing is
+/// kept or read (the file is the real tractor's), and the simulator switched on or off starts the heading again.
+///
+/// <para><b>With Dual GPS on</b> the heading is kept where the tractor is parked too (the antennas' own), and while
+/// the receiver gives no antennas' heading (it finds its position before its heading at a start; the second
+/// antenna's cable; trees) the tractor is a one-antenna one: standing where it was parked the heading kept is the
+/// first heading, and a first move taken as forwards is checked by the first bend and by travel. With the antennas'
+/// heading coming, nothing here acts: no offer is taken, nothing is checked and nothing is turned round.</para>
 ///
 /// <para><b>Thread.</b> Its state belongs to the thread that runs the GPS cycle (the pipeline's worker, or the host
 /// loop in the simulator's time-lapse: one cycle at a time): <see cref="Before"/> and <see cref="After"/> are called
@@ -160,9 +166,10 @@ public sealed class StartDirectionService
     private long _steerTicks = long.MinValue, _steerSeenMs;
     private bool _invertWas, _invertWasSeen;
 
-    /// <summary>Whether it works: the Fork Extra on, one antenna, reverse detection on.</summary>
-    private bool On => _configStore.ForkExtras.IsOn(ForkExtra.StartDirection)
-        && !_configStore.Connections.IsDualGps && _configStore.Connections.ReverseDetection;
+    /// <summary>Whether it works: the Fork Extra on and reverse detection on. With Dual GPS on too: what it does
+    /// then is held to the fixes with no antennas' heading by the fusion (an offer is not taken at a fix that has it,
+    /// nothing is turned round) and by <see cref="After"/> (a heading known by the antennas is not checked).</summary>
+    private bool On => _configStore.ForkExtras.IsOn(ForkExtra.StartDirection) && _configStore.Connections.ReverseDetection;
 
     /// <summary>
     /// A fix, before the heading fusion looks at it: the receiver's own place (degrees), the speed (km/h, any sign),
@@ -188,7 +195,7 @@ public sealed class StartDirectionService
                 ClearMotion();
                 ClearStand();
                 _offerPending = _keptToTell = false;
-                Forget("switched off, Dual GPS on or reverse detection off");
+                Forget("switched off or reverse detection off");
             }
             return;
         }
@@ -259,8 +266,8 @@ public sealed class StartDirectionService
                     headingDeg, _offerAgain ? " again, after the fixes stopped" : "");
                 if (!_offerAgain) _keptToTell = true;
             }
-            else if (_offerPending && !_offerAgain && by != HeadingKnownBy.None)
-                _offerPending = false; // a heading was learned another way first
+            else if (_offerPending && by != HeadingKnownBy.None && (!_offerAgain || by == HeadingKnownBy.Dual))
+                _offerPending = false; // a heading was learned another way first, or the antennas say it now
 
             // Told as the tractor moves off, not when the heading is taken: at the start of the app that is the first
             // fix, before any screen is connected, and a toast sent to no screen is lost. Not told once the heading is

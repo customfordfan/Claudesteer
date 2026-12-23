@@ -104,7 +104,8 @@ public interface IGpsHeadingFusionService
     /// The vehicle stands where it was last parked, and faced <paramref name="headingDeg"/> then (fork only): the next
     /// fix takes it as the first heading, so forwards and reverse are known from the first metre. Taken only while no
     /// heading has been learned, or with <paramref name="again"/> also over one that has (the receiver or the IMU
-    /// started again while the vehicle stood: an IMU's heading starts from a new zero), and never with Dual GPS on. For
+    /// started again while the vehicle stood: an IMU's heading starts from a new zero), and never at a fix that has
+    /// the antennas' heading (with Dual GPS on and that heading missing it is taken, as with one antenna). For
     /// the next fix only; on the GPS cycle's thread, before <see cref="FuseHeading"/>.
     /// </summary>
     void OfferParkedHeading(double headingDeg, bool again = false) { }
@@ -123,19 +124,27 @@ public interface IGpsHeadingFusionService
     /// The vehicle goes the other way than the heading took it to (fork only): a bend said so
     /// (<see cref="HeadingKnownBy.Bend"/>), or it drove further and faster than one backs up while read as reversing
     /// (<see cref="HeadingKnownBy.Travel"/>). The heading is turned round, with the reverse state and the IMU's offset,
-    /// from the next fix, and <see cref="KnownBy"/> is <paramref name="by"/>. False, nothing changed, with Dual GPS on,
-    /// with reverse detection off, while the heading is the dual antenna's, or with none yet. On the GPS cycle's
-    /// thread, after <see cref="FuseHeading"/>.
+    /// from the next fix, and <see cref="KnownBy"/> is <paramref name="by"/>. False, nothing changed, with reverse
+    /// detection off, while the heading is the dual antenna's (the last fix had it), or with none yet. On the GPS
+    /// cycle's thread, after <see cref="FuseHeading"/>.
     /// </summary>
     bool TurnRound(HeadingKnownBy by = HeadingKnownBy.Bend) => false;
 
     /// <summary>
     /// Another position source (the simulator switched on or off; fork only): what was learned of the way the vehicle
     /// faces was the other source's, so the first heading is learned again, as at a start, and no position jump is
-    /// told for the step between the two. Nothing with Dual GPS on. On the GPS cycle's thread, before
-    /// <see cref="FuseHeading"/>.
+    /// told for the step between the two. Nothing when the last fix's heading was the dual antenna's
+    /// (<see cref="AnotherSource"/> covers that). On the GPS cycle's thread, before <see cref="FuseHeading"/>.
     /// </summary>
     void StartAgain() { }
+
+    /// <summary>
+    /// The next fix comes from another position source than the last one (the simulator switched on or off; fork
+    /// only): with Dual GPS on, a fix with no antennas' heading does not go on from the heading the other source's
+    /// antennas gave (the simulator always gives one), it starts from nothing, as before. Told by the cycle's pose
+    /// step whatever the Fork Extras say. On the GPS cycle's thread, before <see cref="FuseHeading"/>.
+    /// </summary>
+    void AnotherSource() { }
 
     /// <summary>A bend agreed with the way the heading took the vehicle to go (fork only): <see cref="KnownBy"/> is
     /// <see cref="HeadingKnownBy.Bend"/> from now on. On the GPS cycle's thread.</summary>

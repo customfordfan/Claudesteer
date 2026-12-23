@@ -133,13 +133,24 @@ three ways (`StartDirectionService`), with no change to the firmware:
    is turned round, and one that reads as forwards all that way is trusted from then on.
 
 A heading is turned round only while AutoSteer is off: found wrong with AutoSteer on, the app says so
-and waits until it is switched off. Nothing changes with Dual GPS on, with reverse detection off, or
-on the simulator.
+and waits until it is switched off. Nothing changes with reverse detection off or on the simulator,
+nor with Dual GPS on while the receiver gives the heading between its antennas (below).
 
 What it cannot know: a tractor moved with the app off and parked back on the same spot the other way
-round starts the wrong way round, until the first bend, 100 m of driving or a tap on the tractor. A
-receiver with two antennas whose second antenna is unplugged must have Dual GPS switched off in the
-app to be treated as one antenna.
+round starts the wrong way round, until the first bend, 100 m of driving or a tap on the tractor.
+
+**Two antennas.** With Dual GPS on and the receiver giving the heading between its antennas, that
+heading is used at every fix and reverse is read from the first 25 cm: none of the above acts. When
+that heading stops coming (the receiver still starting up, trees over one antenna, the second
+antenna's cable), the app works as with one antenna:
+
+- The antennas' last heading goes on, when the fix without it comes within 2 seconds of one that had
+  it: backing at that moment, the tractor stays the right way round. (The single-antenna heading was
+  started from nothing there, the first movement taken as forwards.) This needs no Fork Extra.
+- A two-antenna tractor keeps its heading where it parks too, so a start with the tractor backing out
+  before the receiver gives its heading uses the heading kept.
+- With Dual GPS left on and the second antenna unplugged, the first bend and the 100 m act as with
+  one antenna.
 
 `ParkedHeading.json`:
 

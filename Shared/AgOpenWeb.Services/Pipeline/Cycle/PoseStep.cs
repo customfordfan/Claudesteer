@@ -204,6 +204,8 @@ internal sealed class PoseStep
         if (SimulatorEnabled != _rtkHoldSimulator)
         {
             _rtkHold.Reset(); // another position source
+            // ... whose antennas' heading is not the one to go on from when this source's is missing (fork only).
+            _headingFusion.AnotherSource();
             _rtkHoldSimulator = SimulatorEnabled;
         }
         RtkHoldNotice = null;
