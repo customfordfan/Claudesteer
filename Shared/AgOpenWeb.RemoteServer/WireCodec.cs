@@ -612,8 +612,9 @@ public static class WireCodec
         w.Write(c.Tram.HighlightFirstPass);
         // The quick buttons on the bottom bar, picked on the Bar Buttons page (fork only): QuickButton bits (i32).
         w.Write((int)c.QuickButtons);
-        // SureTrack rows (from GeminiSteer): nearest-row capture (u8, f64, f64), then the row units' count (i32), spacing,
-        // lateral and fore-aft offset (f64 each). Last in the frame; the page reads them only when the frame has them.
+        // SureTrack rows (from GeminiSteer): nearest-row capture (u8, f64, f64), then the implement's rows as its
+        // sections give them: count (i32), spacing, lateral and fore-aft offset (f64 each). The page reads them only when
+        // the frame has them.
         DB(a.IsAutoSelectRowEnabled);
         w.Write(a.RowCaptureDistance);
         w.Write(a.RowCaptureHeadingDegrees);
@@ -627,6 +628,8 @@ public static class WireCodec
         DB(a.SureTrackAvoidGuessRows);
         w.Write(a.SureTrackRowPhaseShift);
         DB(a.SureTrackShowGuessRows);
+        // The crop rows in each section (i32, Tool > Sections). Last in the frame.
+        w.Write(c.Tool.RowsPerSection);
         return ms.ToArray();
     }
 

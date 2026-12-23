@@ -10,6 +10,7 @@ using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
 using System.Reflection;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.Interfaces;
 
@@ -1052,7 +1053,7 @@ public sealed class SceneProjector : System.IDisposable
                 t.IsSectionOffWhenOut, t.IsHeadlandSectionControl, t.MinCoverage, t.SlowSpeedCutoff,
                 t.CoverageMargin, t.IsWorkSwitchEnabled, t.IsWorkSwitchActiveLow, t.IsWorkSwitchManualSections,
                 t.IsSteerSwitchEnabled, t.IsSteerSwitchManualSections, _config.ActualToolWidth, (int)t.Picture, t.PictureColor,
-                (int)t.PaintedArea, t.PassesOverLowObstacles, t.TrailingMaxAngle, t.SteerTrimInWork, t.ImportedPicture),
+                (int)t.PaintedArea, t.PassesOverLowObstacles, t.TrailingMaxAngle, t.SteerTrimInWork, t.ImportedPicture, t.RowsPerSection),
             new UturnConfigDto(g.UTurnStyle, g.UTurnExtension, g.UTurnSmoothing, g.UTurnRadius, g.UTurnDistanceFromBoundary, g.MaxTurnLength,
                 g.GoAroundRadius, g.GoAroundMargin, g.UTurnCrossGap, (int)g.LineEntryMode, g.LineEntryStraight,
                 g.UTurnForFrontTool, g.UTurnForTrailedTool, g.UTurnTrailedOpen, (int)g.DeadEndWay, g.UTurnTeardrop,
@@ -1110,7 +1111,7 @@ public sealed class SceneProjector : System.IDisposable
             a.SideBalance, a.SideMinExtra, a.WheelSpeedDegS,
             a.XteFilterMinCm, a.XteFilterSeconds,
             g.IsAutoSelectRowEnabled, g.RowCaptureDistance, g.RowCaptureHeadingDegrees,
-            _config.Tool.SureTrackRowCount, _config.Tool.SureTrackRowSpacing,
+            ImplementRows.Count(_config), ImplementRows.Spacing(_config),
             _config.Tool.SureTrackRowLateralOffset, _config.Tool.SureTrackRowLongitudinalOffset,
             _config.Tool.SureTrackAlignmentMode, _config.Tool.SureTrackAvoidGuessRows,
             _config.Tool.SureTrackRowPhaseShift, _config.Tool.SureTrackShowGuessRows);
@@ -1258,11 +1259,11 @@ public sealed class SceneProjector : System.IDisposable
                                   gdc.GoalPointLookAheadMult, gdc.GoalPointAcquireFactor, gdc.UTurnCompensation, asc.SideHillCompensation,
                                   asc.ManualTurnsSpeed, asc.MinSteerSpeed, asc.MaxSteerSpeed, asc.NextGuidanceTime, asc.WheelSpeedDegS,
                                   asc.XteFilterMinCm, asc.XteFilterSeconds,
-                                  gdc.RowCaptureDistance, gdc.RowCaptureHeadingDegrees, _config.Tool.SureTrackRowSpacing,
+                                  gdc.RowCaptureDistance, gdc.RowCaptureHeadingDegrees, ImplementRows.Spacing(_config),
                                   _config.Tool.SureTrackRowLateralOffset, _config.Tool.SureTrackRowLongitudinalOffset })
             h = h * 31 + d.GetHashCode();
         // SureTrack (each in its own place, so no two changes together leave the sum as it was).
-        h = h * 31 + _config.Tool.SureTrackRowCount;
+        h = h * 31 + _config.Tool.RowsPerSection;
         h = h * 31 + _config.Tool.SureTrackAlignmentMode;
         h = h * 31 + _config.Tool.SureTrackRowPhaseShift;
         h = h * 31 + (_config.Tool.SureTrackAvoidGuessRows ? 1 : 0) + (_config.Tool.SureTrackShowGuessRows ? 2 : 0);

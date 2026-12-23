@@ -165,8 +165,7 @@ public static class ToolProfileJsonService
                 PassesOverLowObstacles = store.Tool.PassesOverLowObstacles,
                 TrailingMaxAngle = store.Tool.TrailingMaxAngle,
                 SteerTrimInWork = store.Tool.SteerTrimInWork,
-                SureTrackRowCount = store.Tool.SureTrackRowCount,
-                SureTrackRowSpacing = store.Tool.SureTrackRowSpacing,
+                RowsPerSection = store.Tool.RowsPerSection,
                 SureTrackRowLateralOffset = store.Tool.SureTrackRowLateralOffset,
                 SureTrackRowLongitudinalOffset = store.Tool.SureTrackRowLongitudinalOffset,
                 SureTrackAlignmentMode = store.Tool.SureTrackAlignmentMode,
@@ -293,9 +292,9 @@ public static class ToolProfileJsonService
         store.Tool.TrailingMaxAngle = dto.Tool?.TrailingMaxAngle ?? 0;
         // The steer angle it needs in work beside the tractor's zero (fork only); missing = 0, nothing added, as before it.
         store.Tool.SteerTrimInWork = dto.Tool?.SteerTrimInWork ?? 0;
-        // SureTrack: the planter's rows, and how a later implement lines up on them; missing = the defaults.
-        store.Tool.SureTrackRowCount = dto.Tool?.SureTrackRowCount ?? ToolConfig.DefaultSureTrackRowCount;
-        store.Tool.SureTrackRowSpacing = dto.Tool?.SureTrackRowSpacing ?? ToolConfig.DefaultSureTrackRowSpacing;
+        // The crop rows in each section; missing = one, a clutch on every row.
+        store.Tool.RowsPerSection = dto.Tool?.RowsPerSection ?? 1;
+        // SureTrack: the rows' offsets, and how a later implement lines up on them; missing = the defaults.
         store.Tool.SureTrackRowLateralOffset = dto.Tool?.SureTrackRowLateralOffset ?? 0.0;
         store.Tool.SureTrackRowLongitudinalOffset = dto.Tool?.SureTrackRowLongitudinalOffset ?? 0.0;
         store.Tool.SureTrackAlignmentMode = dto.Tool?.SureTrackAlignmentMode ?? 0;
@@ -457,9 +456,9 @@ public static class ToolProfileJsonService
         public double? TrailingMaxAngle { get; set; }
         /// <summary>The steer angle the implement needs in work beside the tractor's zero, degrees; fork only, 0 when missing.</summary>
         public double? SteerTrimInWork { get; set; }
-        /// <summary>SureTrack: the planter's rows (count, spacing, offsets) and how a later implement lines up on them.</summary>
-        public int? SureTrackRowCount { get; set; }
-        public double? SureTrackRowSpacing { get; set; }
+        /// <summary>The crop rows in each section; 1 when missing.</summary>
+        public int? RowsPerSection { get; set; }
+        /// <summary>SureTrack: the rows' offsets and how a later implement lines up on them.</summary>
         public double? SureTrackRowLateralOffset { get; set; }
         public double? SureTrackRowLongitudinalOffset { get; set; }
         public int? SureTrackAlignmentMode { get; set; }

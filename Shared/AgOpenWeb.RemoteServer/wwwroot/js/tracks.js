@@ -769,7 +769,7 @@ let trkSel = -1; // index into scene.trackList, or -1
 const expandedRowSets = new Set(); // rowSetIds currently expanded in Tracks Manager
 function renderRowCaptureControls() {
   // SureTrack keeps to two buttons: the closest line, the rows, the alignment and the guess lines are automatic, and
-  // the row spacing is the implement's (Tool settings; Docs/SURETRACK.md).
+  // the rows are the implement's sections' (Tool, Sections; Docs/SURETRACK.md).
   const apBtn = document.getElementById('trk-ap-toggle');
   if (apBtn) {
     const rec = !!(scene && scene.isSureTrackRecording);

@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Guidance;
+using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.Interfaces;
 using TrackModel = AgOpenWeb.Models.Track.Track;
@@ -39,7 +40,8 @@ public sealed class ToolPositionImplementPoseSource : IImplementPoseSource
 
 /// <summary>
 /// Records individual finite <see cref="TrackType.Row"/> paths for every row unit on a planter
-/// or strip-till bar during a source pass (Phase 3 of PR #292 / Issue #954).
+/// or strip-till bar during a source pass (Phase 3 of PR #292 / Issue #954). The rows are the implement's own, from its
+/// sections (<see cref="ImplementRows"/>): each lies where its section does and is recorded while that section is on.
 ///
 /// Threading: owned by the host loop (called from the UI/host GPS-result handler and user
 /// Start/Stop commands). Completely decoupled from <c>GuidanceStep</c> / <c>PoseStep</c>.
@@ -59,6 +61,7 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
     private string? _rowSetId;
     private string? _rowSetName;
     private int _rowCount;
+    private int _rowsPerSection = 1;
     private double _rowSpacing;
     private double _lateralOffset;
     private double _longitudinalOffset;
@@ -86,8 +89,9 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
     public void Start(string? rowSetName = null)
     {
         var tool = _configStore.Tool;
-        _rowCount = Math.Clamp(tool.SureTrackRowCount, 1, 96);
-        _rowSpacing = tool.SureTrackRowSpacing > 0 ? tool.SureTrackRowSpacing : ToolConfig.DefaultSureTrackRowSpacing;
+        _rowCount = ImplementRows.Count(_configStore);
+        _rowsPerSection = Math.Max(1, tool.RowsPerSection);
+        _rowSpacing = ImplementRows.Spacing(_configStore);
         _lateralOffset = tool.SureTrackRowLateralOffset;
         _longitudinalOffset = tool.SureTrackRowLongitudinalOffset;
 
@@ -121,18 +125,21 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
         double sinH = Math.Sin(pose.HeadingRadians);
         double cosH = Math.Cos(pose.HeadingRadians);
 
+        double workSide = _sectionControlService.WorkSideShift;
         List<TrackModel>? finalized = null;
         bool anyActiveNow = false;
 
         for (int i = 0; i < _rowCount; i++)
         {
-            double yi = RowLateralPosition(i, _rowCount, _rowSpacing, _lateralOffset);
-            bool rowOn = IsRowSectionOn(yi, sections, numSections);
+            int s = i / _rowsPerSection;
+            bool rowOn = s < numSections && sections[s].IsOn;
 
             var buf = _activeBuffers[i];
             if (rowOn)
             {
                 anyActiveNow = true;
+                double yi = workSide + _lateralOffset
+                    + ImplementRows.Across(sections[s].PositionLeft, sections[s].PositionRight, i % _rowsPerSection, _rowsPerSection);
                 double e = pose.Easting + _longitudinalOffset * sinH + yi * cosH;
                 double n = pose.Northing + _longitudinalOffset * cosH - yi * sinH;
 
@@ -195,42 +202,6 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
         _wasAnyRowActive = false;
         _completedRowCount = 0;
         _activeBuffers = Array.Empty<List<Vec3>>();
-    }
-
-    /// <summary>
-    /// Lateral offset (metres, + = right) of row unit <paramref name="rowIndex"/> in an
-    /// <paramref name="rowCount"/>-row array with spacing <paramref name="rowSpacing"/> and
-    /// centre offset <paramref name="lateralOffset"/>.
-    /// </summary>
-    public static double RowLateralPosition(int rowIndex, int rowCount, double rowSpacing, double lateralOffset) =>
-        lateralOffset + (rowIndex - (rowCount - 1) / 2.0) * rowSpacing;
-
-    private static bool IsRowSectionOn(double lateralY, IReadOnlyList<SectionControlState> sections, int numSections)
-    {
-        if (numSections <= 0)
-            return false;
-
-        // First look for the section whose [PositionLeft, PositionRight] span contains this row.
-        int nearestIdx = -1;
-        double nearestDist = double.MaxValue;
-        for (int s = 0; s < numSections; s++)
-        {
-            var sec = sections[s];
-            double left = Math.Min(sec.PositionLeft, sec.PositionRight);
-            double right = Math.Max(sec.PositionLeft, sec.PositionRight);
-            if (lateralY >= left - 1e-4 && lateralY <= right + 1e-4)
-                return sec.IsOn;
-
-            double d = lateralY < left ? left - lateralY : lateralY - right;
-            if (d < nearestDist)
-            {
-                nearestDist = d;
-                nearestIdx = s;
-            }
-        }
-
-        // Row sits slightly outside section bounds: fall back to nearest section.
-        return nearestIdx >= 0 && sections[nearestIdx].IsOn;
     }
 
     private TrackModel? TryFinalizeBuffer(List<Vec3> raw, int rowIndexInPass)

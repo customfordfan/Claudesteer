@@ -698,9 +698,6 @@ public static partial class RemoteServerWiring
                                 case "suretrack.guideDisable":
                                     sureTrack?.DisableGuidance();
                                     return;
-                                case "suretrack.fitToolWidth": // arg = rowSetId, or empty for the active set
-                                    sureTrack?.FitRowsToTool(string.IsNullOrWhiteSpace(arg) ? null : arg.Trim());
-                                    return;
                                 case "suretrack.stepPass": // arg = +1 / -1
                                     if (int.TryParse(arg, System.Globalization.NumberStyles.Integer, inv, out var apStep) && apStep != 0)
                                         sureTrack?.StepPass(Math.Sign(apStep));

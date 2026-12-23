@@ -9,6 +9,7 @@ using System.Threading;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Guidance;
+using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.Interfaces;
 using TrackModel = AgOpenWeb.Models.Track.Track;
@@ -101,7 +102,7 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         }
 
         var result = new List<RowSetSummary>(order.Count + (ungroupedCount > 0 ? 1 : 0));
-        double fallbackSpacing = DefaultNominalSpacing();
+        double fallbackSpacing = UnknownRowSpacing;
         for (int i = 0; i < order.Count; i++)
         {
             string id = order[i];
@@ -272,30 +273,6 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         }
     }
 
-    public int FitRowCountToToolWidth(IReadOnlyList<TrackModel> fieldTracks, string? rowSetId = null)
-    {
-        double spacing = DefaultNominalSpacing();
-        var sets = GetAvailableRowSets(fieldTracks);
-        string? targetId = !string.IsNullOrWhiteSpace(rowSetId) ? rowSetId : _activeRowSetId;
-        for (int i = 0; i < sets.Count; i++)
-        {
-            if (targetId == null || string.Equals(sets[i].RowSetId, targetId, StringComparison.Ordinal))
-            {
-                spacing = sets[i].NominalRowSpacingMeters;
-                break;
-            }
-        }
-
-        double width = _configStore.ActualToolWidth > 0.1 ? _configStore.ActualToolWidth : _configStore.Tool.Width;
-        int rows = Math.Clamp((int)Math.Round(width / Math.Max(0.1, spacing), MidpointRounding.AwayFromZero), 1, 96);
-        _configStore.Tool.SureTrackRowCount = rows;
-        _configStore.MarkChanged();
-        Invalidate();
-        if (_isEnabled)
-            Refresh(fieldTracks);
-        return rows;
-    }
-
     private void DisableCore()
     {
         _isEnabled = false;
@@ -309,22 +286,47 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         Volatile.Write(ref _snapshot, disabled);
     }
 
-    private double DefaultNominalSpacing() =>
-        _configStore.Tool.SureTrackRowSpacing > 0
-            ? _configStore.Tool.SureTrackRowSpacing
-            : ToolConfig.DefaultSureTrackRowSpacing;
+    /// <summary>The spacing taken for rows that say none and have no other beside them, metres (30 in).</summary>
+    private const double UnknownRowSpacing = 0.762;
+
+    /// <summary>
+    /// How far apart rows recorded one by one lie (they carry no spacing): the median, over the rows, of the distance
+    /// from a row's middle to the nearest other row beside it.
+    /// </summary>
+    private static double MeasuredSpacing(List<SourceRowEntry> rows)
+    {
+        const double samePlace = 0.1, mostApart = 5.0; // nearer is the same row again; further is no neighbour
+        var gaps = new List<double>(rows.Count);
+        for (int i = 0; i < rows.Count; i++)
+        {
+            var mid = SampleAtFraction(rows[i].Points, rows[i].Length * 0.5);
+            double nearest = double.MaxValue;
+            for (int j = 0; j < rows.Count; j++)
+            {
+                if (j == i || !TryProjectInterior(rows[j].Points, rows[j].Length, mid.Easting, mid.Northing,
+                        mostApart * mostApart, out double s)) continue;
+                var beside = SampleAtFraction(rows[j].Points, s);
+                double gap = Math.Sqrt((beside.Easting - mid.Easting) * (beside.Easting - mid.Easting)
+                    + (beside.Northing - mid.Northing) * (beside.Northing - mid.Northing));
+                if (gap > samePlace && gap < nearest) nearest = gap;
+            }
+            if (nearest < double.MaxValue) gaps.Add(nearest);
+        }
+        if (gaps.Count == 0) return UnknownRowSpacing;
+        gaps.Sort();
+        return gaps[gaps.Count / 2];
+    }
 
     private long ComputeInputFingerprint(IReadOnlyList<TrackModel> fieldTracks, string rowSetId)
     {
         var tool = _configStore.Tool;
         long h = 17;
         h = h * 31 + rowSetId.GetHashCode(StringComparison.Ordinal);
-        h = h * 31 + tool.SureTrackRowCount;
         h = h * 31 + tool.SureTrackAlignmentMode;
         h = h * 31 + (tool.SureTrackAvoidGuessRows ? 1 : 0);
         h = h * 31 + (tool.SureTrackShowGuessRows ? 1 : 0);
         h = h * 31 + tool.SureTrackRowPhaseShift;
-        h = h * 31 + BitConverter.DoubleToInt64Bits(tool.SureTrackRowSpacing);
+        h = h * 31 + BitConverter.DoubleToInt64Bits(_configStore.ActualToolWidth);
 
         if (fieldTracks != null)
         {
@@ -408,9 +410,10 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
             return _snapshot;
         }
 
-        double nominalSpacing = spacingCount > 0 ? spacingSum / spacingCount : DefaultNominalSpacing();
+        double nominalSpacing = spacingCount > 0 ? spacingSum / spacingCount : MeasuredSpacing(rawRows);
         var tool = _configStore.Tool;
-        int mRows = Math.Clamp(tool.SureTrackRowCount, 1, 96);
+        // As many of these rows as the implement in use is wide: its sections say, whatever it recorded or not.
+        int mRows = ImplementRows.Covered(_configStore.ActualToolWidth, nominalSpacing);
         var alignMode = Enum.IsDefined(typeof(SureTrackAlignmentMode), tool.SureTrackAlignmentMode)
             ? (SureTrackAlignmentMode)tool.SureTrackAlignmentMode
             : SureTrackAlignmentMode.Auto;

@@ -765,7 +765,7 @@ window.RemoteTransport = {
             xteFilterSeconds: 2,
             // SureTrack rows (from GeminiSteer): defaults until the frame's tail says otherwise (below)
             isAutoSelectRowEnabled: false, rowCaptureDistance: 1.5, rowCaptureHeadingDegrees: 30,
-            sureTrackRowCount: 12, sureTrackRowSpacing: 0.762, sureTrackRowLateralOffset: 0, sureTrackRowLongitudinalOffset: 0,
+            sureTrackRowCount: 1, sureTrackRowSpacing: 1, sureTrackRowLateralOffset: 0, sureTrackRowLongitudinalOffset: 0,
             sureTrackAlignmentMode: 0, sureTrackAvoidGuessRows: false, sureTrackRowPhaseShift: 0, sureTrackShowGuessRows: true,
           };
           // fork: the extras switched off on the Fork Extras page (ForkExtra bits), then the buttons hidden on the Bar
@@ -799,7 +799,8 @@ window.RemoteTransport = {
           if (o + 5 <= dv.byteLength) { tram.highlight = !!u8(); tram.highlightFirst = i32(); }
           // The quick buttons on the bottom bar (QuickButton bits; none from a host from before them).
           const quickButtons = o + 4 <= dv.byteLength ? i32() >>> 0 : 0;
-          // SureTrack rows (from GeminiSteer): nearest-row capture, then the row units' count, spacing and offsets.
+          // SureTrack rows (from GeminiSteer): nearest-row capture, then the implement's rows as its sections
+          // give them (count, spacing) and their offsets.
           if (o + 45 <= dv.byteLength) {
             autosteer.isAutoSelectRowEnabled = !!u8(); autosteer.rowCaptureDistance = f64(); autosteer.rowCaptureHeadingDegrees = f64();
             autosteer.sureTrackRowCount = i32(); autosteer.sureTrackRowSpacing = f64();
@@ -809,6 +810,8 @@ window.RemoteTransport = {
             autosteer.sureTrackAlignmentMode = i32(); autosteer.sureTrackAvoidGuessRows = !!u8();
             autosteer.sureTrackRowPhaseShift = i32(); autosteer.sureTrackShowGuessRows = !!u8();
           }
+          // The crop rows in each section (Tool > Sections; one from a host from before them).
+          tool.rowsPerSection = o + 4 <= dv.byteLength ? i32() : 1;
           handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures, quickButtons });
           break;
         }

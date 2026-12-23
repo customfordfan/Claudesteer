@@ -576,28 +576,24 @@ public class ToolConfig : SettingsObject
         set => Set(ref _steerTrimInWork, value);
     }
 
-    // SureTrack planter / row-unit geometry (Phase 3 of PR #292 / Issue #954)
-    public const int DefaultSureTrackRowCount = 12;
-    public const double DefaultSureTrackRowSpacing = 0.762; // 30 inches in metres
+    /// <summary>The most rows a section can have (<see cref="RowsPerSection"/>).</summary>
+    public const int MaxRowsPerSection = 48;
 
-    private int _sureTrackRowCount = DefaultSureTrackRowCount;
-    /// <summary>Number of individual crop rows planted/worked per pass by this implement.</summary>
-    public int SureTrackRowCount
+    private int _rowsPerSection = 1;
+    /// <summary>
+    /// Crop rows in each section (Tool › Sections), 1 by default: a planter with a clutch on every row. With the
+    /// sections' count and widths it is all SureTrack needs to know where the implement's rows are
+    /// (<see cref="Tool.ImplementRows"/>).
+    /// </summary>
+    public int RowsPerSection
     {
-        get => _sureTrackRowCount;
-        set => Set(ref _sureTrackRowCount, value);
+        get => _rowsPerSection;
+        set => Set(ref _rowsPerSection, value);
     }
 
-    private double _sureTrackRowSpacing = DefaultSureTrackRowSpacing;
-    /// <summary>Centre-to-centre spacing between adjacent crop rows, in metres.</summary>
-    public double SureTrackRowSpacing
-    {
-        get => _sureTrackRowSpacing;
-        set => Set(ref _sureTrackRowSpacing, value);
-    }
-
+    // SureTrack row-unit geometry (Phase 3 of PR #292 / Issue #954)
     private double _sureTrackRowLateralOffset;
-    /// <summary>Lateral offset (y_0, metres, + = right) of the row-unit array centre from the implement centre.</summary>
+    /// <summary>Lateral offset (y_0, metres, + = right) of the rows from the places the sections give them.</summary>
     public double SureTrackRowLateralOffset
     {
         get => _sureTrackRowLateralOffset;
@@ -631,7 +627,7 @@ public class ToolConfig : SettingsObject
     }
 
     private int _sureTrackRowPhaseShift;
-    /// <summary>Whole-row lateral shift (0 .. SureTrackRowCount - 1) applied to continuous cross-width pass tiling.</summary>
+    /// <summary>Whole-row lateral shift applied to continuous cross-width pass tiling.</summary>
     public int SureTrackRowPhaseShift
     {
         get => _sureTrackRowPhaseShift;

@@ -59,8 +59,4 @@ public interface ISureTrackGuidanceService
 
     /// <summary>Steps from <paramref name="currentTrack"/> by <paramref name="delta"/> passes (-1 left/previous, +1 right/next).</summary>
     SureTrackPass? StepPass(IReadOnlyList<TrackModel> fieldTracks, TrackModel? currentTrack, int delta);
-
-    /// <summary>Calculates the whole-row count matching the current <c>ActualToolWidth</c> divided by the row set's nominal spacing,
-    /// updates <c>ToolConfig.SureTrackRowCount</c>, and returns the new row count.</summary>
-    int FitRowCountToToolWidth(IReadOnlyList<TrackModel> fieldTracks, string? rowSetId = null);
 }

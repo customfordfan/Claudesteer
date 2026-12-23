@@ -182,17 +182,8 @@ public sealed class SureTrackController
             _vm.StatusMessage = $"SureTrack recording already active ({_recorder.ActiveRowSetName})";
             return;
         }
-        FitRowCountToTool(); // the number of rows follows the implement's width: no setting for it
         _recorder.Start(rowSetName);
         _vm.StatusMessage = $"SureTrack recording started: {_recorder.ActiveRowSetName}";
-    }
-
-    private void FitRowCountToTool()
-    {
-        double spacing = _store.Tool.SureTrackRowSpacing;
-        double width = _store.ActualToolWidth;
-        if (spacing <= 0.0 || width <= 0.1) return;
-        _store.Tool.SureTrackRowCount = Math.Clamp((int)Math.Round(width / Math.Max(0.1, spacing), MidpointRounding.AwayFromZero), 1, 96);
     }
 
     public void StopRecording()
@@ -293,13 +284,6 @@ public sealed class SureTrackController
         if (ReferenceEquals(next.Track, _vm.SelectedTrack)) return;
         ChangeTrack(next.Track, "SureTrack pass changed");
         _vm.StatusMessage = $"Active pass: {next.Track.Name}";
-    }
-
-    public void FitRowsToTool(string? rowSetId)
-    {
-        int rows = _guidance.FitRowCountToToolWidth(_vm.SavedTracks, rowSetId);
-        RefreshAfterConfigChange();
-        _vm.StatusMessage = $"SureTrack width matched to tool: {rows} row(s)";
     }
 
     /// <summary>An SureTrack setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>

@@ -373,8 +373,6 @@ public static partial class RemoteServerWiring
             case "row.autoSelect": gd.IsAutoSelectRowEnabled = B(); store.MarkChanged(); return;
             case "row.captureDistance": if (D(out var rcd)) { gd.RowCaptureDistance = rcd; store.MarkChanged(); } return;
             case "row.captureHeading": if (D(out var rch)) { gd.RowCaptureHeadingDegrees = rch; store.MarkChanged(); } return;
-            case "suretrack.rowCount": if (I(out var aprc)) { tool.SureTrackRowCount = aprc; store.MarkChanged(); } return;
-            case "suretrack.rowSpacing": if (D(out var aprs)) { tool.SureTrackRowSpacing = aprs; store.MarkChanged(); } return;
             case "suretrack.lateralOffset": if (D(out var aplo)) { tool.SureTrackRowLateralOffset = aplo; store.MarkChanged(); } return;
             case "suretrack.longitudinalOffset": if (D(out var apxo)) { tool.SureTrackRowLongitudinalOffset = apxo; store.MarkChanged(); } return;
             case "suretrack.alignment": if (I(out var apal)) { tool.SureTrackAlignmentMode = apal; store.MarkChanged(); } return;
@@ -387,6 +385,7 @@ public static partial class RemoteServerWiring
             case "tool.defaultSectionWidth": if (D(out var t13)) store.ApplyDefaultSectionWidth(t13); return;
             case "tool.minCoverage": if (I(out var t14)) tool.MinCoverage = t14; return;
             case "tool.numSections": if (I(out var t15)) store.ApplySectionCount(t15); return;
+            case "tool.rowsPerSection": if (I(out var rps)) tool.RowsPerSection = rps; return;
             case "tool.zones": if (I(out var t16)) tool.Zones = t16; return;
             case "tool.isSectionsNotZones": tool.IsSectionsNotZones = B(); return;
             case "tool.isMultiColoredSections": tool.IsMultiColoredSections = B(); return;

@@ -710,12 +710,13 @@ public record AutoSteerConfigDto(
     double WheelSpeedDegS = 0,
     // Fork: the XTE display filter, cm and s (the light bar's number only). Written in the Config frame's tail, not here.
     double XteFilterMinCm = 1.5, double XteFilterSeconds = 2.0,
-    // SureTrack: finite row acquisition, the planter's rows, and cross-width guidance.
+    // SureTrack: finite row acquisition, the implement's rows as its sections give them (ImplementRows: how many and how
+    // far apart, m; to show, not settings), and cross-width guidance.
     bool IsAutoSelectRowEnabled = false,
     double RowCaptureDistance = 1.5,
     double RowCaptureHeadingDegrees = 30.0,
-    int SureTrackRowCount = 12,
-    double SureTrackRowSpacing = 0.762,
+    int SureTrackRowCount = 1,
+    double SureTrackRowSpacing = 1.0,
     double SureTrackRowLateralOffset = 0.0,
     double SureTrackRowLongitudinalOffset = 0.0,
     int SureTrackAlignmentMode = 0,
@@ -779,7 +780,9 @@ public record ToolConfigDto(
     double SteerTrimInWork = 0,
     // The machine picture a user imported, drawn in place of the app's own (ToolConfig.ImportedPicture, a pack's id;
     // "" none); fork only. Sent in the Config frame's tail.
-    string ImportedPicture = "");
+    string ImportedPicture = "",
+    // Crop rows in each section (ToolConfig.RowsPerSection). The Config frame's last field.
+    int RowsPerSection = 1);
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
 /// <param name="MaxTurnLength">The longest U-turn the search planner makes, m (official 2.5a).</param>

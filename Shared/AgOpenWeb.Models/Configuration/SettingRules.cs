@@ -238,8 +238,7 @@ public static class SettingRules
         R<SimulatorConfig>(nameof(SimulatorConfig.Heading), null, "Simulator heading", -Inf, Inf),
 
         // ── SureTrack (rows recorded while planting, from GeminiSteer) ──
-        R<ToolConfig>(nameof(ToolConfig.SureTrackRowCount), null, "SureTrack row count", 1, 96, whole: true),
-        R<ToolConfig>(nameof(ToolConfig.SureTrackRowSpacing), null, "SureTrack row spacing", 0.1, 5.0, SettingUnit.Metre),
+        R<ToolConfig>(nameof(ToolConfig.RowsPerSection), "tool.rowsPerSection", "Rows per section", 1, ToolConfig.MaxRowsPerSection, whole: true),
         R<ToolConfig>(nameof(ToolConfig.SureTrackRowLateralOffset), null, "SureTrack row lateral offset", -5, 5, SettingUnit.Metre),
         R<ToolConfig>(nameof(ToolConfig.SureTrackRowLongitudinalOffset), null, "SureTrack row longitudinal offset", -10, 10, SettingUnit.Metre),
         R<ToolConfig>(nameof(ToolConfig.SureTrackAlignmentMode), null, "SureTrack alignment mode", 0, 2, whole: true),
