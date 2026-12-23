@@ -6,9 +6,8 @@ upstream later is a copy, not a rewrite. They hold for the whole project, every 
 change, not only the passive steering (T, 23 Dec 2026). The rules come from the official repository as of
 23 Dec 2026: its `CONTRIBUTING.md`, `Plans/CONTRIBUTION_GATE_PLAN.md`, the PR template, its CI, the
 commit log (2,723 of 3,384 commits on `develop` by chriskinal) and Chris's reviews on PRs #610,
-#613, #888, #900/#944 and #996. **Not read yet:** the comments on #1120 (D-T25's passive implement
-guidance, the feature nearest ours). Only its code and docs were read, *What #1120 shows* below; add
-Chris's own words here once they can be read. Renato (renatorgr) is the model: about 45 of his fork's fixes were
+#613, #888, #900/#944, #996 and #1120 (D-T25's passive implement guidance, the feature nearest ours: his
+points one by one in *What #1120 shows*, from the comments T pasted on 23 Dec 2026). Renato (renatorgr) is the model: about 45 of his fork's fixes were
 merged upstream as small `fix/...-official` branches rebuilt on official `develop`.
 
 ## Where code goes
@@ -25,7 +24,15 @@ The architecture rules are hard limits, held by tests that fail a PR on their ow
 - **Every service states its thread** in its class comment: who owns its state, who reads it, how a
   change crosses. Writes are checked with `OwnerThread` or `IUiDispatcher.CheckAccess`.
 - **The GPS cycle is a list of steps** (`Services/Pipeline/Cycle/`): new per-fix logic is a step
-  placed where its order is explained, with no allocation per fix (the hot-path budgets count bytes).
+  placed where its order is explained, with no allocation per fix (the hot-path budgets count bytes). A step
+  owns its state, takes what it needs as declared inputs and hands its result on as a declared output; it
+  never reaches into another step, and a call with a long row of arguments is not a declared input (#1120).
+- **Settings are written on the host loop only** (#1120). The GPS cycle never writes `ConfigurationStore`:
+  what it decides goes out with its snapshot or results, and the host loop applies it.
+- **Simulator-only code stays out of the paths a real drive goes through** (#1120): it lives in the
+  simulator, or behind a seam the simulator owns.
+- **A setting is kept with what it belongs to** (#1120): no copy of vehicle or guidance settings inside the
+  tool's; a calibration is a record of its own, keyed to the profile.
 - **Pipeline computes, view model coordinates, web client renders.** No geometry in a view model or
   in `wwwroot/js/`. UI commands push intents through `IPipelineIntents`.
 - **Everything in `Shared/`** unless it needs a platform API.
@@ -85,8 +92,8 @@ upstream.
 
 ## Fork habits that don't go upstream
 
-- **No Fork Extras switch for new features** (decided 7 Dec 2026). Upstream has no Fork Extras page;
-  the passive implement steering work gets none.
+- **No Fork Extras switch for new features** (decided 7 Dec 2026). Chris asked #1120 to drop its Fork Extras
+  menu: a feature is switched in `FeatureSwitches`, never by a second switch system.
 - **Fork tails on the Status and Config frames**: upstream frames have their own order. Keep the
   fork's encoding of a feature in one place so it can be rebuilt on upstream's frame.
 - **`CLAUDE.md` as the record of each feature**: upstream CI refuses the change. Put the reasoning in
@@ -116,21 +123,35 @@ rules. Until Release 1 only defect fixes are merged there.
 
 ## What #1120 shows
 
-Upstream PR #1120 (D-T25, *Passive Implement Guidance*, open) is another build of what our implement steering
-does. Its last commits (21 Dec 2026) rework it to the rules, so they show where such a feature is held to them.
-Read from its code and docs, not from the review comments, beside ours on 23 Dec 2026:
+Upstream PR #1120 (D-T25, *Passive Implement Guidance*, open, labelled enhancement) is another build of what our
+implement steering does. Chris reviewed it on 21 Dec 2026. He called its approach the right one: measure the
+implement, shift the tractor's line by a bounded offset, let AutoSteer steer as usual. He settles points 1 and 2
+first, as they shape the rest, and offers to look at a sketch of the cycle step before code is moved. His points,
+beside ours as read in the code on 23 Dec 2026:
 
-| What it was brought to | Ours |
+| Chris's point | Ours |
 |---|---|
-| Settings checked by `SettingRules` | Done |
-| No `ArchitectureBudgets.txt` change | Done: the view model shrank (16,709 to 16,626 lines since 17 Dec) |
-| Per-fix work in the cycle; a step of its own is still open there | Done: `ImplementSteerStep` |
-| Stops and results applied on the host loop | Done: `ImplementSteerLink` |
-| What was learned kept per tractor and implement pair | Done: `<data folder>/ImplementSteer` |
-| A profile load never switches the steering on | Holds: the setting is the app's, not the profile's |
-| The implement receiver watched by the shared `DataQualityMonitor` | **To do**: our receiver has its own checks only |
-| Paired courses, on and off, in the Vehicle & Tool harness | **To do**: no harness drives with it on (`ImplementSteerEnabled`) |
-| Behind a `FeatureSwitches` switch, off by default upstream | **When sending**: ours is a setting, off by default |
+| 1. A declared step in `Services/Pipeline/Cycle/`: its own state, declared inputs and output, its place in the step list explained | **Mostly**: `ImplementSteerStep` owns its state and answers through `IImplementLineSteering`. To do: `OnFix` takes 15 arguments (make them one declared input), and `ProcessCycle`'s step list does not name it; that list expects a tool-steer step after the guidance, ours runs before it and has to say why |
+| 2. Settings written on the host loop only | Done: the cycle writes none; stops and what was learned go out through `ImplementSteerLink`, and `ImplementSteerService` applies them |
+| 3. One `SettingRules` rule per setting, refused, never clamped (#1098) | Done |
+| 4. `FeatureSwitches`, no second switch system | No Fork Extras switch, but a setting (`ImplementSteerEnabled`, off by default). **When sending**: a switch in `FeatureSwitches` |
+| 5. The implement GPS (UDP 9990) read by the data-quality monitor: its arrival, fix rate and fix time as `IDataSensor`s | **To do**: `ImplementGpsReceiver` has its own checks and counters only |
+| 6. No simulator-only code in the live paths | Mostly: the simulated implement is in `Services/Simulation` and arrives as a board's sentence. **To check when sending**: `GpsData.SimulatorWheelDeg`, read in the cycle, and `ImplementGpsService.TakeSimulated` |
+| 7. A comment where the tool offset is set to 0 | Not ours: the offset is not set to 0 |
+| 8. No vehicle and guidance settings copied into the tool's | Done: what was learned is a file per tractor and implement pair |
+| 9. The licence of code taken from elsewhere confirmed in writing (Twol, a nested GPL-3.0 file) | None of its code is known to be in ours; name every source when sending |
+
+**One difference to settle with Chris first.** He approved shifting the tractor's line by a bounded offset. Ours sets
+the wheel angle itself, from a model of the tractor and implement. It is not what he approved, so it needs his word,
+with a sketch of the step and the measured precision, before a PR.
+
+Also from its thread and code:
+
+- The review is of a complete package: the change, its own tests and the signed clean harness round, at its sprint.
+  Paired courses, with the steering on and off, are what he liked. **To do**: no harness drives with ours on.
+- Renato's Implement GPS already listens on UDP 9990, as ours does; #1120 uses the same port. Two listeners can't
+  share it, so ours can't go in beside #1120 as it is.
+- #1120 needs fields in the board's sentence (G, A, D / I) that Renato's v4.5_AiO_WEB does not send. Ours needs none.
 
 ## Checklist for every change
 
@@ -138,7 +159,9 @@ Read from its code and docs, not from the review comments, beside ours on 23 Dec
       `MainViewModel` gains only forwarding lines
 - [ ] State injected; no new static `Instance` use
 - [ ] A new setting has its rule in `SettingRules`; a new check on data is an `IDataSensor`
-- [ ] Per-fix work a pipeline step with no allocation per fix
+- [ ] Per-fix work a pipeline step with declared inputs and output, named in the step list, no allocation per fix
+- [ ] No setting written from the GPS cycle; no simulator-only code on a path a real drive goes through
+- [ ] Code taken from elsewhere named, its licence confirmed in writing
 - [ ] Departures from AgOpenGPS and AutoSteer-off points named in the commit and docs
 - [ ] Unit tests with sentence names; a fix's test fails without it
 - [ ] A harness scenario job, with a careless operator

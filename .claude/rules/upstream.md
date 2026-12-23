@@ -11,7 +11,11 @@ This holds for the whole project: every thread, every feature (T, 23 Dec 2026). 
 - A feature's state and logic go in a service of its own that states its thread; `MainViewModel` does not grow,
   and no architecture or hot-path budget is raised to pass.
 - Dependencies are injected: no new `ConfigurationStore.Instance` or `ApplicationState.Instance`.
-- Work done at every GPS fix is a step of the GPS cycle and allocates nothing.
+- Work done at every GPS fix is a step of the GPS cycle and allocates nothing. It owns its state, takes declared
+  inputs, hands on a declared output, and is named in the cycle's step list.
+- Settings are written on the host loop only, never from the GPS cycle.
+- Simulator-only code stays out of the paths a real drive goes through.
+- A feature sent upstream is switched in `FeatureSwitches`; no second switch system.
 - The page only draws and sends commands; it computes no guidance or geometry.
 - A new setting has a rule in `SettingRules`: a bad value is refused, never clamped.
 - A check on incoming data is an `IDataSensor` for the shared monitor. The app warns; it does not repair data.
