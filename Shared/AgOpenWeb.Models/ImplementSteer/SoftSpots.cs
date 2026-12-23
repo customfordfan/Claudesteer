@@ -24,8 +24,8 @@ namespace AgOpenWeb.Models.ImplementSteer;
 ///
 /// <para><b>Never while the tractor swings.</b> A tractor swinging from side to side across its line reads a strong slip
 /// downhill, then one uphill; quick biases would feed that swing (the tow-between seeder on the terraces at 6 mph went
-/// from 11 to 18 cm off). A strong reading uphill is no soft spot: for <see cref="CalmM"/> metres after one the biases
-/// are followed as everywhere else, and for <see cref="SwingingCalmM"/> once it has swung back uphill
+/// from 11 to 18 cm off). A strong reading uphill that lasts (<see cref="SwingLastsM"/>) is no soft spot: for
+/// <see cref="CalmM"/> metres after one the biases are followed as everywhere else, and for <see cref="SwingingCalmM"/> once it has swung back uphill
 /// <see cref="SwingsToTell"/> times (one swing or two come with the sand itself).</para>
 ///
 /// <para>Every number here comes from the slide simulator, none from a tractor. Nothing allocated per fix (a tile of the
@@ -56,6 +56,10 @@ public sealed class SoftSpots
     public const double SwingingCalmM = 60;
     /// <summary>Strong readings uphill, each after one downhill and within the calm of the last, that tell a swing.</summary>
     public const int SwingsToTell = 3;
+    /// <summary>A reading over less than a second (over 6 mph) is rougher: a strong one uphill tells a swing only once it
+    /// has gone on this far for each second less (metres: 1.4 m at 12 mph, a single reading up to 6 mph). A lone reading
+    /// just before the sand kept the biases from being followed quicker on it.</summary>
+    public const double SwingLastsM = 2.8;
     /// <summary>The estimator's tractor rear bias walks this many times as fast beside a soft spot.</summary>
     public const double QuickWalk = 5;
     /// <summary>The plan's biases are smoothed over no more than this beside a soft spot (seconds).</summary>
@@ -66,6 +70,7 @@ public sealed class SoftSpots
 
     private readonly TractorSlipReader _reader = new();
     private double _slow, _readFor, _way, _seenAt = double.NegativeInfinity, _uphillAt = double.NegativeInfinity;
+    private double _uphillFor;
     private int _swings;
     private bool _wentDownhill;
 
@@ -91,7 +96,7 @@ public sealed class SoftSpots
         _reader.Reset();
         _slow = 0; _readFor = 0; _way = 0; BendShare = 1;
         _seenAt = _uphillAt = double.NegativeInfinity;
-        _swings = 0; _wentDownhill = false;
+        _swings = 0; _wentDownhill = false; _uphillFor = 0;
     }
 
     /// <summary>A tractor fix, as <see cref="GroundLearning.AddTractor"/>'s, <paramref name="dt"/> seconds after the one
@@ -115,7 +120,9 @@ public sealed class SoftSpots
         double soft = Math.Abs(k) > StraightUnder ? 0 : Strong(extra);
         bool uphill = extra * rd.RollDeg < 0;
         if (uphill) soft = 0;
-        if (Math.Abs(extra) > WholeFromRad) Swing(uphill);
+        if (!uphill || Math.Abs(extra) <= WholeFromRad) _uphillFor = 0;
+        else _uphillFor += speed * dt;
+        if (Math.Abs(extra) > WholeFromRad && (!uphill || _uphillFor >= SwingLastsM * (1 - _reader.WindowSeconds))) Swing(uphill);
         if (soft != 0) _seenAt = _way;
         Memory.Add(rd.E, rd.N, rd.HeadingRad, soft, rd.T);
     }

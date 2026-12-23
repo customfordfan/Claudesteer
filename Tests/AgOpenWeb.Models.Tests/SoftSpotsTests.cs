@@ -101,6 +101,22 @@ public class SoftSpotsTests
         Assert.That(d.Spots.QuickShare, Is.EqualTo(quick));
     }
 
+    /// <summary>On rough ground a lone reading uphill just before the sand is no swing: taken for one, it left the biases
+    /// as they were for the first 30 m of the sand. One that goes on for metres is.</summary>
+    [TestCase(0.5, 1)]
+    [TestCase(4, 0)]
+    public void A_lone_reading_uphill_before_the_sand_does_not_hold_it_back(double uphillM, double quick)
+    {
+        var d = new Drive();
+        d.To(100, _ => 0);
+        // a fix 3.5 cm off and the next one back is one reading; the tractor sliding uphill for 4 m is many
+        if (uphillM < 1) { d.To(100.5, _ => -4 * Deg); d.To(101, _ => 4 * Deg); }
+        else d.To(100 + uphillM, _ => -2 * Deg);
+        d.To(110, _ => 0);
+        d.To(114, _ => 2 * Deg);
+        Assert.That(d.Spots.QuickShare, Is.EqualTo(quick));
+    }
+
     [Test]
     public void A_strong_slide_uphill_is_never_kept()
     {

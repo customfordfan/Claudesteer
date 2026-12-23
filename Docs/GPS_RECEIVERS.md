@@ -461,7 +461,8 @@ Phase 7 of the passive implement steering plan: the planner learns the ground as
   as fast in the estimator and the plan smooths its biases over 0.3 s. A tractor swinging across its line reads a strong
   slide downhill and then one uphill, and quick biases would feed the swing (a tow-between seeder at 6 mph: 11 to 18 cm
   off), so after a strong reading uphill the biases are followed as everywhere else for 30 m, 60 m once it has swung
-  three times. On a path planned for the tractor (a U-turn, the way onto a pass) and while the implement settles after
+  three times. Over 6 mph such a reading must last (1.4 m of travel at 12 mph): there a single one is as often noise, and
+  one just before the strip kept the biases slow all across it. On a path planned for the tractor (a U-turn, the way onto a pass) and while the implement settles after
   it, none of this is read or used: there the drill came onto its pass worse than tractor-only (25 cm against 16).
   Simulator-only values. Off, the whole memory with a gain from 0, as before: `GroundLearning.UsesSoftSpots`.
 - **The trust gate**: what the memory adds to a body's slip is held to 3° (`ChainModel.MaxMemorySlip`); a gain is only
@@ -478,15 +479,16 @@ cm, two receiver seeds; tractor-only 16.7 / 39.8 for the planter at 12 mph; 23 D
 
 | Implement, speed | Before | With the soft spots |
 |---|---|---|
-| 16-row drawbar planter, 12 mph | 3.2 / 16.0 | 2.4 / 10.0 |
-| the same, 10 mph | 2.8 / 14.6 | 1.9 / 7.6 |
+| 16-row drawbar planter, 12 mph | 3.2 / 16.0 | 2.2 / 8.6 |
+| the same, 10 mph | 2.8 / 14.6 | 1.9 / 7.2 |
 | the same, 6 mph | 2.3 / 9.1 | 1.8 / 6.6 |
-| the same, 12 mph, the second physics | 5.8 / 26.6 | 4.1 / 15.6 |
-| tow-between air seeder, 12 mph | 4.4 / 19.2 | 3.3 / 13.1 |
-| the same, 12 mph, the second physics | 7.2 / 28.6 | 5.0 / 19.1 |
+| the same, 12 mph, the second physics | 5.8 / 26.6 | 3.6 / 13.5 |
+| tow-between air seeder, 12 mph | 4.4 / 19.2 | 2.8 / 10.1 |
+| the same, 12 mph, the second physics | 7.2 / 28.6 | 4.2 / 15.4 |
 
-Over the 126 hill cases and the level ground the mean of the 95th percentiles went from 8.9 to 8.5 cm, none worse than
-tractor-only.
+Over the 126 hill cases and the level ground the mean of the 95th percentiles went from 8.9 to 8.2 cm, none worse than
+tractor-only. The largest loss is on plain 8° side hills at 10 mph, where there is no soft ground (12 seeds): the
+tow-between 2.2 to 3.2 cm at the 95th percentile (tractor-only 43), the 3-point cultivator 2.2 to 2.8 (12).
 
 ## The stronger learning (fork only)
 
