@@ -123,7 +123,7 @@ public class StartDirectionCycleTests
     }
 
     [Test]
-    public void With_two_antennas_nothing_changes_and_nothing_is_kept()
+    public void With_two_antennas_nothing_changes_fix_for_fix_and_the_heading_is_kept_where_it_parks()
     {
         var tractor = new Tractor { Dual = true };
         double[] Run(bool withService)
@@ -143,7 +143,97 @@ public class StartDirectionCycleTests
         double[] with = Run(withService: true), without = Run(withService: false);
 
         Assert.That(with, Is.EqualTo(without), "fix for fix the same");
-        Assert.That(File.Exists(Path.Combine(_folder, StartDirectionService.FileName)), Is.False);
+        Assert.That(File.Exists(Path.Combine(_folder, StartDirectionService.FileName)), Is.True,
+            "kept for a start before the antennas' heading comes");
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void With_two_antennas_the_heading_lost_while_backing_does_not_turn_the_tractor_round(bool withService)
+    {
+        // The fix is the heading fusion's own: with the start direction service or without.
+        var tractor = new Tractor { Dual = true };
+        using var app = new App(_folder, tractor, withService);
+        app.Config.Connections.IsDualGps = true;
+        app.Stand(1);
+        app.Drive(5);
+        app.Drive(-2);
+        Assume.That(app.Last.IsReverse, Is.True);
+
+        tractor.Dual = false;                    // trees, the second antenna's cable: no antennas' heading
+        double worst = 0;
+        bool forwards = false;
+        app.Drive(-5, each: () =>
+        {
+            worst = Math.Max(worst, Off(app.Last.Heading, tractor.Heading));
+            forwards |= !app.Last.IsReverse;
+        });
+
+        Assert.That(worst, Is.LessThan(1), "the antennas' last heading goes on");
+        Assert.That(forwards, Is.False, "and the tractor backs all the way");
+    }
+
+    [TestCase(true, 1)]
+    [TestCase(false, 180)]
+    public void With_two_antennas_a_start_before_the_antennas_heading_comes(bool withService, double offAtMost)
+    {
+        var tractor = new Tractor { Dual = true };
+        using (var app = new App(_folder, tractor, withService))
+        {
+            app.Config.Connections.IsDualGps = true;
+            app.Stand(1);
+            app.Drive(10);
+            app.Stand(3);                        // parked
+        }
+
+        // The key on again: the receiver's position comes before its heading, and the tractor backs out.
+        tractor.Dual = false;
+        tractor.ImuZero = 300;
+        using (var app = new App(_folder, tractor, withService))
+        {
+            app.Config.Connections.IsDualGps = true;
+            app.Stand(1);
+            app.Drive(-3);
+            double off = Off(app.Last.Heading, tractor.Heading);
+            if (withService)
+            {
+                Assert.That(off, Is.LessThan(offAtMost), "the heading kept where it was parked");
+                Assert.That(app.Last.IsReverse, Is.True);
+            }
+            else
+            {
+                Assert.That(off, Is.GreaterThan(offAtMost - 1), "without it: the first move taken as forwards");
+                Assert.That(app.Last.IsReverse, Is.False);
+            }
+
+            tractor.Dual = true;                 // the antennas' heading comes
+            app.Drive(-0.5);
+            Assert.That(Off(app.Last.Heading, tractor.Heading), Is.LessThan(0.01));
+            Assert.That(app.Last.IsReverse, Is.True);
+        }
+    }
+
+    [Test]
+    public void Another_position_source_s_heading_is_not_the_one_a_receiver_without_its_own_goes_on_from()
+    {
+        // Dual GPS on. The simulator (it gives a heading with every fix, as two antennas do) drove east; switched
+        // off, the receiver's tractor faces west and drives forwards, its fixes with no antennas' heading.
+        var tractor = new Tractor { Dual = true, Heading = 90 };
+        using var app = new App(_folder, tractor);
+        app.Config.Connections.IsDualGps = true;
+        app.Simulator(true);
+        app.Stand(1);
+        app.Drive(5);
+        Assume.That(Off(app.Last.Heading, 90), Is.LessThan(0.01));
+
+        app.Simulator(false);
+        tractor.Dual = false;
+        tractor.Heading = 270;
+        app.Stand(1);
+        app.Drive(3);
+
+        Assert.That(Off(app.Last.Heading, 270), Is.LessThan(1), "learned from the receiver's own first move");
+        Assert.That(app.Last.IsReverse, Is.False);
     }
 
     private static double Off(double a, double b)
@@ -251,6 +341,9 @@ public class StartDirectionCycleTests
                 HasDualHeading = _tractor.Dual,
             });
         }
+
+        /// <summary>The simulator as the position source, or the receiver.</summary>
+        public void Simulator(bool on) => _pipeline.SetSimulatorEnabled(on);
 
         public void Stand(double seconds)
         {

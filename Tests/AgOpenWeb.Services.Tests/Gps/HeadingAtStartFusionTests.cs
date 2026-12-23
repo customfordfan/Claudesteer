@@ -185,7 +185,7 @@ public class HeadingAtStartFusionTests
     }
 
     [Test]
-    public void With_dual_GPS_on_a_heading_kept_is_never_taken()
+    public void With_the_antennas_heading_a_heading_kept_is_never_taken()
     {
         _config.Connections.IsDualGps = true;
         _fusion.OfferParkedHeading(90);
@@ -195,10 +195,12 @@ public class HeadingAtStartFusionTests
         Assert.That(_fusion.TookParkedHeading, Is.False);
         Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
 
-        // Dual GPS on and the second antenna not heard ($PANDA): left as it was, too.
+        // The second antenna not heard at the next fix ($PANDA): the antennas' last heading goes on, not the offer.
         _fusion.OfferParkedHeading(90);
-        _fusion.FuseHeading(0, 0, false, 0, 0, 0, hasDualHeading: false);
+        h = _fusion.FuseHeading(0, 0, false, 0, 0, 0, hasDualHeading: false);
         Assert.That(_fusion.TookParkedHeading, Is.False);
+        Assert.That(h, Is.EqualTo(12).Within(1e-6));
+        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
     }
 
     // ── A heading the wrong way round is turned round ────────────────────────────────────────────────────────────
@@ -253,7 +255,7 @@ public class HeadingAtStartFusionTests
     }
 
     [Test]
-    public void Nothing_is_turned_round_with_no_heading_with_dual_GPS_or_with_reverse_detection_off()
+    public void Nothing_is_turned_round_with_no_heading_with_the_antennas_heading_or_with_reverse_detection_off()
     {
         Assert.That(_fusion.TurnRound(), Is.False, "no heading yet");
 
@@ -263,7 +265,6 @@ public class HeadingAtStartFusionTests
         _config.Connections.ReverseDetection = true;
 
         _config.Connections.IsDualGps = true;
-        Assert.That(_fusion.TurnRound(), Is.False, "Dual GPS on, whatever the last fix carried");
         double h = _fusion.FuseHeading(40, 0, false, Walk, 0, _n += 0.08, hasDualHeading: true);
         Assert.That(_fusion.TurnRound(), Is.False, "the antennas know the way");
         Assert.That(h, Is.EqualTo(40).Within(1e-6));

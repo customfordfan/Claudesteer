@@ -69,7 +69,7 @@ public static class StartDirection
         new("S6", "moved with the app off: started somewhere else", OneAntennaImu, MovedWithTheAppOff),
         new("S7", "parked back on the same spot the other way round, with the app off", OneAntennaImu, SameSpotOtherWayRound),
         new("S8", "one antenna and no IMU: parked, the app closed and opened, backs out", OneAntennaNoImu, ParkedThenBacksOutNoImu),
-        new("S9", "two antennas: nothing kept, nothing said", Machines.PumaSys, TwoAntennas),
+        new("S9", "two antennas: the heading kept where it parks, nothing said, nothing turned", Machines.PumaSys, TwoAntennas),
         new("S10", "the file damaged by a power cut", OneAntennaImu, DamagedFile),
         new("S11", "careless: wheel angle sensor the wrong way round", OneAntennaImu, WheelAngleSignWrong),
         new("S12", "key off and on with the tablet left on", OneAntennaImu, KeyOffTabletOn),
@@ -78,6 +78,10 @@ public static class StartDirection
         new("S15", "the app opened with the tractor already backing off the spot", OneAntennaImu, OpenedWhileBacking),
         new("S16", "parked with RTK fixed, started on RTK float: the position reads 2 m off", OneAntennaImu, StartedWithoutRtk),
         new("S17", "moved 2 m with the app off, RTK fixed both times", OneAntennaImu, MovedTwoMetres),
+        new("S18", "two antennas: the antennas' heading lost while backing (trees, the second antenna's cable)", Machines.PumaSys, AntennasHeadingLostBacking),
+        new("S19", "two antennas: the antennas' heading lost standing, then backs out", Machines.PumaSys, AntennasHeadingLostStanding),
+        new("S20", "two antennas: parked, the app closed and opened, backs out before the antennas' heading comes", Machines.PumaSys, TwoAntennasBacksOutBeforeTheHeading),
+        new("S21", "Dual GPS on with the second antenna unplugged: backs out, then a bend", Machines.PumaSys, SecondAntennaUnplugged),
     };
 
     public static async Task RunAsync(Journal journal, string? only)
@@ -386,19 +390,109 @@ public static class StartDirection
         await r.StartAppAsync();
         var s = await r.StandAtStartAsync(3);
         await r.DriveAsync(20, 6, 0);
-        await r.StandAsync(3);
+        // Kept where it parks, for a start before the antennas' heading comes (S20).
+        bool kept = await r.ParkAsync();
         double before = r.Moved;
         await r.DriveAsync(6, -4, 0);
         r.Note(Drive.F($"20 m forwards, a stop, then backing: reverse shown {StartDirection.Metres(r.Row.RightFromM - before)} into the backing (the two antennas' own rule, not changed)"));
+        // A bend backing with the wheel angle sensor the wrong way round: with the antennas' heading coming, no
+        // bend and no travel is read, so nothing is turned round and nothing said.
+        r.WheelSign = -1;
+        bool wrong = false;
+        await r.DriveAsync(15, -4, 25, until: x => { wrong |= !x.Right; return false; });
         await r.StandAsync(0.5);
         var said = await r.SaidAsync();
-        if (File.Exists(r.FilePath) || File.Exists(r.FilePath + ".new"))
-            r.Find("START-DUAL-FILE", Severity.Bug, "with two antennas (Dual GPS on) a heading was kept for the next start: two-antenna tractors must be left as they are");
+        if (!kept)
+            r.Find("START-DUAL-NOT-KEPT", Severity.Bug, "with two antennas (Dual GPS on) the heading was not kept where the tractor parked: a start before the antennas' heading comes has nothing to go by");
         if (said.Any(IsOurs))
-            r.Find("START-DUAL-SAID", Severity.Bug, "with two antennas (Dual GPS on) the start direction spoke: " + Quote(said.Where(IsOurs)));
-        if (double.IsNaN(s.ErrDeg) || s.ErrDeg > 5 || !r.LastRight || r.Row.At1mWayRight != true)
+            r.Find("START-DUAL-SAID", Severity.Bug, "with two antennas (Dual GPS on) and their heading coming, the start direction spoke: " + Quote(said.Where(IsOurs)));
+        if (double.IsNaN(s.ErrDeg) || s.ErrDeg > 5 || wrong || !r.LastRight || r.Row.At1mWayRight != true || r.KnownBy != HeadingKnownBy.Dual)
             r.Find("START-DUAL-HEADING", Severity.Bug,
-                Drive.F($"two antennas: standing {Deg(s.ErrDeg)} off the nose, at the end {Deg(r.LastErrDeg)} (known by {r.KnownBy})"));
+                Drive.F($"two antennas: standing {Deg(s.ErrDeg)} off the nose, at the end {Deg(r.LastErrDeg)} (known by {r.KnownBy}){(wrong ? ", and wrong at some fix of the bend backing" : "")}"));
+    }
+
+    /// <summary>Dual GPS on and the antennas' heading stops coming while the tractor backs: the receiver's
+    /// position goes on, with the IMU's heading from its own zero. The app works as with one antenna from
+    /// there, and it started that from nothing: the first move after it taken as forwards.</summary>
+    private static async Task AntennasHeadingLostBacking(StartRun r)
+    {
+        await r.StartAppAsync();
+        await r.StandAsync(0.5);
+        await r.DriveAsync(20, 6, 0);
+        await r.StandAtStartAsync(1.0);
+        await r.DriveAsync(2, -4, 0);
+        r.AntennasHeading = false;
+        bool wrong = false;
+        double worst = 0;
+        await r.DriveAsync(10, -4, 0, until: x => { wrong |= !x.Right; if (!double.IsNaN(x.ErrDeg)) worst = Math.Max(worst, x.ErrDeg); return false; });
+        r.Note(Drive.F($"the antennas' heading lost 2 m into the backing, 10 m more backed: at worst {Deg(worst)} off the nose, {(wrong ? "shown the WRONG way at some fix" : "reverse shown all the way")}, known by {r.KnownBy}"));
+        if (wrong)
+            r.Find("START-DUAL-LOST", Severity.Bug,
+                Drive.F($"the antennas' heading lost while backing: the tractor was shown the wrong way round (at worst {Deg(worst)} off the nose, at the end {Deg(r.LastErrDeg)}, known by {r.KnownBy})"));
+        // A bend backing and forwards again without it (with one antenna a change of direction shows after the
+        // first half metre, so the forwards run is judged from a metre on), then the antennas' heading back.
+        bool wrongInBend = false, wrongForwards = false;
+        await r.DriveAsync(6, -4, 20, until: x => { wrongInBend |= !x.Right; return false; });
+        await r.StandAsync(0.3);
+        double turned = r.Moved;
+        await r.DriveAsync(6, 4, 0, until: x => { if (r.Moved - turned >= 1) wrongForwards |= !x.Right; return false; });
+        r.AntennasHeading = true;
+        await r.DriveAsync(3, 4, 0);
+        var said = await r.SaidAsync();
+        if (wrongInBend || wrongForwards || !r.LastRight || r.KnownBy != HeadingKnownBy.Dual)
+            r.Find("START-DUAL-LOST", Severity.Bug,
+                Drive.F($"after the antennas' heading was lost and came back: {Deg(r.LastErrDeg)} off the nose at the end, known by {r.KnownBy}{(wrongInBend ? ", wrong at some fix of the bend backing" : "")}{(wrongForwards ? ", wrong more than a metre into the forwards run" : "")}"));
+        if (said.Any(IsOurs))
+            r.Find("START-DUAL-SAID", Severity.Bug, "the antennas' heading lost and back, the heading right all the way, and the start direction spoke: " + Quote(said.Where(IsOurs)));
+    }
+
+    private static async Task AntennasHeadingLostStanding(StartRun r)
+    {
+        await r.StartAppAsync();
+        await r.StandAsync(0.5);
+        await r.DriveAsync(20, 6, 0);
+        await r.StandAsync(1.0);
+        r.AntennasHeading = false;
+        var s = await r.StandAtStartAsync(1.0);
+        if (double.IsNaN(s.ErrDeg) || s.ErrDeg > 5)
+            r.Find("START-DUAL-LOST", Severity.Bug,
+                Drive.F($"the antennas' heading lost while standing: the heading is {Deg(s.ErrDeg)} off the nose (known by {s.By}); the antennas' last one should go on"));
+        // Standing when it was lost, reverse shows after the first half metre, as at any start with one antenna.
+        bool wrong = false;
+        await r.DriveAsync(8, -4, 0, until: x => { if (r.Moved >= 1) wrong |= !x.Right; return false; });
+        if (wrong || !(r.Row.At1mErrDeg <= 15) || r.Row.At1mWayRight != true)
+            r.Find("START-DUAL-LOST", Severity.Bug,
+                Drive.F($"the antennas' heading lost while standing, then backed out: a metre on {Deg(r.Row.At1mErrDeg)} off the nose and reverse {(r.Row.At1mWayRight == true ? "shown" : "NOT shown")}, at the end {Deg(r.LastErrDeg)} (known by {r.KnownBy})"));
+    }
+
+    /// <summary>A receiver finds its position before the heading between its two antennas. Parked with
+    /// two antennas, the heading was kept; at the next start the tractor backs out before the antennas'
+    /// heading comes.</summary>
+    private static async Task TwoAntennasBacksOutBeforeTheHeading(StartRun r)
+    {
+        await r.StartAppAsync();
+        if (!await DriveAndParkAsync(r)) return;
+        r.AntennasHeading = false;
+        await r.RestartAppAsync(newImuZeroDeg: 211);
+        await StandsWithTheKeptHeadingAsync(r, "START-DUAL-PARKED");
+        await r.DriveAsync(4, -4, 0);
+        await ToldAsItMovedOffAsync(r, "START-DUAL-PARKED");
+        if (!(r.Row.At1mErrDeg <= 15) || r.Row.At1mWayRight != true)
+            r.Find("START-DUAL-PARKED", Severity.Bug,
+                Drive.F($"two antennas, parked, restarted and backed out before the antennas' heading came: a metre on the heading is {Deg(r.Row.At1mErrDeg)} off the nose and reverse is {(r.Row.At1mWayRight == true ? "shown" : "NOT shown")}"));
+        r.AntennasHeading = true;
+        await r.DriveAsync(3, -4, 0);
+        if (!r.LastRight || r.KnownBy != HeadingKnownBy.Dual)
+            r.Find("START-DUAL-PARKED", Severity.Bug,
+                Drive.F($"the antennas' heading came while backing out: {Deg(r.LastErrDeg)} off the nose, known by {r.KnownBy}"));
+    }
+
+    /// <summary>Dual GPS left on in the app with the second antenna unplugged: a one-antenna tractor,
+    /// so the first bend puts a start taken the wrong way round right.</summary>
+    private static async Task SecondAntennaUnplugged(StartRun r)
+    {
+        r.AntennasHeading = false;
+        await NothingKeptBacksOutThenBend(r);
     }
 
     private static async Task DamagedFile(StartRun r)
@@ -628,6 +722,10 @@ internal sealed class StartRun : IAsyncDisposable
     public bool ExtraOff;
     /// <summary>The fix quality the receiver sends (4: RTK fixed; 5: float).</summary>
     public int Fix = 4;
+    /// <summary>A two-antenna receiver gives the heading between its antennas. False: it gives its position
+    /// only (starting up, trees over one antenna, the second antenna's cable), and the module sends the
+    /// IMU's heading, as with one antenna.</summary>
+    public bool AntennasHeading = true;
     /// <summary>How far the position the receiver sends is from where the antenna is (m, east and north).</summary>
     public double ShiftE, ShiftN;
     public string FilePath { get; private set; } = "";
@@ -733,8 +831,9 @@ internal sealed class StartRun : IAsyncDisposable
         var (ae, an) = Truth.Antenna;
         var w = Wgs(ae + ShiftE, an + ShiftN);
         double nose = Truth.Heading * 180 / Math.PI;
-        rig.SendSentence(VehicleToolRig.Sentence(Sys.Dual, Sys.HasImu, w.Latitude, w.Longitude,
-            nose + (Sys.Dual ? 0 : ImuZeroDeg), 0, Math.Abs(speedKmh), Fix));
+        bool dual = Sys.Dual && AntennasHeading;
+        rig.SendSentence(VehicleToolRig.Sentence(dual, Sys.HasImu, w.Latitude, w.Longitude,
+            nose + (dual ? 0 : ImuZeroDeg), 0, Math.Abs(speedKmh), Fix));
         if (paceMs > 0) await Task.Delay(paceMs);
 
         var c = rig.LastCycle;

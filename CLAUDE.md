@@ -1836,14 +1836,14 @@ per fix; its class comment states its thread) puts it right three ways, none of 
   WAS"); a bend saying wrong against 100 m saying right leaves the heading and says the same.
 **A heading is turned round only while AutoSteer is off** (`IGpsHeadingFusionService.TurnRound`, the fusion's reverse
 state with it): found with it on, the operator is told ("The heading looks the wrong way round (forwards and reverse
-swapped). It is turned round when AutoSteer goes off.") and it waits. Never with Dual GPS on (two-antenna rigs are
-unchanged), nor with reverse detection off, nor with the extra off (the official app's way); with the simulator as the
+swapped). It is turned round when AutoSteer goes off.") and it waits. Never while the antennas' heading is the heading
+(Dual GPS on and that heading coming: nothing is checked, turned or told; *Two antennas*, below), nor with reverse
+detection off, nor with the extra off (the official app's way); with the simulator as the
 position source nothing is kept or read, and the simulator switched on or off starts the heading again
-(`StartAgain`). The fusion says how its heading is known (`KnownBy`: None, FirstMove, Parked, Travel, Operator, Dual,
+(`StartAgain`, `AnotherSource`). The fusion says how its heading is known (`KnownBy`: None, FirstMove, Parked, Travel, Operator, Dual,
 Bend). **Stated limits**: moved with the app off and parked back on the same spot the other way round starts 180° out
 until the first bend, 100 m or Reset Direction; Invert WAS set wrong turns a right heading round at the first bend, put
-right after 100 m; a two-antenna receiver with its second antenna unplugged and Dual GPS still on in the app is left as
-before; with the heading the wrong way round and AutoSteer steering while truly backing, the steering runs to the lock
+right after 100 m; with the heading the wrong way round and AutoSteer steering while truly backing, the steering runs to the lock
 until the operator takes it off (as before, now told). **Patents looked at** (22 Dec 2026, not legal advice): Deere
 EP1787889 (yaw rate against the steering direction, a course stored at each stop) was filed 9 Nov 2006 and ran out in
 Europe 9 Nov 2026; Leica US8798925B2 / EP2596380B1 (priority 20 Jul 2010, in force to 2031) claims an IMU heading aligned
@@ -1852,9 +1852,47 @@ nothing of a heading stored at a stop: the kept heading is clear of it by that r
 round by travel are close to it, which the PR and the official issue say so the maintainers can decide. Official develop
 has none of this. Tests: `StartDirectionRulesTests` (Models), `HeadingAtStartFusionTests`, `StartDirectionServiceTests`,
 `StartDirectionCycleTests` (the real GPS cycle), `ForkExtrasTests`; the Vehicle & Tool harness's starts
-(`StartDirection.cs`, S1 to S17, with the careful operator or `AGOPENWEB_SCENARIO_OPERATOR=start`, 3 minutes: parked and
+(`StartDirection.cs`, S1 to S21, with the careful operator or `AGOPENWEB_SCENARIO_OPERATOR=start`, 4 minutes: parked and
 backed out, right from 0.4 m; nothing kept and backed out, right after the first bend, 14 m; no steer module, right after
 115 m; the extra off, never; its `README.md`). Hand test 272.
+
+**Two antennas: the antennas' heading lost** (23 Dec 2026; Renato: "Com duas antenas não há mesmo possibilidade de o AOW
+interpretar mal o sentido de marcha?"; fork only). With Dual GPS on and the receiver's heading between its antennas coming,
+the heading is theirs at every fix and reverse is read every 0.25 m: nothing to get wrong. But a fix with no antennas'
+heading (the receiver starting up, trees over one antenna, the second antenna's cable; a `$PANDA`, or a `$PAOGI` with its
+heading empty) is steered as with one antenna, and the fusion started that from nothing at the first such fix (official
+#157: `_isFirstHeadingSet = false`): the first move after it was taken as forwards, so backing then the tractor was 180°
+out, and with an IMU the heading shown until that first move was the IMU's own, from its own zero (110° out in the test),
+until the antennas' heading came back. Three changes, the first two in `GpsHeadingFusionService`:
+- **The antennas' last heading goes on** (`KeepDualHeading`; a bug fix, no Fork Extras switch): a fix with no antennas'
+  heading that comes within `DualKeptGapSeconds` (2 s, the monotonic clock) of a fix that had it, from the same position
+  source, keeps the heading and the reverse state the antennas gave, sets the IMU's offset on that heading (owed until the
+  IMU's first heading when that fix has none, `_imuOffsetOwed`; without an IMU the reverse filter starts in the state the
+  antennas read) and starts the stored steps again. `KnownBy` stays `Dual`. After a longer silence (the module off and on,
+  the key off with the tablet on) the tractor may have been moved: started from nothing, as before, unless the heading
+  kept where it parked applies. Another position source's heading is never kept (`IGpsHeadingFusionService.AnotherSource`,
+  called by `PoseStep` when the simulator is switched on or off: the simulator gives a heading with every fix, as two
+  antennas do).
+- **The antennas' heading standing in for the IMU** (*Auto dual fix* above its switch speed) is the first heading itself
+  when there is none yet (the app started with the tractor already moving, Reset Direction): the first move taken as
+  forwards locked the offset half a turn out while backing, with two antennas (180° in the test). And it is not read with
+  an offset learned for the real IMU while the antennas' heading was missing (`_offsetIsDuals`: back above the switch
+  speed, 147° out and forwards read as reverse).
+- **The one-antenna rules act while the antennas' heading is missing** (`StartDirectionService.On` no longer asks for
+  Dual GPS off; the fusion's parked offer, `TurnRound` and `StartAgain` go by whether the last fix had the antennas'
+  heading, not by the setting): a two-antenna tractor keeps its heading where it parks too (`knownBy` `Dual`), so a start
+  with the tractor backing out before the receiver gives its heading takes the heading kept; and with Dual GPS left on and
+  the second antenna unplugged the first bend and the 100 m act as with one antenna (that was a stated limit). With the
+  antennas' heading coming nothing is checked: a kept heading offered at such a fix is not taken, and a pending offer is
+  dropped once the antennas say the heading.
+**Stated limits**: after a keep the heading is known by the antennas (`Dual`), so no bend and no travel checks it: turned
+round by hand without the antennas' heading and with no IMU, it is wrong until that heading is back or Reset Direction; the
+fixes stopped for more than 2 s and back without the antennas' heading, away from where it parked, start from nothing as
+before; a cycle with no position at all (fix quality 0) still reaches the fusion as before, in every mode. Official develop
+has the same restart (its #157) and none of this. Tests: `DualHeadingLostTests` (the fusion: 16 of its 23 cases fail
+without the fix, the others hold what must stay as it was), `HeadingAtStartFusionTests`, `StartDirectionServiceTests` (`With_two_antennas_...`,
+`With_Dual_GPS_on_and_never_an_antennas_heading_...`), `StartDirectionCycleTests` (the real GPS cycle: lost while backing,
+a start before the antennas' heading comes, another position source); the harness's starts S9 and S18 to S21. Hand test 273.
 
 ## Features switched off
 The work is on the foundation and navigation first. The VT cards, web cards (with the card pane) and AgShare
