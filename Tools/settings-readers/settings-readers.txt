@@ -1056,11 +1056,8 @@ gps.headingFusionWeight
 gps.isDualGps
   writes   ConnectionConfig.IsDualGps
   app      GpsHeadingFusionService.FuseHeading
-  app      GpsHeadingFusionService.StartAgain
-  app      GpsHeadingFusionService.TurnRound
   app      MainViewModel.ApplyGpsCycleResult
   app      MainViewModel.SteeringGeometry
-  app      StartDirectionService.On
   page     SceneProjector.BuildConfig -> IsDualGps
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
