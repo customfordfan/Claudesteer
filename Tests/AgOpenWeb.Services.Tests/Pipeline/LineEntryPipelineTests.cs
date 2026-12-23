@@ -777,7 +777,7 @@ public class LineEntryPipelineTests
     }
 
     [Test]
-    public void Steered_for_the_implement_the_way_onto_the_pass_is_given_to_it_as_a_planned_path()
+    public void Steered_for_the_implement_the_way_onto_the_pass_is_given_to_it_as_a_planned_path_and_driven_with_the_apps_own_steering()
     {
         OpenField(LineEntryMode.PassStart);
         var spy = new ImplementSteerSpy();
@@ -789,7 +789,7 @@ public class LineEntryPipelineTests
             Assert.That(spy.PathCalls, Is.EqualTo(1));
             Assert.That(spy.LastPlanned, Is.True, "planned for the tractor");
             Assert.That(spy.LastPath![^1].Easting, Is.EqualTo(r.LineEntryPath![^1].Easting).Within(1e-9), "the way driven");
-            Assert.That(r.Guidance!.SteerAngle, Is.EqualTo(spy.PathDeg).Within(1e-9), "its angle steered");
+            Assert.That(r.Guidance!.SteerAngle, Is.Not.EqualTo(spy.PathDeg).Within(1e-9), "driven with the app's own steering: the implement steering follows the way, the line after it is handed over to it by distance");
             Assert.That(spy.LineCalls, Is.Zero, "not the line");
         });
     }

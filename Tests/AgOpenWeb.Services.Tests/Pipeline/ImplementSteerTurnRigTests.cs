@@ -299,7 +299,7 @@ public class ImplementSteerTurnRigTests
     /// <summary>AutoSteer engaged in the headland, slanting towards pass 0, with *Start of the pass*: the way onto the
     /// pass driven, then the pass. What counts is where the work starts: the drill's working point off its pass over the
     /// first 40 m of crop.</summary>
-    private EntryRun DriveOnto(bool on)
+    private EntryRun DriveOnto(bool on, double startE = -25, double headingDeg = 55, double startN = -145)
     {
         var c = ConfigurationStore.Instance;
         c.Guidance.LineEntryMode = LineEntryMode.PassStart;
@@ -307,8 +307,8 @@ public class ImplementSteerTurnRigTests
         var chain = ProfileChain.From(c.Vehicle, c.Tool, c.Connections, c.Guidance, c.AutoSteer);
         _link.Settings = new ImplementSteerSettings(on, chain, null, 1, "rig", false, 0, null);
         var sim = new GpsSimulationService(c) { IsRealistic = true };
-        sim.Initialize(_plane.ConvertGeoCoordToWgs84(new GeoCoord(-145, -25)));
-        sim.SetHeading(55 * Math.PI / 180);
+        sim.Initialize(_plane.ConvertGeoCoordToWgs84(new GeoCoord(startN, startE)));
+        sim.SetHeading(headingDeg * Math.PI / 180);
         sim.StepDistance = Kmh / 40.0;
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
         sim.ImplementSentence += s =>
@@ -370,6 +370,37 @@ public class ImplementSteerTurnRigTests
             Assert.That(forImplement.MeanM, Is.LessThanOrEqualTo(tractorOnly.MeanM), "mean: never worse than tractor-only");
             Assert.That(forImplement.P95M, Is.LessThanOrEqualTo(tractorOnly.P95M), "p95: never worse than tractor-only");
         });
+    }
+
+    /// <summary>The starts of the study of 14 ways onto a pass (the start's northing, easting and heading): the first, the
+    /// existing test's, with its neighbours, then starts nearer the pass and one that joins it from the side with no way
+    /// planned. Steered for the implement was twice as accurate on average over the first 40 m of crop and yet in 10 of the
+    /// 14 its worst moments (95th percentile) were worse than tractor-only's, by up to 6 cm, and in the join from the side
+    /// 28 cm against 10: steered hard from the first metre, while the drill was still where the way left it, the tractor
+    /// swung across the line (T, 23 Dec 2026: never worse than tractor-only).</summary>
+    private static readonly (double N, double E, double H)[] Starts =
+    {
+        (-145, -25, 55), (-145, -25, 50), (-145, -25, 60), (-145, -24, 55), (-145, -26, 55), (-146, -25, 55), (-144, -25, 55),
+        (-145, -10, 40), (-145, -10, -40), (-145, 5, -55), (-145, 12, 30), (-145, 30, -20), (-145, -40, 45), (-145, 20, 60),
+    };
+
+    [Test]
+    public void Onto_a_pass_from_the_headland_the_worst_moments_are_never_worse_than_tractor_only_from_any_start()
+    {
+        var worse = new List<string>();
+        foreach (var (n, e, h) in Starts)
+        {
+            TearDown(); SetUp();
+            var tractorOnly = DriveOnto(false, e, h, n);
+            TearDown(); SetUp();
+            var forImplement = DriveOnto(true, e, h, n);
+            string line = $"start {n}/{e}/{h}: tractor-only mean {tractorOnly.MeanM * 100:F2} p95 {tractorOnly.P95M * 100:F2} cm, " +
+                $"for the implement mean {forImplement.MeanM * 100:F2} p95 {forImplement.P95M * 100:F2} cm, stopped: {forImplement.Stopped ?? "no"}";
+            TestContext.Out.WriteLine(line);
+            if (forImplement.Stopped != null || forImplement.P95M > tractorOnly.P95M + 1e-9 || forImplement.MeanM > tractorOnly.MeanM + 1e-9)
+                worse.Add(line);
+        }
+        Assert.That(worse, Is.Empty, "worse than tractor-only from:\n" + string.Join("\n", worse));
     }
 
     private static double P95(List<double> v)

@@ -605,7 +605,12 @@ internal sealed class GuidanceStep
             {
                 // On the way to the start of the pass (fork only); the line takes over at its end.
                 steerAngle = entrySteer.steerAngle;
-                SteerForImplement(lineEntryPath!, planned: true, sameWay: true, isReverse, ref steerAngle);
+                {
+                    // the implement steering follows the way (its target, its learning) but the way is driven with the app's own
+                    // steering: the line after it is handed over to the implement's by distance (ImplementSteerStep.HandOver)
+                    double unused = steerAngle;
+                    if (SteerForImplement(lineEntryPath!, planned: true, sameWay: true, isReverse, ref unused)) ImplementSteer!.Sent(steerAngle);
+                }
                 crossTrackError = entrySteer.xte;
                 goalE = entrySteer.goalE;
                 goalN = entrySteer.goalN;
@@ -1171,6 +1176,8 @@ internal sealed class GuidanceStep
         bool implementSteered = false;
         if (forImplement && ImplementSteer!.TrySteer(currentTrack.Points, currentTrack.IsClosed, isHeadingSameWay, out double implementDeg))
         {
+            double own = ImplementSteer!.OwnShare;
+            if (own > 0) { implementDeg = own * output.SteerAngle + (1 - own) * implementDeg; ImplementSteer.Sent(Math.Clamp(implementDeg, -config.Vehicle.MaxSteerAngle, config.Vehicle.MaxSteerAngle)); }
             output.SteerAngle = Math.Clamp(implementDeg, -config.Vehicle.MaxSteerAngle, config.Vehicle.MaxSteerAngle);
             output.GuidanceLineSteerAngle = (short)(output.SteerAngle * 100);
             implementSteered = true;

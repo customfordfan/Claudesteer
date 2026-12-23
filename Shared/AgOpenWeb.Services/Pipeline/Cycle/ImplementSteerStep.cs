@@ -21,6 +21,15 @@ public interface IImplementLineSteering
     /// leaves the line as it is (no front-implement move) and asks <see cref="TrySteer"/>.</summary>
     bool Wants { get; }
 
+    /// <summary>The share (0 to 1) of the app's own line steering to keep this cycle: just after a path planned for the
+    /// tractor ends on the line (a way onto a pass, a turn), the implement is still settling and steering it hard
+    /// swings the tractor; the app's own steering is kept and handed over by distance (<see cref="ImplementSteerStep.HandoverM"/>).</summary>
+    double OwnShare => 0;
+
+    /// <summary>The angle the guidance really sent this cycle, where it is not the one this steering answered with (the
+    /// app's own kept for a while: the wheels' check judges what was asked of them).</summary>
+    void Sent(double steerDeg) { }
+
     /// <summary>The angle that keeps the implement on <paramref name="line"/> (the line steered this cycle, in the
     /// cycle's drifted plane, driven in its points' order when <paramref name="sameWay"/>). False: none (a stop follows
     /// in the same cycle, <see cref="ImplementSteerStep.StopNow"/>).</summary>
@@ -84,6 +93,18 @@ public sealed class ImplementSteerStep : IImplementLineSteering
     private bool _haveFix, _engaged, _reverse, _onLine, _tractorRoll, _tractorRtk, _steered;
     // this cycle's path is one planned for the tractor (phase 9)
     private bool _planned;
+    /// <summary>How far after a planned path ends the app's own steering is handed over to the implement's, metres.</summary>
+    public const double HandoverM = 30, HandoverHoldM = 14;
+    private double _handoverLeftM, _handoverT = double.NaN;
+    private bool _handoverArmed, _joinLooked;
+    /// <summary>AutoSteer engaged this far or more off the line (metres) is joining it: handed over as after a way.</summary>
+    public const double JoiningM = 0.3, SettledM = 0.25;
+
+    /// <inheritdoc/>
+    public void Sent(double steerDeg) => _lastCmd = steerDeg;
+
+    /// <inheritdoc/>
+    public double OwnShare => _handoverArmed && _handoverLeftM > 0 ? Math.Clamp((_handoverLeftM) / (HandoverM - HandoverHoldM), 0, 1) : 0;
     private double _driftE, _driftN, _arrived, _wheelDeg;
     private SteerStop _stop;
     private string? _stopDetail;
@@ -150,6 +171,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         var s = _link.Settings;
         _link.SawTractorFix(data.ImuValid || data.HasDualHeading, data.FixQuality == 4);
         _engaged = autoSteerEngaged;
+        if (!autoSteerEngaged) _joinLooked = false;
         _reverse = isReverse;
         if (!s.On)
         {
@@ -312,6 +334,31 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
     }
 
+    /// <summary>
+    /// Just after a path planned for the tractor ends on the line, or when AutoSteer joins a line from the side, the
+    /// implement is still settling (it is metres off, where the tractor's way left it) and steering it hard from the first
+    /// metre swings the tractor across the line: in 14 starts onto a pass its worst moments came out up to 6 cm worse than
+    /// the app's own steering, and one join from the side 28 cm against 10. So the app's own line steering is kept for
+    /// <see cref="HandoverM"/> less <see cref="HandoverHoldM"/> metres, then handed over to the implement's over the rest,
+    /// the metres counted only while the tractor is within <see cref="SettledM"/> of the line.
+    /// </summary>
+    private void HandOver(bool planned, double pe, double pn)
+    {
+        if (planned) { _handoverArmed = true; _handoverLeftM = HandoverM; _handoverT = _fix.T; return; }
+        int hint = _line.AnchorHint;
+        _line.Project(pe, pn, ref hint, out double lateral);
+        if (!_joinLooked)
+        {
+            _joinLooked = true;
+            if (!_handoverArmed && Math.Abs(lateral) > JoiningM) { _handoverArmed = true; _handoverLeftM = HandoverM; _handoverT = _fix.T; }
+        }
+        if (!_handoverArmed) return;
+        double dt = double.IsFinite(_handoverT) && _fix.T > _handoverT && _fix.T - _handoverT < 2 ? _fix.T - _handoverT : 0;
+        _handoverT = _fix.T;
+        if (Math.Abs(lateral) <= SettledM) _handoverLeftM -= Math.Max(0, _fix.SpeedMs) * dt;
+        if (_handoverLeftM <= 0) _handoverArmed = false;
+    }
+
     public bool TrySteer(IReadOnlyList<Vec3> line, bool closed, bool sameWay, out double steerDeg) =>
         Steer(line, closed, sameWay, planned: false, out steerDeg);
 
@@ -327,6 +374,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         if (!Wants || core is null) return false;
         var (pe, pn, _) = core.Pivot(_fix);
         if (!_window.Fill(line, closed, sameWay, -_driftE, -_driftN, pe, pn, _line, out bool moved)) return false;
+        HandOver(planned, pe, pn);
         if (planned)
         {
             // the working point's path behind the tractor driving this path, made once for it (a cut of it keeps it)
