@@ -128,6 +128,14 @@ public sealed class WebBackend
     {
         sp.GetRequiredService<IBatteryService>().Start();
         sp.GetRequiredService<IAutoSteerService>().Start(); // Enable zero-copy GPS pipeline
+        // Forwards or reverse at the start with one antenna (fork only): the heading kept where the tractor was parked
+        // is read before the GPS cycle's first fix, and what it tells the operator is a toast. A rig without it keeps
+        // none, and takes the first movement as forwards.
+        if (sp.GetService<Services.Gps.StartDirectionService>() is { } startDirection)
+        {
+            startDirection.Notice += vm.ReportFailure;
+            startDirection.Start();
+        }
         sp.GetRequiredService<IGpsPipelineService>().Start(); // the background GPS processing pipeline
         // The U-turn planner's code run once on a field of its own, on a thread of its own, so the first turn
         // looked for in a field is planned as quickly as the next ones (fork only; YouTurnWarmUp). It never throws,
@@ -200,7 +208,8 @@ public sealed class WebBackend
     /// implement's, then the tractor's), so its record reaches the calibration history before that stops (fork only), then
     /// the fork's two: the implement's GPS
     /// (its port and its day's file closed) and the low obstacles' notice; then chart collection, the control loop
-    /// (it waits up to 1 s for its last tick), the GPS pipeline, AutoSteer and the battery
+    /// (it waits up to 1 s for its last tick), the GPS pipeline, the heading kept where the tractor is parked (fork
+    /// only: written if a change was still asked for), AutoSteer and the battery
     /// reader. The UDP port is closed when the provider is disposed, as before; the control loop
     /// and the battery reader are disposed then too, a second stop that does nothing.
     /// </summary>
@@ -239,6 +248,11 @@ public sealed class WebBackend
         sp.GetRequiredService<IChartDataService>().Stop();
         sp.GetService<ISteerMachineLoopService>()?.Stop();
         sp.GetRequiredService<IGpsPipelineService>().Stop();
+        if (sp.GetService<Services.Gps.StartDirectionService>() is { } startDirection)
+        {   // after the cycle's last fix: a heading still to be written is written, and this view model let go
+            startDirection.Stop();
+            startDirection.Notice -= vm.ReportFailure;
+        }
         sp.GetRequiredService<IAutoSteerService>().Stop();
         sp.GetRequiredService<IBatteryService>().Stop();
         // Last, so the day's log has what the stop wrote: it writes what is left and closes its files (fork only).

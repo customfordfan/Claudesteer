@@ -61,6 +61,8 @@ public sealed class Journal
     /// <summary>The settings-effect sweep: one row per setting tried.</summary>
     public List<SweepRow> Sweep { get; } = new();
     public List<string> SweepNotes { get; } = new();
+    /// <summary>Forwards or reverse at the start (<see cref="StartDirection"/>): one row per start.</summary>
+    public List<StartRow> Starts { get; } = new();
     public Dictionary<string, (Finding First, int Count, List<string> Places)> Findings { get; } = new();
     /// <summary>By finding code: the dump kept where it was first seen (<see cref="VtEvidence"/>),
     /// as the report shows it, or why there is none.</summary>
@@ -138,6 +140,34 @@ public sealed class Journal
                 var c = r.Case;
                 string fromTo = c.Probe == Probe.None ? "–" : c.Base.Length > 0 ? $"`{c.Base}` → `{c.Flip}`" : "(button)";
                 sb.Append($"| `{c.Key}` {Trim(c.What)} | {fromTo} | {c.Group} | {SettingsSweep.Expected(c.Expect)} | {Trim(r.Changed)} | {r.Verdict} | {r.Kind} |\n");
+            }
+        }
+
+        if (Starts.Count > 0)
+        {
+            sb.Append("\n## Starts: forwards or reverse at start-up\n\n");
+            sb.Append("A tractor whose IMU heading starts from a new zero at every power-up is started, backed out or driven out, bent, restarted and moved. ")
+              .Append("**Standing** = how far the heading AgOpenWeb shows is from the real nose before the first move, and what it is known by (None: no heading yet); ")
+              .Append("**at 1 m** = the same a metre into the first move, and whether forwards / reverse is shown right; ")
+              .Append("**right from** = the metres moved when heading and forwards / reverse were right and stayed right to the end; ")
+              .Append("**known by** = what the heading is known by at the end (FirstMove: the first movement taken as forwards; Parked: kept from the last stop; ")
+              .Append("Bend: checked by the wheels against the turn; Travel: 100 m at over 7 km/h).\n\n");
+            sb.Append("| Start | System | Standing | At 1 m | Right from | Known by | Outcome |\n|---|---|---|---|---|---|---|\n");
+            foreach (var r in Starts)
+            {
+                string standing = r.StandingBy.Length == 0 ? "–" : double.IsNaN(r.StandingErrDeg) ? "no heading" : N(r.StandingErrDeg, "0") + "° off, " + r.StandingBy;
+                string at1 = r.At1mWayRight is null ? "–"
+                    : (double.IsNaN(r.At1mErrDeg) ? "no heading" : N(r.At1mErrDeg, "0") + "° off") + ", " + (r.At1mWayRight == true ? "way right" : "way WRONG");
+                string from = r.At1mWayRight is null ? "–" : double.IsNaN(r.RightFromM) ? "never" : N(r.RightFromM, "0.0") + " m";
+                sb.Append($"| {r.Code} {Trim(r.What)} | {r.System} | {standing} | {at1} | {from} | {r.KnownBy} | {Trim(r.Outcome)} |\n");
+            }
+            foreach (var r in Starts)
+            {
+                sb.Append("\n### ").Append(r.Code).Append(": ").Append(r.What).Append("\n\n");
+                foreach (var note in r.Notes) sb.Append("- ").Append(note).Append('\n');
+                foreach (var m in r.Said) sb.Append("- said: ").Append(m).Append('\n');
+                foreach (var f in r.Findings)
+                    sb.Append("- **").Append(f.Severity.ToString()).Append("** `").Append(f.Code).Append("` ").Append(f.Message).Append('\n');
             }
         }
 
