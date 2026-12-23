@@ -2,10 +2,13 @@
 
 Fork only. Build every change in this fork as if it will be a pull request to
 [AgOpenGPS-Official/AgOpenWeb](https://github.com/AgOpenGPS-Official/AgOpenWeb), so that sending it
-upstream later is a copy, not a rewrite. The rules come from the official repository as of
-7 Dec 2026: its `CONTRIBUTING.md`, `Plans/CONTRIBUTION_GATE_PLAN.md`, the PR template, its CI, the
+upstream later is a copy, not a rewrite. They hold for the whole project, every thread and every
+change, not only the passive steering (T, 23 Dec 2026). The rules come from the official repository as of
+23 Dec 2026: its `CONTRIBUTING.md`, `Plans/CONTRIBUTION_GATE_PLAN.md`, the PR template, its CI, the
 commit log (2,723 of 3,384 commits on `develop` by chriskinal) and Chris's reviews on PRs #610,
-#613, #888, #900/#944 and #996. Renato (renatorgr) is the model: about 45 of his fork's fixes were
+#613, #888, #900/#944 and #996. **Not read yet:** the comments on #1120 (D-T25's passive implement
+guidance, the feature nearest ours). Only its code and docs were read, *What #1120 shows* below; add
+Chris's own words here once they can be read. Renato (renatorgr) is the model: about 45 of his fork's fixes were
 merged upstream as small `fix/...-official` branches rebuilt on official `develop`.
 
 ## Where code goes
@@ -28,6 +31,11 @@ The architecture rules are hard limits, held by tests that fail a PR on their ow
 - **Everything in `Shared/`** unless it needs a platform API.
 - **A field's state lives in the field session**: a new thing a field opens gets an open step and a
   close step, side by side in `MainViewModel.FieldSteps.cs`.
+- **Every setting has one rule in `SettingRules`** (finite, range, whole, choices; #1098). A value that is
+  not good is refused, the setting keeps the one it had, and nothing is clamped. The page is not trusted to
+  check: the store does.
+- **New data goes through the shared monitor.** A check on a receiver or a module is an `IDataSensor` read by
+  `DataQualityMonitor`, never an alarm, frame or dump of its own (#944).
 - **Budgets only go down.** `ArchitectureTests` hold `TestData/ArchitectureBudgets.txt`; never raise a
   budget to pass.
 - **Behaviour follows AgOpenGPS** unless there is a stated reason. Name every departure, and every
@@ -88,26 +96,48 @@ upstream.
 
 ## Sending a change upstream
 
-From Release 1 a PR is a complete package (`Plans/CONTRIBUTION_GATE_PLAN.md`, agreed 2 Dec 2026):
+From the first sprint after Release 1 a PR is a complete package (`CONTRIBUTING.md`, "Before you open a pull
+request", posted 21 Dec 2026; `Plans/CONTRIBUTION_GATE_PLAN.md`). The maintainers' own PRs go by the same
+rules. Until Release 1 only defect fixes are merged there.
 
-1. An issue Chris has accepted, with its scope. For a large steering feature he wants a design
-   before code (#610).
+1. An issue the maintainers have accepted, with its scope; a PR without one is not reviewed. For a large
+   steering feature Chris wants a design before code (#610).
 2. One whole feature per PR, nothing delivered piecemeal; separate features in separate PRs.
 3. Branch from official `develop` (`fix/...-official`, `feat/...`), the change rebuilt there.
    `CLAUDE.md` untouched.
 4. The template filled: What changed (with **Why.** the field case, **How.**, **AgOpenGPS.**,
    **Cost.**), Related issue, Pre-submit checklist, Screenshots.
-5. A signed clean harness round: `pr-harness.yml` runs every harness on the branch and its merge
-   base; the last commit adds only `HarnessReports/<fix commit>/`. The `harness-report` check fails
-   on a confirmed new finding, a base older than 7 days, or changed harness tooling.
+5. A signed clean harness round (upstream's `Docs/HARNESS_ROUND.md`): `pr-harness.yml`, run in our own public
+   fork, runs all eleven harnesses on `develop` and on the branch merged into it, about 3 hours. When clean
+   it adds `HarnessReports/<fix commit>/` as the last commit. The `harness-report` check fails on a confirmed
+   new finding, a round older than 2 days, any commit after the report, or changed harness tooling.
 6. We answer Sourcery's and Chris's points ourselves; Chris does not fix a contributor's PR.
 7. Expect it to wait for the sprint whose theme it fits (`Plans/SPRINTS_AFTER_R1_PLAN.md`).
+
+## What #1120 shows
+
+Upstream PR #1120 (D-T25, *Passive Implement Guidance*, open) is another build of what our implement steering
+does. Its last commits (21 Dec 2026) rework it to the rules, so they show where such a feature is held to them.
+Read from its code and docs, not from the review comments, beside ours on 23 Dec 2026:
+
+| What it was brought to | Ours |
+|---|---|
+| Settings checked by `SettingRules` | Done |
+| No `ArchitectureBudgets.txt` change | Done: the view model shrank (16,709 to 16,626 lines since 17 Dec) |
+| Per-fix work in the cycle; a step of its own is still open there | Done: `ImplementSteerStep` |
+| Stops and results applied on the host loop | Done: `ImplementSteerLink` |
+| What was learned kept per tractor and implement pair | Done: `<data folder>/ImplementSteer` |
+| A profile load never switches the steering on | Holds: the setting is the app's, not the profile's |
+| The implement receiver watched by the shared `DataQualityMonitor` | **To do**: our receiver has its own checks only |
+| Paired courses, on and off, in the Vehicle & Tool harness | **To do**: no harness drives with it on (`ImplementSteerEnabled`) |
+| Behind a `FeatureSwitches` switch, off by default upstream | **When sending**: ours is a setting, off by default |
 
 ## Checklist for every change
 
 - [ ] Its own service under `Shared/`, registered in `BackendServices`, its thread stated;
       `MainViewModel` gains only forwarding lines
 - [ ] State injected; no new static `Instance` use
+- [ ] A new setting has its rule in `SettingRules`; a new check on data is an `IDataSensor`
 - [ ] Per-fix work a pipeline step with no allocation per fix
 - [ ] Departures from AgOpenGPS and AutoSteer-off points named in the commit and docs
 - [ ] Unit tests with sentence names; a fix's test fails without it
