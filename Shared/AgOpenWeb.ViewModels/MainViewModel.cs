@@ -61,7 +61,6 @@ public partial class MainViewModel : ObservableObject
     private readonly ISectionControlService _sectionControlService;
     private readonly INtripProfileService _ntripProfileService;
     private readonly IAudioService _audioService;
-    private readonly IElevationLogService _elevationLogService;
     private readonly IJobService _jobService;
     // What the open field session owns: replaced, not cleared, when a session starts.
     private FieldSessionData _sessionData;
@@ -183,7 +182,6 @@ public partial class MainViewModel : ObservableObject
         ISectionControlService sectionControlService,
         INtripProfileService ntripProfileService,
         IAudioService audioService,
-        IElevationLogService elevationLogService,
         IJobService jobService,
         ITramLineService tramLineService,
         IGpsPipelineService gpsPipelineService,
@@ -327,7 +325,6 @@ public partial class MainViewModel : ObservableObject
         _sectionControlService = sectionControlService;
         _ntripProfileService = ntripProfileService;
         _audioService = audioService;
-        _elevationLogService = elevationLogService;
         _jobService = jobService;
         // Refresh the field/job pill + status strip whenever the active job
         // changes (created, resumed, suspended).
@@ -1468,7 +1465,6 @@ public partial class MainViewModel : ObservableObject
         }
         Services.Tram.TramConfigFileService.Save(field.DirectoryPath, ConfigStore.Tram);
         SaveUTurnSkipToField(field); // written at each change too; again here in case that failed
-        _elevationLogService.Flush(field.DirectoryPath);
         SaveTracksToFile();
         _fieldService.SaveField(field);
     }
@@ -1578,7 +1574,6 @@ public partial class MainViewModel : ObservableObject
             }
 
             SaveFieldFiles(ActiveField);
-            _elevationLogService.Clear();
 
             // Suspend rather than close. M2 has no explicit "Close Job"
             // operator action — closing a field should leave the job

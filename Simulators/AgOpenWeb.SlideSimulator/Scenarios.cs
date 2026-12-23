@@ -40,6 +40,18 @@ public static class Courses
         return new($"terrace curve R{radius:0}", new PathAlignedSlope(path, crossDeg, gradePercent, soil), path);
     }
 
+    /// <summary>A nosedive in a curve: 80 m near level, then the ground noses down to <paramref name="gradePercent"/> over
+    /// 12 m as a curve of <paramref name="radius"/> metres turns 120° left, and runs on down 80 m of straight.</summary>
+    public static Course NoseDive(double radius = 40, double gradePercent = 14, double crossDeg = 4)
+    {
+        var path = GuidePath.From(0, 0, 0).Straight(80).Arc(radius, -120).Straight(80);
+        return new($"nosedive {gradePercent:0}% R{radius:0} {crossDeg:0}°", new PathAlignedSlope(path, crossDeg, [(78, 0), (90, gradePercent)]), path);
+    }
+
+    /// <summary>Downhill all the way through a curve, with nothing across.</summary>
+    public static Course DownhillCurve(double radius = 40, double gradePercent = 14) =>
+        TerraceCurve(radius, 0, gradePercent) with { Name = $"downhill curve {gradePercent:0}% R{radius:0}" };
+
     /// <summary>An S-curve of 25 m radius: 60 m straight, 60° right, 60° left, 80 m straight, on a 5° side hill.</summary>
     public static Course SCurve(double radius = 25, double crossDeg = 5)
     {

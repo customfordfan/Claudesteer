@@ -295,7 +295,6 @@ public sealed class ReplayRig : IAsyncDisposable
         services.AddSingleton<INtripProfileService, NtripProfileService>();
         services.AddSingleton<IConfigurationService, ConfigurationService>();
         services.AddSingleton<AgOpenWeb.Services.SettingRefusalReporter>(); // what the store refuses (#1098)
-        services.AddSingleton<IElevationLogService, ElevationLogService>();
         services.AddSingleton<AgOpenWeb.Models.Pipeline.IPipelineIntents, PipelineIntents>();
         services.AddSingleton<IGpsHeadingFusionService, GpsHeadingFusionService>();
         services.AddSingleton<IPositionEstimator, PositionEstimator>();

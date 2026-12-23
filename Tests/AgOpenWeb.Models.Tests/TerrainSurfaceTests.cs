@@ -125,15 +125,15 @@ public class TerrainSurfaceTests
     }
 
     [Test]
-    public void A_step_in_the_ground_is_a_poor_fit_not_a_slope()
+    public void A_step_in_the_ground_is_not_taken_for_ground_known()
     {
-        // a flat field with a 0.4 m step along e = 20 (a terrace's face, sharper than any fit can follow)
+        // a flat field with a 0.4 m step along e = 20 (a terrace's face)
         var b = new TerrainSurfaceBuilder();
         for (double e = 0; e <= 40; e += 1)
             for (double n = 0; n <= 40; n += 1)
                 b.Add(new TerrainPoint(e, n, e < 20 ? 100 : 100.4, 0, 0, 0, 1));
         var map = b.Build();
-        Assert.That(map.CellAt(19.5, 20).State, Is.Not.EqualTo(TerrainCellState.Data));
+        Assert.That(TerrainSurface.Weight(map.CellAt(19.5, 20).SlopeSigmaDeg), Is.LessThan(0.7), "no smooth ground fits it");
         Assert.That(map.TryAttitude(5.5, 20, 0, out var flat), Is.True, "away from the step");
         Assert.That(flat.RollDeg, Is.EqualTo(0).Within(0.01));
     }
@@ -143,7 +143,7 @@ public class TerrainSurfaceTests
     {
         var b = PlaneField(4, 0);
         var first = b.Build();
-        Assert.That(b.DirtyTiles, Is.Zero);
+        Assert.That(b.HasWork, Is.False);
         b.Add(new TerrainPoint(300, 300, 50, 0, 0, 0, 1));
         var second = b.Build();
         Assert.That(second.Version, Is.EqualTo(first.Version + 1));

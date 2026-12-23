@@ -23,7 +23,8 @@ public static class ElevationMaps
     public const double HalfWidth = 30;
     /// <summary>The passes logged, metres apart (four seasons of a 12 m planter, each a quarter over).</summary>
     public const double PassSpacing = 3.05;
-    /// <summary>A row of the log every this many metres along a pass (as <c>ElevationLogService</c> writes them).</summary>
+    /// <summary>A row of the log every this many metres along a pass, as fields logged before 23 Dec 2026 have them
+    /// (<c>TerrainSurfaceService</c> logs one every 0.61 m since): the harder map to steer by.</summary>
     public const double RowSpacing = 2.9;
     /// <summary>The noise of a logged point: RTK height (one standard deviation), IMU roll and pitch.</summary>
     public const double HeightNoiseM = 0.012, AttitudeNoiseDeg = 0.15;

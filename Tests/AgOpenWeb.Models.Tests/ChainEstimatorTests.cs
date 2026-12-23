@@ -53,6 +53,25 @@ public class ChainEstimatorTests
             "its axle travels along the line with its heading turned left by the slip");
     }
 
+    /// <summary>What is towed pulls the hitch at the angle it stands at. On the level the fit has that in the curve's own
+    /// term; going downhill the weight behind pulls less, and the axle ahead of it slides the other way.</summary>
+    [Test]
+    public void Downhill_in_a_curve_the_load_behind_moves_the_axles_slip_and_on_the_level_or_straight_it_does_not()
+    {
+        foreach (var kind in new[] { ChainKind.Trailed, ChainKind.TowBetween })
+        {
+            var rear = ChainSlips.For(new ChainGeometry { Kind = kind }).Tractor;
+            double joint = 0.2;
+            Assert.That(rear.PullSlip(joint, 0), Is.Zero, "on the level it is in the curve's own term");
+            Assert.That(rear.PullSlip(0, -8), Is.Zero, "in line behind the tractor nothing pulls sideways");
+            Assert.That(rear.PullSlip(joint, -8), Is.LessThan(0), "downhill");
+            Assert.That(rear.PullSlip(joint, 8), Is.EqualTo(-SlipCoefficients.UphillShare * rear.PullSlip(joint, -8)).Within(1e-12), "uphill the other way, less of it");
+            Assert.That(rear.PullSlip(-joint, -8), Is.EqualTo(-rear.PullSlip(joint, -8)).Within(1e-12), "a curve to the left");
+            Assert.That(rear.PullSlip(joint, double.NaN), Is.Zero, "no pitch read is level");
+        }
+        Assert.That(ChainSlips.For(new ChainGeometry { Kind = ChainKind.RearMounted }).Tractor.PullSlip(0.2, -8), Is.Zero);
+    }
+
     [Test]
     public void The_tractor_turns_as_its_wheels_say_times_the_steering_slip()
     {

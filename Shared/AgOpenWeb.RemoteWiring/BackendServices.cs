@@ -155,8 +155,7 @@ public static class BackendServices
 
         // The ground ahead (fork only; phase 3 of the passive implement plan): the open field's ground slope map and the
         // tractor's track, given the open field only (ThreadingModelTests).
-        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Fields.TerrainSurfaceService>(
-            sp, sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field));
+        services.AddSingleton(sp => Terrain(sp));
 
         // The ground left to paint and the job's pace (fork only): given the three parts of the state it reads, not the
         // whole application state (ThreadingModelTests).
@@ -199,7 +198,6 @@ public static class BackendServices
         services.AddSingleton<AgOpenWeb.Services.SettingRefusalReporter>(); // what the store refuses (#1098)
 
         // Elevation log service (#120)
-        services.AddSingleton<IElevationLogService, ElevationLogService>();
 
         // GPS processing pipeline (background-thread orchestration)
         // Singleton: UI commands and the cycle worker must share one intent instance.
@@ -312,6 +310,11 @@ public static class BackendServices
 
         return services;
     }
+
+    /// <summary>The ground under the tractor, given the open field only, not the whole state (ThreadingModelTests).</summary>
+    public static AgOpenWeb.Services.Fields.TerrainSurfaceService Terrain(System.IServiceProvider sp) =>
+        ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Fields.TerrainSurfaceService>(
+            sp, sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field);
 
     /// <summary>The field progress service, given the parts of the application's state it reads (the field, the
     /// vehicle, the area selected on the map), not the whole state: a service takes none (ThreadingModelTests).</summary>

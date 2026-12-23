@@ -128,7 +128,7 @@ public sealed class ChainEstimator
     public ChainEstimator(ChainGeometry geometry, ChainSlips? slips = null, ChainTuning? tuning = null)
     {
         _g = geometry;
-        _k = slips ?? ChainSlips.Default;
+        _k = slips ?? ChainSlips.For(geometry);
         _tune = tuning ?? ChainTuning.Default;
         int bodies = geometry.Bodies;
         _iPsi1 = bodies >= 1 ? 3 : -1;

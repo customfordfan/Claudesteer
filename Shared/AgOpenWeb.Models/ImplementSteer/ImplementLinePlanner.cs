@@ -414,19 +414,20 @@ public sealed class ImplementLinePlanner
         _mapTrust = double.IsFinite(trust) && _line.GroundPoints > 0 ? Math.Clamp(trust, 0, 1) : 0;
         _dE = _dN = _dImplRoll = 0;
         if (_mapTrust == 0) return;
-        if (_line.GroundAt(_pivotStation + _m.Geometry.Wheelbase / 2, out var here))
+        if (_line.GroundAt(_pivotStation + _m.Geometry.Wheelbase / 2, out var here, out double hw))
         {
             // the difference as a slope on the ground, not as roll and pitch: a map tilted as a whole is then off by the
-            // same everywhere, whichever way the line turns ahead
+            // same everywhere, whichever way the line turns ahead. Less of it across a gap in the map, where the
+            // difference is the estimate's own
             var felt = GroundGradient.FromAttitude(_now.Heading, _tractorRoll, double.IsFinite(_tractorPitch) ? _tractorPitch : here.PitchDeg(_now.Heading));
-            _dE = felt.East - here.East;
-            _dN = felt.North - here.North;
+            _dE = hw * (felt.East - here.East);
+            _dN = hw * (felt.North - here.North);
         }
         var wp = ChainModel.WorkingPoint(_now, _m.Geometry);
         int hint = _hint;
         _implStation = _line.Project(wp.E, wp.N, ref hint, out _);
-        if (double.IsFinite(_now.ImplementRoll) && _line.GroundAt(_implStation, out var at))
-            _dImplRoll = _now.ImplementRoll - Corrected(at, Anchor(_implStation - _pivotStation)).RollDeg(wp.Heading);
+        if (double.IsFinite(_now.ImplementRoll) && _line.GroundAt(_implStation, out var at, out double aw))
+            _dImplRoll = aw * (_now.ImplementRoll - Corrected(at, Anchor(_implStation - _pivotStation)).RollDeg(wp.Heading));
     }
 
     /// <summary>The map's slope at a point with the IMU's difference from it carried there (<paramref name="carry"/>: the
@@ -463,9 +464,9 @@ public sealed class ImplementLinePlanner
         double roll = _line.RollAt(st);
         if (double.IsFinite(roll)) return roll;
         double mean = 0.5 * (s.TractorRoll + s.ImplementRoll);
-        if (!_line.GroundAt(st, out var gr)) return mean;
+        if (!_line.GroundAt(st, out var gr, out double iw)) return mean;
         double held = st >= _pivotStation ? _tractorRoll : mean;
-        return held + _mapTrust * (Corrected(gr, Anchor(st - _pivotStation)).RollDeg(s.Psi1) + _dImplRoll * Anchor(st - _implStation) - held);
+        return held + _mapTrust * iw * (Corrected(gr, Anchor(st - _pivotStation)).RollDeg(s.Psi1) + _dImplRoll * Anchor(st - _implStation) - held);
     }
 
     /// <summary>The share of the IMU's difference from the map still carried <paramref name="metres"/> ahead.</summary>
@@ -603,11 +604,11 @@ public sealed class ImplementLinePlanner
             if (_mapTrust > 0)
             {
                 double ts = line.Project(s.E, s.N, ref groundHint, out _);
-                if (line.GroundAt(ts + g.Wheelbase / 2, out var tg))
+                if (line.GroundAt(ts + g.Wheelbase / 2, out var tg, out double tw))
                 {
                     var cg = Corrected(tg, Anchor(ts - _pivotStation));
-                    s.TractorRoll = _tractorRoll + _mapTrust * (cg.RollDeg(s.Heading) - _tractorRoll);
-                    s.Pitch = _tractorPitch + _mapTrust * (cg.PitchDeg(s.Heading) - _tractorPitch);
+                    s.TractorRoll = _tractorRoll + _mapTrust * tw * (cg.RollDeg(s.Heading) - _tractorRoll);
+                    s.Pitch = _tractorPitch + _mapTrust * tw * (cg.PitchDeg(s.Heading) - _tractorPitch);
                 }
                 else { s.TractorRoll = _tractorRoll; s.Pitch = _tractorPitch; }
             }
@@ -619,8 +620,8 @@ public sealed class ImplementLinePlanner
             workOff -= line.TrimAt(ws);
             double roll = line.RollAt(ws);
             double held = ws >= _pivotStation ? _tractorRoll : _now.ImplementRoll;
-            if (!double.IsFinite(roll) && _mapTrust > 0 && line.GroundAt(ws, out var ig))
-                roll = held + _mapTrust * (Corrected(ig, Anchor(ws - _pivotStation)).RollDeg(wp.Heading) + _dImplRoll * Anchor(ws - _implStation) - held);
+            if (!double.IsFinite(roll) && _mapTrust > 0 && line.GroundAt(ws, out var ig, out double iw))
+                roll = held + _mapTrust * iw * (Corrected(ig, Anchor(ws - _pivotStation)).RollDeg(wp.Heading) + _dImplRoll * Anchor(ws - _implStation) - held);
             s.ImplementRoll = double.IsFinite(roll) ? roll : held;
             if (_mapTrust > 0 && g.Bodies == 2) s.TankRollShift = TankRoll(s, ref tankHint) - 0.5 * (s.TractorRoll + s.ImplementRoll);
             // the stronger learning (phase 11): the live bias changed as the conditions there change it

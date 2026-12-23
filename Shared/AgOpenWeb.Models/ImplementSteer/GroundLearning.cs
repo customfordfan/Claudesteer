@@ -109,7 +109,7 @@ public sealed class GroundLearning
         if (!estimator.Started) return;
         _afterPath = estimator.HoldsWander;
         if (ReadsTractor) AddTractor(t, e, n, headingRad, rollDeg, pitchDeg, speed, wheelDeg, fixGood, wheelsFree, estimator.Slips.Tractor,
-            learnsFrom);
+            learnsFrom, estimator.Geometry.Bodies > 0 ? estimator.State.Heading - estimator.State.Psi1 : 0);
         var g = estimator.Geometry;
         double gain = FixedGain;
         if (LearnsGain && g.Bodies > 0)
@@ -153,14 +153,16 @@ public sealed class GroundLearning
     /// angle (degrees, NaN not known), whether the fix is good enough (RTK) and the wheels off their lock.
     /// <paramref name="learnsFrom"/>: a reading of an earlier moment is not taken (the implement lifted then, or just
     /// lowered: <see cref="ImplementSteerCore.LearnsFrom"/>); the reader reads a moment late, so it is the reading's
-    /// own time that counts.</summary>
+    /// own time that counts. <paramref name="joint"/>: the angle from the body behind to the tractor (radians), which it
+    /// pulls the tractor at.</summary>
     public void AddTractor(double t, double e, double n, double headingRad, double rollDeg, double pitchDeg, double speed,
-        double wheelDeg, bool fixGood, bool wheelsFree, SlipCoefficients tractor, double learnsFrom = double.NegativeInfinity)
+        double wheelDeg, bool fixGood, bool wheelsFree, SlipCoefficients tractor, double learnsFrom = double.NegativeInfinity,
+        double joint = 0)
     {
         double dt = double.IsFinite(_lastT) && t > _lastT ? t - _lastT : 0;
         _lastT = t;
         if (UsesSoftSpots)
-            Soft.Add(t, e, n, headingRad, rollDeg, pitchDeg, speed, fixGood && wheelsFree && !_afterPath, tractor, learnsFrom, dt, _lastK);
+            Soft.Add(t, e, n, headingRad, rollDeg, pitchDeg, speed, fixGood && wheelsFree && !_afterPath, tractor, learnsFrom, dt, _lastK, joint);
         if (!_reader.Add(t, e, n, headingRad, rollDeg, pitchDeg, speed, out var rd)) return;
         // the first second of a turn: the path's curvature changing faster than a turn coming on over a few seconds
         if (double.IsFinite(_lastK) && rd.T > _lastKT && Math.Abs(rd.Curvature - _lastK) / (rd.T - _lastKT) > TurnStartCurvatureRate)
@@ -172,7 +174,7 @@ public sealed class GroundLearning
             return;
         }
         double phys = tractor.Slip(rd.RollDeg, rd.PitchDeg, rd.Speed, rd.Curvature);
-        double beyond = rd.SlipRad - tractor.Rate * rd.Curvature - phys;
+        double beyond = rd.SlipRad - tractor.Rate * rd.Curvature - tractor.PullSlip(joint, rd.PitchDeg) - phys;
         if (dt > 0) Baseline += (beyond - Baseline) * Math.Min(1, dt / BaselineSeconds);
         double extra = TrueExtra is not null ? TrueExtra(rd.E, rd.N, rd.HeadingRad) : beyond - (UsesBaseline ? Baseline : 0);
         Memory.Add(rd.E, rd.N, rd.HeadingRad, extra, rd.T);
@@ -208,18 +210,20 @@ public sealed class GroundLearning
     }
 
     /// <summary>The stronger learning's change of the implement's live bias along <paramref name="line"/>
-    /// (<see cref="LinePreview.TakeLearnedFrom"/>), where it is used; nothing where it is not.</summary>
-    /// <paramref name="mayLearn"/>: false, a trial of the model is not scored (the implement lifted, or just lowered).
-    public void FillLearned(LinePreview line, ChainEstimator estimator, double tractorStation, double t, bool mayLearn = true)
+    /// (<see cref="LinePreview.TakeLearnedFrom"/>), where it is used; nothing where it is not.
+    /// <paramref name="mayLearn"/> false, a trial of the model is not scored (the implement lifted, or just lowered);
+    /// <paramref name="mapTrust"/> how far the map's pitch and roll ahead are trusted (0, as now all the way).</summary>
+    public void FillLearned(LinePreview line, ChainEstimator estimator, double tractorStation, double t, bool mayLearn = true,
+        double mapTrust = 0)
     {
         if (!LearnsSlip || Slip.InUse is null || !estimator.Started || estimator.Geometry.Bodies == 0) { line.ClearLearned(); return; }
         var s = estimator.State;
         var wp = ChainModel.WorkingPoint(s, estimator.Geometry);
         int hint = line.HintAt(line.Start);
         double implStation = line.Project(wp.E, wp.N, ref hint, out double lateral);
-        int region = line.LearnedRegion(implStation, tractorStation, s.ImplementRoll, s.TractorRoll, s.Pitch, s.Speed, s.Eta);
+        int region = line.LearnedRegion(implStation, tractorStation, s.ImplementRoll, s.TractorRoll, s.Pitch, s.Speed, s.Eta, mapTrust);
         Slip.Steered(t, region, mayLearn ? lateral - line.TargetAt(implStation) : double.NaN);
         if (!Slip.SteersAnywhere) { line.ClearLearned(); return; }
-        line.TakeLearnedFrom(Slip, implStation, tractorStation, s.ImplementRoll, s.TractorRoll, s.Pitch, s.Speed, s.Eta);
+        line.TakeLearnedFrom(Slip, implStation, tractorStation, s.ImplementRoll, s.TractorRoll, s.Pitch, s.Speed, s.Eta, mapTrust);
     }
 }

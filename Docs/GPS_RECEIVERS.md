@@ -227,43 +227,53 @@ A day's file begun by a build with other columns is left as it is: the rows go t
 
 Phase 3 of the passive implement steering plan
 ([Plans/PASSIVE_IMPLEMENT_STEERING_PLAN.md](../Plans/PASSIVE_IMPLEMENT_STEERING_PLAN.md)). With a field open,
-`TerrainSurfaceService` (`Services/Fields`) keeps three things from the tractor's receiver and IMU. **It steers
-nothing, switches nothing off and shows nothing yet**: later phases read it. There is no setting for it.
+`TerrainSurfaceService` (`Services/Fields`) logs the ground the tractor drives on, makes a map of it and keeps the
+tractor's track. The steering for the implement reads the map (*The map preview*, below); the page shows none of it.
 
-- **A map of the ground's slope**: 1 m cells, each a plane fitted to the ground points of the field's
-  `elevation.csv` (RTK fixed rows only; [FIELD_FILE_FORMATS.md](FIELD_FILE_FORMATS.md)) and, 20 s after they
-  are driven, to the tractor's own RTK fixes. The tractor's roll and pitch go into the fit as slope readings, so
-  a single pass gives the slope across it; each run of the log has its own height offset, so a day's RTK height
-  shift is not read as a slope; a cell whose points disagree (a terrace ridge) has none. The field's map is
-  built on a worker thread when it opens, and dropped when it closes.
+- **What is logged.** A point every 0.61 m (2 feet) driven, RTK fixed only, from the tractor's receiver only: the
+  ground under the tractor's antenna, taken down the tractor's own up axis through its roll and pitch by the antenna
+  height, with the heading, roll and pitch there. It goes into the field's `elevation.bin`
+  ([FIELD_FILE_FORMATS.md](FIELD_FILE_FORMATS.md)) every 10 s, and as the field closes or the app stops. *Elevation Log*
+  (File / Application Menu) is **on by default**; off, no new ground is written. *Export Elevation* there saves the
+  field's points as a spreadsheet file (`GET /elevation.csv`).
+- **The same spot** (`GroundRepair`, `Models/ImplementSteer`). A new point more than 0.254 m (10 inches) from every old
+  one is added. Nearer than that and about the same, the old one stays and the new one is left out, so a field driven on
+  the same lines for years stays as small as after its first time. Nearer and a lot different, the old one goes once
+  four new points in a row show the same change: one or two alone are a bad reading. Points are compared by the height
+  the old one gives at the new one's own place, carried there by the slopes read at both, so the bank between two passes
+  5 feet apart on a terrace is not a change. The old points round a change go with it, each only if it is off the same
+  way itself. RTK heights move a few centimetres from day to day: the most common difference between today's points and
+  the older ones is taken as the day's shift and taken off first.
+- **The map** (`GroundBlend`, `TerrainSurfaceBuilder`): the likeliest smooth ground through the heights and the slopes
+  read on them. Between two level passes at one height it is level; a dip between them is drawn only where their tilts
+  say there is one. Every place has its own certainty: near a pass it is sure, between passes far apart it is an
+  estimate, and the steering relies on it less there. It is worked out on a worker thread within 100 m of the tractor,
+  the nearest first, and moved on with it; what is further away is let go. The points themselves stay in memory (20
+  bytes each).
 - **The tractor's track**: its last 50 m (or twice the antenna-to-antenna distance) with roll and pitch. An
   implement antenna with no roll sensor borrows the roll the tractor had where the implement is now, read at
   the implement's heading. Where the ground's twist changes between the two (a terrace ridge) the borrowed
   roll is wrong by what the tractor saw change; the error it puts on the implement is the antenna height times
   its sine (2.2 m and 7°: 27 cm).
 - **A live check of the map**: where the IMU and the map differ by more than 2° for 3 s at walking pace or
-  faster, the cells within 3 m of where it happened are taken out of the map, and a fix that disagrees is not
-  put in it. A `[Terrain]` line in the log says where.
-- **A map gone wrong is put right for the next job** (`MapHealing`, `Models/ImplementSteer`; T, 22 Dec 2026). Ground
-  regraded or a terrace rebuilt since it was logged, and a tractor whose roll is set up wrong, look the same to the live
-  check, so today's points of a stretch taken out wait until the tractor's own readings are proved on this job: they
-  agreed with the map over 100 m of ground sloping 1.5° or more across the tractor, or the RTK heights of today's own
-  driving (places 3 to 20 m apart, 30 pairs) rise by what the roll and pitch say, on passes side by side or where passes
-  far apart cross a headland pass (fields of terraces are driven a pass here and a pass there), the roll reading to neither side by more
-  than 1°. Then the old points within 6 m go and today's take their place, in the map 20 s after they were driven and in
-  the field's `elevation.csv`, elevation recording on or not (`ElevationLogService.ReplaceGround`: at most once a minute,
-  and as the field closes or the app stops; the rows taken out are kept in `elevation-replaced.csv`). A roll the wrong way
-  round or its zero 2.5° out is never proved, and changes nothing. What a pass did not come within 6 m of stays as it
-  was until one does. Tests: `MapHealingTests` (Models), `TerrainSurfaceServiceTests`.
-
+  faster, the ground within 3 m of where it happened is taken out of the map. A `[Terrain]` line in the log says where.
+- **A tractor whose roll is set up wrong changes nothing** (`MapHealing`, `Models/ImplementSteer`). Ground regraded since
+  it was logged and a roll set up wrong look the same to the live check, so points whose roll and pitch disagree with the
+  map wait until the tractor's own readings are proved on this job: they agreed with the map over 100 m of ground sloping
+  1.5° or more across the tractor, or the RTK heights of today's own driving (places 3 to 20 m apart, 30 pairs) rise by
+  what the roll and pitch say, on passes side by side or where passes far apart cross a headland pass, the roll reading
+  to neither side by more than 1°. Meanwhile such a point counts for its height alone, and only where the tractor stands
+  about level. A roll the wrong way round or its zero 2.5° out is never proved.
 - **The simulator's ground stays out of the field's file.** Its fixes (`GpsCycleResult.Simulated`) make their map in
   memory only: nothing driven in the simulator is logged or puts the field's ground right, and when it is switched on or
-  off the map is loaded again from the file.
+  off the map is loaded again from the file. Points the simulator wrote before 23 Dec 2026 can't be told from real ones:
+  a field driven in it then may need its `elevation.bin` deleted once.
 
-Its work on each fix is about half a microsecond on a PC with nothing allocated; a 200 ha field's map takes
-about 20 s in the background. On a slow host nothing is switched off: a build over 2 s is written in the log.
-The values (radii, limits, the 2° and 3 s, the 20 s wait) are tuned on the slide simulator only, until real logs
-check them (`Simulators/AgOpenWeb.SlideSimulator/README.md`).
+A field's older `elevation.csv` (AgOpenGPS's `Elevation.txt` too, imported as it) is taken into `elevation.bin` once, as
+the field opens, and kept zipped as `elevation-original.csv.gz`. On a slow host nothing is switched off: a build step over
+2 s is written in the log. The values are tuned on the slide simulator only, until real logs check them
+(`Simulators/AgOpenWeb.SlideSimulator/README.md`). Tests: `TerrainSurfaceTests`, `MapHealingTests` (Models),
+`TerrainSurfaceServiceTests`, `GroundFileTests`.
 
 ## The estimator (fork only)
 
@@ -277,7 +287,10 @@ the controller that uses it (phases 5 to 7). **It steers nothing.**
   implement one, a tow-between two: tank, then tool), as the kinematic chain with slip angles (Cariou et al.
   2010). A mounted implement moves with the tractor. Each body's slip is physics from the ground and the motion
   (`SlipCoefficients`: the cross slope, the pull in a curve, the push downhill, the body's own turn) plus a live
-  bias the filter learns. The tractor also has a curve bias: on a side hill its wheels hold a straight line turned
+  bias the filter learns. In a curve the body behind pulls the hitch at an angle; on the level that is in the curve's
+  own numbers, but on a grade it changes: going downhill the load behind pulls less, or pushes, and the axle ahead of it
+  slides less into the bend, uphill more (`SlipCoefficients.PullGrade`, by the angle at the hitch, not the curve of the
+  path; one value for each kind of chain, `ChainSlips.For`). The tractor also has a curve bias: on a side hill its wheels hold a straight line turned
   a little uphill.
 - **The filter** (`ChainEstimator`): an extended Kalman filter run on every fix of either receiver, timed by the
   receivers' own clocks, its Jacobians taken on the chain model itself. It reads the tractor's antenna (its lean
@@ -313,7 +326,7 @@ Phase 5 of the passive implement steering plan
 ([Plans/PASSIVE_IMPLEMENT_STEERING_PLAN.md](../Plans/PASSIVE_IMPLEMENT_STEERING_PLAN.md)): the tractor steered so the
 implement's working centre stays on the line, on slopes, curves and loose ground, by planning the tractor's path
 from what the estimator (above) says. Like the estimator it is the maths only, in `Models/ImplementSteer`, with no
-service, setting or screen: it is wired into the GPS cycle in phase 8, off by default. **It steers nothing yet.**
+service, setting or screen: the GPS cycle runs it (phase 8), off by default.
 
 - **What is planned** (`ImplementLinePlanner`, `LinePlan`): the tractor's path, as its offset to the right of the
   line at 8 knots from the look-ahead on, over a horizon of 3 to 6 s (25 m of travel). The operator's own Pure
@@ -380,15 +393,17 @@ Phase 6 of the passive implement steering plan: the planner (above) reads the gr
 map (*The ground ahead*), not only from the tractor's track and what it feels now. Phase 5 runs the chain model ahead
 with the tractor's roll and pitch held as they are; with the map the planner sees a terrace nose, a cove or a slope
 that changes sides before the tractor gets there. Like the planner it is the maths only, in `Models/ImplementSteer`,
-wired into the GPS cycle in phase 8; **it steers nothing yet**. Without a map, or with no trust in it, the planner is
+run by the GPS cycle (phase 8). Without a map, or with no trust in it, the planner is
 phase 5's to the bit (`Solve`'s `mapTrust` 0).
 
 - **What is read** (`LinePreview.TakeGroundFrom`, `GroundAt`): the map's slope (east and north) at every half metre of
-  the line ahead. In each step of a rollout the tractor's roll and pitch are the map's half a wheelbase ahead of the
+  the line ahead, and how much it counts there: less across a wide gap between two passes, where the map is an estimate
+  (`TerrainSurface.TrySlope`), and the planner blends back to the ground held by as much. In each step of a rollout the tractor's roll and pitch are the map's half a wheelbase ahead of the
   pivot, at the heading the rollout has there; the implement's roll is the tractor's track first (where the tractor
   drove), then the map, then held; a tow-between's tank reads its own place (`ChainState.TankRollShift`: it was the mean
   of the tractor's and the implement's). A slope the map shows ahead counts as a slope under the tractor for the slips
-  planned with (`PlannedSlipBiases.Apply`'s `slopeAheadDeg`). All three of the robust plan's machines read it alike.
+  planned with (`PlannedSlipBiases.Apply`'s `slopeAheadDeg`). The pitch ahead is used where it changes the steering, in
+  a curve on a grade (*The chain*, above): a nose dive into a bend is steered for before the tractor is in it. All three of the robust plan's machines read it alike.
 - **The map put right by what the tractor feels**: the difference between what the IMU reads now and what the map says
   under the tractor, as a slope on the ground (east and north, not roll and pitch), is added to the map everywhere
   ahead (`PlannerMachine.MapAnchorMetres`, all the way by definition). A map tilted as a whole (its survey, its datum,
@@ -408,8 +423,8 @@ phase 5's to the bit (`Solve`'s `mapTrust` 0).
   as the map's own and judged afresh. It asks nothing of any other pass: fields of terraces are driven a pass here and a
   pass there, and the map is used from the first one. Nor is the map used where it has no slope under the tractor
   itself: it is lined up with the roll felt there, and without that a map tilted as a whole went in with its whole tilt. A
-  terrace's bank or channel, which no plane fits, is still checked by the slope logged nearest there
-  (`TerrainSurface.TryCheckSlope`, within 2.5 m). What it costs: a changed stretch ahead can't be known before the tractor
+  place where the ground is not known well enough to be used is still checked by the slope logged nearest there
+  (`TerrainSurface.TryCheckSlope`). What it costs: a changed stretch ahead can't be known before the tractor
   is on it, so the plan coming to one is made for what the map promised, for a few metres, until the stretch is repaired.
   T took that (the same day): "If a bad map makes the steering worse for a short period, that's ok, because most of the
   time we should be dealing with good maps".
@@ -439,7 +454,7 @@ worst case 1.3 cm at its 95th percentile (the drawbar planter on the terraces at
 ## Learning on the job (fork only)
 
 Phase 7 of the passive implement steering plan: the planner learns the ground as the tractor works it. Maths only, in
-`Models/ImplementSteer`, wired into the GPS cycle in phase 8; **it steers nothing yet**.
+`Models/ImplementSteer`, run by the GPS cycle (phase 8).
 
 - **The ground's memory** (`GroundLearning`, `SlipMemory`): every fix the tractor's rear axle's slip is read over the
   last second (`TractorSlipReader`: its travel against its heading, from its own fixes), less what physics gives and
@@ -511,7 +526,9 @@ the implement steer better than phase 7's linear model. `Models/ImplementSteer` 
   of replays, then every two minutes on the last 4000 (about half an hour), on a thread of its own below normal
   priority; with no pattern left it gives no model. Far from what it was trained on it is not sure and changes
   nothing; it never moves a slip by more than the trust gate's 3°. The planner reads it 2.5 s of travel ahead
-  (`LinePreview.TakeLearnedFrom`), what it was trained over.
+  (`LinePreview.TakeLearnedFrom`), what it was trained over, with the roll and the pitch the ground has there: the
+  tractor's own reading now and, as far as the map is trusted, the change the map shows from here to there (T, 23 Dec
+  2026; the pitch now was used for the whole way ahead).
 - **Adopted only when better**, twice over (`LearnedSlip`). Every model is scored on the replays against the linear
   model in each part of the field (straight or curve, level or side hill). Beating it by 10 % for a minute of replays in
   a part earns a **trial** there: the model steers one whole bend (or straight) and not another, in the order off, on,

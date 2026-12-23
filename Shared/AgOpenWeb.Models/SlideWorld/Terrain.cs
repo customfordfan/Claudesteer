@@ -110,7 +110,7 @@ public sealed class PathAlignedSlope : ITerrain
 {
     private readonly GuidePath _path;
     private readonly (double Station, double Deg)[] _cross;
-    private readonly double _grade;
+    private readonly (double Station, double Share)[] _grade;
     private readonly SoilMap _soil;
 
     /// <param name="crossDeg">The cross slope, + falling to the right of the path, the same all along.</param>
@@ -118,13 +118,22 @@ public sealed class PathAlignedSlope : ITerrain
     public PathAlignedSlope(GuidePath path, double crossDeg, double gradePercent = 0, SoilMap? soil = null)
         : this(path, new[] { (0.0, crossDeg) }, gradePercent, soil) { }
 
+    /// <param name="gradeByStation">(station m, percent downhill along the path) pairs, in order of station: straight
+    /// lines between, so the ground noses down over some metres.</param>
+    public PathAlignedSlope(GuidePath path, double crossDeg, (double Station, double Percent)[] gradeByStation, SoilMap? soil = null)
+        : this(path, new[] { (0.0, crossDeg) }, 0, soil)
+    {
+        if (gradeByStation.Length == 0) throw new ArgumentException("No grade", nameof(gradeByStation));
+        _grade = gradeByStation.Select(g => (g.Station, g.Percent / 100)).ToArray();
+    }
+
     /// <param name="crossByStation">(station m, cross slope °) pairs, in order of station.</param>
     public PathAlignedSlope(GuidePath path, (double Station, double Deg)[] crossByStation, double gradePercent = 0, SoilMap? soil = null)
     {
         if (crossByStation.Length == 0) throw new ArgumentException("No cross slope", nameof(crossByStation));
         _path = path;
         _cross = crossByStation;
-        _grade = gradePercent / 100;
+        _grade = [(0, gradePercent / 100)];
         _soil = soil ?? SoilMap.Plain;
     }
 
@@ -146,7 +155,23 @@ public sealed class PathAlignedSlope : ITerrain
     public double Height(double e, double n)
     {
         var p = _path.Project(e, n);
-        return 100 - Math.Tan(CrossDegAt(p.Station) * Math.PI / 180) * p.Lateral - _grade * p.Station;
+        return 100 - Math.Tan(CrossDegAt(p.Station) * Math.PI / 180) * p.Lateral - Fallen(p.Station);
+    }
+
+    // how far the path has fallen from its start
+    private double Fallen(double station)
+    {
+        if (station <= _grade[0].Station) return _grade[0].Share * station;
+        double down = _grade[0].Share * _grade[0].Station;
+        for (int i = 1; i < _grade.Length; i++)
+        {
+            var (s0, g0) = _grade[i - 1];
+            var (s1, g1) = _grade[i];
+            double s = Math.Min(station, s1), g = g0 + (g1 - g0) * (s - s0) / (s1 - s0);
+            down += (s - s0) * (g0 + g) / 2;
+            if (station <= s1) return down;
+        }
+        return down + _grade[^1].Share * (station - _grade[^1].Station);
     }
 
     public Soil SoilAt(double e, double n) => _soil.At(e, n);

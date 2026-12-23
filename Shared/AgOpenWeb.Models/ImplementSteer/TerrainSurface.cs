@@ -10,16 +10,16 @@ namespace AgOpenWeb.Models.ImplementSteer;
 /// its own in a fit, so two sets a few centimetres apart in height (another base station, another year's tillage) share
 /// their slope without spoiling it.</param>
 public readonly record struct TerrainPoint(
-    double E, double N, double Up, double HeadingRad, double RollDeg, double PitchDeg, byte Source);
+    double E, double N, double Up, double HeadingRad, double RollDeg, double PitchDeg, ushort Source);
 
 /// <summary>What a cell of the surface holds.</summary>
 public enum TerrainCellState : byte
 {
-    /// <summary>Nothing logged within <see cref="TerrainSurfaceBuilder.MaxReach"/>, or too little to fit a plane.</summary>
+    /// <summary>Nothing logged within <see cref="TerrainSurfaceBuilder.BlendReach"/>.</summary>
     NoData = 0,
-    /// <summary>A plane fitted, good enough to use.</summary>
+    /// <summary>The ground there, good enough to use.</summary>
     Data = 1,
-    /// <summary>Points there, but no plane fits them well (a terrace ridge too sharp for even the narrow fit).</summary>
+    /// <summary>Points near, but the slope there is not known well enough (<see cref="TerrainSurfaceBuilder.MaxBlendSigmaDeg"/>).</summary>
     PoorFit = 2,
     /// <summary>Fitted, but the live check found it disagreeing with the tractor's IMU there: not used.</summary>
     NotUsed = 3,
@@ -64,6 +64,20 @@ public sealed class TerrainSurface
         public readonly float[] SlopeSigma = new float[TileSize * TileSize];
         public readonly float[] Radius = new float[TileSize * TileSize];
         public int DataCells;
+
+        public Tile Copy()
+        {
+            var t = new Tile();
+            State.CopyTo(t.State, 0); Height.CopyTo(t.Height, 0); GradE.CopyTo(t.GradE, 0); GradN.CopyTo(t.GradN, 0);
+            Rms.CopyTo(t.Rms, 0); SlopeSigma.CopyTo(t.SlopeSigma, 0); Radius.CopyTo(t.Radius, 0);
+            return t;
+        }
+
+        public void Count()
+        {
+            DataCells = 0;
+            foreach (var s in State) if (s == TerrainCellState.Data) DataCells++;
+        }
     }
 
     internal readonly IReadOnlyDictionary<long, Tile> Tiles;
@@ -112,6 +126,33 @@ public sealed class TerrainSurface
             tile.Rms[k], tile.SlopeSigma[k], tile.Radius[k]);
     }
 
+    /// <summary>How much a slope as sure as <paramref name="slopeSigmaDeg"/> counts: 1 on ground known, less the wider the
+    /// gap between passes it was worked out across, 0 where it says nothing.</summary>
+    public static double Weight(double slopeSigmaDeg) =>
+        Math.Clamp((TerrainSurfaceBuilder.MaxBlendSigmaDeg - slopeSigmaDeg)
+            / (TerrainSurfaceBuilder.MaxBlendSigmaDeg - TerrainSurfaceBuilder.SureSigmaDeg), 0, 1);
+
+    /// <summary>The slope at the point, eased from each cell's middle to the next one's (across a bank it turns degrees
+    /// from cell to cell), and how much it counts (<see cref="Weight"/>). A neighbour with no ground in use is left out.
+    /// False where the point's own cell has none.</summary>
+    public bool TrySlope(double e, double n, out GroundGradient slope, out double weight)
+    {
+        slope = default; weight = 0;
+        if (!TryRead(e, n, out var own)) return false;
+        double x = e / TerrainSurfaceBuilder.CellSize - 0.5, y = n / TerrainSurfaceBuilder.CellSize - 0.5;
+        double x0 = Math.Floor(x), y0 = Math.Floor(y), sw = 0, ge = 0, gn = 0, sigma = 0;
+        for (int j = 0; j < 2; j++)
+            for (int i = 0; i < 2; i++)
+            {
+                double w = (i == 0 ? 1 - (x - x0) : x - x0) * (j == 0 ? 1 - (y - y0) : y - y0);
+                if (!(w > 0) || !TryRead((x0 + i + 0.5) * TerrainSurfaceBuilder.CellSize, (y0 + j + 0.5) * TerrainSurfaceBuilder.CellSize, out var c)) continue;
+                sw += w; ge += w * c.Gradient.East; gn += w * c.Gradient.North; sigma += w * c.SlopeSigmaDeg;
+            }
+        slope = sw > 0 ? new GroundGradient(ge / sw, gn / sw) : own.Gradient;
+        weight = Weight(sw > 0 ? sigma / sw : own.SlopeSigmaDeg);
+        return true;
+    }
+
     /// <summary>The cell at the point when it is to be used (<see cref="TerrainCellState.Data"/>).</summary>
     public bool TryRead(double e, double n, out TerrainCell cell)
     {
@@ -125,18 +166,20 @@ public sealed class TerrainSurface
     public bool TryAttitude(double e, double n, double headingRad, out GroundAttitude attitude)
     {
         if (!TryRead(e, n, out var c)) { attitude = default; return false; }
-        attitude = new GroundAttitude(c.Height, c.Gradient.RollDeg(headingRad), c.Gradient.PitchDeg(headingRad), c.SlopeSigmaDeg);
+        TrySlope(e, n, out var g, out _);
+        attitude = new GroundAttitude(c.Height, g.RollDeg(headingRad), g.PitchDeg(headingRad), c.SlopeSigmaDeg);
         return true;
     }
 
-    /// <summary>The slope to check the map by at the point: the cell's where it is data, and on a poor fit (a terrace's
-    /// bank or channel, where no plane tells the ground) the slope logged nearest it. A tractor there can say whether the
+    /// <summary>The slope to check the map by at the point: the cell's where it is sure, and where the ground is not
+    /// known well enough to use (<see cref="TerrainCellState.PoorFit"/>) the slope logged nearest it. A tractor there can say whether the
     /// map is this ground though the planner has no use for the cell. False with neither, or taken out.</summary>
     public bool TryCheckSlope(double e, double n, out GroundGradient slope)
     {
         var c = CellAt(e, n);
         slope = c.Gradient;
-        if (c.State == TerrainCellState.Data) return true;
+        if (c.State == TerrainCellState.Data)
+            return c.SlopeSigmaDeg <= TerrainSurfaceBuilder.CheckSigmaDeg && TrySlope(e, n, out slope, out _);
         return c.State == TerrainCellState.PoorFit && double.IsFinite(slope.East) && double.IsFinite(slope.North)
             && !(_notUsed.Count > 0 && _notUsed.Contains(CellKey(CellIndex(e), CellIndex(n))));
     }

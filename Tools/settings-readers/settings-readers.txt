@@ -934,8 +934,8 @@ display.autoSteerSound
 
 display.elevationLogEnabled
   writes   DisplayConfig.ElevationLogEnabled
-  app      MainViewModel.HandleGpsUiUpdates
-  app      MainViewModel.OpenElevationLog
+  app      TerrainSurfaceService.Leave
+  app      TerrainSurfaceService.Tick
   page     SceneProjector.BuildDisplay -> ElevationLogEnabled
   page     SceneProjector.ConfigFingerprint
   js       elevationLogEnabled: network.js; shown in index.html
@@ -2913,16 +2913,16 @@ vehicle.antennaHeight
   app      AntennaSetupStepViewModel.OnEntering
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
-  app      MainViewModel.HandleGpsUiUpdates
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      ProfileChain.From
   app      ProfileChain.Stamp
   app      RealisticSimulation.MachineStamp
   app      RealisticSimulation.Tractor
+  app      RemoteServerWiring.Wire
   app      SimulatedImplementGps.Step
+  app      TerrainSurfaceService.Follow
   app      TerrainSurfaceService.OnCycle
-  app      TerrainSurfaceService.Tick
   app      TractorRollTurnZeroService.Current
   page     SceneProjector.BuildConfig -> AntennaHeight
   page     SceneProjector.ConfigFingerprint

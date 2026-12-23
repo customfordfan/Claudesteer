@@ -226,20 +226,35 @@ painting near the edge uses); an empty grid takes the box as before, and a field
 the grid as well. Tests: `CoverageBoundaryEditTests`, `DeleteFieldAndBoundaryTests`.
 
 ### The elevation log is the ground under the tractor
-`ElevationLogService` (fork only, 7 Dec 2026; phase 1 of the plan for steering a passive implement) writes each row of a
-field's `elevation.csv` as the ground under the tractor: the antenna taken back down the tractor's up axis by its
-height through the roll and the pitch (`GroundPoint` in `Models/GPS`: + roll right side down, as
-`AntennaToPivotTransform`; + pitch nose up; a roll or pitch over 45° or not a number is 0), its latitude, longitude,
-easting and northing too, with a `pitch` column last. It was the antenna's place less its height straight down: on an
-8° side hill with a 3.2 m antenna, 0.45 m beside the ground it stood over. The tractor's receiver only, never the
-implement GPS. Older rows (an empty pitch: written before the column) are read by
-`ElevationLogService.Read` corrected from their own roll, pitch 0, and marked `Older`; AgOpenGPS's `Elevation.txt` rows are
-imported marked (`agopengps` in the pitch cell: its fix already moved sideways by the roll, its heading radians, 88888 no
-roll, its coordinates past 999.99 m with a thousands separator) and read as written, older ones imported before the mark
-told by their headings (`LooksLikeAgOpenGps`; phase 8, `AgOpenGpsElevationGateTests`); a file with the older header gets
-the column, empty on its rows, the first time rows are added. The reminder to switch elevation recording on with
-passive implement steering waits for that setting (phase 8). Docs/FIELD_FILE_FORMATS.md. Tests: `GroundPointTests`
-(Models), `ElevationLogServiceTests` (`Side_hill_points_land_under_the_wheels_within_2_cm`).
+The field's ground is logged as **`elevation.bin`** (fork only, 23 Dec 2026; T's elevation map plan): a point every 2 feet
+(0.61 m), RTK fixed, each the ground under the tractor: the antenna taken back down the tractor's up axis by its height
+through the roll and the pitch (`GroundPoint` in `Models/GPS`: + roll right side down, as `AntennaToPivotTransform`;
++ pitch nose up; a roll or pitch over 45° or not a number is 0). The tractor's receiver only, never the implement GPS, and
+never the simulator (`GpsCycleResult.Simulated`: its map is in memory only). All of it is `TerrainSurfaceService`
+(`Services/Fields`; its class comment states its three threads), the one that logs, repairs and maps the ground:
+- **What becomes of a point** is `GroundRepair`'s (`Models/ImplementSteer`): over 10 inches from any old one it is added;
+  nearer and about the same it is left out; nearer and a lot different the old ones go once four in a row show the same
+  change. A day's height shift is taken off first, and points are compared by the slopes read at both, so terrace passes
+  5 ft apart are not a change. Points whose roll disagrees with the map wait until the tractor's readings are proved
+  (`MapHealing`).
+- **The file** (`GroundFile`): blocks only ever added, each with its CRC, every 10 s; about 3 bytes a point where the csv took
+  90. A field's `elevation.csv` (older builds, AgOpenGPS's `Elevation.txt` imported) is taken in once at opening and kept as
+  `elevation-original.csv.gz`; *Export Elevation* (`GET /elevation.csv`, `GroundExport`) gives the table back.
+- **The map** (`GroundBlend`): the likeliest smooth ground through heights and tilts, with how sure it is at each place;
+  worked out within 100 m of the tractor only.
+- **What the steering takes from it** (`ImplementSteerCore`): the roll and the pitch ahead, less across a wide gap
+  (`TerrainSurface.TrySlope`'s weight). On a grade the load behind pulls the hitch less downhill and more uphill, by the angle
+  it pulls at (`SlipCoefficients.PullGrade`, `ChainSlips.For`), so a nose dive into a bend is steered for before it; the
+  stronger learning reads the pitch where the tractor will be, not the pitch now (`LinePreview.MapChange`).
+- *Elevation Log* is on by default (`AppSettings.GroundLogEnabled`, a new key: the old one was saved off by everyone who
+  never touched it).
+
+`ElevationLogService` is now the csv's reader and AgOpenGPS's importer only: older rows (an empty pitch) are read corrected
+from their own roll, pitch 0, marked `Older`; AgOpenGPS's rows are marked `agopengps` in the pitch cell (its fix already
+moved sideways by the roll, its heading radians, 88888 no roll, its coordinates past 999.99 m with a thousands separator),
+those imported before the mark told by their headings (`LooksLikeAgOpenGps`). Docs/GPS_RECEIVERS.md (*The ground ahead*),
+Docs/FIELD_FILE_FORMATS.md. Tests: `GroundPointTests`, `TerrainSurfaceTests`, `MapHealingTests` (Models), `GroundFileTests`,
+`TerrainSurfaceServiceTests`, `ElevationLogServiceTests`.
 
 ### Data quality: one monitor, many sensors
 AgOpenWeb runs on many set-ups (a tablet on a cable, a board with the app on it, a phone as a second
@@ -1284,7 +1299,7 @@ it was nearer than the AB lines and curves over much of every field, and Auto Tr
 ### File Format Philosophy
 AgOpenWeb may use different/improved formats from AgOpenGPS when it benefits code simplicity or features. Provide **one-way import** from AgOpenGPS formats rather than maintaining full backwards compatibility.
 
-- **Formats**: a field is `field.geojson` (origin, boundaries, headland, tracks, flags, headland lines, background image placement) beside `background.png`, `contours.geojson`, `recorded-paths.geojson` and `elevation.csv`; a job's coverage is world-anchored tiles under `jobs/<task>/coverage/`. Profiles are JSON; the spec for other programs is `Docs/FIELD_FILE_FORMATS.md` (keep it in step with the code).
+- **Formats**: a field is `field.geojson` (origin, boundaries, headland, tracks, flags, headland lines, background image placement) beside `background.png`, `contours.geojson`, `recorded-paths.geojson` and `elevation.bin` (`elevation.csv` in the official app); a job's coverage is world-anchored tiles under `jobs/<task>/coverage/`. Profiles are JSON; the spec for other programs is `Docs/FIELD_FILE_FORMATS.md` (keep it in step with the code).
 - **Migration**: AgOpenGPS files found in a field folder are imported once (on open) and **deleted**; AgOpenWeb never writes AgOpenGPS formats. AgOpenGPS 6.8.2+ profiles copied into the data folder (`VehicleProfiles/`, `ToolProfiles/`, `Environment/environment.xml` or, on a fresh 6.8.2+ install, `DefaultEnvironment.xml`, as AgOpenGPS reads them) and AgIO's NTRIP caster (`AgIO/*.xml`; not the one AgIO ships with, and the default only if NTRIP was on there) are converted at start the same way (`AgOpenGpsProfileImport`, one mapping in `AgOpenGpsSettings`, which turns AgOpenGPS's signs and units into AgOpenWeb's; `NtripProfileService.ImportAgIoCastersAsync`), a profile of the same name left alone. An AB line under 10 m (AgOpenGPS's A+ line puts B 1 m from A) is read with B 100 m out along its heading (`Track.LengthenShortABLine`, from `field.geojson`, `TrackLines.txt` and `ABLines.txt`): an offset pass leaves out every point within 1 m of the one before, so it had no pass but the line itself. No compatibility code for files from older AgOpenWeb builds (no installed base yet). See `Plans/Completed/FILE_FORMAT_MODERNIZATION_PLAN.md`.
 
 ### Moving a field's drawing

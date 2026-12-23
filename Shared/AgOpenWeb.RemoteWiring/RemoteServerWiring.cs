@@ -1462,6 +1462,12 @@ public static partial class RemoteServerWiring
                             fieldProgress.JobSectionsOnSeconds, session.PaintedSqM, session.WorkSeconds);
                     };
 
+                    var groundField = services.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field;
+                    var groundConfig = services.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>();
+                    server.ElevationCsvProvider = () => groundField.ActiveField is { } f
+                        ? AgOpenWeb.Services.Fields.GroundExport.Csv(f.DirectoryPath, groundField.LocalPlane, groundConfig.Vehicle.AntennaHeight)
+                        : null;
+
                     // TEMPORARY (Docs/TEMPORARY_TUNING.md)
                     if (services.GetService<AgOpenWeb.Services.Implement.TemporaryTuningService>() is { } temporaryTuning)
                     {

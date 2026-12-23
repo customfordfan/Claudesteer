@@ -119,7 +119,6 @@ public class MainViewModelBuilder
             sectionControlService: SectionControlService,
             ntripProfileService: NtripProfileService,
             audioService: AudioService,
-            elevationLogService: Substitute.For<IElevationLogService>(),
             jobService: JobService,
             tramLineService: TramLineService,
             gpsPipelineService: GpsPipelineService,

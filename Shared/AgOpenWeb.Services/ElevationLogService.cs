@@ -9,97 +9,32 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using AgOpenWeb.Models.GPS;
-using AgOpenWeb.Services.Interfaces;
 
 namespace AgOpenWeb.Services;
 
 /// <summary>
-/// Logs the ground's height to elevation.csv in the field directory: one header row, then a row per sample once the
-/// vehicle has moved more than 2.9 m (AgOpenGPS's sampling). Each row is the ground under the tractor's antenna, the
-/// antenna taken back down the tractor's own up axis by its height through the roll and the pitch
-/// (<see cref="GroundPoint"/>): its latitude, longitude, easting and northing too, not only its height. The tractor's
-/// receiver only, never an implement's (an implement rises, lowers and works at different heights).
+/// Reads a field's <c>elevation.csv</c>: the ground's height, a row each 2.9 m, as this app logged it before its ground
+/// file (<see cref="Fields.GroundFile"/>, which takes it in once), and AgOpenGPS's <c>Elevation.txt</c>, imported into it.
 ///
-/// <para>Rows written before the <c>pitch</c> column (and AgOpenGPS's <c>Elevation.txt</c>) are the antenna's place
-/// less its height straight down: their <c>pitch</c> cell is empty, and <see cref="Read"/> corrects them from their own
-/// roll (pitch 0) and marks them as older.</para>
+/// <para>Rows written before the <c>pitch</c> column (and AgOpenGPS's) are the antenna's place less its height straight
+/// down: their <c>pitch</c> cell is empty, and <see cref="Read"/> corrects them from their own roll (pitch 0) and marks
+/// them as older.</para>
 ///
-/// <para>Thread: the host loop owns it (the view model logs each fix and flushes on save there). The file itself is
-/// written one at a time in the process (<c>FileGate</c>): the ground map's worker puts right the rows of ground changed since
-/// (<see cref="ReplaceGround"/>).</para>
+/// <para>Thread: no state; the ground map's worker reads, the field's opening imports before it.</para>
 /// </summary>
-public class ElevationLogService : IElevationLogService
+public static class ElevationLogService
 {
     public const string FileName = "elevation.csv";
     public const string Header = "latitude,longitude,elevation,fixQuality,easting,northing,heading,roll,pitch";
     /// <summary>The header before the pitch column: its rows are the antenna less its height straight down.</summary>
     public const string OlderHeader = "latitude,longitude,elevation,fixQuality,easting,northing,heading,roll";
 
-    private const double MinDistanceMeters = 2.9;
-    private const double MinDistanceSq = MinDistanceMeters * MinDistanceMeters;
-
-    private readonly StringBuilder _buffer = new();
-    private double _lastEasting = double.NaN;
-    private double _lastNorthing = double.NaN;
-
-    public bool IsEnabled { get; set; }
-
-    public void LogPoint(double latitude, double longitude, double altitude,
-        double antennaHeight, int fixQuality,
-        double easting, double northing, double heading, double roll, double pitch, double vehicleHeadingDeg)
-    {
-        if (!IsEnabled) return;
-
-        // Distance gate: only log when moved >2.9m
-        if (!double.IsNaN(_lastEasting))
-        {
-            double dx = easting - _lastEasting;
-            double dy = northing - _lastNorthing;
-            if (dx * dx + dy * dy < MinDistanceSq)
-                return;
-        }
-
-        _lastEasting = easting;
-        _lastNorthing = northing;
-
-        // the ground under the antenna, along the tractor's up axis (a roll or pitch that is no reading is 0)
-        double rollUsed = GroundPoint.Angle(roll), pitchUsed = GroundPoint.Angle(pitch);
-        double h = double.IsFinite(antennaHeight) ? antennaHeight : 0;
-        double headingDeg = double.IsFinite(vehicleHeadingDeg) ? vehicleHeadingDeg : heading;
-        var (dE, dN, dUp) = GroundPoint.FromAntenna(headingDeg * Math.PI / 180.0, rollUsed, pitchUsed, h);
-        var (lat, lon) = GroundPoint.Move(latitude, longitude, dE, dN);
-
-        _buffer.AppendLine(Row(lat, lon, altitude + dUp, fixQuality,
-            easting + dE, northing + dN, heading, rollUsed, pitchUsed));
-    }
-
-    public void Flush(string fieldDirectory)
-    {
-        if (_buffer.Length == 0) return;
-        AppendRows(fieldDirectory, _buffer.ToString());
-        _buffer.Clear();
-    }
-
-    public void Clear()
-    {
-        _buffer.Clear();
-        _lastEasting = double.NaN;
-        _lastNorthing = double.NaN;
-    }
-
     // Plain UTF-8: a byte-order mark shows up as junk before "latitude" in some CSV tools.
     private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-    private static readonly object FileGate = new();
-
     private static void AppendRows(string fieldDirectory, string rows)
     {
-        lock (FileGate) Append(fieldDirectory, FileName, rows);
-    }
-
-    private static void Append(string fieldDirectory, string fileName, string rows)
-    {
-        var path = Path.Combine(fieldDirectory, fileName);
+        var path = Path.Combine(fieldDirectory, FileName);
         if (!File.Exists(path))
             File.WriteAllText(path, Header + Environment.NewLine, Utf8);
         else
@@ -130,88 +65,8 @@ public class ElevationLogService : IElevationLogService
         File.Move(temp, path, overwrite: true);
     }
 
-    /// <summary>The rows <see cref="ReplaceGround"/> took out of the log, kept as they were.</summary>
-    public const string ReplacedFileName = "elevation-replaced.csv";
-
-    /// <summary>How far apart the points that take their place are, metres: closer than the log's own rows, as one pass
-    /// alone must map the ground again.</summary>
-    public const double ReplacedSpacingM = 1.0;
-
-    /// <summary>The lines of a field's elevation.csv now, its header one of them (0 with no file).</summary>
-    public static int CountLines(string fieldDirectory)
-    {
-        var path = Path.Combine(fieldDirectory, FileName);
-        lock (FileGate) return File.Exists(path) ? File.ReadLines(path, Utf8).Count() : 0;
-    }
-
-    /// <summary>
-    /// The ground was changed since it was logged: the rows within <paramref name="withinM"/> metres of one of
-    /// <paramref name="points"/> among the file's first <paramref name="oldLines"/> lines (those there before today's) go to
-    /// <see cref="ReplacedFileName"/>, and the points, one each <see cref="ReplacedSpacingM"/>, take their place at the end. The file is written aside
-    /// and put in its place whole, the rows taken out kept first. Nothing is done with no file.
-    /// </summary>
-    /// <returns>The rows taken out, and how many of the lines from before today are left.</returns>
-    public static (int Removed, int OldLines) ReplaceGround(string fieldDirectory, IReadOnlyList<GroundSample> points,
-        double withinM, int oldLines)
-    {
-        var path = Path.Combine(fieldDirectory, FileName);
-        lock (FileGate)
-        {
-            if (points.Count == 0 || !File.Exists(path)) return (0, oldLines);
-            UpgradeOlderFile(path);
-            var inv = CultureInfo.InvariantCulture;
-            var near = new Dictionary<(int, int), List<(double E, double N)>>();
-            (int, int) Square(double e, double n) => ((int)Math.Floor(e / withinM), (int)Math.Floor(n / withinM));
-            foreach (var p in points)
-            {
-                var k = Square(p.Easting, p.Northing);
-                if (!near.TryGetValue(k, out var l)) near[k] = l = new();
-                l.Add((p.Easting, p.Northing));
-            }
-            bool Changed(double e, double n)
-            {
-                var (i, j) = Square(e, n);
-                for (int a = i - 1; a <= i + 1; a++)
-                    for (int b = j - 1; b <= j + 1; b++)
-                        if (near.TryGetValue((a, b), out var l))
-                            foreach (var (pe, pn) in l)
-                                if ((pe - e) * (pe - e) + (pn - n) * (pn - n) <= withinM * withinM) return true;
-                return false;
-            }
-
-            var gone = new StringBuilder();
-            int line = 0, removed = 0;
-            string temp = path + ".new";
-            using (var w = new StreamWriter(temp, false, Utf8))
-            {
-                foreach (var row in File.ReadLines(path, Utf8))
-                {
-                    var f = ++line <= oldLines ? row.Split(',') : [];
-                    if (f.Length >= 8 && double.TryParse(f[4], NumberStyles.Float, inv, out double e)
-                        && double.TryParse(f[5], NumberStyles.Float, inv, out double n) && Changed(e, n))
-                    {
-                        gone.AppendLine(row);
-                        removed++;
-                        continue;
-                    }
-                    w.WriteLine(row);
-                }
-                double le = double.NaN, ln = double.NaN;
-                foreach (var p in points)
-                {
-                    if ((p.Easting - le) * (p.Easting - le) + (p.Northing - ln) * (p.Northing - ln) < ReplacedSpacingM * ReplacedSpacingM) continue;
-                    le = p.Easting; ln = p.Northing;
-                    w.WriteLine(Row(p.Latitude, p.Longitude, p.Elevation, p.FixQuality, p.Easting, p.Northing, p.Heading,
-                        GroundPoint.Angle(p.Roll), GroundPoint.Angle(p.Pitch)));
-                }
-            }
-            if (removed > 0) Append(fieldDirectory, ReplacedFileName, gone.ToString());
-            File.Move(temp, path, overwrite: true);
-            return (removed, Math.Min(line, oldLines) - removed);
-        }
-    }
-
-    private static string Row(double lat, double lon, double up, int quality, double e, double n, double heading, double roll, double pitch) =>
+    /// <summary>One row, as <see cref="Header"/> names its cells.</summary>
+    public static string Row(double lat, double lon, double up, int quality, double e, double n, double heading, double roll, double pitch) =>
         string.Format(CultureInfo.InvariantCulture, "{0:F9},{1:F9},{2:F3},{3},{4:F3},{5:F3},{6:F3},{7:F3},{8:F3}",
             lat, lon, up, quality, e, n, heading, roll, pitch);
 

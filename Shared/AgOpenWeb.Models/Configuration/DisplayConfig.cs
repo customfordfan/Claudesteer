@@ -154,7 +154,7 @@ public class DisplayConfig : SettingsObject
         set => SetProperty(ref _startFullscreen, value);
     }
 
-    private bool _elevationLogEnabled;
+    private bool _elevationLogEnabled = true;
     public bool ElevationLogEnabled
     {
         get => _elevationLogEnabled;
