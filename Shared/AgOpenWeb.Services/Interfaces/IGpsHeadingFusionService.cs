@@ -2,6 +2,8 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Models.GPS;
+
 namespace AgOpenWeb.Services.Interfaces;
 
 /// <summary>
@@ -92,4 +94,50 @@ public interface IGpsHeadingFusionService
     /// heading comes from the dual antenna. Takes effect on the next fix.
     /// </summary>
     void ResetDirection();
+
+    /// <summary>How the way the vehicle faces was learned (fork only): <see cref="HeadingKnownBy.None"/> until there is
+    /// a heading. With one antenna the first metres are taken as forwards unless the heading kept where the vehicle was
+    /// parked (<see cref="OfferParkedHeading"/>) or a bend (<see cref="TurnRound"/>, <see cref="BendAgreed"/>) says.</summary>
+    HeadingKnownBy KnownBy => HeadingKnownBy.None;
+
+    /// <summary>
+    /// The vehicle stands where it was last parked, and faced <paramref name="headingDeg"/> then (fork only): the next
+    /// fix takes it as the first heading, so forwards and reverse are known from the first metre. Taken only while no
+    /// heading has been learned, or with <paramref name="again"/> also over one that has (the receiver or the IMU
+    /// started again while the vehicle stood: an IMU's heading starts from a new zero), and never with Dual GPS on. For
+    /// the next fix only; on the GPS cycle's thread, before <see cref="FuseHeading"/>.
+    /// </summary>
+    void OfferParkedHeading(double headingDeg, bool again = false) { }
+
+    /// <summary>The last fix took the heading offered by <see cref="OfferParkedHeading"/> (fork only).</summary>
+    bool TookParkedHeading => false;
+
+    /// <summary>
+    /// The first metres taken as forwards were forwards (fork only): the vehicle has since driven further and faster
+    /// than one backs up, so <see cref="KnownBy"/> goes from <see cref="HeadingKnownBy.FirstMove"/> to
+    /// <see cref="HeadingKnownBy.Travel"/>. Nothing changes while it reads as reversing. On the GPS cycle's thread.
+    /// </summary>
+    void ConfirmFirstMove() { }
+
+    /// <summary>
+    /// The vehicle goes the other way than the heading took it to (fork only): a bend said so
+    /// (<see cref="HeadingKnownBy.Bend"/>), or it drove further and faster than one backs up while read as reversing
+    /// (<see cref="HeadingKnownBy.Travel"/>). The heading is turned round, with the reverse state and the IMU's offset,
+    /// from the next fix, and <see cref="KnownBy"/> is <paramref name="by"/>. False, nothing changed, with Dual GPS on,
+    /// with reverse detection off, while the heading is the dual antenna's, or with none yet. On the GPS cycle's
+    /// thread, after <see cref="FuseHeading"/>.
+    /// </summary>
+    bool TurnRound(HeadingKnownBy by = HeadingKnownBy.Bend) => false;
+
+    /// <summary>
+    /// Another position source (the simulator switched on or off; fork only): what was learned of the way the vehicle
+    /// faces was the other source's, so the first heading is learned again, as at a start, and no position jump is
+    /// told for the step between the two. Nothing with Dual GPS on. On the GPS cycle's thread, before
+    /// <see cref="FuseHeading"/>.
+    /// </summary>
+    void StartAgain() { }
+
+    /// <summary>A bend agreed with the way the heading took the vehicle to go (fork only): <see cref="KnownBy"/> is
+    /// <see cref="HeadingKnownBy.Bend"/> from now on. On the GPS cycle's thread.</summary>
+    void BendAgreed() { }
 }

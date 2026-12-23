@@ -58,6 +58,12 @@ namespace AgOpenWeb.Services.Interfaces
         double SteerAngleAverage { get; }
 
         /// <summary>
+        /// The wheels' angle as the last step drove it (degrees, + right), read whole from any thread (fork only): the
+        /// GPS cycle reads it to tell forwards from reverse by a bend while the simulator's own thread steps on.
+        /// </summary>
+        double WheelsDeg => SteerAngleAverage;
+
+        /// <summary>
         /// Whether accelerating forward
         /// </summary>
         bool IsAcceleratingForward { get; set; }
