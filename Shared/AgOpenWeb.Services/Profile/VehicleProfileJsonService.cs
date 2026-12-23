@@ -231,7 +231,7 @@ public static class VehicleProfileJsonService
         store.Guidance.MinLookAheadDistance = dto.Guidance?.MinLookAheadDistance ?? 2.0;
         store.Guidance.StanleyIntegralDistanceAwayTriggerAB = dto.Guidance?.StanleyIntegralDistanceAwayTriggerAB ?? 0.3;
         // AutoPath rows: picked by the tractor's place, and how near it must be (missing = off and the defaults).
-        store.Guidance.IsAutoSelectRowEnabled = dto.Guidance?.IsAutoSelectRowEnabled ?? false;
+        store.Guidance.IsAutoSelectRowEnabled = dto.Guidance?.IsAutoSelectRowEnabled ?? true;
         store.Guidance.RowCaptureDistance = dto.Guidance?.RowCaptureDistance ?? GuidanceConfig.DefaultRowCaptureDistance;
         store.Guidance.RowCaptureHeadingDegrees = dto.Guidance?.RowCaptureHeadingDegrees ?? GuidanceConfig.DefaultRowCaptureHeadingDegrees;
 

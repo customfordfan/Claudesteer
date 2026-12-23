@@ -20,3 +20,13 @@ model holds none of it: `AutoPathController` (`ViewModels/AutoPath`, registered 
 by `WebBackend`) drives it through the view model's public members, and the finish command takes the row's maker as its
 parameter. GeminiSteer's own passive implement steering was not brought. Tests: `AutoPathGuidanceTests`,
 `AutoPathRecorderTests`, `FiniteRowPathTests`, `AutoPathFrameTests` (RemoteServer).
+
+**Saved rows are offered when a field opens, and the screen is kept small** (fork only; T, 23 Dec 2026). A field that opens
+with shown rows asks "Autoguide Lines Available - Use them?" (`AutoPathController.Ask`, joined to the view model's
+confirmation dialog in `WebBackend`; asked once the field has finished opening and no other dialog is shown, never while
+AutoSteer steers). *Use them* turns the passes on (`EnableGuidance`) with the closest pass chosen, no distance limit;
+*Not now* leaves them to the Tracks screen. Finding the closest line needs no setting: *Auto-select row* is on by default
+(`GuidanceConfig.IsAutoSelectRowEnabled`), and the Tracks screen no longer shows it, the capture distance and heading, the
+row-set list, Nearest Row, Align, Avoid guess, Guess lines, Shift, Rows or From Tool (their settings keep their
+defaults and stay in the files). The number of rows is made from the implement's width and the row spacing as a recording
+starts. What is left: Record AutoPath, the row spacing, Guide AutoPath and the pass arrows. Tests: `AutoPathOfferTests`.

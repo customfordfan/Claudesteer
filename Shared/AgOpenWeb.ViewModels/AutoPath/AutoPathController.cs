@@ -40,6 +40,7 @@ public sealed class AutoPathController
     private bool _started;
     private bool _recordingRow;
     private bool _picking;
+    private bool _offerPending; // a field just opened with rows in it: asked once nothing else is shown
 
     public AutoPathController(
         MainViewModel vm,
@@ -67,11 +68,17 @@ public sealed class AutoPathController
     /// <summary>The cross-width guidance (passes over a row set), for the screens.</summary>
     public IAutoPathGuidanceService Guidance => _guidance;
 
+    /// <summary>The question when a field opens with saved rows: title, message, the button that uses them, the one
+    /// that leaves them, and what using them does (the backend joins it to the view model's confirmation dialog).</summary>
+    public event Action<string, string, string, string, Action>? Ask;
+
     public void Start()
     {
         if (_started) return;
         _started = true;
         _vm.PropertyChanged += OnViewModelChanged;
+        _vm.FieldFullyLoaded += OnFieldLoaded;
+        _vm.State.UI.PropertyChanged += OnUiChanged;
         _pipeline.CycleCompleted += OnCycle;
     }
 
@@ -81,6 +88,45 @@ public sealed class AutoPathController
         _started = false;
         _pipeline.CycleCompleted -= OnCycle;
         _vm.PropertyChanged -= OnViewModelChanged;
+        _vm.FieldFullyLoaded -= OnFieldLoaded;
+        _vm.State.UI.PropertyChanged -= OnUiChanged;
+        _offerPending = false;
+    }
+
+    // ---- The offer when a field opens ------------------------------------------------------
+
+    /// <summary>Whether <paramref name="tracks"/> hold recorded rows worth offering: a shown row with a line to steer.</summary>
+    public static bool HasRowsToOffer(IEnumerable<Track> tracks) =>
+        tracks.Any(t => t.IsRow && t.IsVisible && t.Points.Count >= 2);
+
+    private void OnFieldLoaded(Models.Field? field)
+    {
+        if (field == null) return;
+        _offerPending = true;
+        Look();
+    }
+
+    private void OnUiChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(Models.State.UIState.IsBusy) or nameof(Models.State.UIState.ActiveDialog))) return;
+        if (!_host.CheckAccess()) { _host.Post(Look); return; }
+        Look();
+    }
+
+    // "Autoguide Lines Available - Use them?" once the field is open and nothing else is shown (the headland offer and
+    // the other field questions go first); never over the map while AutoSteer steers. Yes turns the passes on with the
+    // closest one chosen (no distance limit), No leaves them to the Tracks screen.
+    private void Look()
+    {
+        if (!_started || !_offerPending) return;
+        var ui = _vm.State.UI;
+        if (ui.IsBusy || ui.IsDialogOpen) return;
+        _offerPending = false;
+        if (!_vm.IsFieldOpen || _guidance.IsEnabled || _recorder.IsRecording || _vm.IsAutoSteerEngaged) return;
+        if (!HasRowsToOffer(_vm.SavedTracks)) return;
+        _logger?.LogInformation("[AutoPath] Field opened with saved rows: offered");
+        Ask?.Invoke("Autoguide Lines Available", "Autoguide Lines Available - Use them?", "Use them", "Not now",
+            () => EnableGuidance(null));
     }
 
     // ---- Rows ------------------------------------------------------------------------------
@@ -136,8 +182,17 @@ public sealed class AutoPathController
             _vm.StatusMessage = $"AutoPath recording already active ({_recorder.ActiveRowSetName})";
             return;
         }
+        FitRowCountToTool(); // the number of rows follows the implement's width: no setting for it
         _recorder.Start(rowSetName);
         _vm.StatusMessage = $"AutoPath recording started: {_recorder.ActiveRowSetName}";
+    }
+
+    private void FitRowCountToTool()
+    {
+        double spacing = _store.Tool.AutoPathRowSpacing;
+        double width = _store.ActualToolWidth;
+        if (spacing <= 0.0 || width <= 0.1) return;
+        _store.Tool.AutoPathRowCount = Math.Clamp((int)Math.Round(width / Math.Max(0.1, spacing), MidpointRounding.AwayFromZero), 1, 96);
     }
 
     public void StopRecording()

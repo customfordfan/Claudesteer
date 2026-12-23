@@ -168,7 +168,11 @@ public sealed class WebBackend
             lineNudge.Start();
         }
         // AutoPath rows (#292 / #954): picks the row under the tractor as AutoSteer goes on, follows the GPS cycle
-        sp.GetService<AgOpenWeb.ViewModels.AutoPath.AutoPathController>()?.Start();
+        if (sp.GetService<AgOpenWeb.ViewModels.AutoPath.AutoPathController>() is { } autoPath)
+        {   // saved rows in a field that opens: "Autoguide Lines Available - Use them?" in the view model's dialog
+            autoPath.Ask += vm.ShowConfirmationDialog;
+            autoPath.Start();
+        }
         // The implement's GPS (fork only): its 5 Hz look at its setting, after the pipeline whose fixes it is put
         // beside and before the view model's own start, as when the view model's status tick did it.
         var implementGps = sp.GetRequiredService<Services.Implement.ImplementGpsService>();
