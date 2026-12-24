@@ -17,7 +17,6 @@ This fork's goal is the best precision the system can reach when the implement i
 - **Zeroing the roll by turning round**, for the implement and for the tractor.
 - **Show all lines**, **Quick AB** recording from the tractor or the implement, **Check for Updates** (Windows) that installs this fork's beta or stable release.
 - **Documentation:** this fork's `CLAUDE.md` and the pages in `Docs/` describe each of these in detail. A plain-language explanation of every feature follows [just below](#the-features-this-fork-adds-in-plain-words).
-- **History of passive implement steering:** [what was tried, what worked and what did not, in plain language](Docs/PASSIVE_STEERING_HISTORY.md).
 
 ## The features this fork adds, in plain words
 
