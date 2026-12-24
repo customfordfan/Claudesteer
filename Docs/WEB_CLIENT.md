@@ -55,6 +55,7 @@ Boundary frame's last byte). Test: `BoundaryRecorderPageTests`.
 | `js/network.js` | Network IO, NTRIP profiles and settings |
 | `js/fields.js` | Field Operations (fields and jobs), AgShare |
 | `js/app-menu.js` | The application menu: settings and tools, language, About, bug report |
+| `js/update-check.js` | Help › Check for Updates: asks GitHub whether the fork's beta is newer than this build and offers its file (`UpdateCheck`; fork only) |
 | `js/hand-tests.js` | The guided hand tests' window: the pack's list, then the test being done step by step (fork only, `Docs/HAND_TESTS.md`) |
 | `js/fork-extras.js` | The Fork Extras page: the fork's extras switched on or off on this computer (`extraOn`, `FX`), in groups that fold (`FX_GROUPS`), their page-side doors (fork only) |
 | `js/bar-buttons.js` | The Bar Buttons page: the buttons of the map's bars hidden on this computer (`data-bb`, `BAR_BUTTONS`; fork only) |

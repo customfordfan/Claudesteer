@@ -280,6 +280,15 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 .rsp-diff-table td { padding: 4px; border-top: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
 .rsp-diff-table td:nth-child(4) { color: #3cb44b; font-weight: 700; }
 
+/* Help › Check for Updates (js/update-check.js): what GitHub answered, and the beta's file. */
+#hu-box { margin: 6px 0; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+#hu-box[hidden], #hu-download[hidden] { display: none; } /* .fo-btn's display: flex would show it while hidden */
+#hu-line { color: var(--text); font: 600 13px system-ui, sans-serif; }
+#hu-how { margin-top: 3px; }
+#hu-how:empty { display: none; }
+.hu-btns { display: flex; gap: 6px; margin-top: 8px; }
+.hu-btns .fo-btn { flex: 1; justify-content: center; }
+
 /* The tram passes highlighted (Tool > Tram > Highlight tram passes; fork only): "Tram pass" beside the pass label when
    the pass shown is one, and the tab's hint. */
 #pass-hud-tram { display: inline-block; margin-left: calc(8px * var(--hud-s)); padding: 0 calc(6px * var(--hud-s));

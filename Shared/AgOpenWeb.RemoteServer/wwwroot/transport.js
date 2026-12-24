@@ -561,7 +561,9 @@ window.RemoteTransport = {
           const gc = i32(); const logs = new Array(gc);
           for (let k = 0; k < gc; k++) logs[k] = { time: str(), level: i32(), message: str() };
           const bugReportStatus = str(), bugReportSendStatus = str();
-          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, bugReportSendStatus });
+          // The frame's tail (fork only): the host's system, for Help › Check for Updates. A host from before it ends here.
+          const platform = o < dv.byteLength ? str() : '';
+          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, bugReportSendStatus, platform });
           break;
         }
         case TYPE.FIELD_TOOLS: {
