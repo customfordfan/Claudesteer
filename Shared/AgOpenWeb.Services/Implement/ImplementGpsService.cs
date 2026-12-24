@@ -180,6 +180,7 @@ public sealed class ImplementGpsService : IDisposable
     private double _slipSum;
     private int _slipCount;
     private object? _slipPass;
+    private SlipMeasures? _slipMeasures;   // those the slip by roll was learned with (null: not looked at yet)
     private double _lastPivotE = double.NaN, _lastPivotN = double.NaN;
     private double _pushedShift;
     private LinePass? _pushedPass;               // the pass the shift pushed is for (null with no shift)
@@ -717,10 +718,37 @@ public sealed class ImplementGpsService : IDisposable
         double slip = _slipCount > 0 && pass != null && Equals(_slipPass, pass) ? _slipSum / _slipCount : double.NaN;
         _slipSum = 0; _slipCount = 0; _slipPass = null;
         if (notStepped) return;
+        ForgetSlipByRollOfOtherMeasures();
         var c = _configStore.Connections;
         bool enabled = c.ImplementGpsEnabled && c.ImplementGpsSteer;
-        _lineShift.Step(step, pass, slip, enabled);
+        _lineShift.Step(step, pass, slip, result.RollDegrees, HitchDegOf(result), enabled);
         PushLineShift();
+    }
+
+    /// <summary>How far the model's implement is turned from the tractor's heading (degrees, 0 to 180); NaN when it is not
+    /// placed.</summary>
+    internal static double HitchDegOf(GpsCycleResult result)
+    {
+        if (!result.IsToolPositionReady) return double.NaN;
+        double d = Math.Abs(result.ToolHeadingRadians * 180.0 / Math.PI - result.Heading) % 360.0;
+        return d > 180.0 ? 360.0 - d : d;
+    }
+
+    // What the slip and the roll are measured with. One of these changed (the antenna's place, a roll zero, the drawbar),
+    // the same ground reads another slip: what was learned of it by roll is of the old measures and would be told at the
+    // start of every pass for kilometres. The window needs nothing: it holds the last 10 m only.
+    private readonly record struct SlipMeasures(ImplementGpsFitting Fitting, double Hitch, double Trailing, double Offset,
+        double TractorAntennaHeight, double TractorAntennaOffset, double TractorRollZero, bool TractorRollInvert);
+
+    private void ForgetSlipByRollOfOtherMeasures()
+    {
+        var tool = _configStore.Tool;
+        var v = _configStore.Vehicle;
+        var ahrs = _configStore.Ahrs;
+        var now = new SlipMeasures(FittingNow(), v.HitchLength, tool.TrailingHitchLength, tool.Offset,
+            v.AntennaHeight, v.AntennaOffset, ahrs.RollZero, ahrs.IsRollInvert);
+        if (_slipMeasures is { } last && last != now) _lineShift.ForgetLearned();
+        _slipMeasures = now;
     }
 
     /// <summary>The shift and what it was measured from are one implement's. Not a trailing tool (the tool's type
@@ -732,7 +760,8 @@ public sealed class ImplementGpsService : IDisposable
     /// trailed implements slide differently, and the second one started from the first one's shift and from its slips
     /// in the window (Sourcery on fork #524). The tractor's fixes kept for pairing go with it: the model's implement
     /// in them is the last profile's. A measure of the profile in use changed in place is not another implement: the
-    /// slips measured against the changed model take over in the window, and the line follows at its 2 cm a metre.
+    /// slips measured against the changed model take over in the window, and the line follows at its 2 cm a metre (the
+    /// slip learned by roll is forgotten then: <see cref="ForgetSlipByRollOfOtherMeasures"/>).
     /// Looked at with each tractor fix and on the 5 Hz look too, so a change with no fixes coming (the receiver silent)
     /// is seen as well.</summary>
     /// <returns>Nothing is stepped with this fix: the tool is not a trailing one, or it is another implement than at
@@ -750,7 +779,7 @@ public sealed class ImplementGpsService : IDisposable
         // tractor fix then was paired after the change and followed (Sourcery on fork #654). Still written.
         if (!trailed || trailedAgain) _sectionsFromNumber = _receiver?.Queued ?? _sectionsFromNumber;
         if (!another && trailed) return false;
-        if (_lineShift.ShiftM != 0 || _lineShift.WouldM != 0 || _lineShift.MeasuredM != 0) _lineShift.Reset();
+        _lineShift.Reset();
         _slipSum = 0; _slipCount = 0; _slipPass = null;
         if (another)
         {
@@ -1050,7 +1079,7 @@ public sealed class ImplementGpsService : IDisposable
                 _slipSum += s.Pose!.Value.AcrossM;
                 _slipCount++;
             }
-            string row = ImplementGpsLog.Row(utc, s, fitting, _lineShift.WouldM, _lineShift.ShiftM, lineSteer);
+            string row = ImplementGpsLog.Row(utc, s, fitting, _lineShift.WouldM, _lineShift.ShiftM, lineSteer, _lineShift.ByRollM);
             log?.Add(utc, row);
             _recent.Add(now, row);
             if (newest)

@@ -1160,7 +1160,7 @@
         <input type="checkbox" class="nio-chk" id="nio-impl-steer" data-key="conn.implementGpsSteer">
         <span class="nio-mod">Move the line so the implement stays on it</span>
       </label>
-      <div class="sa-hint">The slip is averaged over the last 10 m driven, only in work (its WORK input), with both receivers RTK fixed, on a pass. The line moves at most 2 cm a metre and goes back to its pass at each U-turn. Check the antenna's measures and Zero roll first.</div>
+      <div class="sa-hint">The slip is averaged over the last 10 m driven, only in work (its WORK input), with both receivers RTK fixed, on a pass. In the first 15 m of a pass, while the implement swings in, the tractor's roll tells it instead, once enough is learned from the slips measured. The line moves at most 2 cm a metre and goes back to its pass at each U-turn. Check the antenna's measures and Zero roll first.</div>
       <div class="sa-hint" id="nio-impl-shift"></div>
       <label class="nio-bcrow" title="On a slope a trailed implement slides downhill of the model. The sections are switched and the area painted where its own GPS puts it.">
         <input type="checkbox" class="nio-chk" id="nio-impl-sections" data-key="conn.implementGpsSections">

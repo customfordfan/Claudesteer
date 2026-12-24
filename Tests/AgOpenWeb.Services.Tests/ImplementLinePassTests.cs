@@ -50,4 +50,15 @@ public class ImplementLinePassTests
             Assert.That(ImplementGpsService.PassOf(new GpsCycleResult()), Is.Null);
         });
     }
+
+    [TestCase(0.0, 0.0, 0.0)]
+    [TestCase(10.0, 350.0, 20.0)]    // across north
+    [TestCase(-170.0, 170.0, 20.0)]
+    [TestCase(90.0, 270.0, 180.0)]
+    public void How_far_the_implement_is_turned_from_the_tractor(double toolDeg, double tractorDeg, double expected)
+    {
+        var r = new GpsCycleResult { IsToolPositionReady = true, ToolHeadingRadians = toolDeg * Math.PI / 180, Heading = tractorDeg };
+        Assert.That(ImplementGpsService.HitchDegOf(r), Is.EqualTo(expected).Within(1e-9));
+        Assert.That(ImplementGpsService.HitchDegOf(r with { IsToolPositionReady = false }), Is.NaN);
+    }
 }

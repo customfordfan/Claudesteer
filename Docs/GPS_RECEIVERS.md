@@ -253,16 +253,26 @@ fix, so it never jerks the wheels and nothing moves while the tractor stands. It
 fixes of the same instant, the tractor faster than 2 km/h, the implement nearly behind the tractor, and the implement
 **in work by its board's WORK input** (as *Tool › Switches › Work switch* reads it, whether the input is the work switch
 or not): without a sensor on the WORK input nothing is corrected. A measure older than the last 10 m driven no longer
-counts. Each pass starts again from 0 (driven back, the slip is on the other side), so its first metres are not
-corrected: on another pass the shift is dropped at once (the steering moves the line only of the pass the shift was
-measured on), and a measure taken on the last pass is not used on the new one;
-in a U-turn and on a way driven onto the line the line goes back to its pass (a way only offered changes nothing). With no
+counts. Each pass starts again from 0 (driven back, the slip is on the other side): on another pass the shift is dropped
+at once (the steering moves the line only of the pass the shift was measured on), and a measure taken on the last pass is
+not used on the new one.
+
+*The first metres of a pass.* Out of a U-turn the implement is still swinging in behind the tractor, and that is no slip:
+taken for one, it moved the line the wrong way for some 20 m (24 December 2026, a slope test). So no slip is taken in the
+first 15 m of a pass, nor in the 15 m after the implement last stood more than 10° off the tractor's heading (the end of
+a turn, a tight bend). There the slip comes from the tractor's roll: from every slip measured, the app learns how far
+the implement slides for each degree the tractor leans, and tells it from the roll until the slip is measured again. It
+needs 50 m measured first, so the day's first passes start with the line on the pass. It is learned with the option off
+too, fades over about 2 km measured, is not saved, and is forgotten with another tool or when a measure behind it is
+changed (the antenna's place, a roll zero, the drawbar). A tractor with no roll sensor uses the mean slip.
+
+In a U-turn and on a way driven onto the line the line goes back to its pass (a way only offered changes nothing). With no
 measure for 10 m (RTK lost on one receiver, the implement lifted) the line goes back to its pass at the same rate, and
 so it does when *Implement GPS* is switched off. Another tool that is not trailing forgets the shift, and so does
 another tool profile, trailed too: each implement starts from its own measures. The pass, the map and the U-turns are not moved: only the line steered. The option can be switched with
 AutoSteer on: the line eases across. Network IO says how far the line is moved now, and the file has two more columns,
 `line_would_cm` (how far it would be moved, with the option off too, so a day's work shows what it would have done) and
-`line_shift_cm` (how far it was moved), and a last column `line_steer`: 1 when the option was on for that row, 0 when off. The app's log says when it was switched, so a test with it off and then on needs no notes. The coverage follows the model unless the next option is on. Before using it,
+`line_shift_cm` (how far it was moved), then `line_steer` (1 when the option was on for that row, 0 when off; the app's log says when it was switched, so a test with it off and then on needs no notes) and, last, `slip_by_roll_cm`: the slip the tractor's roll told then, + right of the way driven, empty until enough is learned. The coverage follows the model unless the next option is on. Before using it,
 check the measures:
 with the implement on flat ground and driven straight both ways, Network IO should read about 0 across; a constant
 reading there is a measure to put right (*Antenna right of centre*, *Zero roll*, Tool › Offset), not a slope.

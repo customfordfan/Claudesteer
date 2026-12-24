@@ -314,7 +314,7 @@ public class ImplementGpsServiceTests
         int col = Array.IndexOf(lines[0].Split(','), "line_steer");
         Assert.Multiple(() =>
         {
-            Assert.That(col, Is.EqualTo(lines[0].Split(',').Length - 1), "a column of its own, the last");
+            Assert.That(col, Is.GreaterThan(0), "a column of its own");
             Assert.That(lines.Skip(1).Select(l => l.Split(',')[col]), Is.EqualTo(new[] { "0", "0", "1", "1", "0" }),
                 "each row as the option was set when it was made");
             Assert.That(said.Where(l => l.Contains("Move the line so the implement stays on it")), Is.EqualTo(new[]
@@ -584,22 +584,22 @@ public class ImplementGpsServiceTests
         ADrillOnAPass(steer: false);
         var plane = PlaneAtTheAntenna();
         SetPlane(plane);
-        for (int t = 0; t < 60; t++) Drive(plane, t, slipM: 0);
+        for (int t = 0; t < 90; t++) Drive(plane, t, slipM: 0);
         Assume.That(_service.View.LineMeasuring, Is.True);
         Assume.That(_service.View.LineWouldM, Is.EqualTo(0).Within(1e-6));
         int rows = (_service.RecentCsv() ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
 
         // the fix of 0.2 s ago again, 15 cm aside, heard after the newest
-        HearTheBoard(plane, 57, slipM: -0.15, heardAtTenths: 59);
+        HearTheBoard(plane, 87, slipM: -0.15, heardAtTenths: 89);
         _service.StatusTick();
-        Drive(plane, 60, slipM: 0);
+        Drive(plane, 90, slipM: 0);
         Assert.Multiple(() =>
         {
             Assert.That((_service.RecentCsv() ?? "").Split('\n', StringSplitOptions.RemoveEmptyEntries).Length,
                 Is.EqualTo(rows + 2), "written, as the newest fix after it");
             Assert.That(_service.View.LineWouldM, Is.EqualTo(0).Within(1e-6), "no slip measured from it");
         });
-        AnOrdinaryFixAsideIsStillMeasured(plane, 61);
+        AnOrdinaryFixAsideIsStillMeasured(plane, 91);
     }
 
     // Sourcery on fork #655: a second fix of the instant already measured (a copy by a second link at another place,
@@ -611,16 +611,16 @@ public class ImplementGpsServiceTests
         ADrillOnAPass(steer: false);
         var plane = PlaneAtTheAntenna();
         SetPlane(plane);
-        for (int t = 0; t < 60; t++) Drive(plane, t, slipM: 0);
+        for (int t = 0; t < 90; t++) Drive(plane, t, slipM: 0);
         Assume.That(_service.View.LineMeasuring, Is.True);
         Assume.That(_service.View.LineWouldM, Is.EqualTo(0).Within(1e-6));
 
         // the newest fix's instant again, 15 cm aside
-        HearTheBoard(plane, 59, slipM: -0.15);
+        HearTheBoard(plane, 89, slipM: -0.15);
         _service.StatusTick();
-        Drive(plane, 60, slipM: 0);
+        Drive(plane, 90, slipM: 0);
         Assert.That(_service.View.LineWouldM, Is.EqualTo(0).Within(1e-6), "no slip measured from it");
-        AnOrdinaryFixAsideIsStillMeasured(plane, 61);
+        AnOrdinaryFixAsideIsStillMeasured(plane, 91);
     }
 
     // Sourcery on fork #655: a fix more than 2 s older than the newest is not the receiver's clock set back while the
@@ -631,14 +631,14 @@ public class ImplementGpsServiceTests
         ADrillOnAPass(steer: false);
         var plane = PlaneAtTheAntenna();
         SetPlane(plane);
-        for (int t = 0; t < 60; t++) Drive(plane, t, slipM: 0);
+        for (int t = 0; t < 90; t++) Drive(plane, t, slipM: 0);
         Assume.That(_service.View.LineWouldM, Is.EqualTo(0).Within(1e-6));
 
-        HearTheBoard(plane, 30, slipM: -0.15, heardAtTenths: 59);   // 3 s older
+        HearTheBoard(plane, 60, slipM: -0.15, heardAtTenths: 89);   // 3 s older
         _service.StatusTick();
-        Drive(plane, 60, slipM: 0);
+        Drive(plane, 90, slipM: 0);
         Assert.That(_service.View.LineWouldM, Is.EqualTo(0).Within(1e-6), "no slip measured from it");
-        AnOrdinaryFixAsideIsStillMeasured(plane, 61);
+        AnOrdinaryFixAsideIsStillMeasured(plane, 91);
     }
 
     // The control of the three tests above (Sourcery on fork #655): on the same pass, ordinary fixes 15 cm aside are
@@ -710,7 +710,9 @@ public class ImplementGpsServiceTests
             Assert.That(_service.View.LineWouldM, Is.EqualTo(0));
         });
 
-        Drive(plane, 201, slipM: -0.08, cycle: nextPass);
+        for (int t = 201; t < 270; t++) Drive(plane, t, slipM: -0.08, cycle: nextPass);
+        Assert.That(_service.View.LineMeasuring, Is.False, "not in its first 15 m: the implement may still be swinging in");
+        for (int t = 270; t < 280; t++) Drive(plane, t, slipM: -0.08, cycle: nextPass);
         Assert.That(_service.View.LineMeasuring, Is.True, "measured again from this pass's own fixes");
     }
 
@@ -740,8 +742,11 @@ public class ImplementGpsServiceTests
         Assert.That(_pushed[^1], Is.EqualTo(0));
         Drive(plane, 200, slipM: -0.08);
         Assert.That(_pushed[^1], Is.EqualTo(0), "nor a slip drained before the sprayer was chosen: measured afresh");
-        Drive(plane, 201, slipM: -0.08);
-        Assert.That(_pushed[^1], Is.EqualTo(0.004).Within(0.0005), "from 0 at 2 cm a metre");
+        for (int t = 201; t < 270; t++) Drive(plane, t, slipM: -0.08);
+        Assert.That(_pushed[^1], Is.EqualTo(0), "nothing learned of the drill before is told in the first metres");
+        int moved = _pushed.Count;
+        for (int t = 270; t < 280; t++) Drive(plane, t, slipM: -0.08);
+        Assert.That(_pushed[moved], Is.EqualTo(0.004).Within(0.0005), "from 0 at 2 cm a metre");
     }
 
     // The GPS cycle steers another pass before this service has that cycle's result, so the shift is told with its
@@ -770,7 +775,7 @@ public class ImplementGpsServiceTests
         Assert.That(_pushedFor[^1].Track, Is.Null);
 
         // measured on that pass, its shift names that pass
-        for (int t = 206; t < 260; t++)
+        for (int t = 206; t < 310; t++)
             Drive(plane, t, slipM: -0.08,
                 cycle: f => f with { Guidance = f.Guidance! with { HowManyPathsAway = 1, IsHeadingSameWay = false } });
         Assert.That(_pushed[^1], Is.GreaterThan(0.05));
@@ -835,7 +840,7 @@ public class ImplementGpsServiceTests
         });
 
         // its own slip, 2 cm right, is measured from its own fixes only: the first one's 8 cm left are not in the window
-        for (int t = 201; t < 260; t++) Drive(plane, t, slipM: 0.02);
+        for (int t = 201; t < 340; t++) Drive(plane, t, slipM: 0.02);
         Assert.Multiple(() =>
         {
             Assert.That(_service.View.LineMeasuring, Is.True);
@@ -843,6 +848,67 @@ public class ImplementGpsServiceTests
             Assert.That(_pushed.Skip(_pushed.LastIndexOf(0)).Max(), Is.LessThanOrEqualTo(1e-9),
                 "never moved right again, as the first implement's slips would have it");
         });
+    }
+
+    // ---- The first metres of a pass (24 Dec 2026: the drill's swing out of the U-turn was taken for a slip) ----
+
+    // The tractor's fix with a roll (+ right side down), on pass n of the north line, driven A to B.
+    private static Func<GpsCycleResult, GpsCycleResult> Leaning(double rollDeg, int pass = 0) =>
+        f => f with { RollDegrees = rollDeg, Guidance = f.Guidance! with { HowManyPathsAway = pass } };
+
+    [Test]
+    public void A_drill_still_turned_from_the_tractor_measures_no_slip_until_it_has_followed_it_for_15_m()
+    {
+        ADrillOnAPass(steer: true);
+        var plane = PlaneAtTheAntenna();
+        SetPlane(plane);
+        // 12 degrees round for 6 m of the pass: the model's own heading, so the drill's is within 5 degrees of it
+        Func<GpsCycleResult, GpsCycleResult> swinging = f => f with { ToolHeadingRadians = 12 * Math.PI / 180 };
+        for (int t = 0; t < 30; t++) Drive(plane, t, slipM: 0, cycle: swinging);
+        for (int t = 30; t < 100; t++) Drive(plane, t, slipM: 0.15);   // 14 m
+        Assert.That(_pushed, Is.Empty, "20 m into the pass, 14 m behind the tractor: nothing moved for the swing");
+
+        for (int t = 100; t < 200; t++) Drive(plane, t, slipM: -0.08);
+        Assert.That(_pushed[^1], Is.EqualTo(0.08).Within(0.005));
+        Assert.That(_pushed.Min(), Is.GreaterThanOrEqualTo(0), "never to the left");
+    }
+
+    [Test]
+    public void The_next_pass_starts_with_the_slip_its_roll_tells_and_the_file_has_it()
+    {
+        ADrillOnAPass(steer: true);
+        var plane = PlaneAtTheAntenna();
+        SetPlane(plane);
+        // one pass leaning 4 degrees left, the drill 7 cm left; 70 m, so 55 m measured
+        for (int t = 0; t < 350; t++) Drive(plane, t, slipM: -0.07, cycle: Leaning(-4));
+        Assume.That(_pushed[^1], Is.EqualTo(0.07).Within(0.005));
+
+        // the next one leans the same, the drill swinging in 15 cm on the other side
+        for (int t = 350; t < 400; t++) Drive(plane, t, slipM: 0.15, cycle: Leaning(-4, pass: 1));
+        Assert.Multiple(() =>
+        {
+            Assert.That(_service.View.LineMeasuring, Is.True);
+            Assert.That(_pushed[^1], Is.EqualTo(0.07).Within(0.005), "10 m in, the line is already where the slope needs it");
+            Assert.That(_pushedFor[^1], Is.EqualTo((NorthLine, 1, true)));
+        });
+        var lines = _service.RecentCsv()!.TrimEnd('\n').Split('\n');
+        int col = Array.IndexOf(lines[0].Split(','), "slip_by_roll_cm");
+        Assert.That(double.Parse(lines[^1].Split(',')[col], CultureInfo.InvariantCulture), Is.EqualTo(-7).Within(0.5));
+        Assert.That(lines[1].Split(',')[col], Is.Empty, "too little learned at the start");
+    }
+
+    [Test]
+    public void What_the_slip_is_measured_with_changed_forgets_what_was_learned_of_it()
+    {
+        ADrillOnAPass(steer: true);
+        var plane = PlaneAtTheAntenna();
+        SetPlane(plane);
+        for (int t = 0; t < 350; t++) Drive(plane, t, slipM: -0.07, cycle: Leaning(-4));
+
+        _config.Connections.ImplementGpsAntennaRight = 0.05;   // measured again: every slip reads 5 cm less right
+        for (int t = 350; t < 400; t++) Drive(plane, t, slipM: 0.15, cycle: Leaning(-4, pass: 1));
+        Assert.That(_service.View.LineWouldM, Is.EqualTo(0), "not told the slip of the old measure");
+        Assert.That(_service.View.LineMeasuring, Is.False);
     }
 
     // The same profile seen on the 5 Hz look, with no tractor fix coming.
