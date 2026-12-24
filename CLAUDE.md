@@ -184,8 +184,9 @@ coverage map wait the look-ahead time, so the valve acts at the edge and the map
 the product lands (#707). With look-ahead off at 0 the turn-off delay is a plain overrun of both. Look-ahead
 installs at AgOpenGPS's 1.0 s on / 0.5 s off (`ToolConfig.DefaultLookAheadOn/Off`): the time it
 assumes a sprayer's valves take; saved profiles keep their own.
-The control loop sends the PGNs at 100 Hz, PGN 229 every tick whatever the section count (the
-ISOBUS task controller reads sections from 229 only).
+The control loop sends the PGNs at 100 Hz, PGN 229 every tick with a field open, whatever the section count (the
+ISOBUS task controller reads sections from 229 only, and takes the first one for a field opened: none goes with no field,
+and one with every section off when it closes, official #1164; the field's name goes to it in PGN 243).
 **PGN 229's tip speeds** (fork only): bytes 13 and 14 (Lspeed, Rspeed) are the implement's left and right tips' speed in
 tenths of m/s, as AgOpenGPS's `tool.farLeftSpeed` / `farRightSpeed`, for a rate controller's or planter drive's turn
 compensation. `ControlTick` samples the left edge of section 1 and the right edge of the last section where the tick
@@ -4222,7 +4223,9 @@ GitHub Actions workflows, split by purpose:
 
 - **`build-and-release.yml`** ("CI") — on every push / PR to `main`: runs the test suite plus a
   compile-check of the Desktop and Android heads. No packaging, no releases. macOS and iOS are no longer built
-  (official #1161, 23 Dec 2026: GitHub's macOS runners held up checks and releases; the jobs are commented out).
+  (official #1161, 23 Dec 2026: GitHub's macOS runners held up checks and releases; the jobs are commented out; the official
+  repository builds its `.dmg` and checks iOS once a day on a Blacksmith runner, #1173; here those two jobs are skipped, as
+  with no such runner they would hold the beta up).
 - **`build-deploy-bundles.yml`** — the single packaging + release publisher. Runs the
   `deploy/{linux,windows,macos}/package.sh` scripts + builds the signed Android APK on clean runners:
   - on a **`v*` tag** (or manual dispatch with a tag) → publishes one complete Release, marked
