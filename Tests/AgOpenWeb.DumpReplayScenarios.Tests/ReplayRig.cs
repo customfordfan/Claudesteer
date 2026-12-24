@@ -479,6 +479,7 @@ public sealed class ReplayRig : IAsyncDisposable
     private sealed class NoNetworkInterfaces : ILocalNetworkInfoProvider
     {
         public IReadOnlyList<LocalNetworkAddress> GetIPv4Addresses() => Array.Empty<LocalNetworkAddress>();
+        public bool LoopbackOnly => true; // a real module on the LAN is not heard either
     }
 
     /// <summary>Imagery capture needs the internet; the harness has none (the host then

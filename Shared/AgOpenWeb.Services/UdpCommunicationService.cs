@@ -187,6 +187,9 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
             // Get local IP address
             LocalIPAddress = GetLocalIPAddress();
 
+            // Every link, but for a harness: a real module on the network is no part of its run.
+            var listenOn = _localNetworkInfoProvider.LoopbackOnly ? IPAddress.Loopback : IPAddress.Any;
+
             // Create UDP socket on port 9999
             _udpSocket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             _udpSocket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.Broadcast, true);
@@ -205,7 +208,7 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
                 _udpSocket.IOControl((IOControlCode)SIO_UDP_CONNRESET, new byte[] { 0 }, null);
             }
 
-            _udpSocket.Bind(new IPEndPoint(IPAddress.Any, ModulePort));
+            _udpSocket.Bind(new IPEndPoint(listenOn, ModulePort));
             _listeners.Clear();
             var detector = _linkDetector = new TwoLinkDetector();
             _listeners.Add(new Listener(_udpSocket, GpsSource.ModulePort, links: TryAskLinkInfo(_udpSocket) ? detector : null));
@@ -219,7 +222,7 @@ public class UdpCommunicationService : IUdpCommunicationService, IDisposable
                     var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
                     s.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
                     s.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReceiveBuffer, 65536);
-                    s.Bind(new IPEndPoint(IPAddress.Any, port));
+                    s.Bind(new IPEndPoint(listenOn, port));
                     _listeners.Add(new Listener(s, source, links: TryAskLinkInfo(s) ? detector : null));
                 }
                 catch (Exception ex)
