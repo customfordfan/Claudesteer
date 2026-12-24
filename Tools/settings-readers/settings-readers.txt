@@ -3162,6 +3162,7 @@ vehicle.trackWidth
   app      GoAroundPasses.KeepOut
   app      GoAroundPasses.LowKeepOutFor
   app      GpsPipelineService.PlannerObstacleWithoutTurn
+  app      GpsPipelineService.TractorHeadingOut
   app      GpsPipelineService.UpdateHeadlandWay
   app      ImplementWorkSide.Shift
   app      PassEnds.RigSides
@@ -3238,6 +3239,7 @@ vehicle.wheelbase
   app      GoAroundPasses.TractorOffLineOnBend
   app      GpsPipelineService.GuardSteering
   app      GpsPipelineService.PlanSideStep  (via VehicleConfig.MinTurningRadius)
+  app      GpsPipelineService.TractorHeadingOut
   app      GpsPipelineService.UpdateHeadlandWay
   app      GpsPipelineService.UpdateHeadlandWay  (via VehicleConfig.MinTurningRadius)
   app      GpsSimulationService.Tick
