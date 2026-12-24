@@ -44,8 +44,8 @@ public interface IImplementLineSteering
 /// what it can't steer turns AutoSteer off. Not in reverse. A recorded path and the contour pass are steered as a line
 /// is. A path planned for the tractor (a U-turn, a way onto a pass, an S beside a fence, the way to a recorded path) is
 /// driven with the app's own steering, so the fence, the headland and the turn's settings hold as they do without this
-/// (T, 23 Dec 2026), and so is the last of the way onto a line: this takes over once the tractor is on it
-/// (<see cref="JoinWithinM"/>, <see cref="JoinWithinDeg"/>), and brings the implement in from where it is.
+/// (T, 23 Dec 2026). A way onto a pass ends once the tractor is on the pass (<see cref="JoinWithinM"/>,
+/// <see cref="JoinWithinDeg"/>). A line is joined for the implement from wherever the tractor is.
 ///
 /// <para>Works in the field's plane less the Offset Fix (the ground map's frame): the line is moved by the drift and
 /// the angle, which depends on no translation, is the same.</para>
@@ -314,14 +314,16 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
     }
 
-    /// <summary>A line is taken over from the app's own steering with the rear axle this near it and the tractor heading
-    /// along it within <see cref="JoinWithinDeg"/>. Taken over from further out the plan swings the tractor across the
-    /// line to pull the implement in; nearer, the implement's gain on the first metres of crop is given away.</summary>
+    /// <summary>The tractor is on a line with its rear axle this near it and heading along it within
+    /// <see cref="JoinWithinDeg"/>: a way onto a pass, driven with the app's own steering, ends there
+    /// (<see cref="GuidanceStep"/>), and a line moved under the tractor by less is steered onto as it is. From further
+    /// off a line is joined (<see cref="ImplementSteerCore.StartJoining"/>), however far (T, 23 Dec 2026).</summary>
     public const double JoinWithinM = 0.5;
     /// <inheritdoc cref="JoinWithinM"/>
     public const double JoinWithinDeg = 15;
-    /// <summary>Nor before this far has been driven since the receivers were first heard: standing, the estimator can't
-    /// tell the implement's slide from its angle, and the first plans went by a slide it did not have.</summary>
+    /// <summary>No line is taken over before this far has been driven since the receivers were first heard: standing, the
+    /// estimator can't tell the implement's slide from its angle, and the first plans went by a slide it did not
+    /// have.</summary>
     public const double JoinAfterMetres = 10;
 
     /// <inheritdoc/>
@@ -342,11 +344,10 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         var (pe, pn, heading) = core.Pivot(_fix);
         if (!_window.Fill(line, closed, sameWay, -_driftE, -_driftN, pe, pn, _line, out bool moved)) return false;
         // another line within reach (a nudge, the contour's line made again each fix) is steered onto as it is
-        bool onTheLine = OnTheLine(heading);
-        if (moved && !onTheLine) _joining = true;
+        if (moved && !OnTheLine(heading)) _joining = true;
         if (_joining)
         {
-            if (!onTheLine || _drivenM < JoinAfterMetres) return false;
+            if (_drivenM < JoinAfterMetres) return false;
             _joining = false;
             core.StartJoining();
         }
@@ -397,8 +398,9 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
         if (!(_onLine && _engaged && _steered)) _wheels.Reset();
         // the estimator holds the receivers' wander and the biases wherever the implement is not steered along its line (a
-        // U-turn, a way onto a line, driven by hand) and just after: what a turn teaches it is the model's error there
-        core.Estimator.OnPlannedPath = !_steered;
+        // U-turn, a way onto a line, driven by hand), while it is brought onto the line, and just after: what a turn
+        // teaches it is the model's error there
+        core.Estimator.OnPlannedPath = !_steered || core.Joining;
         Keep(core);
         if (t - _lastLearnedT >= LearnedEvery && core.Ground?.Learner is { } learner)
         {

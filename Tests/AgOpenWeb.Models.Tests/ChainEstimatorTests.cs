@@ -120,6 +120,41 @@ public class ChainEstimatorTests
     }
 
     [Test]
+    public void A_moment_of_a_slow_turn_hardly_moves_the_steering_slip_and_a_real_turn_is_read_at_once()
+    {
+        // coming onto a pass the tractor turns at 2°/s for half a second, the yaw rate read a quarter too high
+        var eta = new SteeringSlipEstimator();
+        double wheel = Math.Atan(2 * Deg * 3 / 3) / Deg, t = 0;
+        for (; t < 0.45; t += 0.1) eta.Add(t, 3, wheel, 2.5, 3);
+        Assert.That(eta.SecondsRead, Is.EqualTo(0.5).Within(0.01));
+        Assert.That(eta.Eta, Is.EqualTo(1).Within(0.08), "read whole it was 1.25");
+        // a turn at 10°/s that turns a fifth less than its wheels, the yaw answering them over the relaxation length
+        wheel = Math.Atan(10 * Deg * 3 / 3) / Deg;
+        double yaw = 2 * 0.8;
+        for (double end = t + 1; t < end; t += 0.1)
+        {
+            yaw += (8 - yaw) * (1 - Math.Exp(-0.1 * 3 / SteeringSlipEstimator.YawLagMetres));
+            eta.Add(t, 3, wheel, yaw, 3);
+        }
+        Assert.That(eta.Eta, Is.EqualTo(0.8).Within(0.03));
+    }
+
+    [Test]
+    public void A_hard_fast_turn_whose_tyres_give_way_is_not_kept_as_the_steering_slip_for_the_pass_after_it()
+    {
+        // a headland turn at 14 km/h: the tyres pushed sideways at 1.7 m/s² turn the tractor a quarter less than its
+        // wheels say, on firm ground too; then the way out of it, the yaw dropping quicker than the lag modelled
+        var eta = new SteeringSlipEstimator();
+        double t = 0, wheel = 25;
+        for (; t < 10; t += 0.1) eta.Add(t, 3.9, wheel, 0.75 * 3.9 * Math.Tan(wheel * Deg) / 3 / Deg, 3);
+        for (; wheel > 0; t += 0.1, wheel -= 1.2) eta.Add(t, 3.9, wheel, 0.7 * 3.9 * Math.Tan(wheel * Deg) / 3 / Deg, 3);
+        Assert.That(eta.Eta, Is.EqualTo(1).Within(0.02), "kept, the wheels were asked a quarter too much on the pass");
+        // the same wheels at a walking pace on loose ground: that is steering slip
+        for (double end = t + 5; t < end; t += 0.1) eta.Add(t, 1.2, 25, 0.75 * 1.2 * Math.Tan(25 * Deg) / 3 / Deg, 3);
+        Assert.That(eta.Eta, Is.EqualTo(0.75).Within(0.01));
+    }
+
+    [Test]
     public void The_steering_slip_is_not_read_on_a_side_hill_where_the_wheels_hold_a_straight_line()
     {
         var eta = new SteeringSlipEstimator();

@@ -35,11 +35,28 @@ public sealed class SteeringSlipEstimator
     /// Simulator-only value.</summary>
     public const double YawLagMetres = 0.6;
 
-    /// <summary>A reading counts half where the wheels ask this share more or less than the lagged yaw (a turn being
-    /// steered into or out of). Simulator-only value.</summary>
-    public const double TransitionShare = 0.25;
+    /// <summary>No reading is taken where the wheels ask this share more or less than the lagged yaw: in a turn being
+    /// steered into or out of the lag is the tyres' only, and what is read is the lag's error. Simulator-only
+    /// value.</summary>
+    public const double TransitionShare = 0.1;
 
-    private double _lastT = double.NaN, _kinLag = double.NaN, _sumYK, _sumKK;
+    /// <summary>No reading is taken where the turn pushes the tractor sideways harder than this (m/s²): the tyres give
+    /// way in a hard, fast turn on any ground (η 0.77 in a headland turn at 14 km/h), and held on the pass after it the
+    /// planner asked the wheels for a quarter too much. Simulator-only value.</summary>
+    public const double MaxSideAcceleration = 0.7;
+
+    /// <summary>What the 1 it starts from counts for, in the wheels' yaw squared times seconds ((°/s)²·s): the tenths of a
+    /// second a tractor joining a pass turns at 2°/s weigh little against it, a turn at 10°/s outweighs it in a twentieth
+    /// of a second. Counted for nothing, a drill's tractor read η 1.13 from such moments, and wove 7 cm off a straight
+    /// 150 m on. Simulator-only value.</summary>
+    public const double FirstWeight = 5;
+
+    /// <summary>The 1 it starts from counts for less with every reading, and for nothing once this much has been read (the
+    /// same measure; a second or two of a slow turn): it is no reading, and kept it left η 6.6 % off after 2 s of a turn
+    /// in sand. Simulator-only value.</summary>
+    public const double FirstGoneAfter = 20;
+
+    private double _lastT = double.NaN, _kinLag = double.NaN, _sumYK, _sumKK, _read;
     private double _readSeconds;
 
     /// <summary>The steering slip: 1 until the first readable turn, then the last one's, held on straights.</summary>
@@ -56,7 +73,7 @@ public sealed class SteeringSlipEstimator
         Eta = 1.0;
         Measuring = false;
         _lastT = _kinLag = double.NaN;
-        _sumYK = _sumKK = 0;
+        _sumYK = _sumKK = _read = 0;
         _readSeconds = 0;
     }
 
@@ -81,20 +98,21 @@ public sealed class SteeringSlipEstimator
         // the tractor turning too, not only its wheels: on a side hill the wheels hold a straight line turned uphill
         // (the front axle crabs), and that is no steering slip
         if (Math.Abs(_kinLag) < MinKinematicYawDegS || Math.Abs(yawRateDegS) < MinKinematicYawDegS) return;
+        // nor a turn being steered into or out of, nor one hard enough for the tyres to give way
+        if (Math.Abs(kin - _kinLag) > TransitionShare * Math.Abs(_kinLag)) return;
+        if (speed * Math.Abs(yawRateDegS) * Math.PI / 180 > MaxSideAcceleration) return;
         double ratio = yawRateDegS / _kinLag;
         if (!(ratio >= MinEta && ratio <= MaxEta)) return;
         Measuring = true;
         if (gap) dt = 0.1;
         _readSeconds += dt;
-        // the first seconds of reading are their sums, then a time constant: the first turn is not pulled from 1
-        // a turn being steered into or out of counts less: the lag is the tyres' only, so the less the wheels have
-        // moved within it the surer the reading
-        double moving = (kin - _kinLag) / (TransitionShare * Math.Abs(_kinLag));
-        double w = dt / (1 + moving * moving);
+        double reading = _kinLag * _kinLag * dt;
+        _read += reading;
+        // the first seconds of reading are their sums, then a time constant; the 1 it starts from gives way to them
         double keep = _readSeconds <= SmoothSeconds ? 1 : Math.Exp(-dt / SmoothSeconds);
-        _sumYK = _sumYK * keep + yawRateDegS * _kinLag * w;
-        _sumKK = _sumKK * keep + _kinLag * _kinLag * w;
-        double eta = _sumYK / _sumKK;
-        if (eta >= MinEta && eta <= MaxEta) Eta = eta;
+        _sumYK = _sumYK * keep + ratio * reading;
+        _sumKK = _sumKK * keep + reading;
+        double first = FirstWeight * Math.Max(0, 1 - _read / FirstGoneAfter);
+        Eta = (first + _sumYK) / (first + _sumKK);   // a mean of values within MinEta and MaxEta, so it stays there
     }
 }

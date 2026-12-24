@@ -565,10 +565,14 @@ public sealed class ImplementLinePlanner
     }
 
     /// <summary>Joining a line: the side the implement comes from (+1 right, -1 left; 0: not joining). Joining, the plans
-    /// look further ahead (<see cref="JoinHorizon"/>), and cost what is past the line and far from it more.
-    /// The wheels' rate costs what it does on a line: at a fifth of it the plans wove at 12 km/h, each swing wider than
-    /// the last.</summary>
+    /// look further ahead (<see cref="JoinHorizon"/>), and cost what is past the line, far from it or going out from it
+    /// again more, and the wheels' rate more at speed (<see cref="JoinRateFromMs"/>).</summary>
     public int JoinSide { get; set; }
+
+    /// <summary>Joining a line the implement has already been past: from then on the far side costs little more than the
+    /// near one (<see cref="CrossedAgainCost"/>). With <see cref="PastLineCost"/> on the other side after each crossing the
+    /// plans wove at 12 and 14 km/h, the wheels from lock to lock.</summary>
+    public bool JoinCrossed { get; set; }
 
     /// <summary>The longest horizon joining a line, seconds: the plan looks its whole <see cref="PlannerEffort.HorizonMetres"/>
     /// ahead at a slow speed too. At 5 km/h 6 s are 8 m, about a drill's own length: the plan let it swing over to the
@@ -579,6 +583,21 @@ public sealed class ImplementLinePlanner
     /// both sides alike the plan pulled a drill in steeply and took 13 to 18 cm past the line for it, where
     /// tractor-only came in without passing it.</summary>
     public const double PastLineCost = 4;
+
+    /// <summary>Joining a line it has been past, the implement's distance off it counts as this many times itself.</summary>
+    public const double CrossedCost = 2;
+
+    /// <summary>Joining a line it has been past, the implement past it again costs this many times what it does on the side
+    /// it comes back from.</summary>
+    public const double CrossedAgainCost = 2;
+
+    /// <summary>Joining a line, how far the implement has gone out again from the nearest it had come counts as this many
+    /// times itself more. Without it the plan pulled a drill in from 2 m to 1 cm in 10 m and let it drift out to 13 cm
+    /// as the tractor straightened, where tractor-only never had it over 9.</summary>
+    public const double GoingOutCost = 3;
+
+    /// <summary>Joining a line, the wheels' rate costs more above this speed (m/s; 12 km/h), as its square.</summary>
+    public const double JoinRateFromMs = 12 / 3.6;
 
     /// <summary>Joining a line, a distance off it counts as twice itself at this many metres (and more the further, up to
     /// <see cref="JoinFarMost"/>): the plan brings the furthest swing down before the last centimetres.</summary>
@@ -597,12 +616,16 @@ public sealed class ImplementLinePlanner
         return most;
     }
 
-    /// <summary>The working point's distance from its path as the cost takes it.</summary>
-    private double Weighed(double off)
+    /// <summary>The working point's distance from its path as the cost takes it. <paramref name="nearest"/>: the nearest it
+    /// has come in this rollout, on the side it comes from.</summary>
+    private double Weighed(double off, ref double nearest)
     {
         if (JoinSide == 0) return off;
+        if (JoinCrossed) return CrossedCost * off * (off * JoinSide < 0 ? CrossedAgainCost : 1);
         double far = 1 + Math.Min(Math.Abs(off), JoinFarMost) / JoinFarM;
-        return off * far * (off * JoinSide < 0 ? PastLineCost : 1);
+        double side = Math.Max(0, off * JoinSide);
+        nearest = Math.Min(nearest, side);
+        return far * (off * (off * JoinSide < 0 ? PastLineCost : 1) + JoinSide * GoingOutCost * (side - nearest));
     }
 
     private double RolloutOne(double[] x, double[] r, int rowBase, int sc, bool keep)
@@ -625,7 +648,8 @@ public sealed class ImplementLinePlanner
         int row = rowBase, sample = 0;
         double cost = 0;
         double maxJoint = _m.MaxJointDeg > 0 ? _m.MaxJointDeg : double.PositiveInfinity;
-        double workOff = 0;
+        double workOff = 0, nearest = double.PositiveInfinity;
+        double wheelRateCost = JoinSide == 0 ? _wR : _wR * Math.Max(1, _now.Speed * _now.Speed / (JoinRateFromMs * JoinRateFromMs));
 
         double command = _lastCommand;
         bool learned = line.LearnedPoints > 0;
@@ -706,15 +730,15 @@ public sealed class ImplementLinePlanner
                 lastWheel = wheel;
                 double joint = g.Bodies == 0 ? 0 : Math.Abs(ChainModel.Wrap((g.Bodies == 2 ? s.Psi2 : s.Psi1) - s.Heading)) * 180 / Math.PI;
                 double over = Math.Max(0, joint - maxJoint);
-                r[row++] = _wI * Weighed(workOff);
+                r[row++] = _wI * Weighed(workOff, ref nearest);
                 r[row++] = _wT * tractorOff;
-                r[row++] = _wR * wheelRate;
+                r[row++] = wheelRateCost * wheelRate;
                 r[row++] = _wJ * over;
                 if (keep && sample < _predictedOff.Length) _predictedOff[sample] = workOff;
                 sample++;
             }
         }
-        r[row++] = _wN * Weighed(workOff);
+        r[row++] = _wN * Weighed(workOff, ref nearest);
         {
             var wp = ChainModel.WorkingPoint(s, g);
             double ws = line.Project(wp.E, wp.N, ref workHint, out _);

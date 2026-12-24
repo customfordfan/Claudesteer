@@ -113,13 +113,17 @@ public sealed class ChainEstimator
     /// <summary>
     /// The implement is not steered along its line: the tractor is driven by hand, on a path planned for it (a U-turn, a
     /// way onto a pass) or onto its line by the app's own steering; set each fix. There, and for
-    /// <see cref="ChainTuning.HoldWanderAfterMetres"/> after, the receivers' wander and the biases are held as they were (a Schmidt update: still weighed, never moved), taken back to what they were
-    /// <see cref="EntrySeconds"/> before: in a U-turn the model's slips are furthest from the ground's, and the filter
-    /// put what it could not explain into the slow wander, which then held the implement 13 cm beside where it was for
-    /// the first 30 m of the next pass (the U-turn rig: the drill 31 cm off its line there, where tractor-only was 8). A
+    /// <see cref="ChainTuning.HoldWanderAfterMetres"/> after, the receivers' wander and the biases are held as they were
+    /// (a Schmidt update: still weighed, never moved), taken back to what they were <see cref="EntrySeconds"/> before: in
+    /// a U-turn the model's slips are furthest from the ground's, and the filter put what it could not explain into the
+    /// slow wander, which then held the implement 13 cm beside where it was for the first 30 m of the next pass (the
+    /// U-turn rig: the drill 31 cm off its line there, where tractor-only was 8). A
     /// turn driven by hand did the same: AutoSteer put on after it held the drill up to 13 cm beside its pass for 100 m.
-    /// Never on a line or a curve: a hold judged by how tight the tractor turned also caught the gates' 25 m S-curves
-    /// (the tractor, steered for a tow-between seeder, turns tighter than the curve) and moved them by up to 1.9 cm.
+    /// Bringing the implement onto a line from far off is such a turn too, and is held as one: the slips it had read out
+    /// of the tractor's hardest turning, planned with for the next 100 m, wove the implement 5 cm either side at 14 to
+    /// 19 km/h. Never on a line or a curve once joined: a hold judged by how tight the tractor turned also caught the
+    /// gates' 25 m S-curves (the tractor, steered for a tow-between seeder, turns tighter than the curve) and moved them
+    /// by up to 1.9 cm.
     /// </summary>
     public bool OnPlannedPath { get; set; }
 

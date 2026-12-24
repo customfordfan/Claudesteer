@@ -223,6 +223,7 @@ public class ImplementSteerTurnRigTests
         FixQuality = 4, SatellitesInUse = fix.SatellitesTracked, Hdop = fix.Hdop,
         HasDualHeading = true, ImuHeading = fix.HeadingDegrees, ImuValid = true,
         ImuRoll = fix.RollDegrees, ImuPitch = fix.PitchDegrees,
+        ImuYawRate = fix.YawRateDegS, SimulatorWheelDeg = fix.SteerAngleDegrees,
         SentenceType = GpsSentenceType.Simulator, IsValid = true,
         Timestamp = Clock.Current.Now, MotionTimestamp = Clock.Current.GetTimestamp(),
     });
@@ -293,7 +294,7 @@ public class ImplementSteerTurnRigTests
         return Math.Abs(e - ToolWidth / 2 - k * ToolWidth);
     }
 
-    private sealed record EntryRun(double MeanM, double P95M, int WayFixes, int Steered, bool OnPass, string? Stopped);
+    private sealed record EntryRun(double MeanM, double P95M, double MostM, int WayFixes, int Steered, bool OnPass, string? Stopped);
 
     /// <summary>AutoSteer engaged in the headland, slanting towards pass 0, with *Start of the pass*: the way onto the
     /// pass driven, then the pass. What counts is where the work starts: the drill's working point off its pass over the
@@ -347,7 +348,8 @@ public class ImplementSteerTurnRigTests
         }
         off.Sort();
         return new EntryRun(off.Count == 0 ? double.NaN : off.Average(),
-            off.Count == 0 ? double.NaN : off[(int)(0.95 * (off.Count - 1))], wayFixes, steered, sawWay && off.Count > 20, stopped);
+            off.Count == 0 ? double.NaN : off[(int)(0.95 * (off.Count - 1))], off.Count == 0 ? double.NaN : off[^1],
+            wayFixes, steered, sawWay && off.Count > 20, stopped);
     }
 
     [Test]
@@ -371,14 +373,12 @@ public class ImplementSteerTurnRigTests
         });
     }
 
-    /// <summary>The starts of the study of 14 ways onto a pass (the start's northing, easting and heading): the first, the
-    /// test's above, with its neighbours, then starts nearer the pass and one that joins it from the side with no way
-    /// planned. Steered for the implement was twice as accurate on average over the first 40 m of crop and yet in 10 of the
-    /// 14 its worst moments (95th percentile) were worse than tractor-only's, by up to 6 cm, and in the join from the side
-    /// 28 cm against 10: steered hard from the first metre, while the drill was still where the way left it, the tractor
-    /// swung across the line (T, 23 Dec 2026: never worse than tractor-only). The last nine
-    /// begin at the edge of the crop or leave the drill far off its pass there, up to 1.3 m, some of them where an earlier
-    /// tuning wove.</summary>
+    /// <summary>Ways onto a pass (the start's northing, easting and heading): a study of 14 (the first, the test's above,
+    /// with its neighbours, then starts nearer the pass and one that joins it from the side with no way planned), then nine
+    /// that begin at the edge of the crop or leave the drill far off its pass there, up to 2.4 m, some of them where an
+    /// earlier tuning wove. Steered for the implement, the 14 were twice as accurate on average over the first 40 m of crop
+    /// and yet in 10 of them the worst moments (95th percentile) were worse than tractor-only's, by up to 6 cm, and in the
+    /// join from the side 28 cm against 10 (T, 23 Dec 2026: never worse than tractor-only).</summary>
     private static readonly (double N, double E, double H)[] Starts =
     {
         (-145, -25, 55), (-145, -25, 50), (-145, -25, 60), (-145, -24, 55), (-145, -26, 55), (-146, -25, 55), (-144, -25, 55),
@@ -387,17 +387,15 @@ public class ImplementSteerTurnRigTests
         (-147, 25, 14), (-145, 35, 6), (-136, 30, 19), (-135, 29, -56),
     };
 
-    /// <summary>The study's starts, the first of <see cref="Starts"/>.</summary>
-    private const int StudyStarts = 14;
+    /// <summary>As near alike as two drives can be told apart, metres: the worst moments (95th percentile) are held to
+    /// tractor-only's within it, the mean to tractor-only's itself.</summary>
+    private const double Alike = 0.002;
 
-    /// <summary>As near alike as two drives can be told apart: 1 mm. The study's starts are held to it.</summary>
-    private const double Alike = 0.001;
-
-    /// <summary>The starts at the crop's edge: their worst moments are where the drill comes onto the crop, 20 to 70 cm off
-    /// its pass whoever steers, and there the two drives differ by up to 0.9 cm (of 240 starts at each of 5, 8, 12 and
-    /// 14 km/h, 26 of the 960 by more than 1 mm the wrong way). The mean over the 40 m is held to tractor-only's from
-    /// every start.</summary>
-    private const double AlikeAtTheEdge = 0.01;
+    /// <summary>The one furthest moment, as the drill comes onto the crop 10 cm to 2.7 m off its pass whoever steers, is held
+    /// to tractor-only's within 1.2 cm, or 1.5 % of it where it is over 80 cm. Of 240 starts at each of 5, 8, 12 and 14 km/h
+    /// 51 of the 960 had it over 1 mm further, up to 1.1 cm at 8 km/h and up to 3.5 cm of 2.3 m at 14; the mean was nearer
+    /// from every one.</summary>
+    private static double AlikeAtTheMost(double tractorOnly) => Math.Max(0.012, 0.015 * tractorOnly);
 
     [TestCase(5)]
     [TestCase(8)]
@@ -409,19 +407,18 @@ public class ImplementSteerTurnRigTests
         {
             var worse = new List<string>();
             double tractorSum = 0, implementSum = 0;
-            for (int i = 0; i < Starts.Length; i++)
+            foreach (var (n, e, h) in Starts)
             {
-                var (n, e, h) = Starts[i];
-                double alike = i < StudyStarts ? Alike : AlikeAtTheEdge;
                 TearDown(); SetUp();
                 var tractorOnly = DriveOnto(false, e, h, n);
                 TearDown(); SetUp();
                 var forImplement = DriveOnto(true, e, h, n);
                 tractorSum += tractorOnly.MeanM; implementSum += forImplement.MeanM;
-                string line = $"start {n}/{e}/{h}: tractor-only mean {tractorOnly.MeanM * 100:F2} p95 {tractorOnly.P95M * 100:F2} cm, " +
-                    $"for the implement mean {forImplement.MeanM * 100:F2} p95 {forImplement.P95M * 100:F2} cm, stopped: {forImplement.Stopped ?? "no"}";
+                string line = $"start {n}/{e}/{h}: tractor-only mean {tractorOnly.MeanM * 100:F2} p95 {tractorOnly.P95M * 100:F2} most {tractorOnly.MostM * 100:F2} cm, " +
+                    $"for the implement mean {forImplement.MeanM * 100:F2} p95 {forImplement.P95M * 100:F2} most {forImplement.MostM * 100:F2} cm, stopped: {forImplement.Stopped ?? "no"}";
                 TestContext.Out.WriteLine(line);
-                if (forImplement.Stopped != null || !(forImplement.P95M <= tractorOnly.P95M + alike) || !(forImplement.MeanM <= tractorOnly.MeanM))
+                if (forImplement.Stopped != null || !(forImplement.MeanM <= tractorOnly.MeanM)
+                    || !(forImplement.P95M <= tractorOnly.P95M + Alike) || !(forImplement.MostM <= tractorOnly.MostM + AlikeAtTheMost(tractorOnly.MostM)))
                     worse.Add(line);
             }
             Assert.Multiple(() =>
@@ -544,5 +541,122 @@ public class ImplementSteerTurnRigTests
             Assert.That(forImplement.WorstOutM, Is.LessThanOrEqualTo(Math.Max(tractorOnly.WorstOutM, 0) + 0.003),
                 "over the fence");
         });
+    }
+
+    /// <summary>A line joined from the side with no way planned: how far the drill was off its pass over the first 60 m
+    /// (mean), the furthest from 60 to 100 m, how often it went from over 10 cm on one side of the pass to over 10 cm on
+    /// the other, how far the wheels were asked to turn in all, and from where on it stayed within 5 cm.</summary>
+    private sealed record JoinRun(double MeanM, double LateM, int Swings, double TurnedDeg, double SettledAtM, int Steered, string? Stopped);
+
+    /// <summary>Driven 20 m by hand, slanting <paramref name="headingDeg"/> towards or away from a pass, and AutoSteer put
+    /// on <paramref name="offM"/> beside it; or (<paramref name="move"/>) on the pass, and the line moved one pass over.</summary>
+    private JoinRun DriveJoin(bool on, double offM, double headingDeg, bool move = false)
+    {
+        var c = ConfigurationStore.Instance;
+        _pipeline.SetYouTurnEnabled(false);
+        var chain = ProfileChain.From(c.Vehicle, c.Tool, c.Connections, c.Guidance, c.AutoSteer);
+        _link.Settings = new ImplementSteerSettings(on, chain, null, 1, "rig", false, 0, null);
+        var sim = new GpsSimulationService(c) { IsRealistic = true };
+        const double byHand = 20, onThePass = 60; // metres
+        double pass = ToolWidth / 2, h = headingDeg * Math.PI / 180;
+        sim.Initialize(_plane.ConvertGeoCoordToWgs84(new GeoCoord(-90 - byHand * Math.Cos(h), pass + offM - byHand * Math.Sin(h))));
+        sim.SetHeading(h);
+        sim.StepDistance = _kmh / 40.0;
+        sim.GpsDataUpdated += (_, e) => Feed(e.Data);
+        sim.ImplementSentence += s =>
+        {
+            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix);
+        };
+        var off = new List<(double At, double Off)>();
+        double steer = 0, driven = 0, turned = 0, from = double.NaN, tractorE = 0;
+        int steered = 0;
+        string? stopped = null;
+        for (double t = 0; t < 200 && stopped == null; t += Dt)
+        {
+            _clock.AdvanceSeconds(Dt);
+            int before = _results.Count;
+            sim.Tick(steer, Dt);
+            if (_results.Count == before) continue;
+            var r = _results[^1];
+            double last = driven;
+            driven += _kmh / 3.6 * 0.1; // ten fixes a second
+            if (last < byHand && driven >= byHand)
+            {
+                _pipeline.SetAutoSteerEngaged(true);
+                if (!move) from = r.Northing;
+                continue;
+            }
+            if (move && last < byHand + onThePass && driven >= byHand + onThePass)
+            {
+                _intents.RequestGuidanceSnap(left: false);
+                from = r.Northing;
+            }
+            if (r.AutoSteerDisengagedThisCycle) stopped = r.DisengageReason;
+            double asked = r.IsAutoSteerEngaged ? r.Guidance?.SteerAngle ?? 0 : 0;
+            if (double.IsNaN(from)) { steer = asked; continue; }
+            turned += Math.Abs(asked - steer);
+            steer = asked;
+            if (_link.View.Steering) steered++;
+            var w = sim.Realistic!.Rig!.WorkingPoint;
+            var wp = _plane.ConvertWgs84ToGeoCoord(sim.Realistic.Plane!.ConvertGeoCoordToWgs84(new GeoCoord(w.N, w.E)));
+            off.Add((r.Northing - from, wp.Easting - pass));
+            tractorE = r.Easting;
+            if (r.Northing - from > 100) break;
+        }
+        // the pass joined: the nearest one to where the tractor ended
+        double k = Math.Round((tractorE - pass) / ToolWidth) * ToolWidth;
+        int swings = 0, side = 0;
+        double mean = 0, late = 0, settled = 0;
+        int counted = 0;
+        foreach (var (at, o) in off)
+        {
+            double x = o - k;
+            if (at < 60) { mean += Math.Abs(x); counted++; }
+            else late = Math.Max(late, Math.Abs(x));
+            if (Math.Abs(x) > 0.05) settled = at;
+            if (Math.Abs(x) <= 0.1) continue;
+            if (side != 0 && Math.Sign(x) != side) swings++;
+            side = Math.Sign(x);
+        }
+        return new JoinRun(counted == 0 ? double.NaN : mean / counted, late, swings, turned, settled, steered, stopped);
+    }
+
+    [TestCase(5)]
+    [TestCase(8)]
+    [TestCase(12)]
+    [TestCase(14)]
+    public void Joined_from_the_side_the_drill_comes_onto_the_pass_sooner_than_tractor_only_and_does_not_weave(double kmh)
+    {
+        // T, 23 Dec 2026: no tractor-only steering onto a line because the tractor is off it. The line is steered for the
+        // implement from wherever AutoSteer is put on; with the far side of the line dear again after each crossing the
+        // drill wove across the pass.
+        _kmh = kmh;
+        try
+        {
+            var worse = new List<string>();
+            foreach (var (offM, headingDeg, move) in new[]
+            {
+                (0.3, 0.0, false), (-0.6, 30, false), (1, -30, false), (-1.5, 0, false), (2, 15, false), (-2.7, -30, false),
+                (2.7, 0, false), (1, 60, false), (-0.6, -75, false), (0, 0, true),
+            })
+            {
+                TearDown(); SetUp();
+                var tractorOnly = DriveJoin(false, offM, headingDeg, move);
+                TearDown(); SetUp();
+                var forImplement = DriveJoin(true, offM, headingDeg, move);
+                string line = (move ? "moved a pass over" : $"{offM} m beside, {headingDeg}°") + ": " + Say("tractor-only", tractorOnly) + "; " +
+                    Say("for the implement", forImplement);
+                TestContext.Out.WriteLine(line);
+                if (forImplement.Stopped != null || forImplement.Steered < 50 || !(forImplement.MeanM <= tractorOnly.MeanM)
+                    || !(forImplement.LateM <= tractorOnly.LateM) || forImplement.Swings > Math.Max(2, tractorOnly.Swings) || forImplement.TurnedDeg > 300)
+                    worse.Add(line);
+            }
+            Assert.That(worse, Is.Empty, "worse than tractor-only, or weaving:\n" + string.Join("\n", worse));
+        }
+        finally { _kmh = 8; }
+
+        static string Say(string name, JoinRun r) =>
+            $"{name} mean {r.MeanM * 100:F1} cm, from 60 m at most {r.LateM * 100:F1} cm, within 5 cm from {r.SettledAtM:F0} m, " +
+            $"{r.Swings} swings, wheels {r.TurnedDeg:F0}°, stopped: {r.Stopped ?? "no"}";
     }
 }

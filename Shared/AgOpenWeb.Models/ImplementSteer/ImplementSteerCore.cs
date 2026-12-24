@@ -321,6 +321,7 @@ public sealed class ImplementSteerCore
             SteerSideHill(fix, line, ws, lateral, since);
         }
         if (_joining) Join(line, double.IsFinite(since) ? Math.Min(since, 1) * Math.Abs(fix.SpeedMs) : 0);
+        Planner.Biases.Held = Estimator.HoldsWander;
         _clock.Restart();
         bool direct = Planner.Machine.SendsWheelAngles;
         bool solved = Planner.Solve(state, line, _memory, direct ? _sent : _lastCommand, _plan, since, _fixInterval, mapTrust);
@@ -349,7 +350,7 @@ public sealed class ImplementSteerCore
             return Sent(arrived, Follow(fix, line, _straight));
         }
         if (direct) return Sent(arrived, Planner.CommandNow);
-        if (_joining && (_swungOutFrom < SwingFromM && Planner.TractorOnlyGoesNoFurther || Math.Abs(_lastOff) > TractorOnlyBeyondM))
+        if (_joining && _swungOutFrom < SwingFromM && Planner.TractorOnlyGoesNoFurther)
         {
             _straight.Zero(line.Start, 1);
             return Sent(arrived, Follow(fix, line, _straight));
@@ -374,14 +375,13 @@ public sealed class ImplementSteerCore
     public const double JoinedWithinM = 0.03;
     /// <summary>Joining a line ends after this far, metres, whatever is left to come in.</summary>
     public const double JoinMostMetres = 60;
-    /// <summary>Joining, the implement further from its line than this is brought in tractor-only: the plans steered it out
-    /// a little first to bring it in sooner, 1 to 2 cm further off at its worst than tractor-only has it there.</summary>
-    public const double TractorOnlyBeyondM = 0.8;
     /// <summary>Joining, the implement swinging out from nearer its line than this (it has just crossed it as the tractor
     /// straightens): while the plan would not hold it nearer than tractor-only does, the tractor straightens as
     /// tractor-only has it, and the plans bring the implement back from there.</summary>
     public const double SwingFromM = 0.25;
     private bool _joining;
+    /// <summary>Whether the implement is still being brought onto its line.</summary>
+    public bool Joining => _joining;
     private double _joinLeft;
     private double _lastOff = double.NaN;
     /// <summary>How near its line the implement was when it began to swing out; infinite while it does not.</summary>
@@ -397,6 +397,7 @@ public sealed class ImplementSteerCore
         _swungOutFrom = double.PositiveInfinity;
         _joinLeft = JoinMostMetres;
         Planner.JoinSide = 0;
+        Planner.JoinCrossed = false;
     }
 
     private void Join(LinePreview line, double metres)
@@ -413,14 +414,20 @@ public sealed class ImplementSteerCore
         if (_plan.Valid)
             for (int i = 0; i < Planner.PredictedCount; i++) worst = Math.Max(worst, Math.Abs(Planner.PredictedOff(i)));
         if (_joinLeft < 0 || Math.Abs(off) < JoinedWithinM && worst < JoinedWithinM) StopJoining();
-        // past the line all the same: it comes back from that side
-        else if (Planner.JoinSide == 0 || Planner.JoinSide * off < -JoinedWithinM) Planner.JoinSide = off >= 0 ? 1 : -1;
+        else if (Planner.JoinSide == 0) Planner.JoinSide = off >= 0 ? 1 : -1;
+        else if (Planner.JoinSide * off < -JoinedWithinM)
+        {
+            // past the line all the same
+            Planner.JoinSide = -Planner.JoinSide;
+            Planner.JoinCrossed = true;
+        }
     }
 
     private void StopJoining()
     {
         _joining = false;
         Planner.JoinSide = 0;
+        Planner.JoinCrossed = false;
     }
 
     /// <summary>The wheels were asked for <paramref name="deg"/> by the app's own steering this fix (a U-turn, the way

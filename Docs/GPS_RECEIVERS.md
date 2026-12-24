@@ -305,13 +305,19 @@ the controller that uses it (phases 5 to 7). **It steers nothing.**
   steered into or out of reads as a steady one and a tractor that is steered all the time (the planner's, below) is
   read too; a regression over 1.5 s with the tractor turning at 1.5°/s or more; held on straights. It first read
   only with the wheels held still for 1.5 s, and on the sandy strip under the planner it never read (phase 5).
+  The 1 it starts from counts for a little (`FirstWeight`, 23 Dec 2026), for less with every reading and for nothing after
+  a second or two of a slow turn (`FirstGoneAfter`: kept, it left η 6.6 % off in sand): from half a second of a slow turn as
+  it came onto its pass a tractor read 1.13 where it was 1.0, and wove its drill 7 cm off a straight on 1 of 48 fields. A turn
+  that pushes the tractor sideways at over 0.7 m/s² is not read (`MaxSideAcceleration`), nor one while it is steered into
+  or out of (`TransitionShare`, a tenth): in a headland turn at 14 km/h the tyres give way on firm ground too (0.77), and
+  held on the pass after it the wheels were asked a quarter too much as the drill came onto it.
 - **The prediction** (`ChainPredictor`): the chain run on through the model with the angles that will be asked,
   the wheels following them as the vehicle's calibrated steering does (speed, lag, dead time).
 
 The gate (`EstimatorGateTests`, the slide simulator): the implement predicted 1 s ahead within 3 cm on straights
 (the path straight from 30 m behind the tractor to 20 m ahead), five runs pooled, on flat ground, an 8° side hill,
 a slope that changes sides, a terrace curve in sand and a sandy strip, with a 3-point tool, a drawbar planter and a
-tow-between seeder, at 6, 10 and 12 mph and 10, 20 and 50 Hz; and η within 5 % in sand (4.3 % at worst since it
+tow-between seeder, at 6, 10 and 12 mph and 10, 20 and 50 Hz; and η within 5 % in sand (4.8 % at worst since it
 reads moving wheels, 3 % before). A machine with no wheel
 angle sensor, no implement roll sensor or no implement heading still holds 3 cm. Known limits: the tow-between's
 tool just after a curve in sand at 12 mph (the stretch 15 to 30 m past it) is 4 to 5 cm off; and an implement
@@ -640,37 +646,67 @@ wanted again. The contour pass and a recorded path are the working point's own l
 path is driven, implement steering's own stops do not fire (they judge what it steers); they do again as it takes the line
 over.
 
-*Taking the line over.* The app's own steering brings the tractor onto the line; implement steering takes over with the
-rear axle within 0.5 m of it and 15° of its heading (`ImplementSteerStep.JoinWithinM`, `JoinWithinDeg`), on the last
-straight of a way onto a pass already, and not before 10 m have been driven since the receivers were first heard. The same
-after a turn by hand, or a line joined from the side. Until the implement is on the line (3 cm, now and as far as planned,
-or 60 m on; `ImplementSteerCore.StartJoining`) the planner joins it (`ImplementLinePlanner.JoinSide`):
+*Joining a line.* A way onto a pass ends with the rear axle within 0.5 m of the pass and 15° of its heading, on its last
+straight (`ImplementSteerStep.JoinWithinM`, `JoinWithinDeg`), a U-turn where it hands back; from there the tractor is
+steered for the implement. With no planned path (AutoSteer put on beside a line or after a turn by hand, another pass chosen)
+it is steered for the implement at once, however far from the line it is (T, 23 Dec 2026: no tractor-only steering because the
+tractor is off the line), once 10 m have been driven since the receivers were first heard. Until the implement is on the line
+(3 cm, now and as far as planned, or 60 m on; `ImplementSteerCore.StartJoining`) the planner joins it
+(`ImplementLinePlanner.JoinSide`):
 - it looks its whole distance ahead at a slow speed too (up to 15 s: at 5 km/h 6 s are a drill's own length, and it let the
   drill swing past the line beyond its sight);
-- the implement past the line costs 4 times what it does on the side it comes from, and far from the line more than near;
-- where tractor-only is expected to keep the implement as near as the plan does while it swings out, or the implement is
-  over 0.8 m off, the tractor is steered tractor-only.
+- far from the line costs more than near, going out again from the nearest it has come 3 times as much more (`GoingOutCost`:
+  it pulled a drill in quickly and let it drift out again as the tractor straightened), and past the line 4 times what it
+  does on the side the implement comes from (`PastLineCost`);
+- once the implement has been past the line all the same, the far side costs only twice the near one (`JoinCrossed`): with
+  the 4 times changing side at every crossing, the plans wove at 12 and 14 km/h, the wheels from lock to lock;
+- the wheels' rate costs more above 12 km/h, as the speed's square (`JoinRateFromMs`);
+- while the implement, just past the line as the tractor straightens, swings out no further tractor-only than as planned, the
+  tractor straightens tractor-only.
 
-*What is learned.* Wherever the implement is not steered along its line (a U-turn, a way onto a line, driven by hand) and
-for 30 m after, the estimator holds the receivers' wander and its biases, taken back to 2 s before
-(`ChainEstimator.OnPlannedPath`): a turn's error is the model's, and learned as wander it was carried onto the next pass.
-Driven by hand it was not held before: AutoSteer put on after a turn by hand held the drill 13 cm beside its pass on average
-at worst; now under 1 cm.
+*What is learned.* Wherever the implement is not steered along its line (a U-turn, a way onto a line, driven by hand, or
+being brought onto a line) and for 30 m after, the estimator holds the receivers' wander and its biases, taken back to 2 s
+before (`ChainEstimator.OnPlannedPath`): a turn's error is the model's, and learned as wander it was carried onto the next
+pass. Driven by hand it was not held before: AutoSteer put on after a turn by hand at 9 km/h held the drill 13 cm beside its
+pass on average at worst; now under 1 cm, and at 5 to 19 km/h under 3 cm (tractor-only 7 to 11). How noisy a bias is, is not
+judged while it is held (`PlannedSlipBiases.Held`): a bias that does not move read as one with no noise, was planned with whole
+as it was let go, and at 5 km/h swung the drill 8 cm off its line again some 30 m on. Nor does its noise count against it round a
+bend, where it moves with the bend.
 
 *Measured* on the realistic simulator (a trailed 6 m drill), 240 starts from the headland at each speed, the first 40 m of
-crop, tractor-only against this, mean and 95th percentile in cm, averaged over the starts:
+crop, tractor-only against this in cm, averaged over the starts:
 
-| km/h | tractor-only | for the implement | starts with a worse 95th percentile | the most |
-|---|---|---|---|---|
-| 5 | 8.8 / 13.0 | 3.2 / 8.1 | 5 | 0.7 |
-| 8 | 9.3 / 15.8 | 3.1 / 10.0 | 2 | 0.9 |
-| 12 | 11.0 / 24.3 | 4.9 / 19.5 | 8 | 0.7 |
-| 14 | 12.7 / 30.6 | 6.7 / 26.9 | 11 | 0.5 |
+| km/h | mean | 95th percentile | furthest | starts over 1 mm worse: 95th percentile (the most) | furthest (the most) |
+|---|---|---|---|---|---|
+| 5 | 8.8, 2.9 | 13.0, 5.5 | 17.0, 9.3 | 0 | 1 (0.2) |
+| 8 | 9.3, 2.4 | 15.8, 6.6 | 20.8, 12.7 | 0 | 23 (1.1) |
+| 12 | 11.0, 4.0 | 24.3, 15.3 | 31.9, 24.3 | 6 (0.6) | 8 (2.7) |
+| 14 | 12.7, 5.8 | 30.6, 23.6 | 40.7, 35.5 | 11 (4.9) | 19 (3.5) |
 
-The mean is better from every start. The starts with a worse 95th percentile are ones where the drill comes onto the crop
-20 cm or more off its pass whoever steers. The single worst moment can be up to 1.4 cm worse there. Before (steered for the
-implement from the first metre) 10 of the 14 starts first studied were worse, by up to 6 cm. Lines and curves are as before
-within 0.3 mm. Tests: `ImplementSteerTurnRigTests`, `ImplementSteerFullRigTests` (`AutoSteer_put_on_after_a_turn_by_hand_...`).
+The mean is better from every start. The worst ones at 14 km/h are starts at the edge of the crop with the drill over 1 m off
+its pass there whoever steers. Before (steered for the implement from the first metre) 10 of the 14 starts first studied were worse, by up to
+6 cm.
+
+AutoSteer put on 0.3 to 2.7 m beside a pass, up to 30° across it (60 joins at each speed), tractor-only against this in cm.
+The mean is over the first 60 m and better in every join; the furthest is from 60 to 100 m on, and nearer than tractor-only
+in every join:
+
+| km/h | mean, first 60 m | furthest, 60 to 100 m | within 5 cm of its pass from |
+|---|---|---|---|
+| 5 | 39.6, 30.1 | 7.5, 3.8 | 18 m |
+| 8 | 40.7, 31.1 | 7.8, 2.3 | 15 m |
+| 12 | 48.3, 40.1 | 8.2, 2.5 | 20 m |
+| 14 | 54.1, 46.3 | 8.6, 2.6 | 21 m |
+
+Tractor-only is not within 5 cm at 100 m yet. To pull the drill in the tractor itself swings past the line, the wheels turn
+about twice as much, and the drill goes past the line up to 39 cm further than tractor-only. The 95th percentile of the
+first 60 m, where the drill still has most of the way to come, is worse in about half of the joins (by up to 6 cm). Up to 75°
+across the line it is nearer on average in every join too, and may go up to 60 cm further past. A tractor-only rule for
+joins from the side was tried and taken out (T, 23 Dec 2026): the drill was still up to 8 cm off after 60 m.
+
+Straights are as before (48 fields at 9 and at 19 km/h: the mean and the 95th percentile within 0.3 mm of what they were),
+curves a little better (25 m radius at 9 km/h: 95th percentile 6.4 cm against 6.8). Tests: `ImplementSteerTurnRigTests`,
+`ImplementSteerFullRigTests` (`AutoSteer_put_on_after_a_turn_by_hand_...`), `PlannedSlipBiasesTests`, `ChainEstimatorTests`.
 
 **Round a bend** (11 Dec 2026; T: "the implement always drags to the inside" of his boundary curve in the realistic
 simulator at 12 mph). Three changes, measured in `ImplementSteerFullRigTests`' loop (two 200 m straights and two half
