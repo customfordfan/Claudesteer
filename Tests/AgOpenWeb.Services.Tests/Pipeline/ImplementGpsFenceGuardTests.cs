@@ -30,7 +30,8 @@ namespace AgOpenWeb.Services.Tests.Pipeline;
 /// GPS puts it while that receiver is trusted (the model's place turned about the pin,
 /// <see cref="ImplementSectionHeading.PlacedRad"/>), and the wheels turned from where they are towards the angle asked no
 /// faster than the steering turns them (<see cref="DrivenCurvature"/>, <see cref="FenceGuardSlowWheelsTests"/>). The two
-/// came from two branches; each test here fails when the join drops one of them.
+/// came from two branches; each of the first three tests fails when the join drops one of them. The look also holds the
+/// implement at the slide its GPS finds, and watches the tractor itself.
 /// </summary>
 [TestFixture]
 [NonParallelizable] // ConfigurationStore is a singleton.
@@ -166,15 +167,53 @@ public class ImplementGpsFenceGuardTests
         });
     }
 
+    [Test]
+    public void A_drill_held_slid_towards_the_fence_is_not_taken_to_swing_back_in_line()
+    {
+        // Slid 10° and staying so, at 14 km/h: pulled back in line behind the pin over the look-ahead, as the tool position
+        // pulls it, the drill was taken to come clear of the fence, and AutoSteer drove it 1.3 m over. (A narrow tractor, so
+        // that its own wheels are not what stops it.)
+        var open = Drive(trailed: true, fenceE: 900, east: 1, headingDeg: 10, wheelsDeg: -10, slidDeg: -10, gpsTrusted: true, kmh: 14, wheelSpeed: 30, sideStep: false, track: 0.4);
+        TearDown();
+        var d = Drive(trailed: true, fenceE: open.FurthestE - 1.3, east: 1, headingDeg: 10, wheelsDeg: -10, slidDeg: -10, gpsTrusted: true, kmh: 14, wheelSpeed: 30, sideStep: false, track: 0.4);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(open.Why, Is.Null, "nothing stops it with the fence far away");
+            Assert.That(d.Why, Is.EqualTo(GpsPipelineService.ImplementAcrossFenceReason));
+            Assert.That(d.FenceOver, Is.LessThan(HardFenceGuard.Margin));
+        });
+    }
+
+    [Test]
+    public void A_tractor_about_to_cross_the_fence_ahead_of_its_towed_implement_takes_AutoSteer_off()
+    {
+        // The drill's line is 6.7 m behind the rear axle: its end is still inside as the tractor's front wheel crosses.
+        var open = Drive(trailed: true, fenceE: 900, east: 1, headingDeg: 40, wheelsDeg: 10, slidDeg: 0, gpsTrusted: false, sideStep: false);
+        TearDown();
+        var d = Drive(trailed: true, fenceE: open.TractorE - 1.3, east: 1, headingDeg: 40, wheelsDeg: 10, slidDeg: 0, gpsTrusted: false, sideStep: false);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(open.Why, Is.Null, "nothing stops it with the fence far away");
+            Assert.That(d.Why, Is.EqualTo(GpsPipelineService.TractorAcrossFenceReason));
+            Assert.That(d.TractorE - (open.TractorE - 1.3), Is.LessThan(HardFenceGuard.Margin), "no wheel past the margin");
+        });
+    }
+
     /// <summary>
-    /// AutoSteer put on at N 0, <paramref name="east"/> m right of the AB line on E 0, at 10 km/h with wheels turning
-    /// 15°/s from <paramref name="wheelsDeg"/>, for 7 s or until it goes off. The drill is really turned
+    /// AutoSteer put on at N 0, <paramref name="east"/> m right of the AB line on E 0, at <paramref name="kmh"/> with wheels
+    /// turning <paramref name="wheelSpeed"/> °/s from <paramref name="wheelsDeg"/>, for 7 s or until it goes off. The drill is really turned
     /// <paramref name="slidDeg"/> about its pin from the model; the app knows it only with <paramref name="gpsTrusted"/>.
+    /// <paramref name="sideStep"/> false: no S onto the line beside the fence, so the fence stop is alone.
     /// </summary>
-    private (string? Why, double FenceOver, double FurthestE) Drive(bool trailed, double fenceE, double east, double headingDeg,
-        double wheelsDeg, double slidDeg, bool gpsTrusted, double? obstacleE = null)
+    private (string? Why, double FenceOver, double FurthestE, double TractorE) Drive(bool trailed, double fenceE, double east, double headingDeg,
+        double wheelsDeg, double slidDeg, bool gpsTrusted, double? obstacleE = null, double kmh = 10, double wheelSpeed = WheelSpeedDegS, bool sideStep = true, double track = 1.9)
     {
         Start(trailed);
+        ConfigurationStore.Instance.AutoSteer.WheelSpeedDegS = wheelSpeed;
+        ConfigurationStore.Instance.Vehicle.TrackWidth = track;
+        if (!sideStep) ConfigurationStore.Instance.ForkExtras.Off = ForkExtra.SideStepBesideHardFence;
         var boundary = new Boundary { OuterBoundary = Box(-200, fenceE, -200, 400) };
         if (obstacleE is double o)
         {
@@ -192,12 +231,13 @@ public class ImplementGpsFenceGuardTests
         _pipeline.SetHasActiveField(true);
         _pipeline.SetAutoSteerEngaged(true);
 
-        const double dt = 0.1, speed = 10 / 3.6;
+        const double dt = 0.1;
+        double speed = kmh / 3.6, halfTrack = ConfigurationStore.Instance.Vehicle.TrackWidth / 2;
         double e = east, n = 0, h = headingDeg * Math.PI / 180, wheels = wheelsDeg, slid = slidDeg * Math.PI / 180;
-        double over = 0, furthest = double.MinValue;
-        // The implement already in line behind the way driven before.
-        for (int i = 30; i > 0; i--)
-            _toolPosition.Update(new Vec3(e - Math.Sin(h) * i * 0.5, n - Math.Cos(h) * i * 0.5, h), h);
+        double over = 0, furthest = double.MinValue, tractor = double.MinValue;
+        // The implement already in line behind the way driven before (the tool position holds it rigid for its first 50 updates).
+        for (int i = 120; i > 0; i--)
+            _toolPosition.Update(new Vec3(e - Math.Sin(h) * i * 0.2, n - Math.Cos(h) * i * 0.2, h), h);
         for (int i = 0; i < 70; i++)
         {
             _toolPosition.Update(new Vec3(e, n, h), h);
@@ -211,6 +251,8 @@ public class ImplementGpsFenceGuardTests
             double end = re + Math.Abs(Math.Cos(rh)) * Width / 2;
             furthest = Math.Max(furthest, end);
             over = Math.Max(over, end - fenceE);
+            // The tractor's outermost wheel, at the rear or the front axle.
+            tractor = Math.Max(tractor, e + Math.Max(0, Math.Sin(h) * Wheelbase) + Math.Abs(Math.Cos(h)) * halfTrack);
 
             var w = _plane.ConvertGeoCoordToWgs84(new GeoCoord(n, e));
             _gpsService.UpdateGpsData(new GpsData
@@ -226,13 +268,13 @@ public class ImplementGpsFenceGuardTests
                 IsValid = true,
             });
             var r = _results[^1];
-            if (r.AutoSteerDisengagedThisCycle) return (r.DisengageReason, over, furthest);
-            wheels += Math.Clamp(r.Guidance!.SteerAngle - wheels, -WheelSpeedDegS * dt, WheelSpeedDegS * dt);
+            if (r.AutoSteerDisengagedThisCycle) return (r.DisengageReason, over, furthest, tractor);
+            wheels += Math.Clamp(r.Guidance!.SteerAngle - wheels, -wheelSpeed * dt, wheelSpeed * dt);
             h += speed * dt / Wheelbase * Math.Tan(wheels * Math.PI / 180);
             e += Math.Sin(h) * speed * dt;
             n += Math.Cos(h) * speed * dt;
         }
-        return (null, over, furthest);
+        return (null, over, furthest, tractor);
     }
 
     private static BoundaryPolygon Box(double west, double east, double south, double north) => new()

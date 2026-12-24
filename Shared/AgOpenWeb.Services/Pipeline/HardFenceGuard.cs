@@ -108,7 +108,16 @@ public static class HardFenceGuard
         Vec3 pivot, in Steering steering, Trail? trail = null)
     {
         if (outer.Points.Count < 3 || lookAhead < MinLookAhead) return 0;
-        var sweep = new RigSweep(toolCentre, toolHeading, pivot, steering, trail);
+        double worst = HeadingOut(outer, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: false);
+        return trail is { Slides: true }
+            ? Math.Max(worst, HeadingOut(outer, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: true))
+            : worst;
+    }
+
+    private static double HeadingOut(BoundaryPolygon outer, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
+        Vec3 pivot, in Steering steering, Trail? trail, bool holdSlide)
+    {
+        var sweep = new RigSweep(toolCentre, toolHeading, pivot, steering, trail, holdSlide);
         double nowLeft = OutsideBy(outer, toolCentre.Easting - reach * sweep.RightE, toolCentre.Northing - reach * sweep.RightN);
         double nowRight = OutsideBy(outer, toolCentre.Easting + reach * sweep.RightE, toolCentre.Northing + reach * sweep.RightN);
         double worst = 0;
@@ -157,8 +166,17 @@ public static class HardFenceGuard
         Vec3 pivot, in Steering steering, Trail? trail = null)
     {
         if (obstacle.Points.Count < 3 || lookAhead < MinLookAhead) return 0;
+        double worst = HeadingIn(obstacle, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: false);
+        return trail is { Slides: true }
+            ? Math.Max(worst, HeadingIn(obstacle, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: true))
+            : worst;
+    }
+
+    private static double HeadingIn(BoundaryPolygon obstacle, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
+        Vec3 pivot, in Steering steering, Trail? trail, bool holdSlide)
+    {
         var box = Box.Of(obstacle);
-        var sweep = new RigSweep(toolCentre, toolHeading, pivot, steering, trail);
+        var sweep = new RigSweep(toolCentre, toolHeading, pivot, steering, trail, holdSlide);
         int parts = Math.Max(1, (int)Math.Ceiling(2 * reach / ObstacleStep));
         int steps = Math.Max(Samples, (int)Math.Ceiling(lookAhead / ObstacleStep));
         // How deep each point of the implement is now (0 for all of it away from the obstacle).
@@ -550,9 +568,18 @@ public static class HardFenceGuard
     /// <see cref="ToolGeometry.MaxAngle"/>), so round a bend it cuts in. Turned with the tractor, as a
     /// rear implement is, a trailed drill 5.9 m behind the rear axle was 1.3 to 2.8 m outside where it goes
     /// on a 6 m bend over 2 s of travel at 4 to 12 km/h, and an obstacle on the inside of the bend was seen
-    /// late or not at all (Sourcery on fork #291). Fork only.
+    /// late or not at all (Sourcery on fork #291).
+    /// <see cref="SlideRad"/> is how far the implement's own GPS finds it turned about its pin from where the tool
+    /// position has it (0 with no trusted fix, and for a TBT tool). Pulled from there as the tool position pulls it, it
+    /// comes back in line within the look-ahead, and on a slope it does not: a drill 10° slid towards the fence went
+    /// 1.3 m over it with AutoSteer on. The guards look both ways, with the slide coming out and with it
+    /// held, and take the worse. Fork only.
     /// </summary>
-    public readonly record struct Trail(ToolGeometry Geometry, double TankHeading = 0);
+    public readonly record struct Trail(ToolGeometry Geometry, double TankHeading = 0, double SlideRad = 0)
+    {
+        /// <summary>Whether there is a slide to hold: a trailed implement's, a finite number that is not 0.</summary>
+        internal bool Slides => Geometry.Mount == ToolMount.Trailing && SlideRad != 0 && double.IsFinite(SlideRad);
+    }
 
     /// <summary>
     /// How the tractor steers over the look-ahead: one curvature all along it (<see cref="Constant"/>), or its wheels
@@ -643,6 +670,8 @@ public static class HardFenceGuard
         private readonly double _e0, _n0, _h0;
         private readonly ToolGeometry _g;
         private readonly double _along, _across; // the given centre from the model's, in the tool's frame
+        private readonly double _slide; // held through the look-ahead (Trail.SlideRad), 0 when it comes out
+        private double _pulled; // a trailed implement's heading as it is pulled, without the slide held
         private double _d, _toolPivotE, _toolPivotN, _tankE, _tankN, _tankH;
         // With the wheels turning (Steering not constant): the pivot driven on step by step, and a front or rear
         // implement's centre and heading from the pivot's, in the pivot's frame.
@@ -657,7 +686,7 @@ public static class HardFenceGuard
         public double RightE => Math.Cos(Heading);
         public double RightN => -Math.Sin(Heading);
 
-        public RigSweep(Vec3 toolCentre, double toolHeading, Vec3 pivot, in Steering steering, Trail? trail)
+        public RigSweep(Vec3 toolCentre, double toolHeading, Vec3 pivot, in Steering steering, Trail? trail, bool holdSlide = false)
         {
             _steering = steering;
             _varying = !steering.IsConstant;
@@ -679,11 +708,19 @@ public static class HardFenceGuard
             _d = 0;
             _g = trail?.Geometry ?? default;
             _trailed = trail.HasValue && _g.Mount is ToolMount.Trailing or ToolMount.TBT;
+            _slide = holdSlide && trail is { Slides: true } ? trail.Value.SlideRad : 0;
+            _pulled = _h0;
             _along = _across = _toolPivotE = _toolPivotN = _tankE = _tankN = _tankH = 0;
             if (!_trailed) return;
             // The rig now, from the pivot and the headings: the tool's wheels and its centre behind the hitch
             // (behind the tank for a TBT tool) along the tool's heading.
             var (hitchE, hitchN) = Hitch(pivot.Easting, pivot.Northing, pivot.Heading);
+            if (_slide != 0)
+            {
+                // The implement without its slide is what the tool position pulls; the slide is put back at each place.
+                (_e0, _n0) = About(_e0, _n0, hitchE, hitchN, -_slide);
+                _pulled = _h0 -= _slide;
+            }
             double fromE = hitchE, fromN = hitchN;
             if (_g.Mount == ToolMount.TBT)
             {
@@ -793,16 +830,26 @@ public static class HardFenceGuard
                     _tankE = hitchE - Math.Sin(_tankH) * _g.TankTrailingHitchLength;
                     _tankN = hitchN - Math.Cos(_tankH) * _g.TankTrailingHitchLength;
                     fromE = _tankE; fromN = _tankN;
-                    Heading = Toward(_toolPivotE, _toolPivotN, fromE, fromN, Heading);
+                    _pulled = Toward(_toolPivotE, _toolPivotN, fromE, fromN, _pulled);
                 }
-                else Heading = RigGeometry.HoldTrailedAngle(Toward(_toolPivotE, _toolPivotN, fromE, fromN, Heading), ph, _g.MaxAngle);
-                double sinH = Math.Sin(Heading), cosH = Math.Cos(Heading);
+                else _pulled = RigGeometry.HoldTrailedAngle(Toward(_toolPivotE, _toolPivotN, fromE, fromN, _pulled), ph, _g.MaxAngle);
+                double sinH = Math.Sin(_pulled), cosH = Math.Cos(_pulled);
                 _toolPivotE = fromE - sinH * _g.TrailingHitchLength;
                 _toolPivotN = fromN - cosH * _g.TrailingHitchLength;
                 double behind = _g.TrailingHitchLength + _g.TrailingToolToPivotLength;
                 CentreE = fromE - sinH * behind + _along * sinH + _across * cosH;
                 CentreN = fromN - cosH * behind + _along * cosH - _across * sinH;
+                Heading = _pulled + _slide;
+                if (_slide != 0) (CentreE, CentreN) = About(CentreE, CentreN, hitchE, hitchN, _slide);
             }
+        }
+
+        /// <summary>The point (<paramref name="e"/>, <paramref name="n"/>) turned clockwise by <paramref name="a"/>
+        /// radians about (<paramref name="aboutE"/>, <paramref name="aboutN"/>).</summary>
+        private static (double E, double N) About(double e, double n, double aboutE, double aboutN, double a)
+        {
+            double c = Math.Cos(a), s = Math.Sin(a), de = e - aboutE, dn = n - aboutN;
+            return (aboutE + de * c + dn * s, aboutN - de * s + dn * c);
         }
 
         /// <summary>The heading from a trailed point to what pulls it; <paramref name="fallback"/> when they meet.</summary>
