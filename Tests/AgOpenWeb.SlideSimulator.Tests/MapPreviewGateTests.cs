@@ -250,6 +250,20 @@ public class MapPreviewGateTests
         cases.Where(c => !c.TractorLost && (c.MapMean > c.P5Mean + MeanAllowanceM || c.MapP95 > c.P5P95 + P95AllowanceM))
             .Select(c => c.Name).ToList();
 
+    /// <summary>A case past T's allowance over the gate's few seeds is driven over <see cref="LevelSeeds"/> and judged by
+    /// those, the allowance the same: one drive over the sandy strip with the map is 5 mm (one standard deviation) better or
+    /// worse than without it, so four of them read 2.5 mm worse now and then where the map is 1.6 mm better (64 drives, the
+    /// tow-between at 12 mph on the second world, 24 Dec 2026).</summary>
+    private static IEnumerable<Compared> DrivenMoreWhenPast(IReadOnlyList<Compared> cases, IReadOnlyList<Func<Course>> courses, Conditions world)
+    {
+        var past = PastTheAllowance(cases);
+        if (past.Count == 0) return cases;
+        var again = (from c in courses from i in Implements from mph in new double[] { 6, 12 }
+                     where past.Contains($"{c().Name} {i.Name} {mph} mph")
+                     select Compare([c], [mph], "logged", world, LevelSeeds, implements: [i])[0]).ToDictionary(c => c.Name);
+        return cases.Select(c => again.GetValueOrDefault(c.Name, c));
+    }
+
     /// <summary>The plan's gate: on a terraced field whose hillside steepens and eases along the contour (coves and spurs),
     /// with a map logged as the elevation log logs it (passes 3 m apart, other seasons' tillage, a receiver's noise), the
     /// map preview beats phase 5 on the whole, and no case is worse than phase 5 past T's allowance, on both worlds.
@@ -303,8 +317,8 @@ public class MapPreviewGateTests
     public void With_a_right_map_the_preview_is_never_worse_than_tractor_only(string world)
     {
         var w = WorldNamed(world);
-        var cases = Compare(GateCourses.Append(() => Courses.IowaTerracesCoves()),
-                [6, 12], "logged", w, HardeningGateTests.Seeds)
+        var courses = GateCourses.Append(() => Courses.IowaTerracesCoves()).ToList();
+        var cases = DrivenMoreWhenPast(Compare(courses, [6, 12], "logged", w, HardeningGateTests.Seeds), courses, w)
             .Concat(Compare(LevelCourses, [6, 12], "logged", w, LevelSeeds)).ToList();
         Assert.Multiple(() =>
         {

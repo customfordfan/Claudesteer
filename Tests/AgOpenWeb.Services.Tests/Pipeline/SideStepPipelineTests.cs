@@ -290,8 +290,7 @@ public class SideStepPipelineTests
     [Test]
     public void Steered_for_the_implement_the_S_keeps_the_apps_own_steering()
     {
-        // Phase 9: the S is planned for the implement already; held to the working point's path behind it, a trailed
-        // drill swung further over the fence than with the app's own steering. The implement steering is not asked.
+        // The S is planned for the implement already; the implement steering is told of its angle, not asked for one.
         Open(pass: 1);
         var d = DriveNorth(-38, -120, 80, i => { if (i == 50) _intents.RequestGuidanceSnap(left: true); });
         Assert.That(d.Last.LineEntryPath, Is.Not.Null.And.Not.Empty, "the S is driven");
@@ -302,7 +301,8 @@ public class SideStepPipelineTests
         Assert.Multiple(() =>
         {
             Assert.That(r.LineEntryPath, Is.Not.Null.And.Not.Empty, "still on the S");
-            Assert.That(spy.PathCalls, Is.Zero);
+            Assert.That(spy.LineCalls, Is.Zero);
+            Assert.That(spy.LastAppDeg, Is.EqualTo(own).Within(1e-9), "told of the angle driven");
             Assert.That(r.Guidance!.SteerAngle, Is.EqualTo(own).Within(1e-9), "the S's own angle");
         });
     }

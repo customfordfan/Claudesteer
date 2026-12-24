@@ -18,7 +18,7 @@ public sealed class LinePreview
     /// <summary>The metres between two points (the plan's 0.5 m).</summary>
     public const double Spacing = 0.5;
 
-    private readonly double[] _e, _n, _h, _k, _roll, _gE, _gN, _gW, _memory, _learned, _target, _targetH;
+    private readonly double[] _e, _n, _h, _k, _roll, _gE, _gN, _gW, _memory, _learned;
     private readonly double[] _fx = new double[SlipFeatures.Count];
     private int _count;
 
@@ -28,7 +28,6 @@ public sealed class LinePreview
         _k = new double[capacity]; _roll = new double[capacity];
         _gE = new double[capacity]; _gN = new double[capacity]; _gW = new double[capacity]; _memory = new double[capacity];
         _learned = new double[capacity];
-        _target = new double[capacity]; _targetH = new double[capacity];
     }
 
     /// <summary>Points with the ground's slope from the map (<see cref="TakeGroundFrom"/>).</summary>
@@ -47,7 +46,6 @@ public sealed class LinePreview
         GroundPoints = 0;
         MemoryPoints = 0;
         LearnedPoints = 0;
-        HasTarget = false;
         Start = startStation;
         Anchor = startStation;
     }
@@ -68,7 +66,6 @@ public sealed class LinePreview
         _e[_count] = e; _n[_count] = n; _h[_count] = headingRad; _k[_count] = curvature; _roll[_count] = double.NaN;
         _gE[_count] = double.NaN; _gN[_count] = double.NaN; _memory[_count] = double.NaN;
         _learned[_count] = 0;
-        _target[_count] = 0; _targetH[_count] = 0;
         _count++;
         return true;
     }
@@ -251,30 +248,18 @@ public sealed class LinePreview
         return true;
     }
 
-    /// <summary>The working point's target is not on the path itself (phase 9: a U-turn, a way onto a pass or an S
-    /// planned for the tractor, where the implement follows inside the bends): <see cref="SetTarget"/> was called.</summary>
-    public bool HasTarget { get; private set; }
-
-    /// <summary>Point <paramref name="i"/>'s target for the working point: <paramref name="lateral"/> metres right of the
-    /// path, its heading <paramref name="headingOff"/> radians off the path's (+ clockwise). 0 and 0 on a line.</summary>
-    public void SetTarget(int i, double lateral, double headingOff)
-    {
-        _target[i] = lateral; _targetH[i] = headingOff;
-        if (lateral != 0 || headingOff != 0) HasTarget = true;
-    }
-
     /// <summary>The steady miss round a bend the planner's model leaves, measured and taken back, as a gain on the line's
-    /// curvature (<see cref="AimTrim"/>, square metres): the working point is aimed <see cref="TrimAt"/> right of its
-    /// target. 0: none. Not part of <see cref="TargetAt"/>, which the miss is measured against.</summary>
+    /// curvature (<see cref="AimTrim"/>, square metres): the working point is aimed <see cref="TrimAt"/> right of the
+    /// line. 0: none. The miss is measured against the line itself.</summary>
     public double Trim { get; set; }
 
-    /// <summary>A shift of the aim from the side hill's tilt (<see cref="SideHillTrim"/>), metres right of the target.</summary>
+    /// <summary>A shift of the aim from the side hill's tilt (<see cref="SideHillTrim"/>), metres right of the line.</summary>
     public double SideShift { get; set; }
 
     /// <summary>The most <see cref="TrimAt"/> shifts the aim, metres.</summary>
     public double TrimMaxM { get; set; } = 0.3;
 
-    /// <summary>The shift of the working point's aim at <paramref name="station"/>, metres right of its target:
+    /// <summary>The shift of the working point's aim at <paramref name="station"/>, metres right of the line:
     /// <see cref="Trim"/> times the line's curvature there.</summary>
     public double TrimAt(double station)
     {
@@ -294,27 +279,6 @@ public sealed class LinePreview
         int i = (int)x;
         double f = x - i;
         return _k[i] + (_k[i + 1] - _k[i]) * f;
-    }
-
-    /// <summary>The working point's target at <paramref name="station"/>: metres right of the path (between the two
-    /// nearest points; held past the ends). 0 on a line.</summary>
-    public double TargetAt(double station)
-    {
-        if (!HasTarget || _count == 0) return 0;
-        double x = (station - Start) / Spacing;
-        if (x <= 0) return _target[0];
-        if (x >= _count - 1) return _target[_count - 1];
-        int i = (int)x;
-        double f = x - i;
-        return _target[i] + (_target[i + 1] - _target[i]) * f;
-    }
-
-    /// <summary>The working point's target heading off the path's at <paramref name="station"/>, radians. 0 on a line.</summary>
-    public double TargetHeadingAt(double station)
-    {
-        if (!HasTarget || _count == 0) return 0;
-        int i = Math.Clamp((int)Math.Round((station - Start) / Spacing), 0, _count - 1);
-        return _targetH[i];
     }
 
     /// <summary>The point at <paramref name="station"/> (held to the ends; past them the path runs on straight).</summary>

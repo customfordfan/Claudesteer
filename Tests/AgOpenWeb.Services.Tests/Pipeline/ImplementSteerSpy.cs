@@ -8,30 +8,29 @@ using AgOpenWeb.Services.Pipeline;
 
 namespace AgOpenWeb.Services.Tests.Pipeline;
 
-/// <summary>An implement steering that always steers and answers a known angle, with what each path cycle gave it:
-/// the tests of phase 9 see which paths the guidance hands it, and that its angle is the one steered.</summary>
+/// <summary>An implement steering that answers a known angle, with what each cycle gave it: the tests see which lines
+/// the guidance hands it, that its angle is the one steered, and when the wheels stay the app's own steering's.</summary>
 internal sealed class ImplementSteerSpy : IImplementLineSteering
 {
-    public double LineDeg = 1.25, PathDeg = 2.75;
+    public double LineDeg = 1.25;
     public bool Wants { get; set; } = true;
-    public int LineCalls, PathCalls;
-    public List<Vec3>? LastPath;
-    public bool LastPlanned, LastSameWay;
+    /// <summary>False: still coming onto the line, no answer.</summary>
+    public bool Answers = true;
+    public int LineCalls, AppCalls;
+    public List<Vec3>? LastLine;
+    public double LastAppDeg = double.NaN;
 
     public bool TrySteer(IReadOnlyList<Vec3> line, bool closed, bool sameWay, out double steerDeg)
     {
         LineCalls++;
-        steerDeg = LineDeg;
-        return true;
+        LastLine = new List<Vec3>(line);
+        steerDeg = Answers ? LineDeg : 0;
+        return Answers;
     }
 
-    public bool TrySteerPath(IReadOnlyList<Vec3> path, bool planned, bool sameWay, out double steerDeg)
+    public void DrivenByTheApp(double steerDeg)
     {
-        PathCalls++;
-        LastPath = new List<Vec3>(path);
-        LastPlanned = planned;
-        LastSameWay = sameWay;
-        steerDeg = PathDeg;
-        return true;
+        AppCalls++;
+        LastAppDeg = steerDeg;
     }
 }

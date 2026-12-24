@@ -70,7 +70,7 @@ public sealed record BiasDamping(double SmoothSeconds = 20, double NoiseRatio = 
 /// <list type="bullet">
 /// <item>The curve and the rear slip, each by its own noise: its share is s / (s + 1) for the curve and s² / (s² + 1)
 /// for the rear, s its mean squared over the larger of its noise times <see cref="BiasDamping.NoiseRatio"/> squared and
-/// its floor squared.</item>
+/// its floor squared. Round a bend a slip moves with the bend, so there its noise does not count against it.</item>
 /// <item>The trailed bodies' biases together, by how far they move the working point where it settles behind a
 /// straight on level ground (<see cref="BiasDamping.EffectFloor"/>, share r⁴ / (r⁴ + 1)), unless a bend ahead or a
 /// slope shows them (<see cref="BiasDamping.ShownByBend"/>, <see cref="BiasDamping.ShownBySlopeDeg"/>): there they are
@@ -101,6 +101,18 @@ public sealed class PlannedSlipBiases
     /// <summary>How far the biases are smoothed over no more than <see cref="SoftSpots.QuickSeconds"/> (0 as tuned, 1
     /// whole): beside a soft spot.</summary>
     public double QuickShare { get; set; }
+    /// <summary>Whether the estimator holds the biases (<see cref="ChainEstimator.HoldsWander"/>): one held does not move,
+    /// and that is no sign of how noisy its estimate is. Counted, a bias just let go stood out of a noise of nothing and
+    /// was planned with whole while it still settled: at 3 mph the drill, on its line, swung 8 cm off it again.</summary>
+    public bool Held { get; set; }
+
+    /// <summary>The estimator moved the biases it holds with the roll (<see cref="ChainEstimator.HeldShift"/>): what is
+    /// smoothed of them moves as far, at once.</summary>
+    public void Moved(in BiasShift by)
+    {
+        if (!double.IsFinite(_curve)) return;
+        _curve += by.Curve; _rear += by.Rear; _tank += by.Tank; _impl += by.Implement;
+    }
 
     /// <summary>The share of the trailed bodies' biases last planned with (0 to 1).</summary>
     public double TrailedShare { get; private set; } = 1;
@@ -144,7 +156,7 @@ public sealed class PlannedSlipBiases
         else
         {
             double t = Math.Clamp(dt, 0, 1);
-            _nCurve.Add(now.CurveBias, t); _nRear.Add(now.RearBias, t); _nImpl.Add(now.ImplementBias, t);
+            if (!Held) { _nCurve.Add(now.CurveBias, t, onSlope); _nRear.Add(now.RearBias, t, onSlope); _nImpl.Add(now.ImplementBias, t, onSlope); }
             double tauAll = _d.SmoothSeconds + (_d.SlopeSeconds - _d.SmoothSeconds) * slope;
             if (double.IsFinite(_d.BendSeconds))
             {
@@ -163,7 +175,9 @@ public sealed class PlannedSlipBiases
             _impl += (now.ImplementBias - _impl) * a;
         }
 
-        double k2 = _d.NoiseRatio * _d.NoiseRatio;
+        // round a bend (not on a real hillside) a bias moves with the bend, and that is no noise: it is taken as it is
+        double bendShown = Math.Min(1, BendAhead(line) / _d.ShownByBend) * (1 - onSlope);
+        double k2 = _d.NoiseRatio * _d.NoiseRatio * (1 - bendShown);
         double sc = Clear(_curve, k2 * _nCurve.Var, _d.CurveFloor);
         double sr = Clear(_rear, k2 * _nRear.Var, _d.RearFloor);
         now.CurveBias = _curve * Soft(sc);
@@ -237,16 +251,18 @@ public sealed class PlannedSlipBiases
     /// noise: once settled, a stray is taken at no more than a few times the noise so far.</summary>
     private struct Noise
     {
-        private double _fast, _age;
+        private double _fast, _age, _sum;
         private bool _started;
+        /// <summary>The mean square so far: over the time looked at, not over the whole half minute from the start. On a
+        /// real hillside over the half minute: there a slip is expected, and until its noise is known it is planned with.</summary>
         public double Var { get; private set; }
 
         public void Reset(double raw)
         {
-            _fast = raw; Var = 0; _age = 0; _started = double.IsFinite(raw);
+            _fast = raw; Var = _sum = 0; _age = 0; _started = double.IsFinite(raw);
         }
 
-        public void Add(double raw, double dt)
+        public void Add(double raw, double dt, double onSlope)
         {
             if (!double.IsFinite(raw)) return;
             if (!_started) { Reset(raw); return; }
@@ -254,8 +270,9 @@ public sealed class PlannedSlipBiases
             _fast += (raw - _fast) * a;
             double d = raw - _fast, d2 = d * d;
             if (_age >= NoiseWarmSeconds) d2 = Math.Min(d2, NoiseClip * Var);
-            Var += (d2 - Var) * b;
+            _sum += (d2 - _sum) * b;
             _age += dt;
+            Var = _age > 0 ? _sum / (1 - (1 - onSlope) * Math.Exp(-_age / NoiseSeconds)) : 0;
         }
     }
 }
