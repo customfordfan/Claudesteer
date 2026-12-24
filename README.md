@@ -15,7 +15,7 @@ This fork's goal is the best precision the system can reach when the implement i
 - **Realistic simulator.** A tick box on the simulator bar adds roll, pitch and side draft on average ground, and the simulator can send an implement GPS, so this can be tried without a tractor. The simulator never steers a real steer module.
 - **Data written for field trials.** The implement GPS day file records how far the implement is from its pass, so trials can be judged afterwards.
 - **Zeroing the roll by turning round**, for the implement and for the tractor.
-- **Show all lines**, **Quick AB** recording from the tractor or the implement, **Check for Updates** (Windows) that installs this fork's beta or stable release, and the tractor's tip speeds in PGN 229.
+- **Show all lines**, **Quick AB** recording from the tractor or the implement, **Check for Updates** (Windows) that installs this fork's beta or stable release.
 - **Documentation:** this fork's `CLAUDE.md` and the pages in `Docs/` describe each of these in detail. A plain-language explanation of every feature follows [just below](#the-features-this-fork-adds-in-plain-words).
 
 ## The features this fork adds, in plain words
@@ -71,8 +71,6 @@ Everything below is on top of Renato's fork. Where it lives in the app is given 
 - The number of rows comes from the implement's sections (Tool › Sections › *Rows per section*), not from a separate setting. The Tracks screen is kept to the line list, *Record SureTrack* and *Guide SureTrack*.
 
 ### Machine and tablet
-
-**Tip speeds in PGN 229.** The speed of the implement's left and right tips (which differs from the tractor's in a bend) is sent to the machine module, like AgOpenGPS does, so a rate controller or planter drive can compensate in turns.
 
 **Check for Updates** (File / Application Menu). On Windows, press it to see whether the newer beta or stable build of this fork is available; if so, it downloads it, checks it, closes the app, installs it and starts the new version (and puts the old one back if the new one doesn't come up). On Android it opens the new APK download in the phone's browser for you to install. A green dot says a newer beta exists. Nothing is checked until you press it (the dot aside).
 
