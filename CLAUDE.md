@@ -2318,6 +2318,18 @@ the app starts as before. The iOS launch screen (`LaunchScreen.storyboard`) and 
 icon) are as they were. Drawing only. Official since #1119 (its logo has the green pin, its text no "(fork)"): at a sync keep the
 fork's `startup-logo.png` and `StartingText`. Tests: `StartupSplashTests`.
 
+**The Android app opened by itself when the tablet is switched on** (24 Dec 2026; fork only; an installer whose Windows
+tablets start with AgOpenGPS open asked for the same on Android): File / Application Menu › App Settings › *Start with the
+Tablet* (`#as-start`, `renderStartWithTablet` in `js/app-menu.js`), off until switched on, shown by the Android app only
+(`window.agstart`, `WebStartBridge`). The choice is `StartWithTablet`'s own enabled state (a `BroadcastReceiver` of
+`BOOT_COMPLETED`, disabled in the manifest), which Android keeps over restarts and updates: no setting of the host's, and
+with it off nothing of the app runs at start. From Android 10 a window opened from the background needs *Display over other
+apps* (`SYSTEM_ALERT_WINDOW`, `StartWithTablet.Allowed`): switched on without it the app opens Android's page for it, and
+the line under the button says what is missing (from Android 15 an app installed by hand first needs *Allow restricted
+settings*). Without it the receiver opens nothing, the host neither. It opens as from its icon: no field, AutoSteer off.
+Read when the panel opens and when the app is on the screen again, not on every frame. No Fork Extras switch (off by
+definition, and its 32 bits are used). Official develop has nothing of it. Tests: `StartWithTabletTests`.
+
 **A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
 bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the
 steer angle over that button), so the button was a grey square an installer could not find the steering settings by. It

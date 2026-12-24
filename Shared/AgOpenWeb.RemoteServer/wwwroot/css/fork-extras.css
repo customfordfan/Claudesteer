@@ -301,3 +301,9 @@ body.fx-off-barButtons [data-fx="barButtons"] { display: none !important; }
 :root:not([data-theme="day"]) :is(img[src$="/ABTrackBoundaryCurve.png"], img[src$="/ABTrackLongestEdge.png"]) {
   filter: brightness(1.45) saturate(1.15);
 }
+
+/* App Settings › Start with the Tablet (the Android app; js/app-menu.js). */
+#as-start-allow[hidden] { display: none; } /* .sa-act's display: flex would show it while hidden */
+#as-start-hint { font-size: 12px; margin-top: 4px; }
+#as-start-hint.warn { color: #f59e0b; }
+[data-theme="day"] #as-start-hint.warn { color: #b45309; }

@@ -153,6 +153,14 @@ AgOpenWeb runs entirely on the tablet — host and screen together — as an all
 Requirements: **Android 6.0 or newer**. The app keeps running when backgrounded (so connected
 cab devices stay live); to fully stop it, force-stop the app from Android settings.
 
+**Opening by itself when the tablet is switched on** (this version only, off until you turn it on): File / Application
+Menu › App Settings › *Start with the Tablet*. From Android 10 the tablet then asks you to let AgOpenWeb (fork)
+*display over other apps*; without it Android does not let an app open by itself. If that switch is greyed out, which
+happens from Android 15 with an app installed from a browser or a file manager, open Android's Settings › Apps ›
+AgOpenWeb (fork) › ⋮ › *Allow restricted settings* and try again. AgOpenWeb opens a little after Android's home screen
+does, or once you unlock a tablet that has a PIN or a pattern. Switching the tablet itself on when the charger gets power
+is up to the tablet: not every maker offers it.
+
 Because the tablet is also the host, other devices on the same Wi-Fi can connect to it at
 `http://<tablet-ip>:5174`.
 

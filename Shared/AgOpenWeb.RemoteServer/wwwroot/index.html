@@ -1930,6 +1930,16 @@
       <button class="sa-tgl as-tgl" data-key="display.startFullscreen">Start Fullscreen</button>
       <button class="sa-tgl as-tgl" data-key="display.elevationLogEnabled">Elevation Log</button>
     </div>
+    <!-- The Android app only (fork only): the app opened by itself when the tablet is switched on. The tablet's own
+         choice, kept by Android, so a browser on another device does not show it (window.agstart, js/app-menu.js). -->
+    <div id="as-start" hidden>
+      <div class="cfg-label" style="margin-top:10px">This Tablet</div>
+      <div class="sa-grid">
+        <button id="as-start-btn" class="sa-tgl">Start with the Tablet</button>
+        <button id="as-start-allow" class="sa-act" hidden>Allow in Android…</button>
+      </div>
+      <div id="as-start-hint" class="sa-hint"></div>
+    </div>
     <div class="cfg-label" style="margin-top:10px">App Directories</div>
     <div id="as-dirs" class="as-dirs"></div>
   </div>
