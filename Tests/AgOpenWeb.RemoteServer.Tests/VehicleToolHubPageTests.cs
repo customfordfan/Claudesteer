@@ -139,6 +139,16 @@ public class VehicleToolHubPageTests
     }
 
     [Test]
+    public void The_name_of_the_tool_just_made_is_not_kept_for_the_next_one()
+    {
+        Assert.That(Run("""
+            open(); implement(5); type('tool', 'Muckspreader'); press('new', 'tool');
+            frame({ activeTool: 'Muckspreader', tools: ['Drill', 'Boom', 'Muckspreader'] });
+            implement(2); out(HUB.toolName.value);
+            """), Is.EqualTo("Front sprayer boom"));
+    }
+
+    [Test]
     public void The_implement_chosen_is_let_go_once_the_tool_is_made_a_profile_is_picked_or_the_picker_opens_again()
     {
         Assert.That(Run("""

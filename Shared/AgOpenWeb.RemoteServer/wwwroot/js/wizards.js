@@ -602,8 +602,10 @@ function implementProfileName(q, taken) {
 HUB.implement.addEventListener('change', () => {
   HUB.implement.blur();
   const q = hubImplement(), box = HUB.toolName, now = box.value.trim();
-  const ours = !now || now === hubImplementName || hubNameFromList.has(box);
-  hubImplementName = q && ours ? implementProfileName(q, profiles ? profiles.tools.map(t => t.name) : []) : '';
+  const tools = profiles ? profiles.tools.map(t => t.name) : [];
+  // A name typed for the next tool is kept; one a tool has already (the one just made) is not for the next.
+  const ours = !now || now === hubImplementName || hubNameFromList.has(box) || tools.includes(now);
+  hubImplementName = q && ours ? implementProfileName(q, tools) : '';
   if (ours) { box.value = hubImplementName; hubNameFromList.delete(box); }
   HUB.status.textContent = q ? tr('Change the name if you like, then New') : '';
 });
