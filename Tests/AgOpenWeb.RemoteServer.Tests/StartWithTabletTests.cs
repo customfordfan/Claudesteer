@@ -84,7 +84,8 @@ public class StartWithTabletTests
         Assert.Multiple(() =>
         {
             Assert.That(receiver, Does.Contain("Enabled = false, Exported = false)]"), "off by definition, and only the system can start it");
-            Assert.That(receiver, Does.Contain("[IntentFilter(new[] { Intent.ActionBootCompleted })]"));
+            Assert.That(receiver, Does.Contain("[IntentFilter(new[] { Intent.ActionBootCompleted }, Priority = 999)]"),
+                "Android tells one app after another: without a priority the app came after all the others");
             Assert.That(asked, Does.Contain("android.permission.RECEIVE_BOOT_COMPLETED"));
             Assert.That(asked, Does.Contain("android.permission.SYSTEM_ALERT_WINDOW"));
             Assert.That(File.ReadAllText(Path.Combine(android, "MainActivity.cs")),
@@ -92,6 +93,27 @@ public class StartWithTabletTests
             // Each call the page makes is there under the same name.
             foreach (var call in Regex.Matches(AppMenu(), @"agStart\.(\w+)\(").Select(m => m.Groups[1].Value).Distinct())
                 Assert.That(bridge, Does.Contain($"[Export(\"{call}\")]"), call);
+        });
+    }
+
+    /// <summary>Just after the tablet is switched on its storage may not be there yet. The host is built only once it is:
+    /// built before, it ran on an empty folder, with no fields and the default steer settings.</summary>
+    [Test]
+    public void The_host_is_built_only_once_the_tablets_storage_is_there()
+    {
+        var android = Path.Combine(RepoRoot(), "Platforms", "AgOpenWeb.Android");
+        var root = File.ReadAllText(Path.Combine(android, "Services", "AndroidDataRoot.cs")).Replace("\r\n", "\n");
+        var service = File.ReadAllText(Path.Combine(android, "BackendService.cs")).Replace("\r\n", "\n");
+        int wait = service.IndexOf("if (!await WaitForDataFolderAsync(host)", StringComparison.Ordinal);
+        int build = service.IndexOf("await host.StartAsync()", StringComparison.Ordinal);
+        Assert.Multiple(() =>
+        {
+            Assert.That(wait, Is.GreaterThan(0));
+            Assert.That(build, Is.GreaterThan(wait), "the wait comes before the host is built");
+            Assert.That(service.Split("host.StartAsync()"), Has.Length.EqualTo(2), "and nothing else builds it");
+            Assert.That(service, Does.Contain("while (!AgOpenWeb.Android.Services.AndroidDataRoot.Initialize("));
+            Assert.That(root, Does.Contain("if (string.IsNullOrEmpty(external))\n                return false;"), "asked again, not taken as done");
+            Assert.That(root, Does.Contain("_initialized || (_initialized = TryInitialize(context))"));
         });
     }
 

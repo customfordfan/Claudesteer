@@ -1233,10 +1233,11 @@ public static class WireCodec
         w.Write(il?.Items ?? 0u);
         w.Write(il?.RelockSeconds ?? float.NaN);
         w.Write(il?.WaitSeconds ?? 0f);
-        // f32, u8: the distance to the corrections' base in metres (NaN while not known) and whether that base is a
-        // virtual one (fork only; the frame's tail, last).
-        w.Write((float)(rtcm?.BaseDistanceM ?? double.NaN));
-        w.Write((byte)(rtcm is { BaseIsVirtual: true } ? 1 : 0));
+        // f32, u8, u8: the distance to the corrections' base in metres (NaN while not known), whether that base is a
+        // virtual one, and whether they come by radio (fork only; the frame's tail, last).
+        w.Write((float)(s.BaseDistance?.Metres ?? double.NaN));
+        w.Write((byte)(s.BaseDistance is { IsVirtual: true } ? 1 : 0));
+        w.Write((byte)(s.BaseDistance is { ByRadio: true } ? 1 : 0));
         return ms.ToArray();
     }
 

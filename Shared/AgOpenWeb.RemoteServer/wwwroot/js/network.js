@@ -648,13 +648,15 @@ function rtcmDescribe(t) {
     default: return '';
   }
 }
-// How far the base of the corrections is (System Data and the GPS card), or a dash while it is not known: no NTRIP, or
-// the base has not said where it is. A virtual one is worked out by the network near the tractor, so it is said.
+// How far the base of the corrections is (System Data and the GPS card), or a dash while it is not known: no corrections
+// heard, or the base has not said where it is. A virtual one is worked out by the network near the tractor, so it is
+// said, as is one heard by radio.
 function baseDistanceText(s) {
   const m = s.baseDistanceM;
   if (!Number.isFinite(m)) return '—';
   const far = m >= 1000, text = far ? fmtUnit(m / 1000, 'km', m < 100000 ? 1 : 0) : fmtUnit(m, 'm', 0);
-  return s.baseIsVirtual ? tr('{distance} (virtual)', { distance: text }) : text;
+  if (s.baseIsVirtual) return tr('{distance} (virtual)', { distance: text });
+  return s.baseByRadio ? tr('{distance} (radio)', { distance: text }) : text;
 }
 // The one thing wrong with the stream that the operator should know about, or ''.
 function ntripRtcmWarning(r) {

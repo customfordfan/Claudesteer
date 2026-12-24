@@ -357,7 +357,7 @@ work time since the app was opened (f64, f64: *The field card's Session row*, be
 (u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below), then the 100 Hz
 control loop's delivered rate (f32, f32, f32, u8: official #1074's fields, the dev line's TICK; official writes them right
 after `DataQuality`), then the installer lock (u8, u32, f32, f32: *The installer lock*, below), then the
-distance to the base (f32, u8: *RTCM forwarding*, below). **The Config frame has a tail too**
+way to the base (f32, u8 virtual, u8 by radio: *RTCM forwarding*, below). **The Config frame has a tail too**
 (5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64, then the machine pictures: the vehicle's and the tool's chosen pack, two strings, and the packs, i32 count and one entry each, then the XTE display filter's minimum deviation and deviation duration, f64 each, then Tool › Tram's tram passes highlighted and the first of them, u8 and i32, then the quick buttons on the bottom bar, u32): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
 first wrote those inside the field data block and the Display part, and a page from before it (a tab left open over an
 update of the host) read every field after them from the wrong place (Sourcery on fork #568; `FieldCardFrameTests`).
@@ -1085,7 +1085,7 @@ as the guidelines, then u8 on a tram pass, i32 N); the Config frame's tail ends 
 (`drawTramPassesSk` in `js/map-draw.js`), an orange glow under the guidance line on a tram pass (`drawTramPassShownSk`) and
 *Tram pass* beside the pass label (`#pass-hud-tram`, `updatePassHud` in `js/overlays.js`). The Tram tab shows the setting,
 the first pass, *Use the pass shown* (sends the first highlighted pass that makes the pass shown one,
-`tramFirstFor` in `js/config-panels.js`) and a line saying one pass in N and which (`tcTramHint`). Drawing only: the tram
+`tramFirstFor` in `js/config-panels.js`; the quick button *Tram pass here* does the same from the map) and a line saying one pass in N and which (`tcTramHint`). Drawing only: the tram
 systems, the tram lights and sections, the steering and the sections are as before. Official develop has nothing like it.
 Tests: `TramPassRuleTests` (Models), `TramPassHighlightTests` (the cycle), `ToolProfileUTurnTramTests` (the profile),
 `TramPassesWiringTests` (ViewModels: a real cycle through the wiring), `TramPassFrameTests` (RemoteServer: the frames,
@@ -1804,10 +1804,23 @@ the receiver's correction age, warnings and a message table; bug report dumps ca
 bench scripts: `Tools/rtcm-bench`.
 **The distance to the base** (fork only; Derek, an installer, 22 Dec 2026): `RtcmBasePosition` reads the station's position out
 of its 1005 or 1006 message (`RtcmStreamSnapshot.Base`: the newest one of the session, gone with it), and `SceneProjector` works
-out the way to it from the tractor's position. Shown in System Data (*Distance to base*) and on the GPS card (*Base*), with
+out the way to it from the tractor's position. Shown in System Data (*RTK base*) and on the GPS card (*Base*), with
 "(virtual)" when the message says the network worked the station out near the tractor (a VRS: that distance says little); a dash
-without NTRIP, as with corrections that reach the receiver by radio, which the app never sees. The bug report does not carry the
-base's position. Tests: `RtcmBasePositionTests` (Services: the RTCM standard's own 1005), `DistanceToBaseTests` (RemoteServer).
+while no base is known. The bug report does not carry the base's position. Tests: `RtcmBasePositionTests` (Services: the RTCM
+standard's own 1005), `DistanceToBaseTests` (RemoteServer).
+**By radio too** (24 Dec 2026; Renato's own mobile base, its corrections by an XBee on the AiO, straight to the receiver): the
+tractor's AiO shares its radio's RTCM with the other boards, each whole message as one datagram to the subnet's UDP 2233 from its
+own port 2233 (renatorgr/Boards #244, `zUdpNtrip.ino`, for a second receiver on the implement; held back while NTRIP's arrive),
+and `RadioCorrectionsService` (`Services/Gps`, registered in `BackendServices`, started and stopped by `WebBackend`; its class
+comment states its thread) reads the base's position there, with an `RtcmStreamStats` of its own. It only listens. The port is
+open only while the position sentences come from another address than this computer's (`ModuleToHear`, a 1 Hz look on the host
+loop): 2233 is where a bridge or another guidance program on this computer listens, and it is left to them; one that can't be
+opened is tried again every 5 s. Only that module's address, from port 2233, is taken (the app's own NTRIP datagrams go to 2233
+too, from another port), and another module starts afresh. Not heard for 15 s (`SilentSeconds`), there is no base by radio.
+`SceneProjector.BuildBaseDistance` takes NTRIP's base while the caster delivers (a message in the last 15 s), else the radio's
+while it is heard, else NTRIP's last; the page says "(radio)". The log says when the radio is first heard and goes silent, never
+where the base is. A tractor's AiO firmware of before 12 Dec 2026, or another make's, shares nothing: a dash. Tests:
+`RadioCorrectionsServiceTests` (Services), `DistanceToBaseTests`.
 
 ### Holding the line when RTK is lost
 `RtkLossHold` (`Services/Gps`; fork only), run by `GpsPipelineService` on the plane position before the
@@ -2202,7 +2215,7 @@ does the way back to the page. Off, every button shows, as official, and the cho
 taps away in Quick AB, and his Claas screen has up to five buttons of his own): the page's first list picks up to five
 (`QuickButtons.MostShown`) of `QuickButtons.All` (`Shared/AgOpenWeb.Models/QuickButtons.cs`, one `QuickButton` bit and key
 each: Drive AB, Record a curve, Curve along the boundary, AB line on the longest edge, Draw a straight line, Draw a curve,
-Tracks; the page's `QUICK_BUTTONS` the same, `QuickButtonsPageTests`), none by definition. They stand on the bottom bar
+Tracks, Tram pass here; the page's `QUICK_BUTTONS` the same, `QuickButtonsPageTests`), none by definition. They stand on the bottom bar
 after the AB line button, past a thin divider (`data-qb="key"`, `#bn-qsep`, shown with `qb-on`, all hidden with the extra
 off by `data-fx`), and a press starts what the Quick AB dialog's button of the same name starts (`startQuickTrack` in
 `js/tracks.js`, which the dialog now calls too), the first pass on the right, as the dialog opens on Right; Tracks opens
@@ -2212,9 +2225,13 @@ lines with it; the straight one is Drive AB, where the operator presses A and th
 (`ForkExtrasService.SetQuickButton`: a sixth is refused with a toast, saved as `AppSettings.QuickButtons`, keys in the
 bar's order, five at most read, logged `[Bar buttons] Quick buttons: ...`; the installer lock's *Fork pages* part). The
 store's `ForkExtras.QuickButtons` ends the Config frame's tail (u32, `config.quickButtons`), and `system_info.txt` names
-them beside the buttons hidden. The Longest Edge and Bnd. Curve buttons, here and in Quick AB, got pictures of their own,
+them beside the buttons hidden. *Tram pass here* (the same installer, 24 Dec 2026: "a quick access nudge tramline button
+would be good") is Tool › Tram › *Use the pass shown* in one tap from the map (`tramPassHere` in `js/config-panels.js`, *Tram
+passes highlighted* above): the pass shown becomes a highlighted tram pass and the others move with it, the highlighting
+switched on if it was off, saved with the tool profile at once and told ("Tram pass: 5R, one pass in 8"); with no pass shown,
+or a tram width of less than two passes, nothing changes and the message says why. The Longest Edge and Bnd. Curve buttons, here and in Quick AB, got pictures of their own,
 and Draw straight a pencil drawing a straight line (`Tools/quick-button-icons.py`: `ABTrackLongestEdge.png`,
-`ABTrackBoundaryCurve.png`, `ABDrawStraight.png` from `ABDraw.png`). Official develop has nothing like it. Tests:
+`ABTrackBoundaryCurve.png`, `ABDrawStraight.png` from `ABDraw.png`, `TramPassHere.png`). Official develop has nothing like it. Tests:
 `QuickButtonsTests` (Models), `ForkExtrasServiceTests` (`A_quick_button_...`), `ConfigurationServiceMappingTests`
 (`QuickButtons_...`), `QuickButtonsPageTests` (RemoteServer: the frame and `transport.js`, the press and each line's start
 in node).
@@ -2363,7 +2380,15 @@ apps* (`SYSTEM_ALERT_WINDOW`, `StartWithTablet.Allowed`): switched on without it
 the line under the button says what is missing (from Android 15 an app installed by hand first needs *Allow restricted
 settings*). Without it the receiver opens nothing, the host neither. It opens as from its icon: no field, AutoSteer off.
 Read when the panel opens and when the app is on the screen again, not on every frame. No Fork Extras switch (off by
-definition, and its 32 bits are used). Official develop has nothing of it. Tests: `StartWithTabletTests`.
+definition, and its 32 bits are used). Official develop has nothing of it. Tests: `StartWithTabletTests`. On that
+installer's Galaxy Tab S7 FE it opened, but so late that he wondered whether it would (24 Dec 2026): Android gives
+`BOOT_COMPLETED` to one app after another and each waits for the one before, so the receiver now asks for the highest
+priority an app may have (999), and its window, *Starting AgOpenWeb (fork)…*, shows at once. Just after the start the
+tablet's storage may not be there yet (`GetExternalFilesDir` gives nothing): the data folder was then the app's own
+internal one for as long as the process lived, empty, so no fields and the default steer settings.
+`AndroidDataRoot.Initialize` now says whether the folder is there and can be asked again, and `BackendService` waits for it
+(`WaitForDataFolderAsync`, 60 s) before it builds the host, whoever started it; not there by then, the window says so and
+the next start tries again. How long the tablet takes was not measured.
 
 **A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
 bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the

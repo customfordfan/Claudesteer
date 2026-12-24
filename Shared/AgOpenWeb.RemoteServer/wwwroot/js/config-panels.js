@@ -82,6 +82,20 @@ document.getElementById('tc-tram-here').addEventListener('pointerdown', e => {
   const every = tramEvery(config.tram.width, (t.totalWidth || 0) - (t.overlap || 0));
   if (every) cfgSend('tram.highlightFirst', String(tramFirstFor(tick.op.passNumber | 0, every)));
 });
+// The quick button Tram pass here (js/bar-buttons.js; fork only): Use the pass shown in one tap from the map, the
+// highlighting switched on if it is off, saved with the tool profile at once (no page is closed after it to save it), and
+// told which pass it was. With no pass shown, or a tram width of less than two passes, nothing changes and it says why.
+function tramPassHere() {
+  if (!config || !config.tram) return;
+  if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour) { showToast(tr('Choose a line first: no pass is shown')); return; }
+  const t = config.tool || {}, pass = tick.op.passNumber | 0;
+  const every = tramEvery(config.tram.width, (t.totalWidth || 0) - (t.overlap || 0));
+  if (!every) { showToast(tr('The tram width is less than two passes: set it in Tool › Tram')); return; }
+  if (!config.tram.highlight) cfgSend('tram.highlight', '1');
+  cfgSend('tram.highlightFirst', String(tramFirstFor(pass, every)));
+  saveProfile();
+  showToast(tr('Tram pass: {pass}, one pass in {n}', { pass: tramPassLabel(pass), n: every }));
+}
 // PinFunction enum labels (as the host's PinFunction).
 const PIN_FUNCS = ['None', 'Sec1', 'Sec2', 'Sec3', 'Sec4', 'Sec5', 'Sec6', 'Sec7', 'Sec8', 'Sec9', 'Sec10',
   'Sec11', 'Sec12', 'Sec13', 'Sec14', 'Sec15', 'Sec16', 'HydUp', 'HydDown', 'TramRight', 'TramLeft', 'GeoStop'];
