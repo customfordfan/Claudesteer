@@ -60,8 +60,11 @@ public class ForkNameTests
         // It opened the official releases, whose app is another one: updated from there, the fork's stayed as it was.
         // What it asks and offers now: UpdateCheckTests.
         var html = Regex.Replace(File.ReadAllText(Path.Combine(WwwRoot(), "index.html")), "<!--.*?-->", "", RegexOptions.Singleline);
-        var buttons = Regex.Matches(html, "<button ([^>]*)>Check for Updates</button>");
+        // This fork also has the Windows updater's own two buttons (File menu and its page: UpdateServiceTests), so only
+        // the Help panel's is counted here: none of them may open a page by the press alone.
+        var buttons = Regex.Matches(html, "<button ([^>]*id=\"hp-updates\"[^>]*)>Check for Updates</button>");
         Assert.That(buttons, Has.Count.EqualTo(1), "the Help panel's update button");
+        Assert.That(Regex.Matches(html, "<button [^>]*help-link[^>]*>Check for Updates</button>"), Is.Empty, "none that opens the official releases");
         Assert.That(buttons[0].Groups[1].Value, Is.EqualTo("class=\"fo-btn\" id=\"hp-updates\""), "no page opened by the press alone");
         Assert.That(File.ReadAllText(Path.Combine(WwwRoot(), "js", "update-check.js")), Does.Contain("const REPO = 'renatorgr/AgOpenWeb'"));
     }

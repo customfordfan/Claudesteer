@@ -134,7 +134,7 @@ public class VehicleToolHubPageTests
             open(); implement(5); out(HUB.toolName.value);
             implement(2); out(' | ' + HUB.toolName.value);
             implement(''); out(' | ' + HUB.toolName.value + ' | ');
-            pick('tool', 'Boom'); implement(26); out(HUB.toolName.value);
+            pick('tool', 'Boom'); implement(27); out(HUB.toolName.value);
             """), Is.EqualTo("Manure spreader 3 | Front sprayer boom |  | Power harrow + seed drill"));
     }
 

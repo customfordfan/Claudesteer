@@ -115,6 +115,8 @@ public class CoverageRunsFrameTests
             const CK = { Color: (r, g, b, a) => [r, g, b, a].join('/'), XYWHRect: (x, y, w, h) => [x, y, w, h],
                          MakeImageFromCanvasImageSource: () => ({ delete() {} }), FilterMode: {}, MipmapMode: {} };
             function drawCoverageWorkSk() { return true; }
+            function clipOutsideCoverageEdges() {}
+            const stubCanvas = { getSaveCount: () => 0, restoreToCount() {} };
             const H = 10;
             let rects = [];
             function makeCov(mode, batch) {
@@ -140,11 +142,11 @@ public class CoverageRunsFrameTests
                 for (let i = 0; i < w; i++) px.push(x + i + ',' + y + ',' + c); }
               return px.sort().join(';');
             }
-            function pixels(mode, batch) { cov = makeCov(mode, batch); drawCoverageSk({}); return pixelsOf(); }
+            function pixels(mode, batch) { cov = makeCov(mode, batch); drawCoverageSk(stubCanvas); return pixelsOf(); }
             // the cells drawn in each frame, until the batch is all drawn
             function frames(mode, batch) {
               cov = makeCov(mode, batch); const per = [];
-              for (let f = 0; f < 10 && cov.pending.length; f++) { rects = []; drawCoverageSk({}); per.push(rects.reduce((n, r) => n + Number(r.split(',')[2]), 0)); }
+              for (let f = 0; f < 10 && cov.pending.length; f++) { rects = []; drawCoverageSk(stubCanvas); per.push(rects.reduce((n, r) => n + Number(r.split(',')[2]), 0)); }
               return per;
             }
             let cov = null;
