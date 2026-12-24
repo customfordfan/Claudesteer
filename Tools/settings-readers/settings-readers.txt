@@ -201,7 +201,6 @@ autosteer.invertWas
   app      RestorePointService.Publish
   app      SmartWasCalibrationService.SetupNow
   app      SmartWasViewModel.Apply
-  app      StartDirectionService.After
   app      SteerSettingsLog.AutoSteerSettings
   app      WasCalibrationStepViewModel.OnEntering
   app      WasCalibrationStepViewModel.OnStoreChanged
@@ -1120,8 +1119,6 @@ gps.reverseDetection
   writes   ConnectionConfig.ReverseDetection
   app      GpsHeadingFusionService (initializer)
   app      GpsHeadingFusionService.FuseHeading
-  app      GpsHeadingFusionService.TurnRound
-  app      StartDirectionService.On
   page     SceneProjector.BuildConfig -> ReverseDetection
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -3258,7 +3255,6 @@ vehicle.wheelbase
   app      ProfileChain.WhyNot
   app      RealisticSimulation.MachineStamp
   app      RealisticSimulation.Tractor
-  app      StartDirectionService.After
   app      UTurnSpeed.TractorOf
   app      VehicleDimensionsStepViewModel.OnEntering
   app      VehicleDimensionsStepViewModel.ReloadFromStore

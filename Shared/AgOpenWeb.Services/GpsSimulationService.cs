@@ -172,11 +172,6 @@ namespace AgOpenWeb.Services
 
         public double SteerAngleAverage => _steerAngleAverage;
 
-        // The wheels' angle of the last step, for the GPS cycle's thread (fork only): written and read whole.
-        private double _wheelsDeg;
-        /// <inheritdoc/>
-        public double WheelsDeg => System.Threading.Volatile.Read(ref _wheelsDeg);
-
         public bool IsAcceleratingForward
         {
             get => _isAcceleratingForward;
@@ -276,8 +271,6 @@ namespace AgOpenWeb.Services
                 // simulator turned past the new lock for those steps (Sourcery on fork #434).
                 _steerAngleAverage = LimitSteerAngle(_steerAngleAverage, _config.Vehicle.MaxSteerAngle);
             }
-
-            System.Threading.Volatile.Write(ref _wheelsDeg, _steerAngleAverage); // this step's wheels (fork only)
 
             double scale = dtSeconds / StepSeconds;
             double effectiveStep = _stepDistance * scale;

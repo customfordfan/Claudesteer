@@ -33,8 +33,6 @@ public class VehicleToolScenarioTests
         void Progress(string what) => TestContext.Progress.WriteLine($"[{clock.Elapsed:hh\\:mm\\:ss}] {what}");
         if (Wants("careful")) { Progress("careful operator"); await CarefulOperator.RunAsync(journal, only); }
         if (Wants("careless")) { Progress("careless operator"); await CarelessOperator.RunAsync(journal, only); }
-        // Forwards or reverse at the start (fork): with the careful operator's job at night, or alone ("start").
-        if (Wants("careful") || Wants("start")) { Progress(StartDirection.Name); await StartDirection.RunAsync(journal, only); }
         if (Wants("sweep")) { Progress("settings sweep"); await SettingsSweep.RunAsync(journal, only, Progress); }
         Progress("done");
 
@@ -45,6 +43,6 @@ public class VehicleToolScenarioTests
 
         var harness = journal.Findings.Values.Where(v => v.First.Code == "HARNESS").Select(v => v.First.Message + " (" + string.Join("; ", v.Places) + ")").ToList();
         Assert.That(harness, Is.Empty, "the harness itself failed");
-        Assert.That(journal.Drives.Count + journal.Sweep.Count + journal.Starts.Count, Is.GreaterThan(0), "nothing was driven (AGOPENWEB_SCENARIO_ONLY matched nothing?)");
+        Assert.That(journal.Drives.Count + journal.Sweep.Count, Is.GreaterThan(0), "nothing was driven (AGOPENWEB_SCENARIO_ONLY matched nothing?)");
     }
 }

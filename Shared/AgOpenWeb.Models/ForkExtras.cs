@@ -189,21 +189,13 @@ public enum ForkExtra : uint
     /// and kept. Asked by an installer for customers who find the number fidgety (DaneR's AgOpenWeb has it, 18 Dec 2026).
     /// </summary>
     XteDisplayFilter = 268435456,
-    /// <summary> Forwards or reverse known at the start with one antenna (<c>StartDirectionService</c>): the heading is
-    /// kept where the tractor is parked (<c>ParkedHeading.json</c>) and taken from there at the next start on the same
-    /// spot, the first bend checks it (the side the wheels are turned to against the way the tractor turns), and 100 m
-    /// at over 7 km/h read as reversing turns it round. A heading is turned round only while AutoSteer is off. Off, as
-    /// official: the first movement after a start is taken as forwards, until Reset Direction. With Dual GPS on only while
-    /// the receiver gives no heading between its antennas: with that heading coming, nothing is checked or turned.
-    /// Its bit was the background behind the light bar's number, which the official app took (#1107, 20 Dec 2026) and
-    /// does always: a key saved for that one, <c>xteBackground</c>, is no key of this one. </summary>
-    StartDirection = 536870912,
-    // 1073741824 was the Android app's full screen button: the official app took it (#1110, 20 Dec 2026) and does it
-    // always, so its switch went. That bit is free; a key saved for it is left out on reading (FromKeys).
+    // 536870912 and 1073741824 were the background behind the light bar's number and the Android app's full screen
+    // button: the official app took both (#1107, #1110, 20 Dec 2026) and does them always, so their switches went. The
+    // two bits are free; a key saved for them is left out on reading (FromKeys).
     /// <summary> Coloured bands under AutoSteer Configuration's Steer Response slider (the look-ahead hold): red from 1 to
     /// 2, too aggressive; green from 2 to 3.5, the values most used; orange from 3.5 to 10, too slow (an installer, 19 Dec
     /// 2026: "numbers are often confusing to some"). A guide only. Off by definition, as official: the slider alone. The
-    /// page only. The last of the 32 bits: a next extra takes the free bit above, then the list is made wider. </summary>
+    /// page only. The last of the 32 bits: a next extra takes one of the two free bits above, then the list is made wider. </summary>
     SteerResponseColours = 2147483648,
 }
 
@@ -233,7 +225,6 @@ public static class ForkExtras
             OnlyWithAutoSteerOff: true),
         new ForkExtraInfo(ForkExtra.SteerTrim, "steerTrim", "Each implement's own steer angle in work",
             OnlyWithAutoSteerOff: true),
-        new ForkExtraInfo(ForkExtra.StartDirection, "startDirection", "Forwards or reverse known at the start (one antenna)"),
         new ForkExtraInfo(ForkExtra.SteerResponseColours, "steerResponseColours", "Colours on the Steer Response slider",
             OffByDefault: true),
         // U-turns

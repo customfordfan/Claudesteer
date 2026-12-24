@@ -2,27 +2,29 @@
 // Copyright (C) 2024-2026 AgOpenWeb Contributors
 // SPDX-License-Identifier: Apache-2.0
 
+using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
-using AgOpenWeb.Models.GPS;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Gps;
+using AgOpenWeb.Services.Pipeline;
 
 namespace AgOpenWeb.Services.Tests.Gps;
 
 /// <summary>
-/// Two antennas, and their heading stops coming (trees, the second antenna's cable, a receiver that lost its heading
-/// solution) with Dual GPS on; fork only. The app then works as with one antenna, and it started that from nothing:
-/// the first move after it was taken as forwards, so a tractor backing just then was drawn the wrong way round, and
-/// with an IMU the heading was the IMU's own, from its own zero, until the first 0.35 m were driven. Now the antennas'
-/// last heading is the heading it goes on from.
+/// Two antennas, and their heading stops coming (trees, the second antenna's cable, a receiver that
+/// lost its heading solution) with Dual GPS on. The app then works as with one antenna, and it started
+/// that from nothing: the first move after it was taken as forwards, so a tractor backing just then
+/// faced the wrong way round, and with an IMU the heading was the IMU's own, from its own zero, until
+/// the first 0.35 m were driven. Now the antennas' last heading is the heading it goes on from.
 /// </summary>
 [TestFixture]
+[NonParallelizable] // two tests set the global clock
 public class DualHeadingLostTests
 {
     private ConfigurationStore _config = null!;
     private GpsHeadingFusionService _fusion = null!;
-    private const double Walk = 0.8;  // m/s = 2.9 km/h, above the 1.5 km/h start speed
-    private const double Faces = 90;  // the tractor faces east all along
+    private const double Walk = 0.8;    // m/s = 2.9 km/h, above the 1.5 km/h start speed
+    private const double Faces = 90;    // the tractor faces east all along
     private const double ImuZero = 200; // what the IMU reads then: it started from its own zero
 
     [SetUp]
@@ -98,7 +100,7 @@ public class DualHeadingLostTests
         return d > 180 ? 360 - d : d;
     }
 
-    // ── Backing when the antennas' heading goes ────────────────────────────────────────────────────
+    // ── Backing when the antennas' heading goes ──────────────────────────────────────────────────
 
     [TestCase(true)]
     [TestCase(false)]
@@ -135,7 +137,7 @@ public class DualHeadingLostTests
         Assert.That(_sawForwards, Is.False, "never read as going forwards on the way");
     }
 
-    // ── Going forwards when it goes ─────────────────────────────────────────────────────────────
+    // ── Going forwards when it goes ──────────────────────────────────────────────────────────────
 
     [Test]
     public void Lost_going_forwards_with_an_IMU_the_heading_never_goes_to_the_IMUs_own_zero()
@@ -198,32 +200,6 @@ public class DualHeadingLostTests
         Assert.That(_fusion.IsChangingDirection, Is.False);
     }
 
-    // ── How it is known, and what is left as it was ─────────────────────────────────────────────
-
-    [Test]
-    public void The_heading_kept_is_still_the_antennas()
-    {
-        DriveDual(3);
-        Lost(0, ImuZero, speed: 0);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual), "kept: nothing is taken as forwards");
-        DriveLost(-2, ImuZero);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
-    }
-
-    [Test]
-    public void The_antennas_heading_back_is_the_heading_again()
-    {
-        DriveDual(3);
-        DriveLost(-2, ImuZero);
-
-        // Turned on the spot meanwhile (it can't be, but the antennas say): their heading is taken as it comes.
-        double h = Dual(0.08, heading: 135);
-
-        Assert.That(h, Is.EqualTo(135).Within(1e-9));
-        Assert.That(_fusion.IsDualHeadingMissing, Is.False);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
-    }
-
     [Test]
     public void An_IMU_whose_heading_comes_a_few_fixes_later_is_set_on_the_heading_kept_then()
     {
@@ -239,6 +215,8 @@ public class DualHeadingLostTests
         Assert.That(Off(h, Faces), Is.LessThan(1));
         Assert.That(_fusion.IsReverse, Is.True);
     }
+
+    // ── The antennas' heading standing in for the IMU (Auto dual fix) ────────────────────────────
 
     [Test]
     public void The_dual_heading_standing_in_for_the_IMU_and_lost_at_speed_the_heading_goes_on()
@@ -256,20 +234,6 @@ public class DualHeadingLostTests
     }
 
     [Test]
-    public void Reset_Direction_still_starts_over_once_the_antennas_heading_is_gone()
-    {
-        DriveDual(3);
-        DriveLost(-1, ImuZero);
-        Assume.That(_fusion.IsReverse, Is.True);
-
-        _fusion.ResetDirection();
-        Lost(0, ImuZero, speed: 0);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.None), "the operator's tap is taken, as with one antenna");
-    }
-
-    // ── The antennas' heading standing in for the IMU (Auto dual fix) ───────────────────────────
-
-    [Test]
     public void With_the_antennas_heading_standing_in_for_the_IMU_a_start_while_backing_is_not_turned_round()
     {
         // The app started (or the heading started again) with the tractor already backing above the switch speed:
@@ -280,7 +244,6 @@ public class DualHeadingLostTests
 
         Assert.That(_worstOff, Is.LessThan(1), "the antennas' heading is the heading from the first fix");
         Assert.That(_fusion.IsReverse, Is.True);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
 
         // Slower, the antennas' own heading; faster again and forwards: still the right way round.
         Dual(0, speed: 0);
@@ -306,13 +269,40 @@ public class DualHeadingLostTests
         Assert.That(_sawReverse, Is.False);
     }
 
-    // ── When the last heading of the antennas is not kept ───────────────────────────────────────
+    // ── What stays as it was ─────────────────────────────────────────────────────────────────────
+
+    [Test]
+    public void The_antennas_heading_back_is_the_heading_again()
+    {
+        DriveDual(3);
+        DriveLost(-2, ImuZero);
+
+        // Turned on the spot meanwhile (it can't be, but the antennas say): their heading is taken as it comes.
+        double h = Dual(0.08, heading: 135);
+
+        Assert.That(h, Is.EqualTo(135).Within(1e-9));
+        Assert.That(_fusion.IsDualHeadingMissing, Is.False);
+    }
+
+    [Test]
+    public void Reset_Direction_still_starts_over_once_the_antennas_heading_is_gone()
+    {
+        DriveDual(3);
+        DriveLost(-1, ImuZero);
+
+        // The operator's tap is taken, as with one antenna: the next move is the forward one.
+        _fusion.ResetDirection();
+        double h = DriveLost(-3, ImuZero);
+
+        Assert.That(Off(h, Faces + 180), Is.LessThan(1));
+        Assert.That(_fusion.IsReverse, Is.False);
+    }
 
     [Test]
     public void After_the_fixes_stopped_for_a_while_it_is_not_kept()
     {
         // The module off and on again: the tractor may have been moved meanwhile. As before: learned from the first
-        // move, taken as forwards (and with the Fork Extra on, the heading kept where it was parked is offered).
+        // move, taken as forwards.
         var clock = new TestClock(new DateTime(2026, 12, 23, 9, 0, 0));
         Clock.Set(clock);
         DriveDual(3);
@@ -320,11 +310,10 @@ public class DualHeadingLostTests
 
         clock.Advance(TimeSpan.FromSeconds(GpsHeadingFusionService.DualKeptGapSeconds + 1));
         Lost(0, ImuZero, speed: 0);
-
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.None));
         double h = DriveLost(-3, ImuZero);
+
         Assert.That(Off(h, Faces + 180), Is.LessThan(1), "the first move is taken as forwards, as with one antenna");
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.FirstMove));
+        Assert.That(_fusion.IsReverse, Is.False);
     }
 
     [Test]
@@ -337,9 +326,28 @@ public class DualHeadingLostTests
 
         clock.Advance(TimeSpan.FromSeconds(GpsHeadingFusionService.DualKeptGapSeconds - 0.5));
         Lost(0, ImuZero, speed: 0);
+        double h = DriveLost(-3, ImuZero);
 
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
+        Assert.That(Off(h, Faces), Is.LessThan(1));
+        Assert.That(_fusion.IsReverse, Is.True);
     }
+
+    [Test]
+    public void Dual_GPS_switched_on_with_no_antennas_heading_ever_starts_as_before()
+    {
+        _config.Connections.IsDualGps = false;
+        DriveLost(2, ImuZero);
+        Assume.That(_fusion.IsReverse, Is.False);
+
+        // No antennas' heading to keep: started again (#157), so the next move is taken as forwards.
+        _config.Connections.IsDualGps = true;
+        double h = DriveLost(-3, ImuZero);
+
+        Assert.That(Off(h, Faces + 180), Is.LessThan(1));
+        Assert.That(_fusion.IsReverse, Is.False);
+    }
+
+    // ── Another position source ──────────────────────────────────────────────────────────────────
 
     [Test]
     public void Another_position_source_does_not_get_the_last_sources_heading()
@@ -348,10 +356,8 @@ public class DualHeadingLostTests
         // and drives forwards. Its first fixes have no antennas' heading yet.
         DriveDual(3);
 
-        _fusion.StartAgain();        // what the start direction service does: nothing was learned to forget
         _fusion.AnotherSource();     // what the cycle's pose step says
         Lost(0, ImuZero, speed: 0);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.None), "what was learned was the other source's");
         double h = DriveLost(-3, ImuZero);
 
         Assert.That(Off(h, Faces + 180), Is.LessThan(1), "learned from the first move, as before");
@@ -359,78 +365,35 @@ public class DualHeadingLostTests
     }
 
     [Test]
-    public void Dual_GPS_switched_on_with_no_antennas_heading_ever_starts_as_before()
+    public void The_cycles_pose_step_says_when_the_simulator_gives_way_to_the_receiver()
     {
-        _config.Connections.IsDualGps = false;
-        DriveLost(2, ImuZero);
-        Assume.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.FirstMove));
+        // The same through the GPS cycle's own step: the simulator's fixes, then the receiver's $PANDA.
+        var pose = new PoseStep(_config, _fusion);
+        double e = 100;
+        double Fix(double step, GpsSentenceType type, bool dual, double speed = Walk)
+        {
+            e += step;
+            var data = new GpsData
+            {
+                FixQuality = 4,
+                SentenceType = type,
+                HasDualHeading = dual,
+                ImuValid = !dual,
+                ImuHeading = dual ? 0 : ImuZero,
+            };
+            var pos = new Position { Easting = e, Northing = 100, Heading = dual ? Faces : ImuZero, Speed = speed };
+            pose.Locate(data, ref pos, null, false, 0, 0, out _, out _, out _, out _, out _, out _,
+                out _, out _, out _, out _, out _);
+            return pos.Heading;
+        }
 
-        _config.Connections.IsDualGps = true;
-        Lost(0.08, ImuZero);
+        for (int i = 0; i < 38; i++) Fix(0.08, GpsSentenceType.Simulator, dual: true);
 
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.None), "no antennas' heading to keep: started again, as before");
-    }
+        Fix(0, GpsSentenceType.Panda, dual: false, speed: 0);
+        double h = double.NaN;
+        for (int i = 0; i < 38; i++) h = Fix(-0.08, GpsSentenceType.Panda, dual: false);
 
-    // ── Dual GPS on and no antennas' heading: a one-antenna tractor ────────────────────────────────
-
-    [Test]
-    public void With_no_antennas_heading_at_the_start_the_heading_kept_where_it_was_parked_is_taken()
-    {
-        // The receiver finds its position before its heading, or the second antenna's cable is off: the first fixes
-        // have no antennas' heading, and the tractor backs out.
-        _fusion.OfferParkedHeading(Faces);
-        Lost(0, ImuZero, speed: 0);
-        Assert.That(_fusion.TookParkedHeading, Is.True);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Parked));
-
-        Watch();
-        DriveLost(-3, ImuZero);
-        Assert.That(_worstOff, Is.LessThan(1), "it faces the way it was parked");
-        Assert.That(_fusion.IsReverse, Is.True, "and backs out");
-
-        // The antennas' heading comes: it is the heading at once.
-        double h = Dual(-0.08, heading: Faces + 2);
-        Assert.That(Off(h, Faces + 2), Is.LessThan(1e-6));
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
-    }
-
-    [Test]
-    public void At_a_fix_with_the_antennas_heading_the_heading_kept_is_not_taken()
-    {
-        _fusion.OfferParkedHeading(Faces + 180);
-        double h = Dual(0, speed: 0);
-
-        Assert.That(Off(h, Faces), Is.LessThan(1e-6), "the antennas say");
-        Assert.That(_fusion.TookParkedHeading, Is.False);
-
-        // Lost a moment later: the antennas' last heading, not an offer made again.
-        _fusion.OfferParkedHeading(Faces + 180);
-        h = Lost(0, ImuZero, speed: 0);
-        Assert.That(Off(h, Faces), Is.LessThan(1));
-        Assert.That(_fusion.TookParkedHeading, Is.False);
-        Assert.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.Dual));
-    }
-
-    [Test]
-    public void With_no_antennas_heading_a_first_move_taken_the_wrong_way_can_be_turned_round()
-    {
-        DriveLost(-3, ImuZero);                      // backed out, taken as forwards
-        Assume.That(_fusion.KnownBy, Is.EqualTo(HeadingKnownBy.FirstMove));
-        Assume.That(_fusion.IsReverse, Is.False);
-
-        Assert.That(_fusion.TurnRound(), Is.True, "as with one antenna");
-        double h = Lost(-0.08, ImuZero);
-        Assert.That(Off(h, Faces), Is.LessThan(1));
-        Assert.That(_fusion.IsReverse, Is.True);
-    }
-
-    [Test]
-    public void With_the_antennas_heading_coming_nothing_is_turned_round()
-    {
-        DriveDual(3);
-        Assert.That(_fusion.TurnRound(), Is.False, "the antennas know the way");
-
-        Lost(0.08, ImuZero);                         // lost: the heading kept is still the antennas'
-        Assert.That(_fusion.TurnRound(), Is.True, "a one-antenna tractor from here: the caller decides");
+        Assert.That(Off(h, Faces + 180), Is.LessThan(1), "the simulator's heading is not the tractor's");
+        Assert.That(pose.IsReverse, Is.False);
     }
 }

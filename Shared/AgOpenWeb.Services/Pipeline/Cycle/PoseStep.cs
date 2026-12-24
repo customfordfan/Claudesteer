@@ -20,7 +20,8 @@ namespace AgOpenWeb.Services.Pipeline;
 /// again after a long jump with no field open) and the far-from-field warning, the fused heading,
 /// reversing, the filtered roll, the antenna, and the pivot moved by the drift. Its state is its
 /// own: the plane it made until the host loop commits it, the latch of the far warning, the plane
-/// the heading's stored fixes are in, the heading fusion, reversing and the roll.
+/// the heading's stored fixes are in, whether the last fix was the simulator's, the heading fusion,
+/// reversing and the roll.
 ///
 /// <para><b>Thread.</b> The GPS cycle's worker only. The host loop's "a field was opened" reaches
 /// it through the cycle's start (<see cref="FieldOpened"/>).</para>
@@ -33,14 +34,11 @@ internal sealed class PoseStep
 {
     private readonly ConfigurationStore _configStore;
     private readonly IGpsHeadingFusionService _headingFusion;
-    private readonly Gps.StartDirectionService? _startDirection; // forwards or reverse at the start (fork only)
 
-    public PoseStep(ConfigurationStore configStore, IGpsHeadingFusionService headingFusion,
-        Gps.StartDirectionService? startDirection = null)
+    public PoseStep(ConfigurationStore configStore, IGpsHeadingFusionService headingFusion)
     {
         _configStore = configStore;
         _headingFusion = headingFusion;
-        _startDirection = startDirection;
     }
 
     // Re-anchor the temporary first-fix LocalPlane when the live GPS jumps
@@ -55,6 +53,7 @@ internal sealed class PoseStep
     private const double FieldOriginWarnDistanceM = 10_000.0;
 
     private LocalPlane? _headingPlane; // plane the heading's stored fixes are in
+    private bool _lastFixSimulator;    // the last fix was the simulator's, not a receiver's
     private bool _isReverse;           // this cycle's reverse detection (#125)
     private double _sentenceHeading;   // heading field of this cycle's sentence, before fusion
     private double _roll;              // filtered roll, degrees (#110)
@@ -81,9 +80,6 @@ internal sealed class PoseStep
 
     /// <summary>The simulator is the position source of this fix: the RTK hold is never used with it (fork only).</summary>
     public bool SimulatorEnabled { get; set; }
-    /// <summary>AutoSteer is on in this cycle: a heading found the wrong way round is turned round only while it is
-    /// off (fork only).</summary>
-    public bool AutoSteerEngaged { get; set; }
     /// <summary>The RTK hold: its offset is this fix's (fork only).</summary>
     public RtkLossHold RtkHold => _rtkHold;
     /// <summary>What the operator is told of the RTK hold this fix, null for nothing (fork only).</summary>
@@ -204,8 +200,6 @@ internal sealed class PoseStep
         if (SimulatorEnabled != _rtkHoldSimulator)
         {
             _rtkHold.Reset(); // another position source
-            // ... whose antennas' heading is not the one to go on from when this source's is missing (fork only).
-            _headingFusion.AnotherSource();
             _rtkHoldSimulator = SimulatorEnabled;
         }
         RtkHoldNotice = null;
@@ -222,19 +216,22 @@ internal sealed class PoseStep
             posNorthing += _rtkHold.OffsetN;
         }
 
+        // Another position source than the last fix's (the simulator switched on or off): the
+        // heading the other source's antennas gave is not this one's to go on from.
+        bool fromSimulator = data.SentenceType == GpsSentenceType.Simulator;
+        if (fromSimulator != _lastFixSimulator)
+        {
+            _headingFusion.AnotherSource();
+            _lastFixSimulator = fromSimulator;
+        }
+
         // Stage 3 (Phase B C2): Heading fusion. Replaces the raw NMEA heading
         // with the dual-antenna-aware / fix-to-fix / IMU-blended value.
         // Receives real local easting/northing — see TMP-009 in the parking lot.
         _sentenceHeading = pos.Heading;
-        // Forwards or reverse at the start with one antenna (fork only): the heading kept where the tractor was
-        // parked is offered before the fusion looks at the fix, and after it the first bend and the travel check the
-        // heading, which comes back turned round when this fix showed it the wrong way round.
-        _startDirection?.Before(pos.Latitude, pos.Longitude, pos.Speed * 3.6, data.FixQuality, SimulatorEnabled);
         double fusedHeading = _headingFusion.FuseHeading(
             pos.Heading, data.ImuHeading, data.ImuValid,
             pos.Speed, posEasting, posNorthing, data.HasDualHeading);
-        if (_startDirection is not null)
-            fusedHeading = _startDirection.After(fusedHeading, posEasting, posNorthing, AutoSteerEngaged);
         _headingFusion.UpdateDualHeadingWarning(data.FixQuality);
         pos = pos with { Heading = fusedHeading };
         // A sideways position jump (the receiver changed its solution): the heading was kept
