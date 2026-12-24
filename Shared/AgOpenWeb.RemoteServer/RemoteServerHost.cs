@@ -358,6 +358,15 @@ public sealed class RemoteServerHost
     }
     private Func<(int Work, double AppliedDeg)>? _steerTrimProvider;
 
+    /// <summary>The base of corrections that come by radio (fork only), for the distance to it; null while the radio is
+    /// not heard.</summary>
+    public Func<AgOpenWeb.Services.RtcmBasePosition?>? RadioBaseProvider
+    {
+        get => _broadcaster?.Projector.RadioBaseProvider;
+        set { _radioBaseProvider = value; if (_broadcaster is not null) _broadcaster.Projector.RadioBaseProvider = value; }
+    }
+    private Func<AgOpenWeb.Services.RtcmBasePosition?>? _radioBaseProvider;
+
     /// <summary>The tram passes highlighted near the pass shown (fork only): the last GPS cycle's, for the Scene.</summary>
     public Func<AgOpenWeb.Models.Guidance.TramPassLines?>? TramPassesProvider
     {
@@ -520,6 +529,7 @@ public sealed class RemoteServerHost
         _broadcaster.Projector.ImplementPoseProvider = _implementPoseProvider;
         _broadcaster.Projector.ImplementRollProvider = _implementRollProvider;
         _broadcaster.Projector.SteerTrimProvider = _steerTrimProvider;
+        _broadcaster.Projector.RadioBaseProvider = _radioBaseProvider;
         _broadcaster.Projector.TramPassesProvider = _tramPassesProvider;
         _broadcaster.Projector.MachinePictures = _machinePictures;
         _broadcaster.Projector.TractorRollTurnProvider = _tractorRollTurnProvider;

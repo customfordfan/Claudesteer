@@ -465,8 +465,11 @@ window.RemoteTransport = {
           }
           // The distance to the corrections' base (m; NaN while not known) and whether it is a virtual one, worked out by
           // the network near the tractor (fork only; the frame's tail, last); NaN from a host from before it.
-          let baseDistanceM = NaN, baseIsVirtual = false;
-          if (installerLock && o + 5 <= dv.byteLength) { baseDistanceM = f32(); baseIsVirtual = !!u8(); }
+          let baseDistanceM = NaN, baseIsVirtual = false, baseByRadio = false;
+          if (installerLock && o + 5 <= dv.byteLength) {
+            baseDistanceM = f32(); baseIsVirtual = !!u8();
+            if (o < dv.byteLength) baseByRadio = !!u8(); // ... and whether the corrections come by radio
+          }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -481,7 +484,7 @@ window.RemoteTransport = {
             gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, simDrivesSteering, sprayer,
             lineTune, onTwoLinks, secondLinks, dataQuality, implementGps,
             controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled, installerLock,
-            baseDistanceM, baseIsVirtual,
+            baseDistanceM, baseIsVirtual, baseByRadio,
           });
           break;
         }

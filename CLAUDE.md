@@ -357,7 +357,7 @@ work time since the app was opened (f64, f64: *The field card's Session row*, be
 (u8, u8, f32, f32, u8, f32, f32, f32: *The tractor's roll zero by turning round*, its card, below), then the 100 Hz
 control loop's delivered rate (f32, f32, f32, u8: official #1074's fields, the dev line's TICK; official writes them right
 after `DataQuality`), then the installer lock (u8, u32, f32, f32: *The installer lock*, below), then the
-distance to the base (f32, u8: *RTCM forwarding*, below). **The Config frame has a tail too**
+way to the base (f32, u8 virtual, u8 by radio: *RTCM forwarding*, below). **The Config frame has a tail too**
 (5 Dec 2026, after the buttons hidden; so far the field card's background, i32, then the tool's steer angle in work, f64, then the machine pictures: the vehicle's and the tool's chosen pack, two strings, and the packs, i32 count and one entry each, then the XTE display filter's minimum deviation and deviation duration, f64 each, then Tool › Tram's tram passes highlighted and the first of them, u8 and i32, then the quick buttons on the bottom bar, u32): a setting added from then on goes there, last, whatever part of the frame it belongs to. Fork #568
 first wrote those inside the field data block and the Display part, and a page from before it (a tab left open over an
 update of the host) read every field after them from the wrong place (Sourcery on fork #568; `FieldCardFrameTests`).
@@ -1793,10 +1793,23 @@ the receiver's correction age, warnings and a message table; bug report dumps ca
 bench scripts: `Tools/rtcm-bench`.
 **The distance to the base** (fork only; Derek, an installer, 22 Dec 2026): `RtcmBasePosition` reads the station's position out
 of its 1005 or 1006 message (`RtcmStreamSnapshot.Base`: the newest one of the session, gone with it), and `SceneProjector` works
-out the way to it from the tractor's position. Shown in System Data (*Distance to base*) and on the GPS card (*Base*), with
+out the way to it from the tractor's position. Shown in System Data (*RTK base*) and on the GPS card (*Base*), with
 "(virtual)" when the message says the network worked the station out near the tractor (a VRS: that distance says little); a dash
-without NTRIP, as with corrections that reach the receiver by radio, which the app never sees. The bug report does not carry the
-base's position. Tests: `RtcmBasePositionTests` (Services: the RTCM standard's own 1005), `DistanceToBaseTests` (RemoteServer).
+while no base is known. The bug report does not carry the base's position. Tests: `RtcmBasePositionTests` (Services: the RTCM
+standard's own 1005), `DistanceToBaseTests` (RemoteServer).
+**By radio too** (24 Dec 2026; Renato's own mobile base, its corrections by an XBee on the AiO, straight to the receiver): the
+tractor's AiO shares its radio's RTCM with the other boards, each whole message as one datagram to the subnet's UDP 2233 from its
+own port 2233 (renatorgr/Boards #244, `zUdpNtrip.ino`, for a second receiver on the implement; held back while NTRIP's arrive),
+and `RadioCorrectionsService` (`Services/Gps`, registered in `BackendServices`, started and stopped by `WebBackend`; its class
+comment states its thread) reads the base's position there, with an `RtcmStreamStats` of its own. It only listens. The port is
+open only while the position sentences come from another address than this computer's (`ModuleToHear`, a 1 Hz look on the host
+loop): 2233 is where a bridge or another guidance program on this computer listens, and it is left to them; one that can't be
+opened is tried again every 5 s. Only that module's address, from port 2233, is taken (the app's own NTRIP datagrams go to 2233
+too, from another port), and another module starts afresh. Not heard for 15 s (`SilentSeconds`), there is no base by radio.
+`SceneProjector.BuildBaseDistance` takes NTRIP's base while the caster delivers (a message in the last 15 s), else the radio's
+while it is heard, else NTRIP's last; the page says "(radio)". The log says when the radio is first heard and goes silent, never
+where the base is. A tractor's AiO firmware of before 12 Dec 2026, or another make's, shares nothing: a dash. Tests:
+`RadioCorrectionsServiceTests` (Services), `DistanceToBaseTests`.
 
 ### Holding the line when RTK is lost
 `RtkLossHold` (`Services/Gps`; fork only), run by `GpsPipelineService` on the plane position before the

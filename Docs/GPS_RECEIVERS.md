@@ -11,7 +11,7 @@ bridge: the AiO board (building `$PANDA` / `$PAOGI`, or in passthrough), a Teens
 doing nothing but serial-to-UDP, or the HAT daemon. The app side is the same for all of
 them.
 
-The app listens on three UDP ports:
+The app listens on these UDP ports:
 
 | Port | Use |
 |---|---|
@@ -19,6 +19,7 @@ The app listens on three UDP ports:
 | 2211 | GPS1 (Ace's convention), for a bridge that keeps two receivers apart |
 | 2222 | GPS2 |
 | 9990 | Fork only, when switched on: a GPS on a trailed implement ([below](#a-gps-on-a-trailed-implement-fork-only)); steers only by moving the line a little, and places the sections where it really is, each when its option is on |
+| 2233 | Fork only, and only while the positions come from another address than this computer's: the corrections a steer module's radio hears, which it shares with the other boards, read for the distance to the base (nothing is sent on) |
 
 The System Data card (Network IO → GPS → More) names the source as `address · port`.
 

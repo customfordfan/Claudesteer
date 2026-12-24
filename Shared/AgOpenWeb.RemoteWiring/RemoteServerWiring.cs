@@ -1405,6 +1405,9 @@ public static partial class RemoteServerWiring
                     // the steering and the angle added. A rig without the service shows "not told apart".
                     if (services.GetService<AgOpenWeb.Services.AutoSteer.SteerTrimService>() is { } steerTrim)
                         server.SteerTrimProvider = () => ((int)steerTrim.Work, steerTrim.AppliedDeg);
+                    // The base of corrections that come by radio (fork only), for the distance to it.
+                    if (services.GetService<AgOpenWeb.Services.Gps.RadioCorrectionsService>() is { } radio)
+                        server.RadioBaseProvider = () => radio.Base;
                     // The tram passes highlighted near the pass shown (fork only): the last GPS cycle's, kept as each cycle
                     // ends (the cycle's thread) and read by the Scene's projector, not mirrored through the view model.
                     if (services.GetService<IGpsPipelineService>() is { } tramPipeline)

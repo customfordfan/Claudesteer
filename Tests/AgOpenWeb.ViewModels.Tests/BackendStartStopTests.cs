@@ -69,13 +69,17 @@ public class BackendStartStopTests
     }
     [TearDown] public void TearDown() => ConfigurationStore.SetInstance(new ConfigurationStore());
 
-    private IServiceProvider Services(IUiTimer? implementTimer = null, AgOpenWeb.Models.State.FieldState? field = null) =>
-        new ServiceCollection()
-        .AddSingleton(_battery).AddSingleton(_autoSteer).AddSingleton(_pipeline)
-        .AddSingleton(_controlLoop).AddSingleton(_udp).AddSingleton(_charts).AddSingleton(RenderPose())
-        .AddSingleton(LowObstacles(field))
-        .AddSingleton(ImplementGps(implementTimer ?? _implementTimer))
-        .BuildServiceProvider();
+    private IServiceProvider Services(IUiTimer? implementTimer = null, AgOpenWeb.Models.State.FieldState? field = null,
+        Action<IServiceCollection>? more = null)
+    {
+        var services = new ServiceCollection()
+            .AddSingleton(_battery).AddSingleton(_autoSteer).AddSingleton(_pipeline)
+            .AddSingleton(_controlLoop).AddSingleton(_udp).AddSingleton(_charts).AddSingleton(RenderPose())
+            .AddSingleton(LowObstacles(field))
+            .AddSingleton(ImplementGps(implementTimer ?? _implementTimer));
+        more?.Invoke(services);
+        return services.BuildServiceProvider();
+    }
 
     [Test]
     public void The_services_start_in_the_constructor_s_old_order_and_the_UDP_port_last()
@@ -147,6 +151,22 @@ public class BackendStartStopTests
             p.Points.Add(new AgOpenWeb.Models.BoundaryPoint(e, n, 0));
         p.UpdateBounds();
         return p;
+    }
+
+    [Test]
+    public void The_radios_corrections_are_listened_for_from_the_start_to_the_stop()
+    {
+        var timer = Substitute.For<IUiTimer>();
+        var timers = Substitute.For<IUiTimerFactory>();
+        timers.Create().Returns(timer);
+        using var radio = new AgOpenWeb.Services.Gps.RadioCorrectionsService(_udp, new AgOpenWeb.Services.Threading.InlineUiDispatcher(),
+            timers, Microsoft.Extensions.Logging.Abstractions.NullLogger<AgOpenWeb.Services.Gps.RadioCorrectionsService>.Instance);
+        var sp = Services(more: s => s.AddSingleton(radio));
+
+        WebBackend.StartServices(sp, new MainViewModelBuilder().Build());
+        timer.Received(1).Start();
+        WebBackend.StopServices(sp, new MainViewModelBuilder().Build());
+        timer.Received(1).Stop();
     }
 
     [Test]
