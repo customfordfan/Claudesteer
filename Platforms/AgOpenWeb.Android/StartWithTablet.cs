@@ -18,11 +18,14 @@ namespace AgOpenWeb.Android;
 /// Opened so, the app is as when its icon is tapped: no field open and AutoSteer off.
 /// </summary>
 [BroadcastReceiver(Name = "com.agopenweb.android.StartWithTablet", Enabled = false, Exported = false)]
-[IntentFilter(new[] { Intent.ActionBootCompleted })]
+// Android gives this message to one app after another, the highest priority first, and each waits for the one before it:
+// without one the app came after every app of the tablet that starts by itself. 999 is the most an app may ask for.
+[IntentFilter(new[] { Intent.ActionBootCompleted }, Priority = 999)]
 public sealed class StartWithTablet : BroadcastReceiver
 {
     /// <summary>The tablet has started (with a PIN or a pattern on it: once it is unlocked). The host first, as Android
-    /// lets a receiver of this message start a foreground service whatever is on the screen; then the window.</summary>
+    /// lets a receiver of this message start a foreground service whatever is on the screen; then the window, which shows
+    /// that the app is starting. The host waits for the tablet's storage by itself (<see cref="BackendService"/>).</summary>
     public override void OnReceive(Context? context, Intent? intent)
     {
         if (context == null || intent?.Action != Intent.ActionBootCompleted) return;
