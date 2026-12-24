@@ -78,9 +78,9 @@ Everything below is on top of Renato's fork. Where it lives in the app is given 
 
 **The 10x button is a time-lapse.** At 10x the simulator runs time ten times faster at the speed shown, instead of driving the tractor ten times faster, so a whole field can be worked in a tenth of the time with the same U-turns and sections.
 
-### SureTrack: our clone of John Deere's AutoPath
+### SureTrack:
 
-This is the biggest feature that is not about the implement GPS. It is brought over from T's GeminiSteer fork and works the way John Deere's AutoPath does: the rows a planter puts down are **recorded while planting**, and every later machine (sprayer, harvester, cultivator) is **steered along those same rows**, even if it is a different width. It was first called "AutoPath" in this fork and was renamed SureTrack; the long design notes are in `Docs/SURETRACK.md`. How a farmer uses it:
+This is the biggest feature that is not about the implement GPS. It is brought over from T's GeminiSteer fork and works the way John Deere's AutoPath does: the rows a planter puts down are **recorded while planting**, and every later machine (sprayer, harvester, cultivator) is **steered along those same rows**, even if it is a different width.The long design notes are in `Docs/SURETRACK.md`. How a farmer uses it:
 
 - **Recording happens by itself.** When the implement has its own trusted GPS receiver (both receivers on their best "RTK fixed" quality at the same moment), the app records the rows whenever the sections are on and tells you once with a message. Nothing is chosen for you and AutoSteer is never touched by the recording. If you prefer, the Tracks screen has **Record SureTrack** to start it yourself and **Stop SureTrack** to keep it stopped until the field is opened again. With no trusted receiver nothing starts by itself.
 - **Every planted pass keeps its own line.** The line for a pass is worked out from the rows recorded on that pass only, so a pass that was driven round a wet spot or a bend is followed exactly as it was driven. It is not copied from the straight pass beside it. The line is within about 3 cm of the pass as driven, and a missing or broken row in a pass changes nothing.
@@ -91,7 +91,7 @@ This is the biggest feature that is not about the implement GPS. It is brought o
 
 ### Lines and tracks
 
-**Show all lines** (button on the right bar). Shows every saved AB line and curve of the field on screen at any zoom, hidden ones in grey. Tap one to pick it, then choose *Use line* (or *Unhide*, or *Delete line* with a confirmation). With AutoSteer on you can look and tidy, but not use or change the line you are steering on.
+**Show all lines** (button on the right bar). Shows every saved AB line and curve of the field on screen at any zoom, hidden ones in grey. Tap one to pick it, then choose *Use line* (or *Unhide*, or *Delete line* with a confirmation). With AutoSteer on you can look and delete or Unhide lines, but not use or change the line you are steering on.
 
 **Auto Track** (button on the right bar). With AutoSteer off, the app chooses for you the line the tractor is driving along: it compares the tractor's heading (looked at a few metres ahead) with the lines in the field and picks the nearest one that fits. It holds on to the chosen line and doesn't flip between parallel lines. A boundary curve counts only near its first lap.
 
@@ -106,9 +106,6 @@ This is the biggest feature that is not about the implement GPS. It is brought o
 **Choose where updates come from.** The Check for Updates panel has a *Get updates from* choice: Claudesteer (the default) or GeminiSteer. Beta and Stable are listed for whichever you pick, and the choice is remembered. Picking the other one forgets what the last check found, so a version from one place is never installed as if it came from the other. It tells you plainly when you already have the latest version.
 
 **GPS_Out started with the app** (Network IO, Windows only). Starts the GPS_Out program with AgOpenWeb, as AgIO's "Auto run GPS_Out" does, so a third-party device gets its NMEA position; the Windows download carries GPS_Out.
-
-**Android extras.** A full-screen button that shows and hides Android's bars; "Start with the Tablet" (App Settings, off until you switch it on) opens the app when the tablet is switched on; the fork's Android app has an app ID and signing key of its own so it installs next to others.
-
 **Reading the screen.** The map accepts two-finger pinch to zoom and twist to turn; the section buttons strip can be folded down to a thin bar with a small arrow; the map bars' icons are sharp on big screens and brighter at night; the start-up screen shows the app's logo; and the distance to the RTK base is shown in System Data and on the GPS card, also when corrections arrive by radio.
 
 **Fixes that came from using it in the field.**
@@ -117,8 +114,6 @@ This is the biggest feature that is not about the implement GPS. It is brought o
 - *The map no longer stays dark.* If the tablet's graphics surface is taken away (after a lift and turn, for example), the page loads itself again a second later, up to three times in two minutes, and the host's log says so.
 - *Big jobs no longer cut the screen off.* A job with millions of painted cells used to make a connecting screen get too much data at once, so it kept reconnecting ("another screen has control", "no connection"). The painted ground is now sent in compact runs (about 37 KB for a job that was 74 MB).
 - *Tick boxes show the real state.* Network IO › "Steer the tractor for the implement" and the simulator's realistic tick box now show the tap and the host's answer right, instead of staying ticked or flickering back.
-- *A new picture for an NH3 toolbar:* Tool › Type › Picture on the map has "NH3 toolbar + tank cart", drawn with a knife every 76 cm and the two-tank cart following behind like a trailer.
-
 **Bug reports are saved, not sent.** "Save the Report" writes the dump as a zip that you send to whoever gave you the build; no server is involved.
 
 ### Writing it down
