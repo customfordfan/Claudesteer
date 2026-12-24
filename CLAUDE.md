@@ -2269,7 +2269,8 @@ its icon and in the recent apps (`MainActivity`'s `Label`), its name in the app 
 the Android host's notification and its channel (`BackendService`), the iOS app's name
 (`ApplicationTitle` in `AgOpenWeb.iOS.csproj`, two lines from its version), the line under the logo while the app starts
 (`StartupSplash.StartingText`, "Starting AgOpenWeb (fork)…") and the installed page's names
-(`manifest.webmanifest`, read as JSON by the test). It has no Fork Extras switch:
+(`manifest.webmanifest`, read as JSON by the test). Help › *Check for Updates* opens the fork's
+own beta release (24 Dec 2026: it opened the official releases, whose app is another one). It has no Fork Extras switch:
 it says which build this is, whatever is switched off. At a sync keep the fork's on those lines. Tests: `ForkNameTests`.
 
 **About's version on Android and iOS** (19 Dec 2026; Renato's tablet: "Version" with nothing after it): About read the

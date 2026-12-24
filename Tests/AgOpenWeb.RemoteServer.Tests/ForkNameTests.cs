@@ -50,6 +50,16 @@ public class ForkNameTests
     }
 
     [Test]
+    public void Check_for_updates_opens_the_forks_own_beta()
+    {
+        // It opened the official releases, whose app is another one: updated from there, the fork's stayed as it was.
+        var html = Regex.Replace(File.ReadAllText(Path.Combine(WwwRoot(), "index.html")), "<!--.*?-->", "", RegexOptions.Singleline);
+        var links = Regex.Matches(html, "<button class=\"fo-btn help-link\" data-url=\"([^\"]*)\">Check for Updates</button>");
+        Assert.That(links, Has.Count.EqualTo(1), "the Help panel's update button");
+        Assert.That(links[0].Groups[1].Value, Is.EqualTo("https://github.com/renatorgr/AgOpenWeb/releases/tag/beta"));
+    }
+
+    [Test]
     public void Every_title_says_it_is_the_fork()
     {
         var html = File.ReadAllText(Path.Combine(WwwRoot(), "index.html"));
