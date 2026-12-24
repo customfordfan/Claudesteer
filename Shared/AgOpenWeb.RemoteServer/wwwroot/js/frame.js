@@ -233,4 +233,7 @@ if (typeof CanvasKitInit === 'function') {
 // then every minute, so a reconnected or long-running page is current too.
 setTimeout(sendClientDiag, 10000);
 setInterval(sendClientDiag, 60000);
+// A newer beta (update-check.js; fork only): a look every 6 hours, which the function itself keeps to.
+setTimeout(UpdateCheck.look, 10000);
+setInterval(UpdateCheck.look, 60000);
 skFrame();
