@@ -2369,7 +2369,15 @@ apps* (`SYSTEM_ALERT_WINDOW`, `StartWithTablet.Allowed`): switched on without it
 the line under the button says what is missing (from Android 15 an app installed by hand first needs *Allow restricted
 settings*). Without it the receiver opens nothing, the host neither. It opens as from its icon: no field, AutoSteer off.
 Read when the panel opens and when the app is on the screen again, not on every frame. No Fork Extras switch (off by
-definition, and its 32 bits are used). Official develop has nothing of it. Tests: `StartWithTabletTests`.
+definition, and its 32 bits are used). Official develop has nothing of it. Tests: `StartWithTabletTests`. On that
+installer's Galaxy Tab S7 FE it opened, but so late that he wondered whether it would (24 Dec 2026): Android gives
+`BOOT_COMPLETED` to one app after another and each waits for the one before, so the receiver now asks for the highest
+priority an app may have (999), and its window, *Starting AgOpenWeb (fork)…*, shows at once. Just after the start the
+tablet's storage may not be there yet (`GetExternalFilesDir` gives nothing): the data folder was then the app's own
+internal one for as long as the process lived, empty, so no fields and the default steer settings.
+`AndroidDataRoot.Initialize` now says whether the folder is there and can be asked again, and `BackendService` waits for it
+(`WaitForDataFolderAsync`, 60 s) before it builds the host, whoever started it; not there by then, the window says so and
+the next start tries again. How long the tablet takes was not measured.
 
 **A steering wheel on the AutoSteer Configuration button** (19 Dec 2026; fork only): `icons/AutoSteerConf.png`, the left
 bar's `#ln-autosteer` and the steer wizard's AutoSteer card, came from AgOpenGPS as a blank glass tile (AgOpenGPS wrote the

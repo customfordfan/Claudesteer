@@ -44,8 +44,19 @@ internal sealed class BackendService : Service
     public static TaskCompletionSource<int> HostReady { get; private set; } =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+    // How long the host waits for the tablet's storage before it says it could not start.
+    private const int DataFolderWaitSeconds = 60;
+    private const int DataFolderLookMs = 250;
+
     public static void Start(Context context)
     {
+        // A window opened after a start that failed waits for this start, not for the answer of that one.
+        lock (Gate)
+        {
+            if (_host == null && HostReady.Task.IsCompleted)
+                HostReady = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
         var intent = new Intent(context, typeof(BackendService));
         if (OperatingSystem.IsAndroidVersionAtLeast(26))
             context.StartForegroundService(intent);
@@ -83,18 +94,20 @@ internal sealed class BackendService : Service
                 if (HostReady.Task.IsCompleted)
                     HostReady = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
                 var host = new AndroidBackendHost();
+                var ready = HostReady;
                 _host = host;
                 _ = Task.Run(async () =>
                 {
                     try
                     {
+                        if (!await WaitForDataFolderAsync(host).ConfigureAwait(false)) return;
                         await host.StartAsync().ConfigureAwait(false);
-                        HostReady.TrySetResult(host.Port);
+                        ready.TrySetResult(host.Port);
                     }
                     catch (Exception ex)
                     {
                         Console.WriteLine($"[BackendService] host start FAILED: {ex}");
-                        HostReady.TrySetException(ex);
+                        ready.TrySetException(ex);
                     }
                 });
             }
@@ -102,6 +115,30 @@ internal sealed class BackendService : Service
 
         // Sticky: if Android kills us under memory pressure, restart the service (no intent).
         return StartCommandResult.Sticky;
+    }
+
+    /// <summary>Waits for the tablet's storage, which may come a little after the app when the tablet has just been
+    /// switched on: the fields and settings are there (<see cref="AgOpenWeb.Android.Services.AndroidDataRoot"/>). False
+    /// when the service was stopped meanwhile; throws when the storage does not come, and the next start tries again.</summary>
+    private static async Task<bool> WaitForDataFolderAsync(AndroidBackendHost host)
+    {
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        while (!AgOpenWeb.Android.Services.AndroidDataRoot.Initialize(global::Android.App.Application.Context))
+        {
+            lock (Gate)
+            {
+                if (!ReferenceEquals(_host, host)) return false;
+                if (waited.Elapsed.TotalSeconds > DataFolderWaitSeconds)
+                {
+                    _host = null; // nothing was built on it
+                    throw new System.IO.IOException($"the tablet's storage was not ready after {DataFolderWaitSeconds} s");
+                }
+            }
+            await Task.Delay(DataFolderLookMs).ConfigureAwait(false);
+        }
+        if (waited.ElapsedMilliseconds >= DataFolderLookMs)
+            Console.WriteLine($"[BackendService] the tablet's storage came after {waited.Elapsed.TotalSeconds:F1} s");
+        lock (Gate) return ReferenceEquals(_host, host);
     }
 
     // NOTE: we deliberately do NOT stop the host on OnTaskRemoved (swipe-away from Recents).
