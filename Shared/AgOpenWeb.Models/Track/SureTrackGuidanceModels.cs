@@ -8,9 +8,9 @@ using AgOpenWeb.Models.Base;
 namespace AgOpenWeb.Models.Track;
 
 /// <summary>
-/// How the downstream machine's centreline aligns to crop rows in an AutoPath swath.
+/// How the downstream machine's centreline aligns to crop rows in an SureTrack swath.
 /// </summary>
-public enum AutoPathAlignmentMode
+public enum SureTrackAlignmentMode
 {
     /// <summary>Even row counts straddle the centre row pair (<see cref="BetweenRows"/>);
     /// odd row counts run directly over the centre row (<see cref="OnRow"/>).</summary>
@@ -37,7 +37,7 @@ public sealed record RowSetSummary(
 /// <summary>
 /// One synthesized finite downstream guidance pass across a slice of planted rows.
 /// </summary>
-public sealed record AutoPathPass(
+public sealed record SureTrackPass(
     int PassIndex,
     int PassNumber,
     Track Track,
@@ -57,32 +57,32 @@ public sealed record GuessRowSeam(
     double MaxDeviationMeters);
 
 /// <summary>
-/// Immutable snapshot of the active cross-width AutoPath downstream guidance state, safe for
+/// Immutable snapshot of the active cross-width SureTrack downstream guidance state, safe for
 /// lock-free reads from the web scene broadcaster thread.
 /// </summary>
-public sealed record AutoPathGuidanceSnapshot(
+public sealed record SureTrackGuidanceSnapshot(
     long Version,
     bool IsEnabled,
     string? ActiveRowSetId,
     string? ActiveRowSetName,
     int GuidanceRowCount,
-    AutoPathAlignmentMode AlignmentMode,
+    SureTrackAlignmentMode AlignmentMode,
     bool AvoidGuessRows,
     bool ShowGuessRows,
     int RowPhaseShift,
-    IReadOnlyList<AutoPathPass> Passes,
+    IReadOnlyList<SureTrackPass> Passes,
     IReadOnlyList<GuessRowSeam> GuessRowSeams)
 {
-    public static readonly AutoPathGuidanceSnapshot Disabled = new(
+    public static readonly SureTrackGuidanceSnapshot Disabled = new(
         Version: 0,
         IsEnabled: false,
         ActiveRowSetId: null,
         ActiveRowSetName: null,
         GuidanceRowCount: 0,
-        AlignmentMode: AutoPathAlignmentMode.Auto,
+        AlignmentMode: SureTrackAlignmentMode.Auto,
         AvoidGuessRows: false,
         ShowGuessRows: true,
         RowPhaseShift: 0,
-        Passes: System.Array.Empty<AutoPathPass>(),
+        Passes: System.Array.Empty<SureTrackPass>(),
         GuessRowSeams: System.Array.Empty<GuessRowSeam>());
 }

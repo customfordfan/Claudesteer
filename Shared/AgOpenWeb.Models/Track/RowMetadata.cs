@@ -5,7 +5,7 @@
 namespace AgOpenWeb.Models.Track;
 
 /// <summary>
-/// Optional AutoPath source-pass metadata attached to an individual finite row track
+/// Optional SureTrack source-pass metadata attached to an individual finite row track
 /// (<see cref="TrackType.Row"/>). Stored as additive properties on the track feature in
 /// <c>field.geojson</c> (formatVersion 1 compatible).
 /// </summary>

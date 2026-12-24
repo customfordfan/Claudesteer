@@ -19,7 +19,7 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 namespace AgOpenWeb.Services.Tests.Track;
 
 [TestFixture]
-public class AutoPathRecorderTests
+public class SureTrackRecorderTests
 {
     private sealed class FakeImplementPoseSource : IImplementPoseSource
     {
@@ -71,7 +71,7 @@ public class AutoPathRecorderTests
             new SectionControlState { Index = 2, PositionLeft = 1.5, PositionRight = 2.5, IsOn = true },
         };
         var pose = new FakeImplementPoseSource();
-        var recorder = new AutoPathRecorderService(store, pose, CreateMockSections(states));
+        var recorder = new SureTrackRecorderService(store, pose, CreateMockSections(states));
 
         recorder.Start();
         for (double n = 0; n <= 20; n += 1.0)
@@ -118,15 +118,15 @@ public class AutoPathRecorderTests
         store.NumSections = 2;
         store.Tool.SetAllSectionWidths(228.6);
         store.Tool.RowsPerSection = 3;
-        store.Tool.AutoPathRowLateralOffset = 0.0;
-        store.Tool.AutoPathRowLongitudinalOffset = 0.0;
+        store.Tool.SureTrackRowLateralOffset = 0.0;
+        store.Tool.SureTrackRowLongitudinalOffset = 0.0;
 
         // 2 sections: left [-2.286, 0], right [0, +2.286]
         var leftSec = new SectionControlState { Index = 0, PositionLeft = -2.286, PositionRight = 0.0, IsOn = true };
         var rightSec = new SectionControlState { Index = 1, PositionLeft = 0.0, PositionRight = 2.286, IsOn = true };
         var sections = CreateMockSections(new[] { leftSec, rightSec });
         var pose = new FakeImplementPoseSource();
-        var recorder = new AutoPathRecorderService(store, pose, sections);
+        var recorder = new SureTrackRecorderService(store, pose, sections);
 
         recorder.Start("2026 Corn 6R");
         Assert.That(recorder.IsRecording, Is.True);
@@ -190,7 +190,7 @@ public class AutoPathRecorderTests
 
         var sec = new SectionControlState { Index = 0, PositionLeft = -2.0, PositionRight = 2.0, IsOn = true };
         var pose = new FakeImplementPoseSource();
-        var recorder = new AutoPathRecorderService(store, pose, CreateMockSections(new[] { sec }));
+        var recorder = new SureTrackRecorderService(store, pose, CreateMockSections(new[] { sec }));
 
         recorder.Start("Short");
         for (double n = 0; n <= 3.0; n += 1.0)
@@ -203,7 +203,7 @@ public class AutoPathRecorderTests
     }
 
     [Test]
-    public void GeoJsonRoundTrip_PreservesAutoPathRowMetadata()
+    public void GeoJsonRoundTrip_PreservesSureTrackRowMetadata()
     {
         var dir = Path.Combine(Path.GetTempPath(), "aow-ap-meta-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -219,7 +219,7 @@ public class AutoPathRecorderTests
 
             var field = new Models.Field
             {
-                Name = "AutoPathField",
+                Name = "SureTrackField",
                 DirectoryPath = dir,
                 Origin = new Models.Position { Latitude = 41.5, Longitude = -93.5 },
             };
@@ -244,7 +244,7 @@ public class AutoPathRecorderTests
     public void SimplifyDouglasPeucker_ReducesStraightLineToEndpoints()
     {
         var pts = Enumerable.Range(0, 101).Select(i => new Vec3(0, i, 0)).ToList();
-        var simplified = AutoPathRecorderService.SimplifyDouglasPeucker(pts, 0.02);
+        var simplified = SureTrackRecorderService.SimplifyDouglasPeucker(pts, 0.02);
         Assert.That(simplified, Has.Count.EqualTo(2));
         Assert.That(simplified[0].Northing, Is.EqualTo(0));
         Assert.That(simplified[1].Northing, Is.EqualTo(100));

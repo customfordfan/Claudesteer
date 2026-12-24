@@ -1238,9 +1238,9 @@ function renderRightNav() {
   // Name and "n/total" after a cycle tap, like AgOpenGPS's guidance-line label.
   if (activeName !== rnLastTrack) {
     if (rnLastTrack !== null && Date.now() - rnCycleAt < 2000) {
-      const apNum = scene.autoPathActivePassNumber || 0; // an AutoPath pass: its number of the set's passes
+      const apNum = scene.sureTrackActivePassNumber || 0; // an SureTrack pass: its number of the set's passes
       const n = apNum > 0 ? apNum : (visible.findIndex(t => t.name === activeName) + 1);
-      const tot = apNum > 0 ? (scene.autoPathPassCount || 0) : visible.length;
+      const tot = apNum > 0 ? (scene.sureTrackPassCount || 0) : visible.length;
       flashHint(n > 0 ? activeName + '  ' + n + '/' + tot : activeName);
     }
     rnLastTrack = activeName;

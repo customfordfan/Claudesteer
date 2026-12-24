@@ -446,26 +446,26 @@ public sealed class RemoteServerHost
     }
     private Func<bool>? _headlandCanUndoProvider;
 
-    public Func<bool>? AutoPathRecordingProvider
+    public Func<bool>? SureTrackRecordingProvider
     {
-        get => _broadcaster?.Projector.AutoPathRecordingProvider;
-        set { _autoPathRecordingProvider = value; if (_broadcaster is not null) _broadcaster.Projector.AutoPathRecordingProvider = value; }
+        get => _broadcaster?.Projector.SureTrackRecordingProvider;
+        set { _sureTrackRecordingProvider = value; if (_broadcaster is not null) _broadcaster.Projector.SureTrackRecordingProvider = value; }
     }
-    private Func<bool>? _autoPathRecordingProvider;
+    private Func<bool>? _sureTrackRecordingProvider;
 
-    public Func<long>? AutoPathGuidanceFingerprintProvider
+    public Func<long>? SureTrackGuidanceFingerprintProvider
     {
-        get => _broadcaster?.Projector.AutoPathGuidanceFingerprintProvider;
-        set { _autoPathGuidanceFingerprintProvider = value; if (_broadcaster is not null) _broadcaster.Projector.AutoPathGuidanceFingerprintProvider = value; }
+        get => _broadcaster?.Projector.SureTrackGuidanceFingerprintProvider;
+        set { _sureTrackGuidanceFingerprintProvider = value; if (_broadcaster is not null) _broadcaster.Projector.SureTrackGuidanceFingerprintProvider = value; }
     }
-    private Func<long>? _autoPathGuidanceFingerprintProvider;
+    private Func<long>? _sureTrackGuidanceFingerprintProvider;
 
-    public Func<AutoPathGuidanceSceneDto>? AutoPathGuidanceProvider
+    public Func<SureTrackGuidanceSceneDto>? SureTrackGuidanceProvider
     {
-        get => _broadcaster?.Projector.AutoPathGuidanceProvider;
-        set { _autoPathGuidanceProvider = value; if (_broadcaster is not null) _broadcaster.Projector.AutoPathGuidanceProvider = value; }
+        get => _broadcaster?.Projector.SureTrackGuidanceProvider;
+        set { _sureTrackGuidanceProvider = value; if (_broadcaster is not null) _broadcaster.Projector.SureTrackGuidanceProvider = value; }
     }
-    private Func<AutoPathGuidanceSceneDto>? _autoPathGuidanceProvider;
+    private Func<SureTrackGuidanceSceneDto>? _sureTrackGuidanceProvider;
 
     /// <summary>Host-supplied projector for the generated tram lines (rides the Scene frame).
     /// Set after <see cref="StartAsync"/>.</summary>
@@ -553,9 +553,9 @@ public sealed class RemoteServerHost
         _broadcaster.ViewPrefsProvider = _viewPrefsProvider;
         _broadcaster.Projector.HeadlandSegsProvider = _headlandSegsProvider;
         _broadcaster.Projector.HeadlandCanUndoProvider = _headlandCanUndoProvider;
-        _broadcaster.Projector.AutoPathRecordingProvider = _autoPathRecordingProvider;
-        _broadcaster.Projector.AutoPathGuidanceFingerprintProvider = _autoPathGuidanceFingerprintProvider;
-        _broadcaster.Projector.AutoPathGuidanceProvider = _autoPathGuidanceProvider;
+        _broadcaster.Projector.SureTrackRecordingProvider = _sureTrackRecordingProvider;
+        _broadcaster.Projector.SureTrackGuidanceFingerprintProvider = _sureTrackGuidanceFingerprintProvider;
+        _broadcaster.Projector.SureTrackGuidanceProvider = _sureTrackGuidanceProvider;
         _broadcaster.Projector.HeadingChartProvider = _headingChartProvider;
         _broadcaster.Projector.GpsSourceProvider = _gpsSourceProvider;
         _broadcaster.Projector.IsobusProvider = _isobusProvider;

@@ -157,13 +157,13 @@ window.RemoteTransport = {
             for (let k = 0; k < tpc; k++) tramPasses[k] = pts();
             onTramPass = !!u8(); tramEvery = i32();
           }
-          // AutoPath rows (from GeminiSteer), read only when the frame has them: the visible finite row paths and
-          // whether an AutoPath source pass is being recorded.
-          let rowPaths = [], isAutoPathRecording = false;
+          // SureTrack rows (from GeminiSteer), read only when the frame has them: the visible finite row paths and
+          // whether an SureTrack source pass is being recorded.
+          let rowPaths = [], isSureTrackRecording = false;
           if (o + 5 <= dv.byteLength) {
             const rwc = i32(); rowPaths = new Array(rwc);
             for (let k = 0; k < rwc; k++) rowPaths[k] = pts();
-            isAutoPathRecording = !!u8();
+            isSureTrackRecording = !!u8();
             if (o + 4 <= dv.byteLength) {
               const rsc = i32();
               for (let k = 0; k < rsc; k++) {
@@ -172,15 +172,15 @@ window.RemoteTransport = {
               }
             }
           }
-          // AutoPath cross-width guidance, read only when the frame has it: the active row set, the passes made from
+          // SureTrack cross-width guidance, read only when the frame has it: the active row set, the passes made from
           // it and the one steered, the passes not steered, the guess-row seams and the field's row sets.
-          let autoPathActiveRowSetId = '', autoPathPassCount = 0, autoPathActivePassNumber = 0;
-          let autoPathPasses = [], guessRowLines = [], rowSets = [];
+          let sureTrackActiveRowSetId = '', sureTrackPassCount = 0, sureTrackActivePassNumber = 0;
+          let sureTrackPasses = [], guessRowLines = [], rowSets = [];
           if (o + 4 <= dv.byteLength) {
-            autoPathActiveRowSetId = str();
-            autoPathPassCount = i32(); autoPathActivePassNumber = i32();
-            const appc = i32(); autoPathPasses = new Array(appc);
-            for (let k = 0; k < appc; k++) autoPathPasses[k] = pts();
+            sureTrackActiveRowSetId = str();
+            sureTrackPassCount = i32(); sureTrackActivePassNumber = i32();
+            const appc = i32(); sureTrackPasses = new Array(appc);
+            for (let k = 0; k < appc; k++) sureTrackPasses[k] = pts();
             const grlc = i32(); guessRowLines = new Array(grlc);
             for (let k = 0; k < grlc; k++) guessRowLines[k] = pts();
             const rsetc = i32(); rowSets = new Array(rsetc);
@@ -191,8 +191,8 @@ window.RemoteTransport = {
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, boundaryKind, boundaryLow, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery, rowPaths, isAutoPathRecording,
-            autoPathActiveRowSetId, autoPathPassCount, autoPathActivePassNumber, autoPathPasses, guessRowLines, rowSets,
+            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery, rowPaths, isSureTrackRecording,
+            sureTrackActiveRowSetId, sureTrackPassCount, sureTrackActivePassNumber, sureTrackPasses, guessRowLines, rowSets,
           });
           break;
         }
@@ -763,10 +763,10 @@ window.RemoteTransport = {
             // fork: the XTE display filter, cm and s, from the frame's tail (below); as by default from a host before it
             xteFilterMinCm: 1.5,
             xteFilterSeconds: 2,
-            // AutoPath rows (from GeminiSteer): defaults until the frame's tail says otherwise (below)
+            // SureTrack rows (from GeminiSteer): defaults until the frame's tail says otherwise (below)
             isAutoSelectRowEnabled: false, rowCaptureDistance: 1.5, rowCaptureHeadingDegrees: 30,
-            autoPathRowCount: 1, autoPathRowSpacing: 1, autoPathRowLateralOffset: 0, autoPathRowLongitudinalOffset: 0,
-            autoPathAlignmentMode: 0, autoPathAvoidGuessRows: false, autoPathRowPhaseShift: 0, autoPathShowGuessRows: true,
+            sureTrackRowCount: 1, sureTrackRowSpacing: 1, sureTrackRowLateralOffset: 0, sureTrackRowLongitudinalOffset: 0,
+            sureTrackAlignmentMode: 0, sureTrackAvoidGuessRows: false, sureTrackRowPhaseShift: 0, sureTrackShowGuessRows: true,
           };
           // fork: the extras switched off on the Fork Extras page (ForkExtra bits), then the buttons hidden on the Bar
           // Buttons page (BarButton bits), the last bytes before the frame's tail
@@ -799,16 +799,16 @@ window.RemoteTransport = {
           if (o + 5 <= dv.byteLength) { tram.highlight = !!u8(); tram.highlightFirst = i32(); }
           // The quick buttons on the bottom bar (QuickButton bits; none from a host from before them).
           const quickButtons = o + 4 <= dv.byteLength ? i32() >>> 0 : 0;
-          // AutoPath rows (from GeminiSteer): nearest-row capture, then the implement's rows as its sections
+          // SureTrack rows (from GeminiSteer): nearest-row capture, then the implement's rows as its sections
           // give them (count, spacing) and their offsets.
           if (o + 45 <= dv.byteLength) {
             autosteer.isAutoSelectRowEnabled = !!u8(); autosteer.rowCaptureDistance = f64(); autosteer.rowCaptureHeadingDegrees = f64();
-            autosteer.autoPathRowCount = i32(); autosteer.autoPathRowSpacing = f64();
-            autosteer.autoPathRowLateralOffset = f64(); autosteer.autoPathRowLongitudinalOffset = f64();
+            autosteer.sureTrackRowCount = i32(); autosteer.sureTrackRowSpacing = f64();
+            autosteer.sureTrackRowLateralOffset = f64(); autosteer.sureTrackRowLongitudinalOffset = f64();
           }
           if (o + 10 <= dv.byteLength) {
-            autosteer.autoPathAlignmentMode = i32(); autosteer.autoPathAvoidGuessRows = !!u8();
-            autosteer.autoPathRowPhaseShift = i32(); autosteer.autoPathShowGuessRows = !!u8();
+            autosteer.sureTrackAlignmentMode = i32(); autosteer.sureTrackAvoidGuessRows = !!u8();
+            autosteer.sureTrackRowPhaseShift = i32(); autosteer.sureTrackShowGuessRows = !!u8();
           }
           // The crop rows in each section (Tool > Sections; one from a host from before them).
           tool.rowsPerSection = o + 4 <= dv.byteLength ? i32() : 1;

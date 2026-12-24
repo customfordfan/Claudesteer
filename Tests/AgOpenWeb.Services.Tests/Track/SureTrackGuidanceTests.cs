@@ -17,7 +17,7 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 namespace AgOpenWeb.Services.Tests.Track;
 
 [TestFixture]
-public class AutoPathGuidanceTests
+public class SureTrackGuidanceTests
 {
     private const double Spacing30In = 0.762;
 
@@ -68,10 +68,10 @@ public class AutoPathGuidanceTests
 
         var store = new ConfigurationStore();
         SetToolRows(store, 12, Spacing30In);
-        store.Tool.AutoPathAlignmentMode = (int)AutoPathAlignmentMode.Auto;
-        store.Tool.AutoPathAvoidGuessRows = true;
+        store.Tool.SureTrackAlignmentMode = (int)SureTrackAlignmentMode.Auto;
+        store.Tool.SureTrackAvoidGuessRows = true;
 
-        var svc = new AutoPathGuidanceService(store);
+        var svc = new SureTrackGuidanceService(store);
         var snap = svc.Enable(planted, "ap-corn");
 
         Assert.That(snap.IsEnabled, Is.True);
@@ -106,9 +106,9 @@ public class AutoPathGuidanceTests
 
         var store = new ConfigurationStore();
         SetToolRows(store, 36, Spacing30In);
-        store.Tool.AutoPathAvoidGuessRows = false; // Sprayer spans across planter passes
+        store.Tool.SureTrackAvoidGuessRows = false; // Sprayer spans across planter passes
 
-        var svc = new AutoPathGuidanceService(store);
+        var svc = new SureTrackGuidanceService(store);
         var snap = svc.Enable(planted, "ap-soy");
 
         Assert.That(snap.Passes, Has.Count.EqualTo(2));
@@ -134,14 +134,14 @@ public class AutoPathGuidanceTests
         SetToolRows(store, 16, Spacing30In);
 
         // 1. Continuous mode (false): 48 / 16 = 3 full 16-row passes, middle pass straddles guess row!
-        store.Tool.AutoPathAvoidGuessRows = false;
-        var svc = new AutoPathGuidanceService(store);
+        store.Tool.SureTrackAvoidGuessRows = false;
+        var svc = new SureTrackGuidanceService(store);
         var contSnap = svc.Enable(planted, "ap-side");
         Assert.That(contSnap.Passes, Has.Count.EqualTo(3));
         Assert.That(contSnap.Passes[1].StraddlesGuessRow, Is.True);
 
         // 2. Avoid guess rows (true): each 24R pass splits into [16 rows + 8 rows] = 4 passes, NONE straddling guess row!
-        store.Tool.AutoPathAvoidGuessRows = true;
+        store.Tool.SureTrackAvoidGuessRows = true;
         svc.Invalidate();
         var safeSnap = svc.Refresh(planted);
         Assert.That(safeSnap.Passes, Has.Count.EqualTo(4));
@@ -174,7 +174,7 @@ public class AutoPathGuidanceTests
         var store = new ConfigurationStore();
         SetToolRows(store, 4, Spacing30In);
 
-        var svc = new AutoPathGuidanceService(store);
+        var svc = new SureTrackGuidanceService(store);
         var snap = svc.Enable(rows, "ap-curve");
 
         Assert.That(snap.Passes, Has.Count.EqualTo(1));
@@ -207,7 +207,7 @@ public class AutoPathGuidanceTests
         var store = new ConfigurationStore();
         SetToolRows(store, 6, Spacing30In);
 
-        var svc = new AutoPathGuidanceService(store);
+        var svc = new SureTrackGuidanceService(store);
         var snap = svc.Enable(rows, "ap-pt");
 
         Assert.That(snap.Passes, Has.Count.EqualTo(1));
@@ -236,7 +236,7 @@ public class AutoPathGuidanceTests
         var store = new ConfigurationStore();
         SetToolRows(store, 4, Spacing30In);
 
-        var svc = new AutoPathGuidanceService(store);
+        var svc = new SureTrackGuidanceService(store);
         var snap = svc.Enable(rows, "ap-ww");
 
         // Must produce TWO separate finite passes (never bridging across the 20 m unplanted waterway!)
@@ -259,7 +259,7 @@ public class AutoPathGuidanceTests
         var store = new ConfigurationStore();
         SetToolRows(store, 4, Spacing30In);
 
-        var svc = new AutoPathGuidanceService(store);
+        var svc = new SureTrackGuidanceService(store);
         var snap = svc.Enable(planted, "ap-guess");
 
         Assert.That(snap.GuessRowSeams, Has.Count.EqualTo(1));
@@ -281,9 +281,9 @@ public class AutoPathGuidanceTests
 
         var store = new ConfigurationStore();
         SetToolRows(store, 3, 1.0); // Odd row count (rows [0,1,2] and [3,4,5])
-        store.Tool.AutoPathAlignmentMode = (int)AutoPathAlignmentMode.Auto; // Odd -> OnRow (E = 1.0 and E = 4.0)
+        store.Tool.SureTrackAlignmentMode = (int)SureTrackAlignmentMode.Auto; // Odd -> OnRow (E = 1.0 and E = 4.0)
 
-        var svc = new AutoPathGuidanceService(store);
+        var svc = new SureTrackGuidanceService(store);
         var snap = svc.Enable(rows, "ap-align");
         Assert.That(snap.Passes, Has.Count.EqualTo(2));
         Assert.That(snap.Passes[0].Track.Points[0].Easting, Is.EqualTo(1.0).Within(1e-3));
@@ -304,7 +304,7 @@ public class AutoPathGuidanceTests
     }
 
     [Test]
-    public void ToolProfileJson_RoundTripsPhase3AndPhase4AutoPathSettings()
+    public void ToolProfileJson_RoundTripsPhase3AndPhase4SureTrackSettings()
     {
         var dir = Path.Combine(Path.GetTempPath(), "aow-ap-prof-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dir);
@@ -313,12 +313,12 @@ public class AutoPathGuidanceTests
             var src = new ConfigurationStore();
             src.Tool.Width = 9.144;
             src.Tool.RowsPerSection = 4;
-            src.Tool.AutoPathRowLateralOffset = 0.12;
-            src.Tool.AutoPathRowLongitudinalOffset = -1.45;
-            src.Tool.AutoPathAlignmentMode = (int)AutoPathAlignmentMode.BetweenRows;
-            src.Tool.AutoPathAvoidGuessRows = true;
-            src.Tool.AutoPathRowPhaseShift = 4;
-            src.Tool.AutoPathShowGuessRows = false;
+            src.Tool.SureTrackRowLateralOffset = 0.12;
+            src.Tool.SureTrackRowLongitudinalOffset = -1.45;
+            src.Tool.SureTrackAlignmentMode = (int)SureTrackAlignmentMode.BetweenRows;
+            src.Tool.SureTrackAvoidGuessRows = true;
+            src.Tool.SureTrackRowPhaseShift = 4;
+            src.Tool.SureTrackShowGuessRows = false;
 
             ToolProfileJsonService.Save(dir, "12R_CornHead", src);
 
@@ -326,12 +326,12 @@ public class AutoPathGuidanceTests
             bool ok = ToolProfileJsonService.Load(dir, "12R_CornHead", dst);
             Assert.That(ok, Is.True);
             Assert.That(dst.Tool.RowsPerSection, Is.EqualTo(4));
-            Assert.That(dst.Tool.AutoPathRowLateralOffset, Is.EqualTo(0.12).Within(1e-6));
-            Assert.That(dst.Tool.AutoPathRowLongitudinalOffset, Is.EqualTo(-1.45).Within(1e-6));
-            Assert.That(dst.Tool.AutoPathAlignmentMode, Is.EqualTo((int)AutoPathAlignmentMode.BetweenRows));
-            Assert.That(dst.Tool.AutoPathAvoidGuessRows, Is.True);
-            Assert.That(dst.Tool.AutoPathRowPhaseShift, Is.EqualTo(4));
-            Assert.That(dst.Tool.AutoPathShowGuessRows, Is.False);
+            Assert.That(dst.Tool.SureTrackRowLateralOffset, Is.EqualTo(0.12).Within(1e-6));
+            Assert.That(dst.Tool.SureTrackRowLongitudinalOffset, Is.EqualTo(-1.45).Within(1e-6));
+            Assert.That(dst.Tool.SureTrackAlignmentMode, Is.EqualTo((int)SureTrackAlignmentMode.BetweenRows));
+            Assert.That(dst.Tool.SureTrackAvoidGuessRows, Is.True);
+            Assert.That(dst.Tool.SureTrackRowPhaseShift, Is.EqualTo(4));
+            Assert.That(dst.Tool.SureTrackShowGuessRows, Is.False);
         }
         finally
         {
@@ -355,9 +355,9 @@ public class AutoPathGuidanceTests
         var planted = BuildStraightPlantedPasses("ap-w", "Corn 24R", planterRows: 24, numPasses: 6);
         var store = new ConfigurationStore { NumSections = sections };
         store.Tool.SetAllSectionWidths(widthCm);
-        store.Tool.AutoPathAvoidGuessRows = false;
+        store.Tool.SureTrackAvoidGuessRows = false;
 
-        var snap = new AutoPathGuidanceService(store).Enable(planted, "ap-w");
+        var snap = new SureTrackGuidanceService(store).Enable(planted, "ap-w");
 
         Assert.That(snap.Passes[0].CoveredRowCount, Is.EqualTo(rows));
     }
@@ -372,7 +372,7 @@ public class AutoPathGuidanceTests
         var store = new ConfigurationStore();
         SetToolRows(store, 6, spacing);
 
-        var snap = new AutoPathGuidanceService(store).Enable(rows);
+        var snap = new SureTrackGuidanceService(store).Enable(rows);
 
         Assert.That(snap.Passes.Select(p => p.CoveredRowCount), Is.EqualTo(new[] { 6, 6 }));
     }

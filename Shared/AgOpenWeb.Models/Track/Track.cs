@@ -134,7 +134,7 @@ public class Track : INotifyPropertyChanged
     public double? Nudge { get; set; }
 
     /// <summary>
-    /// Optional AutoPath source-pass metadata for <see cref="TrackType.Row"/> tracks
+    /// Optional SureTrack source-pass metadata for <see cref="TrackType.Row"/> tracks
     /// generated during a planting or strip-till source pass.
     /// </summary>
     public RowMetadata? RowMeta { get; set; }

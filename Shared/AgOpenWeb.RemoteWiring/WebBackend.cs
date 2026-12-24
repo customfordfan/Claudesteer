@@ -167,8 +167,12 @@ public sealed class WebBackend
             if (vm.ResetNudgeCommand is { } resetNudge) lineNudge.ResetNudge += resetNudge.Execute;
             lineNudge.Start();
         }
-        // AutoPath rows (#292 / #954): picks the row under the tractor as AutoSteer goes on, follows the GPS cycle
-        sp.GetService<AgOpenWeb.ViewModels.AutoPath.AutoPathController>()?.Start();
+        // SureTrack rows (#292 / #954): picks the row under the tractor as AutoSteer goes on, follows the GPS cycle
+        if (sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>() is { } sureTrack)
+        {   // saved rows in a field that opens: "Autoguide Lines Available - Use them?" in the view model's dialog
+            sureTrack.Ask += vm.ShowConfirmationDialog;
+            sureTrack.Start();
+        }
         // The implement's GPS (fork only): its 5 Hz look at its setting, after the pipeline whose fixes it is put
         // beside and before the view model's own start, as when the view model's status tick did it.
         var implementGps = sp.GetRequiredService<Services.Implement.ImplementGpsService>();
@@ -259,7 +263,7 @@ public sealed class WebBackend
         if (simulator != null) simulator.ImplementSentence -= implementGps.TakeSimulated;
         implementGps.Stop();
         sp.GetService<Services.Fields.FieldProgressService>()?.Stop(); // its 1 s timer (fork only)
-        sp.GetService<AgOpenWeb.ViewModels.AutoPath.AutoPathController>()?.Stop(); // lets go of this view model and the GPS cycle
+        sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>()?.Stop(); // lets go of this view model and the GPS cycle
         if (sp.GetService<Services.Track.LineNudgeQuestionService>() is { } lineNudge)
         {   // let go of this view model, which StartServices joined it to
             lineNudge.Stop();
