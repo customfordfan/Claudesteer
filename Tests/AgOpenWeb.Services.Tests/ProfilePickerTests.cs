@@ -119,6 +119,61 @@ public class ProfilePickerTests
     }
 
     [Test]
+    public void New_tool_made_for_an_implement_has_its_picture_and_its_type()
+    {
+        // The implement chosen in the picker's list: a trailed manure spreader made with a front boom in use.
+        _store.Tool.SetToolType("front");
+        _store.Tool.Picture = ToolPicture.FrontSprayer;
+        _store.Tool.ImportedPicture = "0123456789abcdef";
+        _cfg.SaveProfiles(_store.ActiveVehicleProfileName, _store.ActiveToolProfileName);
+
+        Assert.That(Send("profile.new", "tool\tManure spreader\t" + (int)ToolPicture.ManureSpreader + "\ttrailing"), Is.Null);
+
+        Assert.That(_store.ActiveToolProfileName, Is.EqualTo("Manure spreader"));
+        // Saved so, and the tool in use before keeps its own.
+        Assume.That(_cfg.LoadProfiles("Puma", "Sprayer"), Is.True);
+        Assert.That(_store.Tool.IsToolFrontFixed, Is.True);
+        Assert.That(_store.Tool.Picture, Is.EqualTo(ToolPicture.FrontSprayer));
+        Assume.That(_cfg.LoadProfiles("Puma", "Manure spreader"), Is.True);
+        Assert.That(_store.Tool.IsToolTrailing, Is.True);
+        Assert.That(_store.Tool.IsToolFrontFixed, Is.False);
+        Assert.That(_store.Tool.Picture, Is.EqualTo(ToolPicture.ManureSpreader));
+        Assert.That(_store.Tool.ImportedPicture, Is.Empty);
+    }
+
+    [TestCase("tool\tNew one\t0\ttrailing")]
+    [TestCase("tool\tNew one\t9999\ttrailing")]
+    [TestCase("tool\tNew one\t-5\ttrailing")]
+    [TestCase("tool\tNew one\tx\ttrailing")]
+    [TestCase("tool\tNew one\t5\ttowed")]
+    [TestCase("tool\tVINEYARD TOOL\t5\ttrailing")]
+    public void New_tool_for_an_implement_there_is_not_changes_nothing(string arg)
+    {
+        Assume.That(Send("profile.new", "tool\tVineyard tool"), Is.Null);
+        _store.Tool.SetToolType("rear");
+        _store.Tool.Picture = ToolPicture.Roller;
+
+        Assert.That(Send("profile.new", arg), Is.Not.Null.And.Not.Empty);
+
+        Assert.That(_store.ActiveToolProfileName, Is.EqualTo("Vineyard tool"));
+        Assert.That(_store.Tool.IsToolRearFixed, Is.True);
+        Assert.That(_store.Tool.Picture, Is.EqualTo(ToolPicture.Roller));
+        Assert.That(File.Exists(Path.Combine(_tools, "New one.json")), Is.False);
+    }
+
+    [Test]
+    public void New_tool_for_a_combine_is_only_a_front_implement()
+    {
+        _store.Vehicle.Type = AgOpenWeb.Models.VehicleType.Harvester;
+        _store.Tool.SetToolType("front");
+
+        Assert.That(Send("profile.new", "tool\tManure spreader\t" + (int)ToolPicture.ManureSpreader + "\ttrailing"), Does.Contain("only a front implement"));
+        Assert.That(_store.ActiveToolProfileName, Is.EqualTo("Sprayer"));
+        Assert.That(Send("profile.new", "tool\tGrain header\t" + (int)ToolPicture.GrainHeader + "\tfront"), Is.Null);
+        Assert.That(_store.ActiveToolProfileName, Is.EqualTo("Grain header"));
+    }
+
+    [Test]
     public void New_vehicle_keeps_the_tool_s_picture()
     {
         _store.Tool.Picture = ToolPicture.SeedDrill;

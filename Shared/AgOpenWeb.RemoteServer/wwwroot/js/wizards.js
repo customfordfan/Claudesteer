@@ -437,6 +437,7 @@ function renderSettings() {
     if (saPanel.classList.contains('open')) populateScreenAlerts();
     if (asPanel.classList.contains('open')) populateAutoSteer(false);
     if (document.getElementById('viewsettings').classList.contains('open')) renderViewSettings();
+    if (document.getElementById('vehtoolhub').classList.contains('open')) fillHubImplements(false);
   }
   // AutoSteer live telemetry rides every status frame (not just config changes).
   if (asPanel.classList.contains('open')) renderAutoSteerLive();
@@ -506,6 +507,7 @@ const HUB = {
   vehPrev: document.getElementById('vth-vehprev'), toolPrev: document.getElementById('vth-toolprev'),
   vehName: document.getElementById('vth-vehname'), toolName: document.getElementById('vth-toolname'),
   status: document.getElementById('vth-status'), load: document.getElementById('vth-load'),
+  implement: document.getElementById('vth-implement'),
 };
 function hubSend(cmd, arg) { transport.send(arg == null ? cmd : cmd + '|' + arg); }
 // keepPick: the name picked stays picked (a profiles frame while the hub is open); otherwise the list
@@ -547,6 +549,7 @@ function refreshHub(keepPick) {
   hubNameFollows(HUB.vehName, HUB.vehList.value);
   hubNameFollows(HUB.toolName, HUB.toolList.value);
   hubUpdatePreviews();
+  fillHubImplements(!keepTool);
 }
 // A name box filled by a pick follows the list when the list moves, as New and Rename read it; once
 // the operator types in it, what is there is theirs and is left as it is, even the same name.
@@ -554,8 +557,58 @@ const hubNameFromList = new Set();
 function hubNameFollows(box, now) { if (hubNameFromList.has(box)) box.value = now; }
 function hubNameFromPick(box, list) { box.value = list.value; hubNameFromList.add(box); hubUpdatePreviews(); }
 HUB.vehList.addEventListener('change', () => hubNameFromPick(HUB.vehName, HUB.vehList));
-HUB.toolList.addEventListener('change', () => hubNameFromPick(HUB.toolName, HUB.toolList));
+HUB.toolList.addEventListener('change', () => { HUB.implement.value = ''; hubNameFromPick(HUB.toolName, HUB.toolList); });
 for (const box of [HUB.vehName, HUB.toolName]) box.addEventListener('input', () => hubNameFromList.delete(box));
+// A new tool by its implement (fork only; an installer's idea, 24 Dec 2026): the list above the tool's name box holds
+// the implements the map has a picture of for the vehicle in use, under the tool type each is made for. The one chosen
+// puts its name in the box, for the operator to change or not, and New then makes the tool with that picture and that
+// type (profile.new's last two fields). A name the operator typed is left as it is. The list goes back to its first
+// row when the hub opens, when a profile is picked and when another tool is in use (the one just made).
+const HUB_TOOL_TYPES = [['front', () => tr('Front Fixed')], ['rear', () => tr('Rear Fixed')],
+  ['tbt', () => tr('TBT')], ['trailing', () => tr('Trailing')]];   // by the type of a row of IMPLEMENT_PICTURES
+let hubImplementsFor = null;   // the vehicle type the list was filled for
+let hubImplementName = '';     // the name put in the box for the implement chosen
+function fillHubImplements(startAgain) {
+  const vehicle = cfgGet('vehicle.type') | 0;
+  if (!startAgain && vehicle === hubImplementsFor) return;
+  hubImplementsFor = vehicle;
+  const chosen = startAgain ? '' : HUB.implement.value;
+  const option = (value, text) => {
+    const o = document.createElement('option'); o.value = value; o.textContent = text; return o;
+  };
+  HUB.implement.replaceChildren(option('', tr('New tool: choose the implement…')));
+  HUB_TOOL_TYPES.forEach(([, label], type) => {
+    const rows = IMPLEMENT_PICTURES.filter(q => q.type === type && q.vehicles.includes(vehicle));
+    if (!rows.length) return;
+    const group = document.createElement('optgroup'); group.label = label();
+    group.append(...rows.map(q => option(String(q.id), q.name())));
+    HUB.implement.append(group);
+  });
+  HUB.implement.value = chosen;
+  if (HUB.implement.value !== chosen) HUB.implement.value = '';   // not made for this vehicle
+}
+function hubImplement() {
+  return extraOn(FX.MAP_DRAWINGS) ? IMPLEMENT_PICTURES.find(q => String(q.id) === HUB.implement.value) : undefined;
+}
+// The implement's name without what follows it (its size, its mounting), as a profile can be called (ProfileNames on
+// the host), with a number when a tool has that name already.
+function implementProfileName(q, taken) {
+  const name = q.name().split(/[,(，（、]/)[0].replace(/[\/\\:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const isTaken = n => taken.some(t => t.toLowerCase() === n.toLowerCase());
+  let free = name;
+  for (let k = 2; isTaken(free); k++) free = name + ' ' + k;
+  return free;
+}
+HUB.implement.addEventListener('change', () => {
+  HUB.implement.blur();
+  const q = hubImplement(), box = HUB.toolName, now = box.value.trim();
+  const tools = profiles ? profiles.tools.map(t => t.name) : [];
+  // A name typed for the next tool is kept; one a tool has already (the one just made) is not for the next.
+  const ours = !now || now === hubImplementName || hubNameFromList.has(box) || tools.includes(now);
+  hubImplementName = q && ours ? implementProfileName(q, tools) : '';
+  if (ours) { box.value = hubImplementName; hubNameFromList.delete(box); }
+  HUB.status.textContent = q ? tr('Change the name if you like, then New') : '';
+});
 for (const b of document.querySelectorAll('#vehtoolhub .hub-cbtn'))
   b.addEventListener('pointerdown', e => {
     e.stopPropagation();
@@ -565,7 +618,10 @@ for (const b of document.querySelectorAll('#vehtoolhub .hub-cbtn'))
     if (act === 'new') {
       const nm = (nameInput.value || '').trim();
       if (!nm) { HUB.status.textContent = tr('Type a name, then New'); return; }
-      hubSend('profile.new', kind + '\t' + nm); HUB.status.textContent = tr('Creating {name}…', { name: nm });
+      const q = kind === 'tool' ? hubImplement() : undefined;
+      hubSend('profile.new', kind + '\t' + nm + (q ? '\t' + q.id + '\t' + HUB_TOOL_TYPES[q.type][0] : ''));
+      HUB.status.textContent = q ? tr('Creating {name}… Set its width and hitch in Configure Tool', { name: nm })
+        : tr('Creating {name}…', { name: nm });
     } else if (act === 'delete') {
       const nm = list.value;
       if (nm) showConfirm(tr('Delete Profile'), tr("Delete {kind} profile '{name}'?", { kind, name: nm }),

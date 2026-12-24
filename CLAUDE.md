@@ -1039,6 +1039,17 @@ use are that vehicle profile's (`LastToolSettingsFromVehicle`, `IVehicleProfileS
 `RemoteServerWiring.ApplyProfileCommand`. Tests: `VehicleToolHubPageTests`, `ProfilePickerTests` (`A_pair_loaded_by_the_picker_...`,
 `A_tool_profile_that_does_not_read_...`, `The_tool_in_use_asked_for_again_...`),
 `ProfileCommandLogTests` (ViewModels: through the wiring). Fork only.
+**A new tool by its implement** (24 Dec 2026, an installer's idea: choosing the implement gives the profile its name; fork
+only, as official has no implement pictures): the list above the tool's name box (`#vth-implement`, `fillHubImplements`)
+holds the rows of `IMPLEMENT_PICTURES` for the vehicle type in use, under the tool type each is made for. The one chosen
+puts its name in the box (`implementProfileName`: up to the first comma or bracket, nothing a file name can't hold, a number
+after it when a tool has that name), for the operator to change; a name typed before is left. New then sends
+`profile.new|tool\t<name>\t<picture>\t<type>` and `ProfilePicker` makes the tool with that picture and that type (an
+implement there is not, or one behind a combine, is refused and nothing changes); its measures are the tool in use's, as
+for any new tool, and the status says to set its width and hitch. With nothing chosen, New is as before. The list goes back to
+its first row when the hub opens, a profile is picked or another tool is in use; hidden with Fork Extras › *Map drawings* off
+and with New locked by the installer lock. Tests: `ProfilePickerTests` (`New_tool_made_for_an_implement_...`,
+`New_tool_for_...`), `VehicleToolHubPageTests` (the page in node; every implement's name in every language can name a profile).
 
 ### A recorded path played back, on the map
 The way from the tractor to a recorded path being played (the Dubins approach, `State.RecordedPath.DubinsApproachPath`
@@ -1410,7 +1421,7 @@ a feeder house to the combine's body; a header left in the default red is drawn 
 as makers paint their headers, and its colour list names that red *The combine's colour*: asked 6 Dec 2026);
 an articulated tractor pulls big implements, the trailed disc harrow, the ploughs, the four-rotor rake, the air seeders
 and the trailed planter only so far.
-A tool profile made with the picker's New starts with *Sections only* and no imported drawing (`ProfilePicker`'s
+A tool profile made with the picker's New, no implement chosen (*A new tool by its implement*), starts with *Sections only* and no imported drawing (`ProfilePicker`'s
 `profile.new`): New copies the tool in use, and a manure spreader made with the seed drill in use was drawn as the
 drill, both trailed (Renato, 21 Dec 2026). Its other measures are still copied as a start.
 Tests: `ToolPictureProfileTests`, `ImplementPictureListTests` (one row per `ToolPicture` value, RemoteServer),
