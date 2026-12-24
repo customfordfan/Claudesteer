@@ -458,6 +458,91 @@ passive implement steering on curves.**
 
 ---
 
+## The whole project, from the first commit to now
+
+This part steps back from passive steering and looks at everything we have done in the repo and in the project chats. It was put together on 24 Dec by reading every commit and every project thread's report. All numbers are from the simulator unless it says otherwise.
+
+### Where the code came from
+
+- **The official AgOpenWeb project** (Chris Kinal and others) began on 5 Nov 2026. About 1,000 of the roughly 1,600 commits in our repo are theirs and come from keeping up with them.
+- **Renato's fork ("implements-extras")** added many extras on top: implement pictures, U-turn guards, the Smart WAS rules, roll zero by turning round, the installer lock, restore points and more.
+- **Our repo** (`customfordfan/claudesteer`, earlier called `AgOpenWeb` and `AgOpenWeb-Renatogr`) started its own work on 6 Dec. Since then there are about 590 commits of ours. 17 Dec (86 commits) and 21 Dec (76) were the busiest days.
+- **`geministeer`** is a separate small repo made on 11 Dec "to play around with AI". It holds one closed pull request and nothing else of note.
+
+### The timeline
+
+- **6 Dec. Starting point.** First job: check whether the app already fixed the heading when reversing (it did, except for the flip when the tractor goes backwards). That became pull request 1, ready to try on a John Deere 2630 display. The same day Twol's way of doing passive steering was reviewed and set aside, and six design ideas were compared. A predictive planner was recommended.
+- **7 to 8 Dec. The plan and the first phases.** The plan was written, then reorganised into "rules" and "how". Phase 1 removed the old "move the line" idea. Phase 2 built the slide simulator. Phases 3 and 4 gave the system a slope map and an estimate of where the implement is.
+- **8 to 9 Dec. The planner and its hardening.** Phase 5 built the planner; three cases still lost to tractor-only, so phase 5b was made to fix them (two small misses stay, see below). Phase 6 added the map preview. Phase 7 added learning on the job, and 7b the realistic simulator tick box.
+- **9 to 10 Dec. Into the app.** Phase 8 put implement steering on lines and curves. Phase 9 extended it to U-turns, joins and contour. Phase 10 built the field-trial tools and phase 11 the stronger learning.
+- **10 to 12 Dec. Making the simulator honest.** The simulator was given the tractor's turning and wheel angle, and the implement's GPS. Without them it had been treating every bend as a straight. The simulator also got its own learning file so practice never changes what the real tractor learns.
+- **13 to 19 Dec. A big feature stretch.** Check for Updates (Windows and Android), Auto Track, Show all lines, pinch zoom, quick AB buttons, GPS_Out started with the app, Implement GPS settings in the Tool page, a top-bar card for the implement's receiver, drawing the implement where its GPS puts it, a reset-learning button, and a rule that learning stops while the implement is lifted. We also kept in step with Renato and the official project several times.
+- **20 to 22 Dec. AutoPath, tuning and sharpening.** AutoPath was added (later renamed SureTrack). A temporary tuning page and live feed were built so that your brother could tune the learning numbers on a real drive. Learning the leftover miss round bends and on side hills was added, soft spots too. The AI-trained model idea was tested and not adopted.
+- **23 Dec. Elevation maps.** We measured how saved elevation maps help (5 to 10 % on hilly ground, nothing on flat ground, never worse than tractor-only). The overhaul in pull request 90 followed: small files, saved while driving, changed ground fixed, gaps filled, and hills ahead used in the steering. Starting a pass from the headland was found to be worse than tractor-only in its worst moments, so it was handed to its own thread.
+- **24 Dec. Joining from the headland and the project rules.** Implement steering now joins a line by itself from any distance, and U-turns keep the app's own steering (pull request 91). A check of the whole project against your rules found four things to check and three to fix (pull request 95). We also merged Renato's latest work along with three fixes to the fence stop (pull request 97). A plain-language history of all of this is this document.
+
+### The other pull requests, grouped
+
+Beyond passive steering, our pull requests fall into these groups. Each was merged unless noted.
+
+- **Passive steering phases 1 to 11 and their follow-ups** (pull requests 2 to 31 and 74 to 95): the work described above. Follow-ups include: coming onto a line is not a "growing error"; the tractor's and implement's distances shown side by side; the implement's roll on the gauge; the simulator carrying yaw rate and wheels; no stop for the implement's distance off its line; round-a-bend holding its pass; learning into the simulator's own file; ground map fixes; the planter terrace fix; the elevation map overhaul; and the checks after the project-rules review.
+- **Making the tools usable** (pull requests 32 to 72): Check for Updates, Delete line, Show all lines (including far AB lines), Auto Track rules, pinch zoom, quick AB, GPS_Out, the implement's antenna measures in Tool, an Implement GPS wizard step, the top-bar implement card, Android update handling, the bug report saved as a zip.
+- **Keeping in step with others:** about ten pull requests that bring in Renato's and the official project's changes, fix the checks they break, and keep our own parts. We deliberately left out one of Renato's features (knowing forwards or reverse at the start with one antenna), and we kept our own removal of the "move the line" feature.
+- **Housekeeping:** README, licence headers, branch cleanup, test fixes, the beta build from `develop`.
+- **Not merged:** one pull request (73, a default for the implement GPS port) was closed. The NH3 toolbar picture was added then removed.
+
+### What the chats add to the timeline
+
+- **Plan before code.** Every phase was written down first, each had its own thread, and each ended with a review against your rules.
+- **Your calls that shaped the work:**
+  - Never accept anything worse than tractor-only, including flat straights.
+  - Copying Twol does not work in real life, and a simple line shift is not robust.
+  - Start phase 5b in a new thread to get rid of the three cases that still lost.
+  - The 3-point terrace-curve miss is low priority and accepted for sharp curves.
+  - Stanley steering stays off; implement steering works with Pure Pursuit only.
+  - U-turns only need 10 to 15 cm.
+  - No new fork for an AI-trained model.
+  - "Don't change anything" when a result looked surprising and needed explaining first.
+  - Fix the side hill without hurting terraces, and fix the headland starts, each in a new thread.
+- **Things the chats found that the commits alone do not show:**
+  - A one-fix failure at a long test (a ground-map test that missed by 0.3 cm at one commit, 7.43 against 7.15).
+  - A flat pass right beside a fence was about 1 mm worse than tractor-only in phase 8. It is the main known case of "tied rather than better".
+  - The side-hill trim that helped side hills but made one terrace test (12 to 19 cm in the worst moments at 12 mph) clearly worse, so it was shelved.
+  - A regraded stretch of field can cost up to 10 % in the worst case with a saved map. We accepted it as an edge case.
+  - AgOpenGPS's own elevation files help as much as ours if they carry the roll; files with no roll are simply ignored.
+
+### Where we are now (24 Dec evening)
+
+**In place and tested in the simulator:**
+
+- Implement steering on lines and curves, on straight lines and curves (checked in the simulator), and switched on for contour and recorded routes too (not yet measured), with the planner, estimator, slope map, map preview, and on-the-job learning (ground memory, per-implement response, soft spots, and the stronger learner where a trial proves it).
+- Joining a line from any distance with implement steering; U-turns and fence logic on the app's own steering.
+- The simulator with the tractor's real turning, the realistic ground, and the implement's own GPS.
+- The elevation map overhaul (merged to `develop` on 23 Dec).
+- The temporary tuning page and live feed, ready for your brother to use.
+- Field-trial tools, and a hand-test pack in the project files.
+
+**Not yet in a beta, and not yet driven on a tractor:** the elevation overhaul, the new headland joining, the changes from the project-rules review, and the three fence-stop fixes merged on 24 Dec. The tuning page has not been tried with a real storage key either.
+
+**Still open and honest about it:**
+
+1. The first real-tractor drive. Nothing here has been proved on a real machine.
+2. Headland starts: in most of 14 test starts the average is about twice as good as tractor-only, but the worst moments were worse by up to 6 cm and one start was far worse (27.6 against 9.7 cm). The change on 24 Dec was aimed at this; we still need field results, especially at 12 km/h and faster, and on how far the drill swings past the line when joining from the side.
+3. The air seeder on a sand terrace curve (3.7 to 4.3 cm against 3 cm) and the tow-between on a side hill (about 7 cm against 5 cm) in the harder simulated world.
+4. The 3-point cultivator on sharp curves (accepted).
+5. A flat pass right beside a fence, where implement steering and tractor-only are tied to within about a millimetre.
+6. A saved map after a regrade (up to 10 % worse in the worst moment, accepted).
+7. The ground-map test that missed once by 0.3 cm in a long run; its cause has not been looked into.
+8. The side-hill trim that helps side hills but hurts one terrace case; being worked on in its own thread.
+9. Not yet measured: recorded routes and contour in a full rig, a front-mounted implement, and Stanley.
+10. The step beside a hard fence is left on the app's normal steering because steering it for the implement swung the drill 11 cm over the fence (tractor-only: 3 cm).
+
+**Being checked right now:** a whole-project robot test round on `develop` against the official project (11 groups, 59 parts, about 3 hours). It is meant to show whether we broke anything ordinary. It does not measure implement steering precision. At last report 45 of 59 parts were done and the screen-test group stopped early on our side; the comparison and a repeat of the differences are still to come.
+
+**Open pull requests:** 98 (another thread's README change) and 99 (this history).
+
+---
+
 ## What has worked, in one list
 
 1. Planning the tractor's path from a simple model of the machine, with the ordinary steering following it.
