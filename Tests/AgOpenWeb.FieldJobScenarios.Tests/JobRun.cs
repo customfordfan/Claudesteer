@@ -85,6 +85,16 @@ public sealed record JobSpec(
     /// <summary>On an AB line too: the implement measured against the pass it should be on
     /// (<c>OFF-ITS-PASS</c>), from when it first reaches it, or 30 s after a turn at the latest.</summary>
     public bool PassCheck { get; init; }
+    /// <summary>The field falls to the east by this many degrees (0: level): the tractor and the implement lean as they
+    /// drive across it, their antennas move to the low side and the receivers say the roll.</summary>
+    public double SlopeDeg { get; init; }
+    /// <summary>A trailed implement slides downhill on the slope: its wheels' slip angle for each degree it leans.</summary>
+    public double SlipDegPerRollDeg { get; init; }
+    /// <summary>The steer module sends the wheels' real angle (without: straight, whatever they do).</summary>
+    public bool WheelAngleSensor { get; init; }
+    /// <summary>A GPS board on the implement (RTK, two antennas), sending ten times a second to UDP 9990 beside the
+    /// tractor's receiver: where its antenna is, m behind the drawbar's pin and above the ground; null = none.</summary>
+    public (double BehindPin, double Height)? ImplementBoard { get; init; }
     /// <summary>The U-turn style typed in (0 Sagitta, AgOpenWeb's default; 1 K-turn; 2 Keyhole); null = left alone.</summary>
     public int? UTurnStyle { get; init; }
     /// <summary>Start on the first pass whose implement line runs in the cultivated area even if
@@ -456,7 +466,7 @@ public sealed class JobRun : IAsyncDisposable
         Module.Start();
         Module.PowerOn();
         Steer = new SteerModuleStub { On = true };
-        Truth = new TruthMachine(Spec.V, T, 0, Spec.Sys) { SpeedKmh = Spec.SpeedKmh };
+        Truth = new TruthMachine(Spec.V, T, Spec.SlopeDeg, Spec.Sys) { SpeedKmh = Spec.SpeedKmh, SlipDegPerRollDeg = Spec.SlipDegPerRollDeg };
         Rig = await FieldJobRig.StartAsync(dataRoot);
         Coverage = Rig.Services.GetRequiredService<ICoverageMapService>();
         Field = Spec.FieldFolder != null ? ScenarioField.FromFieldFolder(Spec.FieldFolder, Spec.Field) : ScenarioFields.Get(Spec.Field);
@@ -660,8 +670,18 @@ public sealed class JobRun : IAsyncDisposable
         var w = Wgs(ae, an);
         var sys = Spec.Sys;
         double hdg = Truth.Heading * 180 / Math.PI;
-        Rig.SendSentence(FieldJobRig.Sentence(sys.Dual, sys.HasImu, w.Latitude, w.Longitude, hdg, 0, Math.Abs(Truth.SpeedKmh)));
+        double roll = Spec.SlopeDeg == 0 ? 0 : Truth.RollDeg;
+        if (Spec.WheelAngleSensor) Steer.Report(Truth.Steer);
+        Rig.SendSentence(FieldJobRig.Sentence(sys.Dual, sys.HasImu, w.Latitude, w.Longitude, hdg, roll, Math.Abs(Truth.SpeedKmh)));
+        if (Spec.ImplementBoard is not { } board || !ImplementBoardOn) return;
+        var (ie, inn) = Truth.ToolAntenna(board.BehindPin, board.Height);
+        var iw = Wgs(ie, inn);
+        Rig.SendImplementSentence(FieldJobRig.Sentence(true, true, iw.Latitude, iw.Longitude,
+            Truth.ToolCentre.Heading * 180 / Math.PI, Truth.ToolRollDeg, Math.Abs(Truth.SpeedKmh), sameInstant: true));
     }
+
+    /// <summary>The implement's GPS board has power (<see cref="JobSpec.ImplementBoard"/>).</summary>
+    public bool ImplementBoardOn = true;
 
     // ---------------------------------------------------------------- the job
 
@@ -1011,6 +1031,7 @@ public sealed class JobRun : IAsyncDisposable
         await SendAsync("section.master");
         if (!await Rig.ReadAsync(() => Rig.Vm.IsSectionMasterOn)) { Harness("the section master did not switch to Auto"); return false; }
         S.Step("AutoSteer engaged, sections Auto; AgOpenWeb drives from here");
+        SimTime?.Step();
         }
 
         double workArea = Ring.Area(Work ?? Outer);

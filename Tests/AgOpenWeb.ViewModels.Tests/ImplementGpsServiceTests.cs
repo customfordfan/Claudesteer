@@ -134,7 +134,7 @@ public class ImplementGpsServiceTests
     }
 
     [Test]
-    public void The_simulators_implement_opens_the_listener_without_the_setting_and_lets_it_go_when_it_stops()
+    public void The_simulators_implement_is_shown_without_the_setting_or_the_port_and_let_go_when_it_stops()
     {
         Assume.That(PortIsFree(), Is.True, "another program holds UDP 9990");
         Assume.That(_config.Connections.ImplementGpsEnabled, Is.False);
@@ -145,7 +145,7 @@ public class ImplementGpsServiceTests
         Assert.That(_service.View.Listening, Is.True, _service.View.Error);
         Assert.That(_service.View.Heard, Is.True);
         Assert.That(_service.View.Sentence, Is.EqualTo("PANDA"));
-        Assert.That(PortIsFree(), Is.False);
+        Assert.That(PortIsFree(), Is.True, "the simulator needs no network, and no real board is mixed with it");
 
         Thread.Sleep((int)ImplementGpsService.SimulatorHoldMs + 150);   // the simulator unticked: nothing more comes
         _service.StatusTick();
@@ -161,6 +161,99 @@ public class ImplementGpsServiceTests
         _service.TakeSimulated(SimulatedBoardSentence());
         Assert.That(PortIsFree(), Is.True);
         Assert.That(_service.View, Is.SameAs(ImplementGpsView.Off));
+    }
+
+    // ---- The simulator stays out of real driving ----
+
+    // A service that knows whether the simulator is the GPS source, as the backend's does.
+    private (ImplementGpsService Service, IGpsPipelineService Pipeline) WithPipeline(bool simulator)
+    {
+        var pipeline = Substitute.For<IGpsPipelineService>();
+        pipeline.IsSimulatorEnabled.Returns(simulator);
+        return (new ImplementGpsService(_config, new InlineUiDispatcher(), new RecordingTimerFactory(_timers),
+            NullLogger<ImplementGpsService>.Instance, pipeline: pipeline), pipeline);
+    }
+
+    [Test]
+    public void A_simulators_sentence_is_refused_while_a_receiver_is_the_GPS_source()
+    {
+        var (service, _) = WithPipeline(simulator: false);
+        using var _1 = service;
+        service.TakeSimulated(SimulatedBoardSentence());
+        service.StatusTick();
+        Assert.That(service.View, Is.SameAs(ImplementGpsView.Off));
+
+        _config.Connections.ImplementGpsEnabled = true;
+        service.TakeSimulated(SimulatedBoardSentence());
+        service.StatusTick();
+        Assert.That(service.View.Heard, Is.False, "the real board's listener takes none of it either");
+    }
+
+    [Test]
+    public void The_simulator_switched_off_leaves_nothing_of_its_implement_and_the_real_board_is_heard_at_once()
+    {
+        Assume.That(PortIsFree(), Is.True, "another program holds UDP 9990");
+        _config.Connections.ImplementGpsEnabled = true;
+        var (service, pipeline) = WithPipeline(simulator: true);
+        using var _1 = service;
+        var link = new ImplementSteerLink();
+        link.Settings = link.Settings with { On = true };   // fixes are kept only with the steering's setting on
+        service.SteerLink = link;
+
+        service.TakeSimulated(SimulatedBoardSentence());
+        service.StatusTick();
+        Assume.That(service.View.Heard, Is.True);
+        Assert.That(link.TryTakeFix(out var simulated), Is.True);
+        Assert.That(simulated.Simulated, Is.True, "the steering is told whose fix it is");
+        service.Hear(RealBoardSentence(), Environment.TickCount64, IPAddress.Parse("192.168.5.77"));
+        Assert.That(link.TryTakeFix(out _), Is.False, "a real board is not mixed with the simulator's implement");
+
+        pipeline.IsSimulatorEnabled.Returns(false);   // the operator drives off with the real receiver
+        service.StatusTick();
+        Assert.That(service.View.Heard, Is.False, "the simulator's last position is not the real implement's");
+        Assert.That(PortIsFree(), Is.False, "the port is the real board's again");
+        service.Hear(RealBoardSentence(), Environment.TickCount64, IPAddress.Parse("192.168.5.77"));
+        Assert.That(link.TryTakeFix(out var real), Is.True, "not refused as a second sender after the simulator's");
+        Assert.That(real.Simulated, Is.False);
+    }
+
+    [Test]
+    public void The_work_switch_is_not_held_by_the_simulators_implement_once_it_is_off()
+    {
+        _config.Connections.ImplementGpsEnabled = true;
+        _config.Connections.ImplementGpsWorkSwitch = true;
+        var (service, pipeline) = WithPipeline(simulator: true);
+        using var _1 = service;
+        service.StatusTick();
+        service.TakeSimulated(SimulatedBoardSentence());
+        Assume.That(service.WorkInputHeard, Is.True);
+
+        pipeline.IsSimulatorEnabled.Returns(false);
+        Assert.That(service.WorkInputHeard, Is.False, "at the first look, before the 5 Hz one");
+    }
+
+    [Test]
+    public void A_simulated_drive_is_written_to_a_file_of_its_own_not_to_the_fields_day()
+    {
+        var (service, pipeline) = WithPipeline(simulator: true);
+        using var _1 = service;
+        service.TakeSimulated(SimulatedBoardSentence());
+        pipeline.IsSimulatorEnabled.Returns(false);
+        service.StatusTick();   // the simulator's session ends: what still waited for its tractor fix is written
+        Assert.That(service.StopAndWaitForTheFile(TimeSpan.FromSeconds(30)), Is.True);
+
+        Assert.That(Directory.GetFiles(_dataRoot, "ImplementGps_*.csv", SearchOption.AllDirectories), Is.Empty,
+            "the field trials and a report's day logs read these as real driving");
+        string file = Directory.GetFiles(_dataRoot, "SimulatorImplementGps_*.csv", SearchOption.AllDirectories).Single();
+        Assert.That(File.ReadAllLines(file), Has.Length.EqualTo(2), "the header and the one row");
+    }
+
+    private static byte[] RealBoardSentence()
+    {
+        const string body = "PANDA,101500.00,3907.2345678,N,00851.6789012,W,4,14,0.7,85.1,1.0,3.9,65535,12,,,W1";
+        byte sum = 0;
+        foreach (char ch in body) sum ^= (byte)ch;
+        return System.Text.Encoding.ASCII.GetBytes("$" + body + "*" + sum.ToString("X2", CultureInfo.InvariantCulture) + "\r\n");
     }
 
     [Test]

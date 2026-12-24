@@ -89,6 +89,7 @@ public class ImplementSteerFullRigTests
         _plane = new LocalPlane(Start, new SharedFieldProperties());
         _pipeline.SetLocalPlane(_plane);
         _pipeline.SynchronousMode = true;
+        _pipeline.SetSimulatorEnabled(true);   // the app's simulator drives: its wheels and its implement are taken
         _link = new ImplementSteerLink();
         _pipeline.ImplementSteer = _link;
         _pipeline.Start();
@@ -178,7 +179,7 @@ public class ImplementSteerFullRigTests
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
         sim.ImplementSentence += s =>
         {
-            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix);
+            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix, simulated: true);
         };
         for (double h = 0; h < handSeconds; h += Dt) { _clock.AdvanceSeconds(Dt); sim.Tick(handSteer, Dt); }
         _pipeline.SetAutoSteerEngaged(true);

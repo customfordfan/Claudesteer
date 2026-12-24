@@ -21,8 +21,9 @@ public sealed record ImplementSteerSettings(bool On, ProfileChain? Chain, string
     public TemporaryTuning Tune { get; init; } = TemporaryTuning.Default;
 }
 
-/// <summary>An implement fix as the steering takes it: the fix, and the motion clock's seconds when it was heard.</summary>
-public readonly record struct HeardImplementFix(ImplementGpsFix Fix, double HeardS);
+/// <summary>An implement fix as the steering takes it: the fix, the motion clock's seconds when it was heard, and whether
+/// the app's simulator's implement sent it (taken only while the simulator is the GPS source).</summary>
+public readonly record struct HeardImplementFix(ImplementGpsFix Fix, double HeardS, bool Simulated = false);
 
 /// <summary>What the cycle's steering for the implement shows (phase 8's screen): one object replaced whole.</summary>
 /// <param name="On">The setting is on.</param>
@@ -112,10 +113,13 @@ public sealed class ImplementSteerLink
 
     /// <summary>An implement fix heard (the receiver's task, or the host loop for the simulator's). Kept only while the
     /// setting is on.</summary>
-    public void Heard(ImplementGpsFix fix)
+    public void Heard(ImplementGpsFix fix) => Heard(fix, simulated: false);
+
+    /// <inheritdoc cref="Heard(ImplementGpsFix)"/>
+    public void Heard(ImplementGpsFix fix, bool simulated)
     {
         if (!Settings.On) return;
-        _fixes.Enqueue(new HeardImplementFix(fix, MotionClock.GetTimestamp() / (double)Clock.Current.Frequency));
+        _fixes.Enqueue(new HeardImplementFix(fix, MotionClock.GetTimestamp() / (double)Clock.Current.Frequency, simulated));
         while (_fixes.Count > MaxQueued && _fixes.TryDequeue(out _)) { }
     }
 

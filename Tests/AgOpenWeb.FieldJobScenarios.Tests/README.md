@@ -248,6 +248,9 @@ do not (`RigJobs.cs`), with the careful operator:
 | J18 | Olival | A 5 m trailed disc harrow on wheels in the middle of its frame |
 | J19 | Olival | A 6-furrow mounted reversible plough (2.7 m) at 7 km/h: it keeps to one side of the field whichever way it is driven, which AgOpenWeb's tool offset can't say |
 | J20 | Olival | The J14 tractor and settings (Keyhole, radius 4.3 m) with a 3.2 m seeding roller towed from a bar on the lift arms, which swings 60° each way before it stops |
+| J21 | Baetas | J14's tractor and no-till drill on a field falling 5° to the side, the drill sliding downhill (0.3° of slip for each degree it leans) with a GPS board of its own; steering for the implement off: what the drill does with the tractor on the line. Six U-turns |
+| J22 | Baetas | J21 with *Steer the tractor for the implement* on, judged against J21: AutoSteer stays on, the implement is steered for, and the drill runs no further from its pass than in J21, on average and over 95 % of the way |
+| J23 | Baetas | J22 with a careless operator: switches it on with the antenna's measure missing (refused, the measure named), and the drill's board loses its power for 20 s in the third pass (AutoSteer off with the reason, never steering on without it) |
 | W1 | Baetas | The 8 m sprayer with the skip button on *ignore worked tracks* (the snake order), 1 row: the narrow end leaves passes too short to land on, so the order's next pass sometimes has no room and the nearest open pass is taken |
 | W2 | Olival, hard boundary | The same mode on J7's hard fence (some ends fit no turn); a careless operator taps the U-turn arrow mid-pass and the row button (2 rows) after the seventh turn |
 | W3 | Olival | J1's sprayer in the same mode with 2 rows from the start: every third pass to one end, each other lane end to end, then the rest of the first lane (#946) |
