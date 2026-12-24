@@ -17,7 +17,6 @@ This fork's goal is the best precision the system can reach when the implement i
 - **Zeroing the roll by turning round**, for the implement and for the tractor.
 - **Show all lines**, **Quick AB** recording from the tractor or the implement, **Check for Updates** (Windows) that installs this fork's beta or stable release.
 - **Documentation:** this fork's `CLAUDE.md` and the pages in `Docs/` describe each of these in detail. A plain-language explanation of every feature follows [just below](#the-features-this-fork-adds-in-plain-words).
-- **History of passive implement steering:** [what was tried, what worked and what did not, in plain language](Docs/PASSIVE_STEERING_HISTORY.md).
 
 ## The features this fork adds, in plain words
 
@@ -40,6 +39,8 @@ Everything below is on top of Renato's fork. Where it lives in the app is given 
 **Where the implement was recorded.** With Implement GPS on, one line per reading is written to a daily file in the data folder (`ImplementGps/`), including how far the implement was from its pass. It is for judging field trials afterwards and goes into bug reports (last five minutes).
 
 ### Steering the tractor so the implement stays on the line
+
+**The full story:** [what we tried for passive implement steering, what worked and what did not, in plain language](Docs/PASSIVE_STEERING_HISTORY.md).
 
 **Steer the tractor for the implement** (Network IO › Implement GPS › "Steer the tractor for the implement", off by default). Normally AutoSteer keeps the tractor on the line, and a trailed drill wanders off it on slopes and in bends. With this on, the app steers the tractor so that the working point of the implement stays on the line instead. It works on AB lines, curves, contour passes, recorded paths and U-turns (U-turns only need to be about 10–15 cm accurate). It needs the machine's measurements in the vehicle and tool profiles, RTK on both receivers, and the tractor's roll.
 
