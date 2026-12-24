@@ -759,7 +759,17 @@ stands; with no measure for 10 m it eases back to 0; a U-turn, a way driven onto
 over 5 m between fixes starts the measure again, the shift eased back meanwhile; on another pass than the last one (a
 U-turn's, a lateral move, another line, the same pass the other way) the shift is 0 at once, as it is + right of the way
 the last pass was driven: kept, it moved the line the wrong way after a U-turn too short to ease it, and the line
-steered changes then anyway). **It cannot swing**: the slip is the real drill against the
+steered changes then anyway). **The first metres of a pass** (24 Dec 2026): out of a U-turn the drill is still swinging
+in behind the tractor, and that was taken for a slip: on a tester's slope test the line was moved up to 17 cm the wrong way and the drill
+ran 20 cm off for 15 m. No slip is taken until the tractor has driven 15 m since the pass began or since the model's implement
+last stood more than 10° off its heading (`SettleM`, `MaxHitchDeg`, `HitchDegOf`), and the metres of the window with no
+measure count as the slip the tractor's roll tells (`ImplementSlipByRoll`, Models/GPS, pure: slip = a + b × roll by least
+squares over the slips measured, fading over 2 km, b pulled to 0 on the flat and held to 0-2 cm a degree, nothing before 50 m
+measured; roll and slip are both + right of the way driven, so a pass driven back reads it as it is). Only while trusted fixes come. In memory only;
+forgotten with another tool, and when what it was measured with changes (`ForgetSlipByRollOfOtherMeasures`: the fitting, the
+drawbar, the tractor's antenna and roll zero). The day's file ends with `slip_by_roll_cm`. Replayed through the class on 8, 11 and 24 Dec
+(55 pass starts), the shift in the first 25 m was 4.6 / 3.4 / 4.4 cm from what the next 35 m needed and is 2.1 / 2.3 / 2.3;
+after them it is as before (within 0.15 cm). Not driven yet. **It cannot swing**: the slip is the real drill against the
 model's, and when the line moves both move with the tractor, so the shift does not feed back into what it is made from
 (steering the drill's own distance from the pass would: the trailer's lag in that loop). A slip is taken only from a
 fix the service trusts (`ImplementGpsService.SlipTrusted`: a pose, the two fixes of the same instant, both RTK fixed,
@@ -781,7 +791,7 @@ around bends, the guards, the U-turn and the map are as before, nothing allocate
 `ImplementGps` ends with `SteerOn`, `LineShiftM`, `LineWouldM`, `LineMeasuring` (`implGpsShiftLine` in `js/network.js`
 says it; `transport.js` reads them, and the WORK input's two before them, only when the frame has them: a page newer than
 its host found the frame ending there and every Status frame failed), and the day's file has `line_would_cm` and `line_shift_cm`, so a day with the option off shows what it
-would have done, and ends with `line_steer` (1 the option on for that row, 0 off; the log says it at the first row heard and each time it is switched: `[ImplementGps] Move the line so the implement stays on it: switched on`), so a slope test compares the two without notes (Renato, 22 Dec 2026; the way driven is in the fixes). Tests: `ImplementGpsServiceTests` (`The_days_file_and_the_log_say_whether_the_line_is_moved_...`). The option can be switched with AutoSteer on: the line eases across at the same rate. Coverage and the
+would have done, and `line_steer` (1 the option on for that row, 0 off; the log says it at the first row heard and each time it is switched: `[ImplementGps] Move the line so the implement stays on it: switched on`), so a slope test compares the two without notes (Renato, 22 Dec 2026; the way driven is in the fixes). Tests: `ImplementGpsServiceTests` (`The_days_file_and_the_log_say_whether_the_line_is_moved_...`). The option can be switched with AutoSteer on: the line eases across at the same rate. Coverage and the
 sections follow the model unless *Sections and painting where it really is* is on (phase 2, below). Measured on a tester's Eucaliptal sowing (3 Dec 2026, 72 minutes of straight
 passes, both receivers RTK fixed): the drill 5.1 cm left of the model on average, more than 10 cm off 15.5 % of the time;
 replayed with this shift, 0.5 cm and 3.8 % (0.8 cm and 3.9 % with the first average, which let an old slip fade

@@ -1217,6 +1217,7 @@ machine.user4
 
 roll.isRollInvert
   writes   AhrsConfig.IsRollInvert
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1240,6 +1241,7 @@ roll.rollFilter
 
 roll.rollZero
   writes   AhrsConfig.RollZero
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1256,6 +1258,7 @@ roll.rollZero
 
 roll.setZero
   writes   AhrsConfig.RollZero
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1850,6 +1853,7 @@ tool.offset
   app      GuidanceStep.SteeredLineNow
   app      GuidanceStep.UpdateDisplayTrack
   app      ImplementGpsService (initializer)
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
@@ -1893,6 +1897,7 @@ tool.offsetSide
   app      GuidanceStep.SteeredLineNow
   app      GuidanceStep.UpdateDisplayTrack
   app      ImplementGpsService (initializer)
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
@@ -2273,6 +2278,7 @@ tool.tankTrailingHitchLength
 tool.trailingHitchLength
   writes   ToolConfig.TrailingHitchLength
   app      GoAroundPasses.RigBehind
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementWorkSide.Shift
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
@@ -2730,6 +2736,7 @@ vehicle.antennaHeight
   app      AntennaSetupStepViewModel.OnEntering
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.HandleGpsUiUpdates
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
@@ -2746,6 +2753,7 @@ vehicle.antennaOffset
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      TractorRollTurnZeroService.Current
@@ -2778,6 +2786,7 @@ vehicle.antennaSide
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      TractorRollTurnZeroService.Current
@@ -2845,6 +2854,7 @@ vehicle.frontTyre
 vehicle.hitchLength
   writes   VehicleConfig.HitchLength
   app      GoAroundPasses.Margin
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      RigGeometry.AttachX
