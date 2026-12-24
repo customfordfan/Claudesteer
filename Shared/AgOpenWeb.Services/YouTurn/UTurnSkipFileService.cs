@@ -5,6 +5,7 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using AgOpenWeb.Services.Storage;
 
 namespace AgOpenWeb.Services.YouTurn;
 
@@ -54,7 +55,7 @@ public static class UTurnSkipFileService
             var path = Path.Combine(fieldDirectory, FileName);
             if (c == Choice.Normal && !File.Exists(path)) return true;
             File.WriteAllText(path + ".tmp", JsonSerializer.Serialize(new ChoiceDto { Mode = c.Mode, Rows = c.Rows }, Options));
-            File.Move(path + ".tmp", path, overwrite: true);
+            AtomicJsonFile.MoveIntoPlace(path + ".tmp", path);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
