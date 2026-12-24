@@ -478,8 +478,6 @@ jobs:
 
             **Version:** ${{ steps.meta.outputs.version }}
 
-            ${{ steps.beta-changes.outputs.body }}
-
             Self-contained — no .NET install needed. Pick the set that matches how you'll run it.
             (In every mode the host also serves `http://<host>:5174` on the LAN, so other devices
             connect in a browser.)
@@ -503,7 +501,7 @@ jobs:
 
             See each download's bundled `README` for full prerequisites and details.
 
-            ${{ steps.changes.outputs.body }}
+            ${{ steps.changes.outputs.body }}${{ steps.beta-changes.outputs.body }}
           draft: false
           files: |
             dist/**/*.tar.gz
