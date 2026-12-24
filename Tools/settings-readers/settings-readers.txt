@@ -201,6 +201,7 @@ autosteer.invertWas
   app      RestorePointService.Publish
   app      SmartWasCalibrationService.SetupNow
   app      SmartWasViewModel.Apply
+  app      StartDirectionService.After
   app      SteerSettingsLog.AutoSteerSettings
   app      WasCalibrationStepViewModel.OnEntering
   app      WasCalibrationStepViewModel.OnStoreChanged
@@ -286,8 +287,8 @@ autosteer.maxSteerAngle
   app      AutoSteerService.UpdateGuidanceResults
   app      ContourStep.ContourParamsFor
   app      GoAroundPasses.Radius  (via VehicleConfig.MinTurningRadius)
+  app      GpsPipelineService.GuardSteering
   app      GpsPipelineService.PlanSideStep  (via VehicleConfig.MinTurningRadius)
-  app      GpsPipelineService.RunCycle
   app      GpsPipelineService.UpdateHeadlandWay  (via VehicleConfig.MinTurningRadius)
   app      GpsSimulationService.Tick
   app      GuidanceStep.CalculateDisplayGuidance
@@ -325,6 +326,7 @@ autosteer.maxSteerSpeed
   app      AutoSteerRules.CheckSteerSpeedLimits
   app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      SpeedAndSensorsStepViewModel.OnEntering
   app      SpeedAndSensorsStepViewModel.ReloadFromStore
@@ -339,6 +341,7 @@ autosteer.minPwm
   app      AutoMotorCalibrationStepViewModel.RunKpRampAsync
   app      MainViewModel.TramValueRefused  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      ProfilePicker.Apply  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel.ApplyAsync
@@ -360,6 +363,7 @@ autosteer.minPwmLeft
   app      PgnBuilder (initializer)
   app      PgnBuilder.BuildSteerConfigPgn
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      ProfilePicker.Apply  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel (initializer)
@@ -384,6 +388,7 @@ autosteer.minPwmRight
   app      PgnBuilder (initializer)
   app      PgnBuilder.BuildSteerConfigPgn
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      ProfilePicker.Apply  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel (initializer)
@@ -406,6 +411,7 @@ autosteer.minSteerSpeed
   app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
   app      PgnBuilder.BuildSteerConfigPgn
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      SpeedAndSensorsStepViewModel.OnEntering
   app      SpeedAndSensorsStepViewModel.ReloadFromStore
@@ -645,6 +651,7 @@ autosteer.wasOffset
 
 autosteer.wheelSpeed
   writes   AutoSteerConfig.WheelSpeedDegS
+  app      GpsPipelineService.GuardSteering
   app      GpsSimulationService.Tick
   app      ProfileChain.From
   app      ProfileChain.Stamp
@@ -1113,6 +1120,8 @@ gps.reverseDetection
   writes   ConnectionConfig.ReverseDetection
   app      GpsHeadingFusionService (initializer)
   app      GpsHeadingFusionService.FuseHeading
+  app      GpsHeadingFusionService.TurnRound
+  app      StartDirectionService.On
   page     SceneProjector.BuildConfig -> ReverseDetection
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -1249,6 +1258,7 @@ machine.user4
 
 roll.isRollInvert
   writes   AhrsConfig.IsRollInvert
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1272,6 +1282,7 @@ roll.rollFilter
 
 roll.rollZero
   writes   AhrsConfig.RollZero
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1288,6 +1299,7 @@ roll.rollZero
 
 roll.setZero
   writes   AhrsConfig.RollZero
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1996,6 +2008,7 @@ tool.offset
   app      GuidanceStep.SteeredLineNow
   app      GuidanceStep.UpdateDisplayTrack
   app      ImplementGpsService (initializer)
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
@@ -2040,6 +2053,7 @@ tool.offsetSide
   app      GuidanceStep.SteeredLineNow
   app      GuidanceStep.UpdateDisplayTrack
   app      ImplementGpsService (initializer)
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
@@ -2103,6 +2117,7 @@ tool.overlap
   app      PlannedDrive.Aim
   app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      ToolProfilePassWidths.Read
   app      UTurnPlannerLink.KeyOf
@@ -2171,6 +2186,7 @@ tool.overlapSide
   app      PlannedDrive.Aim
   app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      ToolProfilePassWidths.Read
   app      UTurnPlannerLink.KeyOf
@@ -2452,6 +2468,7 @@ tool.tankTrailingHitchLength
 tool.trailingHitchLength
   writes   ToolConfig.TrailingHitchLength
   app      GoAroundPasses.RigBehind
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementWorkSide.Shift
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
@@ -2661,6 +2678,7 @@ units
   app      MainViewModel.SpeedLargeValue
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
   app      MainViewModel.WorkRateDisplay
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.SetWizardProp
   page     SceneProjector.BuildStatus -> IsMetric
@@ -2949,6 +2967,7 @@ vehicle.antennaOffset
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      ProfileChain.From
@@ -2989,6 +3008,7 @@ vehicle.antennaSide
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      ProfileChain.From
@@ -3051,19 +3071,20 @@ vehicle.frontHitchLength
   page     SceneProjector.BuildConfig -> FrontHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       frontHitchLength: machine-pictures.js, map-draw.js; shown in config-panels.js, index.html, settings-panels.js
+  js       frontHitchLength: machine-pictures.js, map-draw.js, wizards.js; shown in config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, HitchMigration, VehicleProfileJsonService
 
 vehicle.frontTyre
   writes   VehicleConfig.FrontTyre
   page     SceneProjector.BuildConfig -> FrontTyre
   page     SceneProjector.ConfigFingerprint
-  js       frontTyre: map-draw.js; shown in settings-panels.js
+  js       frontTyre: map-draw.js, wizards.js; shown in settings-panels.js
   save     VehicleProfileJsonService
 
 vehicle.hitchLength
   writes   VehicleConfig.HitchLength
   app      GoAroundPasses.Margin
+  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      ProfileChain.From
@@ -3119,7 +3140,7 @@ vehicle.rearTyre
   writes   VehicleConfig.RearTyre
   page     SceneProjector.BuildConfig -> RearTyre
   page     SceneProjector.ConfigFingerprint
-  js       rearTyre: map-draw.js; shown in settings-panels.js
+  js       rearTyre: map-draw.js, wizards.js; shown in settings-panels.js
   save     VehicleProfileJsonService
 
 vehicle.threePointHitchLength
@@ -3222,8 +3243,8 @@ vehicle.wheelbase
   app      CpdCircleTestStepViewModel.ProcessGpsUpdate
   app      GoAroundPasses.Radius  (via VehicleConfig.MinTurningRadius)
   app      GoAroundPasses.TractorOffLineOnBend
+  app      GpsPipelineService.GuardSteering
   app      GpsPipelineService.PlanSideStep  (via VehicleConfig.MinTurningRadius)
-  app      GpsPipelineService.RunCycle
   app      GpsPipelineService.UpdateHeadlandWay
   app      GpsPipelineService.UpdateHeadlandWay  (via VehicleConfig.MinTurningRadius)
   app      GpsSimulationService.Tick
@@ -3256,6 +3277,6 @@ vehicle.wheelbase
   page     SceneProjector.BuildConfig -> Wheelbase
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       wheelbase: machine-pictures.js, map-draw.js, wizards.js; shown in index.html
+  js       wheelbase: machine-pictures.js, map-draw.js, network.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 

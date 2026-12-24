@@ -118,7 +118,7 @@ public class ImplementGpsTowBetweenFrameTests
 
     /// <summary>The frame without its last part, the implement receiver's fix for the top bar card (u8 there; with the
     /// implement GPS on, f64 latitude, f64 longitude, f32 altitude, f32 HDOP), so what comes before it is read from the end.</summary>
-    public static byte[] BeforeReceiverFix(byte[] frame, bool implementGpsOn) => frame[..^(TractorRollTurnCardTests.ControlLoopBytes + TractorRollTurnCardTests.InstallerLockBytes + (implementGpsOn ? 1 + 8 + 8 + 4 + 4 : 1))];
+    public static byte[] BeforeReceiverFix(byte[] frame, bool implementGpsOn) => frame[..^(TractorRollTurnCardTests.ControlLoopBytes + TractorRollTurnCardTests.InstallerLockBytes + InstallerLockPageTests.After + (implementGpsOn ? 1 + 8 + 8 + 4 + 4 : 1))];
 
     /// <summary>The frame as it was before the receiver's fix: that part replaced by its one byte, 0 (not there), so a test of
     /// a part earlier in the tail reads from the end as it always did.</summary>

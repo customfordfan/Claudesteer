@@ -159,6 +159,31 @@ body:not(.fx-off-barButtons) #bb-off { display: none; }
   background: #22c55e; box-shadow: 0 0 0 1px var(--panel); }
 .rt-pin.rt-bad { background: #ef4444; }
 .rt-scale { display: flex; justify-content: space-between; margin: 0 2px 4px; color: var(--text-muted); font: 400 10px system-ui, sans-serif; }
+/* The spot in a top view (drawRollTurnBox, rollTurnSpotView in js/network.js): the vehicle pointing up (a tractor whole,
+   its rear and front wheels), the first way's spot with its room in green and a tractor's wheel marks over it (drawn
+   after the vehicle, so a mark shows on the wheel standing on it), the point compared last, a grid 1, 5 or 10 m apart.
+   Its size is RT_VIEW_W x RT_VIEW_H; every place in it is set in pixels by the page. Under it, where the spot lies in
+   words. */
+.rt-view { position: relative; width: 300px; height: 240px; margin: 8px auto 2px; overflow: hidden; border-radius: 6px;
+  border: 1px solid var(--border); background-color: rgba(127,127,127,0.08);
+  background-image: linear-gradient(to right, rgba(127,127,127,0.28) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(127,127,127,0.28) 1px, transparent 1px); }
+.rt-view[hidden] { display: none; }
+.rt-vzone { position: absolute; box-sizing: border-box; transform-origin: 50% 50%;
+  background: rgba(34,197,94,0.22); border: 1px solid rgba(34,197,94,0.85); }
+.rt-vmark { position: absolute; box-sizing: border-box; border: 2px dashed #f59e0b; border-radius: 3px; }
+.rt-vmark.rt-ok { border-color: #22c55e; }
+.rt-vx { position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -6px 0 0 -6px; border-radius: 50%;
+  border: 2px solid #22c55e; }
+.rt-vveh { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }   /* top: the point compared, set by drawRollTurnBox */
+.rt-vbody { position: absolute; box-sizing: border-box; border: 1.5px solid var(--text-muted); border-radius: 6px 6px 2px 2px; }
+.rt-vwheel { position: absolute; box-sizing: border-box; background: #4b5563; border: 1px solid #9ca3af; border-radius: 3px; }
+.rt-vdot { position: absolute; left: calc(50% - 5px); top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: #ef4444;
+  box-shadow: 0 0 0 1.5px var(--panel); }
+.rt-vdot.rt-ok { background: #22c55e; }
+.rt-dir { margin-top: 4px; text-align: center; color: var(--text); font: 600 13px system-ui, sans-serif; }
+.rt-dir:empty { display: none; }
+.rt-vscale { position: absolute; left: 6px; bottom: 4px; color: var(--text-muted); font: 400 10px system-ui, sans-serif; }
 /* The steer wizard's Roll step: the tractor's roll zero by turning round (wzRollTurn in js/wizards.js), drawn with the
    implement's card's classes above */
 .wz-rt { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
@@ -255,6 +280,20 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 .rsp-diff-table td { padding: 4px; border-top: 1px solid var(--border); overflow-wrap: anywhere; vertical-align: top; }
 .rsp-diff-table td:nth-child(4) { color: #3cb44b; font-weight: 700; }
 
+/* Help › Check for Updates (js/update-check.js): what GitHub answered, and the beta's file. */
+#hu-box { margin: 6px 0; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+#hu-box[hidden], #hu-download[hidden] { display: none; } /* .fo-btn's display: flex would show it while hidden */
+#hu-line { color: var(--text); font: 600 13px system-ui, sans-serif; }
+#hu-how { margin-top: 3px; }
+#hu-how:empty { display: none; }
+.hu-btns { display: flex; gap: 6px; margin-top: 8px; }
+.hu-btns .fo-btn { flex: 1; justify-content: center; }
+/* A newer beta: a green dot on the way to it, as the module pages put on their Firmware tab. */
+body.beta-newer #ln-filemenu { position: relative; }
+body.beta-newer :is(#ln-filemenu, #fm-help, #hp-updates)::after { content: ""; flex: none; width: 10px; height: 10px;
+  border-radius: 50%; background: #3cb44b; }
+body.beta-newer #ln-filemenu::after { position: absolute; top: 4px; right: 4px; box-shadow: 0 0 0 2px var(--panel); }
+
 /* The tram passes highlighted (Tool > Tram > Highlight tram passes; fork only): "Tram pass" beside the pass label when
    the pass shown is one, and the tab's hint. */
 #pass-hud-tram { display: inline-block; margin-left: calc(8px * var(--hud-s)); padding: 0 calc(6px * var(--hud-s));
@@ -272,18 +311,19 @@ body.fx-off-barButtons [data-fx="barButtons"] { display: none !important; }
 #bottomnav .bn-qb:not(.qb-on), #bn-qsep:not(.qb-on) { display: none; }
 #bn-qsep { flex: none; width: 2px; align-self: stretch; margin: 6px 2px; border-radius: 1px; background: rgba(var(--ov), 0.35); }
 #bb-quick { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; max-width: 420px; }
-/* Icons drawn for AgOpenGPS's light buttons, dark on the night theme's dark buttons (Renato, 21 Dec 2026; fork only):
-   lit up at night, as they are by day (the AutoSteer page's four teal tabs are drawn again in colours instead,
-   Tools/hires-icons.py). The teal ones brighter; the black ones turned light; those with
-   colours that must stay (a red dot, red crosses, the boundary's red) get a light halo instead. */
-:root:not([data-theme="day"]) img[src$="/Con_UTurnMenu.png"] {
-  filter: brightness(2.3) saturate(0.85);
+/* The quick buttons' own pictures (fork only) brighter on the night theme, as css/base.css makes the bars' icons. */
+:root:not([data-theme="day"]) :is(img[src$="/ABTrackBoundaryCurve.png"], img[src$="/ABTrackLongestEdge.png"]) {
+  filter: brightness(1.45) saturate(1.15);
 }
-:root:not([data-theme="day"]) :is(img[src$="/ConD_HeadlandDistance.png"], img[src$="/ConD_Grid.png"]) {
-  filter: invert(0.88);
-}
-:root:not([data-theme="day"]) :is(img[src$="/BoundaryRecord.png"], img[src$="/RecPathRecord.png"],
-  img[src$="/YouSkipOff.png"], img[src$="/YouSkipWorkedTracks.png"], img[src$="/ABSnapNudgeMenuRef.png"],
-  img[src$="/Boundary.png"]) {
-  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.6));
-}
+
+/* The Vehicle & Tool picker's list of implements for a new tool (js/wizards.js) is in the tool's column only: the
+   vehicle's name box and buttons stay level with the tool's. As wide as the column, not as its longest implement. */
+#vehtoolhub .hub-col { display: flex; flex-direction: column; }
+#vth-vehconfig { margin-bottom: auto; }
+#vth-implement { width: 0; min-width: 100%; }
+
+/* App Settings › Start with the Tablet (the Android app; js/app-menu.js). */
+#as-start-allow[hidden] { display: none; } /* .sa-act's display: flex would show it while hidden */
+#as-start-hint { font-size: 12px; margin-top: 4px; }
+#as-start-hint.warn { color: #f59e0b; }
+[data-theme="day"] #as-start-hint.warn { color: #b45309; }

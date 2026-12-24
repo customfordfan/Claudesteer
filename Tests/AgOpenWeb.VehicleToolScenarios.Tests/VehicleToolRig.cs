@@ -304,6 +304,16 @@ public sealed class VehicleToolRig : IAsyncDisposable
         services.AddSingleton<AgOpenWeb.ViewModels.RenderPose>();
         services.AddSingleton(sp => AgOpenWeb.RemoteWiring.BackendServices.FieldProgress(sp)); // the ground left to paint, the job's pace (fork only)
         services.AddSingleton<AgOpenWeb.Services.Implement.ImplementGpsService>(); // the implement's GPS (fork only): its port opens only with its setting on
+        // Forwards or reverse at the start with one antenna (fork only): the heading kept where the
+        // tractor is parked, and the first bend's check, as the heads register it
+        // (BackendServices); the GPS cycle's pose step takes it from here.
+        services.AddSingleton(sp => new AgOpenWeb.Services.Gps.StartDirectionService(
+            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+            sp.GetRequiredService<IGpsHeadingFusionService>(),
+            sp.GetService<IAutoSteerService>(),
+            sp.GetService<IGpsSimulationService>(),
+            sp.GetService<IUiDispatcher>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
         services.AddSingleton<IGpsPipelineService, GpsPipelineService>();
         services.AddSingleton<IMapService, NullMapService>();
     }
@@ -466,6 +476,8 @@ public sealed class VehicleToolRig : IAsyncDisposable
         }
         catch { /* the run is over; a save fault was already logged */ }
         try { await Server.StopAsync(); } catch { }
+        // As WebBackend.StopServices: a heading still to be written is written before the folder goes.
+        try { Services.GetService<AgOpenWeb.Services.Gps.StartDirectionService>()?.Stop(); } catch { }
         if (Services is IDisposable d) { try { d.Dispose(); } catch { } }
         _hostLoop.Dispose();
     }
@@ -475,6 +487,7 @@ public sealed class VehicleToolRig : IAsyncDisposable
     private sealed class NoNetworkInterfaces : ILocalNetworkInfoProvider
     {
         public IReadOnlyList<LocalNetworkAddress> GetIPv4Addresses() => Array.Empty<LocalNetworkAddress>();
+        public bool LoopbackOnly => true; // a real module on the LAN is not heard either
     }
 
     /// <summary>Imagery capture needs the internet; the harness has none (the host then

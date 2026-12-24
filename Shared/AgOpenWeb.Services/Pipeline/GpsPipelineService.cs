@@ -221,6 +221,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     // (also off and on again between two cycles: TakeHostChanges) or no hard fence. Cycle-owned.
     private readonly FenceInTurnWatch _fenceInTurn = new();
 
+    /// <summary>The curvature the tractor is driving, from its own fixes: where the fence and hard obstacle guards'
+    /// look-ahead starts (<see cref="GuardSteering"/>). The cycle's worker. Fork only.</summary>
+    private readonly DrivenCurvature _driven = new();
+
     // ── The way through the headland at a dead end (fork only) ──────────
     // No U-turn at the end of the pass ahead: a way on through the headland to a pass still to do,
     // looked for in the background, offered or driven (HeadlandWayStep). Driven, it is the way onto
@@ -567,7 +571,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
         ConfigurationStore configStore,
         IPositionEstimator? positionEstimator = null,
         TurnPlannerService? turnPlanner = null,
-        Track.GoAroundPasses? goAround = null)
+        Track.GoAroundPasses? goAround = null,
+        Gps.StartDirectionService? startDirection = null) // fork only: forwards or reverse at the start, one antenna
     {
         _gpsService = gpsService;
         // One set of bent passes and pins for the pipeline and the U-turn planner: given by the
@@ -592,7 +597,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _autoSteerRules = new AutoSteerRules(configStore, audioService);
         _headlandStep = new HeadlandStep(configStore, sectionControlService);
         _intents = intents;
-        _poseStep = new PoseStep(configStore, headingFusion);
+        _poseStep = new PoseStep(configStore, headingFusion, startDirection);
         _logger = logger;
         if (youTurnStateMachine?.GoAround is { } planners && !ReferenceEquals(_goAround, planners))
             _logger.LogWarning("[Go around] The pipeline and the U-turn planner were given two sets of bent passes: the planner does not see the sides the pipeline holds round an obstacle");
@@ -1958,6 +1963,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 5: the fix's pose (PoseStep) ────────────────────────────
         _poseStep.SimulatorEnabled = simulatorEnabled; // the RTK hold is never used with it (fork only)
+        _poseStep.AutoSteerEngaged = autoSteerEngaged; // a heading is turned round only while it is off (fork only)
         _poseStep.Locate(data, ref pos, committedLocalPlane, hasActiveField, driftE, driftN,
             out LocalPlane? firstFixLocalPlane, out LocalPlane? replacementLocalPlane, out double replacementDistanceKm,
             out FarFromFieldWarning? farFromFieldWarning, out LocalPlane? headingPlane, out string? jumpNotice,
@@ -1969,6 +1975,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if (_poseStep.RtkHoldLimitReached && _configStore.Connections.RtkLostAlarm)
             _audioService.Play(SoundEffect.RtkLost);
         _guidance.SetReverse(_poseStep.IsReverse);
+        _driven.Add(driftedEasting, driftedNorthing, headingRad, _poseStep.IsReverse); // the guards' look-ahead (fork only)
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
 
@@ -2020,7 +2027,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         passNumber = _guidance.PassNumber;
         nudgeOffset = _guidance.NudgeOffset;
 
-        if (_uTurnStep.OnYouTurnSwitch(youTurnEnabled))
+        if (_uTurnStep.OnYouTurnSwitch(youTurnEnabled, canFinish: autoSteerEngaged && hasTickableTrack))
         {
             isYouTurnTriggered = false;
             isInYouTurn = false;
@@ -2511,6 +2518,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // nowhere, and the tractor was steered back towards its pass, or along it the wrong way, across the
         // fence, the implement up to 3.9 m over it before the tractor itself was outside (the beta robot on
         // 7ed828ed, the night of 13 Dec 2026: 71 cases; PlannedTurnFenceTests). Fork only.
+        // The wheels turn towards that angle over the look-ahead no faster than the steering turns them,
+        // from the angle that drives the curvature measured on the tractor's way now (GuardSteering):
+        // taken to be at the angle asked at once, wheels still turned the other way as AutoSteer joined a
+        // line read as turning the implement back in, and an 8 m front boom's end went 1.4 m over the fence
+        // with AutoSteer on (the beta robot on Eucaliptal, the night of 21 Dec 2026; FenceGuardSlowWheelsTests).
         if (autoSteerEngaged && !_poseStep.IsReverse && !_uTurnStep.IsExecuting
             && _guidance.LastLineSteerAngle is double lastSteer
             && boundary?.OuterBoundary is { IsHard: true, IsValid: true } hardOuter
@@ -2528,9 +2540,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             var toolCentre = new Vec3(guardPos.Easting + Math.Cos(guardHeading) * offset,
                 guardPos.Northing - Math.Sin(guardHeading) * offset, guardPos.Heading);
             double reach = toolWidth / 2;
-            double curvature = HardFenceGuard.Curvature(lastSteer, config.Vehicle.Wheelbase, config.Vehicle.MaxSteerAngle);
+            var steering = GuardSteering(lastSteer, pos.Speed, config);
             double outBy = HardFenceGuard.HeadingOut(hardOuter, toolCentre, guardHeading, reach, lookAhead,
-                new Vec3(driftedEasting, driftedNorthing, headingRad), curvature, TrailOf(config));
+                new Vec3(driftedEasting, driftedNorthing, headingRad), steering, TrailOf(config));
             if (outBy > 0)
             {
                 autoSteerEngaged = false;
@@ -2662,7 +2674,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             double lookOffLine = Math.Abs(pos.Speed) > HardFenceGuard.MovingSpeed
                 ? Math.Max(lookAhead, HardFenceGuard.MinLookAhead) : lookAhead;
             double reach = toolWidth / 2 + Math.Abs(config.Tool.Offset);
-            double curvature = HardFenceGuard.Curvature(steerNow, config.Vehicle.Wheelbase, config.Vehicle.MaxSteerAngle);
+            var steering = GuardSteering(steerNow, pos.Speed, config);
             var pivotNow = new Vec3(driftedEasting, driftedNorthing, headingRad);
             var trail = TrailOf(config);
             // A low obstacle (a ditch) the implement passes over is not the implement's to keep out of; the
@@ -2681,7 +2693,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 bool inIt = HardFenceGuard.In(inner, guardPos, guardHeading, reach) > HardFenceGuard.ObstacleMargin;
                 if (!inIt && (turning || (!offLine && !turnedAt))) continue;
                 if (!inIt && HardFenceGuard.HeadingIn(inner, guardPos, guardHeading, reach, offLine ? lookOffLine : lookOnLine,
-                        pivotNow, curvature, trail) <= 0) continue;
+                        pivotNow, steering, trail) <= 0) continue;
                 autoSteerEngaged = false;
                 autoSteerDisengaged = true;
                 disengageReason = inIt ? HardObstacleInReason(i) : HardObstacleReason(i);
@@ -3418,6 +3430,23 @@ public sealed class GpsPipelineService : IGpsPipelineService
     internal const double JoinWithinDeg = 45;
 
     private static readonly double JoinWithinCos = Math.Cos(JoinWithinDeg * Math.PI / 180.0);
+
+    /// <summary>
+    /// How the tractor steers over the guards' look-ahead (fork only): its wheels at the angle that drives the curvature
+    /// measured on its own way now (<see cref="DrivenCurvature"/>), turning towards <paramref name="askedDeg"/>, the
+    /// angle the line asked, no faster than the steering turns them (AutoSteer › wheel speed as Tune steering measured
+    /// it, else 15°/s, as the simulator and the U-turn warning take it) at <paramref name="speed"/> (m/s; under
+    /// <see cref="HardFenceGuard.MovingSpeed"/> taken as that). Before a curvature is measured (just engaged from
+    /// standing, a jump), the angle asked all along, as before.
+    /// </summary>
+    private HardFenceGuard.Steering GuardSteering(double askedDeg, double speed, ConfigurationStore config)
+    {
+        double wheelbase = config.Vehicle.Wheelbase;
+        double wheelSpeed = GpsSimulationService.WheelSpeed(config.AutoSteer.WheelSpeedDegS);
+        double moving = double.IsFinite(speed) ? Math.Max(Math.Abs(speed), HardFenceGuard.MovingSpeed) : HardFenceGuard.MovingSpeed;
+        return HardFenceGuard.Steering.Towards(_driven.WheelAngleDeg(wheelbase), askedDeg, wheelSpeed / moving,
+            wheelbase, config.Vehicle.MaxSteerAngle);
+    }
 
     /// <summary>A trailed or TBT implement for the guards' look-ahead to pull along the curve steered
     /// (<see cref="HardFenceGuard.Trail"/>), with the tank's heading now; null for a fixed one.</summary>

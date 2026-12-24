@@ -390,7 +390,7 @@ Get the [Beta build of this fork](https://github.com/customfordfan/claudesteer/r
 - Its title shows when it was built and from which commit.
 - Links below that point to AgOpenGPS-Official give you the official build, without the changes above.
 
-The beta is not rebuilt on a schedule. To build a new one from `implements-extras`, go to Actions › Build Deployment Bundles › Run workflow, and keep "publish" on `beta`.
+The beta is not rebuilt on a schedule. To build a new one from `implements-extras`, go to Actions › Build Deployment Bundles › Run workflow, and keep "publish" on `beta`. Its page lists the pull requests merged since the beta before it.
 
 ## Branches and tags
 
@@ -413,6 +413,10 @@ Tags:
 [![Translation status](https://hosted.weblate.org/widget/agopengps/agopenweb/svg-badge.svg)](https://hosted.weblate.org/projects/agopengps/agopenweb/)
 
 [![Beta build](https://img.shields.io/github/release-date-pre/AgOpenGPS-Official/AgOpenWeb?label=beta%20build&style=for-the-badge&color=brightgreen)](https://github.com/AgOpenGPS-Official/AgOpenWeb/releases/tag/beta)
+
+> **🛠️ Contributing? Read [the rules for a pull request](CONTRIBUTING.md#before-you-open-a-pull-request) first.**
+> A change starts as an issue the maintainers have accepted. The PR delivers the whole change and its own tests, and the author fixes what review finds.
+> After Release 1, every PR also carries the report of a clean harness round, run in the author's fork ([how](Docs/HARNESS_ROUND.md)). A PR without one is not reviewed.
 
 > **⬇️ Download the [Beta build](https://github.com/AgOpenGPS-Official/AgOpenWeb/releases/tag/beta). It is rebuilt from `develop` as fixes land and has all the latest fixes. Please install it, and check the problem still happens on it, before you open an issue.**
 

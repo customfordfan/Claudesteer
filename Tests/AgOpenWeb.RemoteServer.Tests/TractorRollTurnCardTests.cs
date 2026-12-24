@@ -32,12 +32,11 @@ public class TractorRollTurnCardTests
     /// <summary>The bytes written after it: the 100 Hz control loop's delivered rate (f32, f32, f32, u8; official #1074).</summary>
     public const int ControlLoopBytes = 4 + 4 + 4 + 1;
 
-    /// <summary>The installer lock (u8, u32, f32, f32), after the control loop's: the last of the fork's tail
-    /// (<see cref="InstallerLockPageTests"/>).</summary>
+    /// <summary>The installer lock (u8, u32, f32, f32), after the control loop's (<see cref="InstallerLockPageTests"/>).</summary>
     public const int InstallerLockBytes = InstallerLockPageTests.TailBytes;
 
     /// <summary>Every byte written after this card's.</summary>
-    public const int AfterTractorTurn = ImplementGpsTowBetweenFrameTests.ForkTailBytes + ControlLoopBytes + InstallerLockBytes;
+    public const int AfterTractorTurn = ImplementGpsTowBetweenFrameTests.ForkTailBytes + ControlLoopBytes + InstallerLockBytes + InstallerLockPageTests.After;
 
     private static readonly StatusDto Base = Projector().BuildStatus();
 
@@ -123,7 +122,7 @@ public class TractorRollTurnCardTests
             + " + ' stalled=' + s.controlLoopStalled + ' card=' + (t ? t.step : 'none') + '|');";
         Assert.Multiple(() =>
         {
-            var upToLock = frame[..^InstallerLockBytes];
+            var upToLock = frame[..^(InstallerLockBytes + InstallerLockPageTests.After)];
             Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 13)), Is.EqualTo(99.5f));
             Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 9)), Is.EqualTo(100f));
             Assert.That(BinaryPrimitives.ReadSingleLittleEndian(upToLock.AsSpan(upToLock.Length - 5)), Is.EqualTo(23.25f));
@@ -187,10 +186,10 @@ public class TractorRollTurnCardTests
             show('no service', { place: 255, step: 0, checks: 0, off: NaN, across: NaN, along: NaN }); press('tt-go');
             show('ready', { step: 0, ...ready }); press('tt-go');
             show('first way', { place: 2, step: 1, left: 6.2, ...ready }); press('tt-go');
-            show('turned', { place: 2, step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 }); press('tt-go'); press('tt-cancel');
-            show('in the wizard', { place: 1, step: 3, left: 0.4, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 });
+            show('turned', { place: 2, step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 }); press('tt-go'); press('tt-cancel');
+            show('in the wizard', { place: 1, step: 3, left: 0.4, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 });
             iHoldControl = false;
-            show('looking', { place: 2, step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 }); press('tt-go'); press('tt-cancel');
+            show('looking', { place: 2, step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 }); press('tt-go'); press('tt-cancel');
             out('sent: ' + sent.filter(s => !s.startsWith('roll.turnRound|watch')).map(s => s.split('@')[0]).join(' '));
             """);
         Assert.That(run.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
@@ -200,11 +199,11 @@ public class TractorRollTurnCardTests
             "ready: [Not started] go=Zero by turning round | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still",
             "first way: [Measuring the first way] go=Measuring the first way… 7 s disabled cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still",
             "turned: [First way measured: turn round] go=Turned round: measure the second way cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still"
-                + " | turned-ok=Turned 177.6° side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (50 at most), 0.5 m along (1 at most)",
+                + " | turned-ok=Turned 177.6° side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (15 at most), 12 cm along (25 at most)",
             "in the wizard: [Under way in the steer wizard: Measuring the second way] go=Measuring the second way… 1 s disabled cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still"
-                + " | turned-ok=Turned 177.6° side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (50 at most), 0.5 m along (1 at most)",
+                + " | turned-ok=Turned 177.6° side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (15 at most), 12 cm along (25 at most)",
             "looking: [First way measured: turn round] go=Turned round: measure the second way disabled cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still"
-                + " | turned-ok=Turned 177.6° side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (50 at most), 0.5 m along (1 at most)",
+                + " | turned-ok=Turned 177.6° side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (15 at most), 12 cm along (25 at most)",
             "sent: roll.turnRound|start roll.turnRound|second roll.turnRound|cancel",
         }).AsCollection);
     }
@@ -366,6 +365,7 @@ public class TractorRollTurnCardTests
             """);
         script.AppendLine(Slice(network, "const RT_HEARD = ", ";\n"));
         script.AppendLine(Slice(network, "const RT_BAR_DEG = ", ";"));
+        script.AppendLine(Slice(network, "const RT_VIEW_W = ", "\n}\n"));
         script.AppendLine(Slice(network, "function drawRollTurnBox(", "\n}\n"));
         script.AppendLine(Slice(wizards, "function tractorTurnTexts(", "\n}\n"));
         script.AppendLine(Slice(wizards, "function tractorTurnBox(", "\n}\n"));

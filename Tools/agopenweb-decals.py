@@ -2,12 +2,12 @@
 # AgOpenWeb
 # Copyright (C) 2024-2026 AgOpenWeb Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Writes AgOpenWeb where AgOpenGPS was on the side pictures of the vehicles (fork only).
+"""Writes AgOpenWeb where AgOpenGPS was on the side pictures of the vehicles.
 
     python3 Tools/agopenweb-decals.py [out_dir]
 
 The vehicles drawn in the setup pages and the steer wizard came from AgOpenGPS with "AgOpenGPS" in white on a black
-decal on the bonnet (Renato, 21 Dec 2026: "o trator tem o texto AgOpenGPS"). For each picture below, its decal (the
+decal on the bonnet (seen 21 Dec 2026). For each picture below, its decal (the
 largest black piece in the box given, in the picture's own pixels) keeps its own outline: its old letters are painted
 out in its black (their parts over its edge filled from the body round them) and AgOpenWeb is written on it in white,
 at its slant, 70 % of its height. The model's name under it (T502,

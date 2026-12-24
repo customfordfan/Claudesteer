@@ -33,11 +33,14 @@ internal sealed class PoseStep
 {
     private readonly ConfigurationStore _configStore;
     private readonly IGpsHeadingFusionService _headingFusion;
+    private readonly Gps.StartDirectionService? _startDirection; // forwards or reverse at the start (fork only)
 
-    public PoseStep(ConfigurationStore configStore, IGpsHeadingFusionService headingFusion)
+    public PoseStep(ConfigurationStore configStore, IGpsHeadingFusionService headingFusion,
+        Gps.StartDirectionService? startDirection = null)
     {
         _configStore = configStore;
         _headingFusion = headingFusion;
+        _startDirection = startDirection;
     }
 
     // Re-anchor the temporary first-fix LocalPlane when the live GPS jumps
@@ -78,6 +81,9 @@ internal sealed class PoseStep
 
     /// <summary>The simulator is the position source of this fix: the RTK hold is never used with it (fork only).</summary>
     public bool SimulatorEnabled { get; set; }
+    /// <summary>AutoSteer is on in this cycle: a heading found the wrong way round is turned round only while it is
+    /// off (fork only).</summary>
+    public bool AutoSteerEngaged { get; set; }
     /// <summary>The RTK hold: its offset is this fix's (fork only).</summary>
     public RtkLossHold RtkHold => _rtkHold;
     /// <summary>What the operator is told of the RTK hold this fix, null for nothing (fork only).</summary>
@@ -198,6 +204,8 @@ internal sealed class PoseStep
         if (SimulatorEnabled != _rtkHoldSimulator)
         {
             _rtkHold.Reset(); // another position source
+            // ... whose antennas' heading is not the one to go on from when this source's is missing (fork only).
+            _headingFusion.AnotherSource();
             _rtkHoldSimulator = SimulatorEnabled;
         }
         RtkHoldNotice = null;
@@ -218,9 +226,15 @@ internal sealed class PoseStep
         // with the dual-antenna-aware / fix-to-fix / IMU-blended value.
         // Receives real local easting/northing — see TMP-009 in the parking lot.
         _sentenceHeading = pos.Heading;
+        // Forwards or reverse at the start with one antenna (fork only): the heading kept where the tractor was
+        // parked is offered before the fusion looks at the fix, and after it the first bend and the travel check the
+        // heading, which comes back turned round when this fix showed it the wrong way round.
+        _startDirection?.Before(pos.Latitude, pos.Longitude, pos.Speed * 3.6, data.FixQuality, SimulatorEnabled);
         double fusedHeading = _headingFusion.FuseHeading(
             pos.Heading, data.ImuHeading, data.ImuValid,
             pos.Speed, posEasting, posNorthing, data.HasDualHeading);
+        if (_startDirection is not null)
+            fusedHeading = _startDirection.After(fusedHeading, posEasting, posNorthing, AutoSteerEngaged);
         _headingFusion.UpdateDualHeadingWarning(data.FixQuality);
         pos = pos with { Heading = fusedHeading };
         // A sideways position jump (the receiver changed its solution): the heading was kept

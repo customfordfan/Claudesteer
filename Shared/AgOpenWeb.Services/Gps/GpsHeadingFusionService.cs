@@ -4,6 +4,7 @@
 
 using System;
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.GPS;
 using AgOpenWeb.Models.Timing;
 using AgOpenWeb.Services.Interfaces;
 
@@ -46,6 +47,21 @@ namespace AgOpenWeb.Services.Gps;
 /// raises <see cref="IsDualHeadingOffTravel"/>, and AutoSteer won't steer with it: guidance
 /// would steer for a tractor driving across its line. A 180° error reads as reversing.
 ///
+/// Forwards or reverse at the start (fork only): the first heading with one antenna is taken from the first metres
+/// driven, as forwards. Standing where it was last parked, the heading kept then is taken instead
+/// (<see cref="OfferParkedHeading"/>), and a bend can turn a heading taken the wrong way round
+/// (<see cref="TurnRound"/>); <see cref="KnownBy"/> says how the heading was learned. Never while the antennas'
+/// heading is the heading; with Dual GPS on and that heading missing, as with one antenna.
+///
+/// The antennas' heading lost (fork only): with Dual GPS on, a fix with no antennas' heading right after one that had
+/// it (trees, the second antenna's cable, a receiver that lost its heading solution) goes on from the antennas' last
+/// heading and reverse state (<see cref="KeepDualHeading"/>), where the single-antenna path was started from nothing:
+/// the first move after it taken as forwards, and with an IMU the IMU's own heading, from its own zero, until then.
+/// Not after the fixes stopped for more than <see cref="DualKeptGapSeconds"/>, nor from another position source
+/// (<see cref="AnotherSource"/>): started from nothing, as before. And the antennas' heading standing in for the IMU
+/// (Auto dual fix) is the first heading itself, never the first move's, and is not read with an offset learned for
+/// the IMU while it was missing.
+///
 /// Not ported: the forward/reverse steer-angle heading compensation. AgOpenGPS
 /// also corrects the fix for antenna offset and roll before taking the fix-to-fix
 /// heading; AgOpenWeb applies that transform after this stage, on the raw fixes.
@@ -53,7 +69,7 @@ namespace AgOpenWeb.Services.Gps;
 public class GpsHeadingFusionService : IGpsHeadingFusionService
 {
     private const int TotalFixSteps = 10;           // AgOpenGPS totalFixSteps
-    private const double StartSpeedKmh = 1.5;       // no first heading below this (AgOpenGPS)
+    public const double StartSpeedKmh = 1.5;        // no first heading below this (AgOpenGPS)
     private const double HalfPi = Math.PI / 2;      // AgOpenGPS uses 1.57
     /// <summary>The web slider stores the GPS share, 0–1. AgOpenGPS's slider is GPS %
     /// 0–100 with weight = % × 0.002, so weight = share × 0.2 (default 0.3 → 0.06).</summary>
@@ -83,6 +99,46 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     private bool _isReverseWithImu;
     private bool _hasReverseFix;
     private double _reverseFixE, _reverseFixN;
+
+    // Forwards or reverse at the start (fork only).
+    private double _parkedOffer = double.NaN; // a heading kept where the vehicle was parked, for the next fix
+    private bool _parkedAgain;                // ... taken also over a heading learned (the receiver or IMU started again)
+    private bool _operatorReset;              // Reset Direction: the next first heading is the operator's
+    private bool _lastFixDual;                // the last fix's heading was the dual antenna's
+
+    // The antennas' heading lost with Dual GPS on (fork only).
+    private bool _hasFixStamp;                // a fix was fused before
+    private long _fixStamp;                   // ... then, on the monotonic clock
+    private bool _anotherSource;              // the next fix comes from another position source than the last
+    private bool _imuOffsetOwed;              // the antennas' heading was kept at a fix with no IMU heading to set on it
+    private bool _offsetIsDuals;              // the IMU offset is the one of the antennas' heading standing in for it
+
+    /// <summary>How the way the vehicle faces was learned (fork only).</summary>
+    public HeadingKnownBy KnownBy { get; private set; }
+
+    /// <summary>The last fix took the heading offered by <see cref="OfferParkedHeading"/> (fork only).</summary>
+    public bool TookParkedHeading { get; private set; }
+
+    /// <inheritdoc/>
+    public void OfferParkedHeading(double headingDeg, bool again = false)
+    {
+        _parkedOffer = headingDeg;
+        _parkedAgain = again;
+    }
+
+    /// <inheritdoc/>
+    public void ConfirmFirstMove()
+    {
+        if (KnownBy == HeadingKnownBy.FirstMove && !IsReverse) KnownBy = HeadingKnownBy.Travel;
+    }
+
+    /// <summary>The antennas' last heading is kept only when the fix without it comes this soon after the fix that
+    /// had it, s (fork only). After a longer silence (the module off and on, the key off with the tablet on) the
+    /// vehicle may have been moved, and the heading is learned again, as before.</summary>
+    public const double DualKeptGapSeconds = 2.0;
+
+    /// <inheritdoc/>
+    public void AnotherSource() => _anotherSource = true;
 
     /// <summary>Travel over which the dual heading is held against the direction moved, m.</summary>
     public const double DualCheckDistance = 2.0;
@@ -175,19 +231,47 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
     {
         var con = Connections;
         double speedKmh = Math.Abs(speedMs) * 3.6;
+        double parkedOffer = _parkedOffer;   // for this fix only (fork only)
+        bool parkedAgain = _parkedAgain;
+        _parkedOffer = double.NaN;
+        _parkedAgain = false;
+        TookParkedHeading = false;
+        // The fix before this one had the antennas' heading, came from this position source and came just now
+        // (fork only): what a fix without that heading goes on from.
+        var clock = Clock.Current;
+        long stamp = clock.GetTimestamp();
+        double since = _hasFixStamp ? clock.ElapsedSeconds(_fixStamp, stamp) : double.NaN;
+        bool dualJustBefore = _lastFixDual && !_anotherSource && since >= 0 && since <= DualKeptGapSeconds;
+        _fixStamp = stamp; _hasFixStamp = true;
+        _anotherSource = false;
+        _lastFixDual = con.IsDualGps && hasDualHeading;
+
+        // The IMU heading this fix, if any (radians).
+        double? imu = imuValid ? ToRad(imuHeading) : null;
 
         // Dual GPS on, but this fix has no antenna heading ($PANDA: the heading field
         // is the IMU's). Don't treat it as one: fall through to Fix, as with Dual off.
         bool wasMissing = IsDualHeadingMissing;
         IsDualHeadingMissing = con.IsDualGps && !hasDualHeading;
+        if (!IsDualHeadingMissing) _imuOffsetOwed = false;
         if (IsDualHeadingMissing && !wasMissing)
         {
-            // The dual path marked the heading as started without learning the IMU
-            // offset; restart Fix so the offset snaps onto the first fix-to-fix heading.
-            // Otherwise the raw IMU heading meets the travel heading and reads as reverse.
-            _hasReverseFix = false;
-            _isFirstHeadingSet = false;
-            Reset();
+            if (dualJustBefore && _hasHeading && _isFirstHeadingSet)
+            {
+                // The antennas said where the vehicle faces a moment ago: Fix goes on from there (fork only).
+                KeepDualHeading(imu);
+            }
+            else
+            {
+                // The dual path marked the heading as started without learning the IMU
+                // offset; restart Fix so the offset snaps onto the first fix-to-fix heading.
+                // Otherwise the raw IMU heading meets the travel heading and reads as reverse.
+                _hasReverseFix = false;
+                _isFirstHeadingSet = false;
+                _imuOffsetOwed = false;
+                KnownBy = HeadingKnownBy.None;
+                Reset();
+            }
         }
 
         // Reset Direction (the operator tapped the vehicle): start over as if no heading
@@ -200,22 +284,36 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
                 _isFirstHeadingSet = false;
                 IsReverse = _isReverseWithImu = IsChangingDirection = false;
                 _filteredDelta = 0;
+                KnownBy = HeadingKnownBy.None;
+                _operatorReset = true; // the operator drives forwards from here (fork only)
+                _imuOffsetOwed = false;
                 Reset();
             }
         }
 
-        // The IMU heading this fix, if any (radians).
-        double? imu = imuValid ? ToRad(imuHeading) : null;
+        // The antennas' heading was kept at a fix with no IMU heading, and here is the first one: its offset is set on
+        // the heading held since, as it would have been at that fix (fork only).
+        if (_imuOffsetOwed && imu is double owed)
+        {
+            _imuGpsOffset = Wrap(AngleDelta(owed, _fixHeading));
+            _isReverseWithImu = IsReverse;
+            _imuOffsetOwed = false;
+        }
+
         ImuCorrectedDeg = imu is double ir ? Wrap(ir + _imuGpsOffset) * 180.0 / Math.PI : double.NaN;
 
         bool useFix = true;
+        bool standsIn = false;                    // the antennas' heading stands in for the IMU this fix
         if (!(con.IsDualGps && hasDualHeading)) ClearDualCheck();
         if (con.IsDualGps && hasDualHeading)
         {
             double dual = Wrap(ToRad(gpsHeading + con.DualHeadingOffset));
             CheckDualAgainstTravel(dual, easting, northing, speedKmh, con.DualHeadingOffset);
             if (con.AutoDualFix && speedKmh > con.DualSwitchSpeed)
+            {
                 imu = dual;                       // dual stands in for the IMU
+                standsIn = true;
+            }
             else
                 useFix = false;
 
@@ -227,6 +325,8 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
                 DetectDualReverse(dual, easting, northing, con.DualReverseDistance);
                 _isFirstHeadingSet = _hasHeading = true;
                 _lastWasDual = true;
+                KnownBy = HeadingKnownBy.Dual;
+                _operatorReset = false;
                 _fixHeading = _gpsHeading = dual;
                 PushStep(easting, northing);
                 _hasPrevFix = false;          // the dual heading takes no fix-to-fix heading
@@ -236,6 +336,24 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
 
         // ── Fix ──────────────────────────────────────────────────────────
         _lastWasDual = false;
+        if (standsIn)
+        {
+            // The antennas' heading standing in for the IMU is where the vehicle faces (fork only): it is not read with
+            // an offset learned for the IMU itself while the antennas' heading was missing (the IMU's zero is its own:
+            // back at speed, the heading was that far out and forwards read as reverse), and it is the antennas'
+            // heading however the one before it was learned.
+            if (!_offsetIsDuals)
+            {
+                _imuGpsOffset = 0;
+                _offsetIsDuals = true;
+            }
+            KnownBy = HeadingKnownBy.Dual;
+            _operatorReset = false;
+        }
+        else
+        {
+            _offsetIsDuals = false;
+        }
 
         // A position jump: the receiver changed its solution (another base, a re-fix) and the
         // reported position moved sideways while the tractor drove on. A heading taken across
@@ -254,6 +372,25 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             Reset();
             PushStep(easting, northing);
             return ByPass(gpsHeading, imu);
+        }
+        if (standsIn && !_isFirstHeadingSet && imu is double facing)
+        {
+            // No first heading yet (the app started with the vehicle already above the switch speed, Reset Direction)
+            // and the antennas say where it faces: that is the first heading, not the first move taken as forwards,
+            // which backing locked the offset half a turn out with two antennas (fork only).
+            StartFrom(facing, easting, northing, imu);
+            return Output(_fixHeading);
+        }
+        if ((!_isFirstHeadingSet || parkedAgain) && double.IsFinite(parkedOffer) && !_lastFixDual)
+        {
+            // Standing where it was parked: the heading kept then is the first heading, so the first metre driven is
+            // compared with it as any other; taken again over a heading learned when the receiver or the IMU started
+            // again while the vehicle stood (an IMU's heading starts from a new zero). Never at a fix with the
+            // antennas' heading (fork only).
+            StartFrom(ToRad(parkedOffer), easting, northing, imu);
+            KnownBy = HeadingKnownBy.Parked;
+            TookParkedHeading = true;
+            return Output(_fixHeading);
         }
         if (!_isFirstHeadingSet)
         {
@@ -471,7 +608,88 @@ public class GpsHeadingFusionService : IGpsHeadingFusionService
             _fixHeading = Wrap(imuRad + _imuGpsOffset);
         }
         _isFirstHeadingSet = _hasHeading = true;
+        // The first metres taken as forwards; after Reset Direction the operator drove forwards (fork only). A dual
+        // heading standing in for the IMU (Auto dual fix) is the dual antenna's.
+        KnownBy = _lastFixDual ? HeadingKnownBy.Dual : _operatorReset ? HeadingKnownBy.Operator : HeadingKnownBy.FirstMove;
+        _operatorReset = false;
+        _imuOffsetOwed = false;
         return true;
+    }
+
+    // The antennas' heading has just stopped coming with Dual GPS on (fork only): the single-antenna path goes on from
+    // the heading and the reverse state they last gave, instead of starting from nothing. The IMU's offset is set on
+    // that heading (the dual path never learned it: the IMU's zero is its own), or owed until the IMU's heading comes;
+    // without an IMU the filter that tells reverse starts in the state the antennas read. The stored fixes start again
+    // here, so no heading is taken across the fix the heading was lost at: where the receiver lost its position with
+    // it, that fix is nowhere.
+    private void KeepDualHeading(double? imu)
+    {
+        _gpsHeading = _fixHeading;
+        _filteredDelta = IsReverse ? Math.PI : 0;
+        _isReverseWithImu = IsReverse;
+        IsChangingDirection = false;
+        _offsetIsDuals = false;
+        _imuOffsetOwed = imu is null;
+        if (imu is double imuRad) _imuGpsOffset = Wrap(AngleDelta(imuRad, _fixHeading));
+        Reset();
+    }
+
+    // The first heading given (fork only): the heading kept where the vehicle was parked, or the antennas' own. The IMU's offset is snapped
+    // onto it, the step history starts here and the vehicle is taken as going forwards until a fix-to-fix heading says.
+    private void StartFrom(double headingRad, double easting, double northing, double? imu)
+    {
+        _gpsHeading = _fixHeading = Wrap(headingRad);
+        if (imu is double imuRad) _imuGpsOffset = Wrap(AngleDelta(imuRad, _fixHeading));
+        _filteredDelta = 0;
+        IsReverse = _isReverseWithImu = IsChangingDirection = false;
+        Reset();
+        PushStep(easting, northing);
+        _isFirstHeadingSet = _hasHeading = true;
+        _operatorReset = false;
+        _imuOffsetOwed = false;
+    }
+
+    /// <inheritdoc/>
+    public bool TurnRound(HeadingKnownBy by = HeadingKnownBy.Bend)
+    {
+        // With reverse detection off there is no reverse to tell: the heading follows the travel.
+        if (!_hasHeading || !_isFirstHeadingSet || _lastFixDual || _lastWasDual
+            || !Connections.ReverseDetection) return false;
+        // The heading, the fix-to-fix one it is compared with and the IMU's offset all face the other way; without an
+        // IMU the filter of how far the travel is from the heading turns round with it (near 0 going the way the
+        // heading faces, near π the other way).
+        _imuGpsOffset = Wrap(_imuGpsOffset + Math.PI);
+        _gpsHeading = Wrap(_gpsHeading + Math.PI);
+        _fixHeading = Wrap(_fixHeading + Math.PI);
+        _filteredDelta = Math.PI - Math.Clamp(_filteredDelta, 0, Math.PI);
+        IsReverse = !IsReverse;
+        _isReverseWithImu = IsReverse;
+        IsChangingDirection = false;
+        KnownBy = by;
+        _operatorReset = false;
+        return true;
+    }
+
+    /// <inheritdoc/>
+    public void StartAgain()
+    {
+        // The heading was the antennas': nothing was learned to forget, and the next fix says (AnotherSource).
+        if (_lastWasDual || _lastFixDual) return;
+        _isFirstHeadingSet = false;
+        IsReverse = _isReverseWithImu = IsChangingDirection = false;
+        _filteredDelta = 0;
+        KnownBy = HeadingKnownBy.None;
+        _operatorReset = false;
+        _imuOffsetOwed = false;
+        _hasPrevFix = false; // the step to the other source's position is no jump of the receiver's
+        Reset();
+    }
+
+    /// <inheritdoc/>
+    public void BendAgreed()
+    {
+        if (KnownBy is HeadingKnownBy.FirstMove or HeadingKnownBy.Parked or HeadingKnownBy.Travel or HeadingKnownBy.Operator)
+            KnownBy = HeadingKnownBy.Bend;
     }
 
     // No new fix-to-fix heading this time. With an IMU, heading follows it (plus the

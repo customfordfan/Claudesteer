@@ -255,8 +255,9 @@ public class EndOfPassWithoutTurnTests
     public void A_planned_turn_lost_in_the_headland_is_the_end_of_the_pass()
     {
         // The turn is planned when the tractor comes into the headland, so the end of the pass is
-        // not looked at a metre in. Then the turn is lost (here: U-turn switched off) with the
-        // tractor in the headland heading for the fence. The one look had been spent on the turn,
+        // not looked at a metre in. Then the turn is lost (here: cleared as the host does for a moved
+        // line, with U-turns switched off so no other is planned: switched off alone, a turn being
+        // driven is finished) with the tractor in the headland heading for the fence. The one look had been spent on the turn,
         // and AutoSteer steered on. With U-turns off the look is at the turn line (the fence, 50,
         // moved in by the U-turn distance, 2 m).
         FieldWithUTurns();
@@ -264,6 +265,7 @@ public class EndOfPassWithoutTurnTests
         Assert.That(TurnPlanned(), Is.True, "the scenario: a turn is planned");
         Assert.That(WentOff(), Is.Null, "the scenario: nothing to stop for with a turn planned");
 
+        _intents.RequestClearYouTurn();
         _pipeline.SetYouTurnEnabled(false);
         Drive(33.2, 49.6);
 

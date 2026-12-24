@@ -2,16 +2,16 @@
 # AgOpenWeb
 # Copyright (C) 2024-2026 AgOpenWeb Contributors
 # SPDX-License-Identifier: Apache-2.0
-"""Draws again, four times larger, the icons the web client shows larger than their pixels (fork only).
+"""Draws again, four times larger, the icons the web client shows larger than their pixels.
 
     python3 Tools/hires-icons.py [out_dir]
 
 The icons came from AgOpenGPS at 50 to 112 px, made for its own buttons. The page shows some of them much larger (the
 steer wizard's cards at 96 CSS px, the tool and vehicle pages' diagrams at 140 to 187, the edit bars' buttons at 68),
 and on a screen at 150 % or 200 % the browser stretched them 2 to 3.5 times: blurred (Renato, 21 Dec 2026). Each is
-drawn here in its own colours and layout, measured on the original, at 4 times its size (the AutoSteer page's four
-teal tabs, Hardware, Algorithm, Speed Limits and Display, in colours like the tabs beside them), (the same width and height
-ratio, so every place that sizes it is unchanged), drawn 4 times larger again and scaled down for smooth edges.
+drawn here in its own colours and layout, measured on the original, at 4 times its size (the same width and height
+ratio, so every place that sizes it is unchanged; the AutoSteer page's four teal tabs, Hardware, Algorithm, Speed
+Limits and Display, in colours like the tabs beside them, as they were dark teal on the night theme), drawn 4 times larger again and scaled down for smooth edges.
 out_dir defaults to the web client's icons folder.
 """
 import math
@@ -150,6 +150,7 @@ def settings48():
 
 
 def auto_steer_conf():
+    """Fork only: the AutoSteer Configuration button, a blank tile in the official app."""
     ic = Icon(64, 64)
     steering_wheel(ic, 28, 28, 26.5)
     ic.circle(50, 50, 13.6, (0, 0, 0, 0))  # a clear gap round the gear
@@ -410,7 +411,7 @@ def cons_implement_config():
 ICONS = {
     "NavigationSettings.png": navigation_settings,
     "Settings48.png": settings48,
-    "AutoSteerConf.png": auto_steer_conf,
+    "AutoSteerConf.png": auto_steer_conf,  # fork only
     "ST_SteerTab.png": st_steer_tab,
     "OK64.png": ok64,
     "Cancel64.png": cancel64,

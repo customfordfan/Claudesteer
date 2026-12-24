@@ -47,6 +47,26 @@ public class ForkNameTests
     }
 
     [Test]
+    public void The_repository_button_opens_the_forks()
+    {
+        var html = File.ReadAllText(Path.Combine(WwwRoot(), "index.html"));
+        Assert.That(Regex.Matches(html, "data-url=\"([^\"]*)\">GitHub Repository</button>").Select(m => m.Groups[1].Value),
+            Is.EqualTo(new[] { "https://github.com/renatorgr/AgOpenWeb" }));
+    }
+
+    [Test]
+    public void Check_for_updates_asks_about_the_forks_own_beta()
+    {
+        // It opened the official releases, whose app is another one: updated from there, the fork's stayed as it was.
+        // What it asks and offers now: UpdateCheckTests.
+        var html = Regex.Replace(File.ReadAllText(Path.Combine(WwwRoot(), "index.html")), "<!--.*?-->", "", RegexOptions.Singleline);
+        var buttons = Regex.Matches(html, "<button ([^>]*)>Check for Updates</button>");
+        Assert.That(buttons, Has.Count.EqualTo(1), "the Help panel's update button");
+        Assert.That(buttons[0].Groups[1].Value, Is.EqualTo("class=\"fo-btn\" id=\"hp-updates\""), "no page opened by the press alone");
+        Assert.That(File.ReadAllText(Path.Combine(WwwRoot(), "js", "update-check.js")), Does.Contain("const REPO = 'renatorgr/AgOpenWeb'"));
+    }
+
+    [Test]
     public void Every_title_says_it_is_the_fork()
     {
         var html = File.ReadAllText(Path.Combine(WwwRoot(), "index.html"));

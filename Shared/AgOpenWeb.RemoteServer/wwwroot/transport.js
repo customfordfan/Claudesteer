@@ -515,7 +515,7 @@ window.RemoteTransport = {
             controlLoopHz = f32(); controlLoopTargetHz = f32(); controlLoopWorstMs = f32();
             controlLoopStalled = !!u8();
           }
-          // The installer lock (fork only; after the control loop's fields, last): a PIN set, locked now, waiting after
+          // The installer lock (fork only; after the control loop's fields): a PIN set, locked now, waiting after
           // wrong PINs (bits 1, 2, 4), the parts the installer chose (InstallerLockItem bits), the seconds until it locks
           // again (NaN while locked) and the seconds to wait; null from a host from before it (nothing locked).
           let installerLock = null;
@@ -523,6 +523,13 @@ window.RemoteTransport = {
             const flags = u8(), items = dv.getUint32(o, true); o += 4;
             const relockS = f32(), waitS = f32();
             installerLock = { pinSet: !!(flags & 1), locked: !!(flags & 2), waiting: !!(flags & 4), items, relockS, waitS };
+          }
+          // The distance to the corrections' base (m; NaN while not known) and whether it is a virtual one, worked out by
+          // the network near the tractor (fork only; the frame's tail, last); NaN from a host from before it.
+          let baseDistanceM = NaN, baseIsVirtual = false, baseByRadio = false;
+          if (installerLock && o + 5 <= dv.byteLength) {
+            baseDistanceM = f32(); baseIsVirtual = !!u8();
+            if (o < dv.byteLength) baseByRadio = !!u8(); // ... and whether the corrections come by radio
           }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
@@ -538,6 +545,7 @@ window.RemoteTransport = {
             gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, simDrivesSteering, sprayer,
             lineTune, onTwoLinks, secondLinks, dataQuality, implementGps, simRealistic, implementSteer,
             controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled, installerLock,
+            baseDistanceM, baseIsVirtual, baseByRadio,
           });
           break;
         }
@@ -632,7 +640,9 @@ window.RemoteTransport = {
           const gc = i32(); const logs = new Array(gc);
           for (let k = 0; k < gc; k++) logs[k] = { time: str(), level: i32(), message: str() };
           const bugReportStatus = str(), bugReportSendStatus = str();
-          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, bugReportSendStatus });
+          // The frame's tail (fork only): the host's system, for Help › Check for Updates. A host from before it ends here.
+          const platform = o < dv.byteLength ? str() : '';
+          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, bugReportSendStatus, platform });
           break;
         }
         case TYPE.FIELD_TOOLS: {

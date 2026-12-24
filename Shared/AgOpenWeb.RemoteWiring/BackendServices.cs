@@ -250,10 +250,23 @@ public static class BackendServices
         // ... and the turn it gives a trailed implement's sections and painted area, set by that service and read by the
         // control tick (fork only; Sections and painting where it really is, off by default).
         services.AddSingleton<AgOpenWeb.Services.Implement.ImplementSectionHeading>();
+        // The base of corrections that come by radio, heard on UDP 2233 from the steer module (fork only; started and
+        // stopped by WebBackend, the port only opened while the positions come from a module on another address).
+        services.AddSingleton<AgOpenWeb.Services.Gps.RadioCorrectionsService>();
         // The tractor's roll zero by turning round, in the steer wizard's Roll step and on the Tractor Roll Zero card
         // (fork only; started and stopped by WebBackend, the wizard given it as it opens, the card's commands routed to it
         // by RemoteServerWiring).
         services.AddSingleton<AgOpenWeb.Services.AutoSteer.TractorRollTurnZeroService>();
+        // Forwards or reverse known at the start with one antenna (fork only; Fork Extras): the heading kept where the
+        // tractor is parked, the first bend and 100 m at speed. The GPS cycle's pose step calls it round the heading
+        // fusion; WebBackend starts it before the cycle (its file read) and stops it after.
+        services.AddSingleton(sp => new AgOpenWeb.Services.Gps.StartDirectionService(
+            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+            sp.GetRequiredService<IGpsHeadingFusionService>(),
+            sp.GetService<IAutoSteerService>(),
+            sp.GetService<IGpsSimulationService>(),
+            sp.GetService<IUiDispatcher>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
         services.AddSingleton<IGpsPipelineService, GpsPipelineService>();
 
         // No native map control in the web build — the browser/CanvasKit client renders the map.

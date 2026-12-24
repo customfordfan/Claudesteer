@@ -11,7 +11,7 @@ bridge: the AiO board (building `$PANDA` / `$PAOGI`, or in passthrough), a Teens
 doing nothing but serial-to-UDP, or the HAT daemon. The app side is the same for all of
 them.
 
-The app listens on three UDP ports:
+The app listens on these UDP ports:
 
 | Port | Use |
 |---|---|
@@ -19,6 +19,7 @@ The app listens on three UDP ports:
 | 2211 | GPS1 (Ace's convention), for a bridge that keeps two receivers apart |
 | 2222 | GPS2 |
 | 9990 | Fork only, when switched on: a GPS on a trailed implement ([below](#a-gps-on-a-trailed-implement-fork-only)); steers only by moving the line a little, and places the sections where it really is, each when its option is on |
+| 2233 | Fork only, and only while the positions come from another address than this computer's: the corrections a steer module's radio hears, which it shares with the other boards, read for the distance to the base (nothing is sent on) |
 
 The System Data card (Network IO → GPS → More) names the source as `address · port`.
 
@@ -109,6 +110,64 @@ own step taken out too, so no jump either way), the offset goes to 0 at 5 cm/s. 
 each time in a message, and the fix label says how far the position is held. Steps over 5 m and
 fixes more than 1 s apart are followed, not held; the simulator is never held.
 
+## Forwards or reverse at the start, one antenna (fork only)
+
+With one antenna the heading comes from the way the antenna moves, so the first movement after a start
+is taken as forwards. Backed out of the shed first, the tractor is drawn the wrong way round, with
+forwards and reverse swapped, until it is tapped on the map (Reset Direction). An IMU does not help:
+a BNO085 and a TM171 start their heading from a new zero at every power-up. With Fork Extras ›
+*Forwards or reverse known at the start (one antenna)* on (it is by definition) the app puts it right
+three ways (`StartDirectionService`), with no change to the firmware:
+
+1. **The heading kept where the tractor was parked.** Once the tractor has stood for 2 seconds with a
+   heading the app trusts, the place and the heading are written to `ParkedHeading.json` in the data
+   folder. At the next start, standing on the same spot (within 1 m with RTK fixed both times, 3 m
+   otherwise), that heading is used at once, and a message says so as the tractor moves off. The file
+   is deleted as soon as the tractor leaves the spot, so an old heading is never used somewhere else.
+   The same happens after the key was turned off and on with the tablet left running.
+2. **The first bend.** Going forwards the tractor turns to the side its wheels are turned to; in
+   reverse it turns the other way. With the wheels 10° or more to one side and the tractor turned 20°,
+   the app knows which it is, and turns the heading round if it was wrong. Only the side of the wheel
+   angle counts, not its exact value. It needs the steer module's wheel angle (PGN 253) and *Invert
+   WAS* set right.
+3. **Travel.** Nobody backs up 100 m at over 7 km/h. A heading that reads as reversing all that way
+   is turned round, and one that reads as forwards all that way is trusted from then on.
+
+A heading is turned round only while AutoSteer is off: found wrong with AutoSteer on, the app says so
+and waits until it is switched off. Nothing changes with reverse detection off or on the simulator,
+nor with Dual GPS on while the receiver gives the heading between its antennas (below).
+
+What it cannot know: a tractor moved with the app off and parked back on the same spot the other way
+round starts the wrong way round, until the first bend, 100 m of driving or a tap on the tractor.
+
+**Two antennas.** With Dual GPS on and the receiver giving the heading between its antennas, that
+heading is used at every fix and reverse is read from the first 25 cm: none of the above acts. When
+that heading stops coming (the receiver still starting up, trees over one antenna, the second
+antenna's cable), the app works as with one antenna:
+
+- The antennas' last heading goes on, when the fix without it comes within 2 seconds of one that had
+  it: backing at that moment, the tractor stays the right way round. (The single-antenna heading was
+  started from nothing there, the first movement taken as forwards.) This needs no Fork Extra.
+- A two-antenna tractor keeps its heading where it parks too, so a start with the tractor backing out
+  before the receiver gives its heading uses the heading kept.
+- With Dual GPS left on and the second antenna unplugged, the first bend and the 100 m act as with
+  one antenna.
+
+`ParkedHeading.json`:
+
+```json
+{
+  "format": "agopenweb-parked-heading",
+  "version": 1,
+  "latitude": 38.5712345,
+  "longitude": -7.9123456,
+  "headingDeg": 271.4,
+  "knownBy": "Travel",
+  "fixQuality": 4,
+  "savedUtc": "2026-12-23T08:15:02Z"
+}
+```
+
 ## A GPS on a trailed implement (fork only)
 
 The app **models** a trailed implement: it follows the tractor's drawbar pin and never slides sideways. On a slope a
@@ -154,7 +213,7 @@ second at most) and *Implement GPS sentences* (do they arrive whole). A fault is
 | Antenna behind the tool's hitch | A tow-between tool only: from the tool's hitch on the cart back to the antenna, along the tool's centre line. 0 (not measured) draws nothing |
 | Invert roll | When the roll shown is to the wrong side on a slope |
 | Zero roll | Press on level ground: the roll read then is "level" |
-| Zero by turning round… | No level ground: opens its own card. Lift the implement, stand still and press; turn it round on the same spot (180 ± 5°, its centre line within 0.5 m across and 5 m along: the card shows the turn and the spot as you make them, green when they are taken) and press again. Each way is 10 s of roll, RTK fixed, with the dual's heading ($PAOGI) and standing still, no gap over 2 s; the zero is the mean of the two ways (the board's mounting error reads the same both ways, the ground's roll the other way round), and the message says how much the ground tilts there |
+| Zero by turning round… | No level ground: opens its own card. Lift the implement, stand still and press; turn it round on the same spot (180 ± 5°, its centre line within 0.15 m across and 5 m along: the card shows the turn and the spot as you make them, green when they are taken) and press again. Each way is 10 s of roll, RTK fixed, with the dual's heading ($PAOGI) and standing still, no gap over 2 s; the zero is the mean of the two ways (the board's mounting error reads the same both ways, the ground's roll the other way round), and the message says how much the ground tilts there |
 
 The pin and the working centre are the tool's own (Vehicle › Hitch, Tool › Hitch): a **trailing** or a **tow-between**
 tool is solved; a fixed one is not.

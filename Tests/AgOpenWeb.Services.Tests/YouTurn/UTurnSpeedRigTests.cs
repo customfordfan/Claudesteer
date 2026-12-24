@@ -24,7 +24,7 @@ namespace AgOpenWeb.Services.Tests.YouTurn;
 [NonParallelizable] // ConfigurationStore is a singleton
 public class UTurnSpeedRigTests
 {
-    private static ObstacleTestField.Built Field()
+    internal static ObstacleTestField.Built Field()
     {
         var outer = ObstacleTestField.Polygon(new[] { (-100.0, -300.0), (100, -300), (100, 300), (-100, 300) });
         outer.IsHard = true;

@@ -8,14 +8,14 @@
 // ones), what the fork does with it on, and what the app does with it off: the official app's way at that point.
 // The host keeps the choice in AppSettings and sends the extras switched off at the end of the Config frame
 // (config.forkExtrasOff); each extra asks extraOn() at its one door. The page shows them in groups (FX_GROUPS).
-// 536870912 and 1073741824 are free: the official app took those two extras (#1107, #1110) and does them always.
+// 1073741824 is free: the official app took that extra (#1110) and does it always.
 const FX = { VT: 1, WEB_CARDS: 2, AGSHARE: 4, FIELD_CARD: 8, RATE: 16, FIELD_LEFT: 32, GO_AROUND_SLOW: 64, KMH: 128, UTURN_SLOW: 256,
   FRONT_BENDS: 512, SIDE_STEP: 1024, TIME_LAPSE: 2048, SKIP_PER_FIELD: 4096, DIAG_LINE: 8192,
   OBSTACLES: 16384, UTURN_EXTRAS: 32768, FIELD_TOOLS: 65536,
   STEER_TESTS: 131072, MAP_DRAWINGS: 262144, BUG_REPORT: 524288, SIM_BUTTON: 1048576,
   CAMERA_PAD: 2097152, BAR_BUTTONS: 4194304, PER_IMPLEMENT: 8388608, FIELD_CARD_LOOK: 16777216,
   UTURN_PLANNER: 33554432, DAY_LOGS: 67108864, STEER_TRIM: 134217728, XTE_FILTER: 268435456,
-  STEER_RESPONSE_COLOURS: 2147483648 };
+  START_DIRECTION: 536870912, STEER_RESPONSE_COLOURS: 2147483648 };
 // The page's groups, in the page's order, each folded until it is tapped (all folded when the page is opened from the
 // menu). Every extra's row names its group, and the rows of a group come together, in this order: ForkExtras.All
 // lists the extras in the same order (ForkExtrasPageTests). A new extra goes in the group it belongs to.
@@ -42,6 +42,9 @@ const FORK_EXTRAS = [
   { key: 'steerTrim', bit: FX.STEER_TRIM, group: 'steering', name: tr('Each implement\'s own steer angle in work'),
     on: tr('Each implement keeps the steer angle it needs in work to drive straight (Tool, Switches), added while the work switch says in work and eased in and out. Smart WAS learns it from the readings in work, and the tractor\'s zero from the others.'),
     off: tr('One WAS zero for every implement, nothing added in work, and Smart WAS takes every reading for the WAS zero. The setting is hidden, and kept for when it is switched on again.'), autoSteerOff: true },
+  { key: 'startDirection', bit: FX.START_DIRECTION, group: 'steering', name: tr('Forwards or reverse known at the start (one antenna)'),
+    on: tr('With one antenna, or with two while the heading between them does not come, the heading is kept where the tractor is parked and used at the next start on the same spot, the first bend checks it against the side the wheels are turned to, and 100 m at over 7 km/h read as reverse turns it round. A heading is turned round only while AutoSteer is off.'),
+    off: tr('The first movement after a start is taken as forwards: backed out first, the tractor is drawn the wrong way round until it is tapped on the map (Reset Direction).') },
   { key: 'steerResponseColours', bit: FX.STEER_RESPONSE_COLOURS, group: 'steering', name: tr('Colours on the Steer Response slider'),
     on: tr('AutoSteer Configuration shows a band under Steer Response: red too aggressive (1 to 2), green the values most used (2 to 3.5), orange too slow (3.5 to 10). A guide only: the value stays yours.'),
     off: tr('The slider and its number only.'), offByDefault: true },

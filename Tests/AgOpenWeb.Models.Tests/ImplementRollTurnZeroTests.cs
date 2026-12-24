@@ -202,11 +202,11 @@ public class ImplementRollTurnZeroTests
             spoil: (_, f) => f with { Longitude = 180 - 1e-6 })?.End, Is.EqualTo(RollTurnEnd.FirstWayDone));
         Assert.That(Math.Abs(z.First!.Value.Longitude), Is.EqualTo(180).Within(1e-5), "the way's mean on the meridian, not near 0");
         z.Second(60_000);
-        var kept = Way(z, 60_000, -Ground + Mount, 180, lon0: 180 - 1e-6);
+        var kept = Way(z, 60_000, -Ground + Mount, 180, lon0: 180 - 0.5e-6);
         Assert.Multiple(() =>
         {
             Assert.That(kept!.End, Is.EqualTo(RollTurnEnd.Kept), kept.Why);
-            Assert.That(kept.ApartAcrossM, Is.EqualTo(-0.17).Within(0.01), "17 cm west, not 360° of longitude");
+            Assert.That(kept.ApartAcrossM, Is.EqualTo(-0.13).Within(0.01), "13 cm west, not 360° of longitude");
         });
     }
 
@@ -532,40 +532,41 @@ public class ImplementRollTurnZeroTests
         Assert.That(Way(z, 0, Ground + Mount, 95, right: 0.3, ahead: 1.5, aheadSetting: 1.5)?.End,
             Is.EqualTo(RollTurnEnd.FirstWayDone));
         z.Second(60_000);
-        var kept = Way(z, 60_000, -Ground + Mount, 275, e: 0.1, n: 0.2, right: 0.3, ahead: 1.5, aheadSetting: 1.5);
+        var kept = Way(z, 60_000, -Ground + Mount, 275, e: 0.05, n: 0.1, right: 0.3, ahead: 1.5, aheadSetting: 1.5);
 
         double h = 95 * Math.PI / 180;
         Assert.Multiple(() =>
         {
             Assert.That(kept!.End, Is.EqualTo(RollTurnEnd.Kept));
             Assert.That(kept.ZeroDeg, Is.EqualTo(Mount).Within(0.01));
-            Assert.That(kept.ApartAcrossM, Is.EqualTo(0.1 * Math.Cos(h) - 0.2 * Math.Sin(h)).Within(0.01), "the axle's own move");
-            Assert.That(kept.ApartAlongM, Is.EqualTo(0.1 * Math.Sin(h) + 0.2 * Math.Cos(h)).Within(0.01));
+            Assert.That(kept.ApartAcrossM, Is.EqualTo(0.05 * Math.Cos(h) - 0.1 * Math.Sin(h)).Within(0.01), "the axle's own move");
+            Assert.That(kept.ApartAlongM, Is.EqualTo(0.05 * Math.Sin(h) + 0.1 * Math.Cos(h)).Within(0.01));
         });
     }
 
     [Test]
-    public void A_tractor_s_rear_axle_more_than_a_metre_along_is_not_the_same_spot_an_implement_s_is()
+    public void A_tractor_s_rear_axle_30_cm_along_is_not_the_same_spot_an_implement_s_is()
     {
+        // a tractor's rear wheels go back on their marks within 25 cm along (Renato, 22 Dec 2026: 1 m was allowed first)
         RollTurnNews Turned(RollTurnZero z)
         {
             z.Begin(0);
             Way(z, 0, Ground + Mount, 0, right: 0.3, ahead: 1.5, aheadSetting: 1.5);
             z.Second(60_000);
-            return Way(z, 60_000, -Ground + Mount, 180, n: 1.3, right: 0.3, ahead: 1.5, aheadSetting: 1.5)!;
+            return Way(z, 60_000, -Ground + Mount, 180, n: 0.3, right: 0.3, ahead: 1.5, aheadSetting: 1.5)!;
         }
         var tractor = Turned(new RollTurnZero(RollTurnZero.TractorMaxApartAlongM));
         var implement = Turned(new RollTurnZero());
         Assert.Multiple(() =>
         {
-            Assert.That(tractor.Why, Is.EqualTo(RollTurnZero.NotSamePlace), "the rear wheels 1.3 m off their marks");
-            Assert.That(tractor.ApartAlongM, Is.EqualTo(1.3).Within(0.01));
+            Assert.That(tractor.Why, Is.EqualTo(RollTurnZero.NotSamePlace), "the rear wheels 30 cm off their marks");
+            Assert.That(tractor.ApartAlongM, Is.EqualTo(0.3).Within(0.01));
             Assert.That(implement.End, Is.EqualTo(RollTurnEnd.Kept), "an implement's 5 m");
         });
     }
 
     [Test]
-    public void A_tractor_s_card_takes_the_antenna_ahead_out_as_its_end_does_and_holds_it_to_its_metre()
+    public void A_tractor_s_card_takes_the_antenna_ahead_out_as_its_end_does_and_holds_it_to_its_25_cm()
     {
         var z = new RollTurnZero(RollTurnZero.TractorMaxApartAlongM);
         z.Begin(0);
@@ -579,15 +580,15 @@ public class ImplementRollTurnZeroTests
                 4, 0.02, 190, true, 1.1);
         }
         var c = z.Checks(TurnedAt(0), true, 0, out var live, 1.5);
-        var off = z.Checks(TurnedAt(1.2), true, 0, out var along, 1.5);
+        var off = z.Checks(TurnedAt(0.3), true, 0, out var along, 1.5);
         z.Checks(TurnedAt(0), true, 0, out var antenna);
         Assert.Multiple(() =>
         {
             Assert.That(c.HasFlag(RollTurnChecks.SameSpot), Is.True);
             Assert.That(live!.Value.AlongM, Is.EqualTo(0).Within(1e-3));
             Assert.That(live.Value.MaxAlongM, Is.EqualTo(RollTurnZero.TractorMaxApartAlongM));
-            Assert.That(off.HasFlag(RollTurnChecks.SameSpot), Is.False, "1.2 m along: over the metre");
-            Assert.That(along!.Value.AlongM, Is.EqualTo(1.2).Within(1e-3));
+            Assert.That(off.HasFlag(RollTurnChecks.SameSpot), Is.False, "30 cm along: over the 25 cm");
+            Assert.That(along!.Value.AlongM, Is.EqualTo(0.3).Within(1e-3));
             Assert.That(antenna!.Value.AlongM, Is.EqualTo(-3).Within(1e-3), "with no antenna ahead given, the antenna itself");
         });
     }

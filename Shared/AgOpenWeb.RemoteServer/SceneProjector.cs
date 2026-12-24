@@ -84,6 +84,8 @@ public sealed class SceneProjector : System.IDisposable
     // The implement's own steer angle in work now (fork only): what the work switch says for the steering
     // (SteerWork) and the angle added. Host-supplied; none is "not told apart", nothing added.
     public System.Func<(int Work, double AppliedDeg)>? SteerTrimProvider { get; set; }
+    // The base of corrections that come by radio (fork only), while the radio is heard. Host-supplied; none has none.
+    public System.Func<RtcmBasePosition?>? RadioBaseProvider { get; set; }
     // The tram passes highlighted near the pass shown (fork only; Tool > Tram > Highlight tram passes): the last GPS
     // cycle's (GuidanceSnapshot.TramPasses), given by the host. None draws none.
     public System.Func<AgOpenWeb.Models.Guidance.TramPassLines?>? TramPassesProvider { get; set; }
@@ -582,6 +584,7 @@ public sealed class SceneProjector : System.IDisposable
         var sw = _smartWas.GetSnapshot();
         var gpsSource = GpsSourceProvider?.Invoke() ?? ("", false);
         var (loopHz, loopTargetHz, loopWorstMs, loopStalled) = ControlLoopProvider?.Invoke() ?? (0, 0, 0, false);
+        var rtcm = _ntrip is { IsActive: true } ? _ntrip.GetRtcmStreamSnapshot() : null; // what the caster sends
         // With the data lost, the last fix is history: read "No Fix", not a stale "RTK Fixed".
         bool gpsLost = c.IsGpsLost;
         return new StatusDto(
@@ -645,7 +648,7 @@ public sealed class SceneProjector : System.IDisposable
             _autoSteer.LatestSnapshot?.TotalLatencyMs ?? 0.0,
             gpsSource.Sentence ?? "",
             gpsSource.DualHeadingMissing,
-            BuildNtripRtcm(),
+            BuildNtripRtcm(rtcm),
             SystemDataProvider?.Invoke(),
             _state.Connections.IsGpsLost,
             IsobusProvider?.Invoke(),
@@ -669,7 +672,8 @@ public sealed class SceneProjector : System.IDisposable
             ImplementSteerProvider?.Invoke(),
             // The control loop's delivered rate (dev overlay TICK, the dump).
             loopHz, loopTargetHz, loopWorstMs, loopStalled,
-            InstallerLockProvider?.Invoke());
+            InstallerLockProvider?.Invoke(),
+            BuildBaseDistance(rtcm, v));
     }
 
     // What Smart WAS learned of the implement's angle in work, and what is added now (fork only).
@@ -693,15 +697,30 @@ public sealed class SceneProjector : System.IDisposable
 
     // Read live for every status frame, so "seconds since the last one" keeps counting
     // while the caster is silent: that is when the panel's warnings matter.
-    private NtripRtcmDto? BuildNtripRtcm()
+    private static NtripRtcmDto? BuildNtripRtcm(RtcmStreamSnapshot? snap)
     {
-        if (_ntrip is not { IsActive: true }) return null;
-        var snap = _ntrip.GetRtcmStreamSnapshot();
         if (snap == null) return null;
         return new NtripRtcmDto(snap.SessionSeconds, snap.Messages, snap.ChecksumFailures, snap.BytesSkipped,
             snap.SupersededObservations + snap.SupersededOther + snap.MemoryGuardDrops, snap.Unframed,
             snap.Types.Select(t => new NtripRtcmTypeDto(t.Type, t.Count, t.MeanIntervalSeconds, t.SecondsSinceLast)).ToList());
     }
+
+    // The base the corrections in use come from (fork only): NTRIP's, unless the caster sends nothing now and the radio
+    // is heard. The module's receiver takes NTRIP before the radio too (the firmware holds the radio's back meanwhile).
+    private BaseDistanceDto BuildBaseDistance(RtcmStreamSnapshot? ntrip, Models.State.VehicleState vehicle)
+    {
+        bool ntripDelivers = ntrip != null
+            && ntrip.Types.Any(t => t.SecondsSinceLast <= Services.Gps.RadioCorrectionsService.SilentSeconds);
+        var radio = ntripDelivers ? null : RadioBaseProvider?.Invoke();
+        var station = radio ?? ntrip?.Base;
+        return new BaseDistanceDto(DistanceToBaseM(station, vehicle), station?.IsVirtual ?? false, radio != null);
+    }
+
+    // From the tractor to the base the corrections come from; NaN before either has a position (0, 0 = no fix yet).
+    private static double DistanceToBaseM(RtcmBasePosition? station, Models.State.VehicleState vehicle) =>
+        station is { } at && (vehicle.Latitude != 0 || vehicle.Longitude != 0)
+            ? NtripSourcetable.DistanceKm(vehicle.Latitude, vehicle.Longitude, at.Latitude, at.Longitude) * 1000.0
+            : double.NaN;
 
     // NTRIP profiles read-frame (Network IO). Projects INtripProfileService's saved
     // profiles + the fields they can associate with. Re-sent on a fingerprint change.
@@ -901,7 +920,13 @@ public sealed class SceneProjector : System.IDisposable
 
     // File / Application Menu read-frame. Version+git (assembly), languages, app directories,
     // hotkey bindings, recent in-memory logs, bug-report status.
-    private static readonly string[] _langCodes = FindLanguages();
+    // The languages with their own names, made once: this frame is made again at every line logged.
+    private static readonly List<AppLangDto> _languages = FindLanguages().Select(code =>
+    {
+        string name = code;
+        try { name = new System.Globalization.CultureInfo(code).NativeName + " (" + code + ")"; } catch { }
+        return new AppLangDto(code, name);
+    }).ToList();
 
     // English plus every wwwroot/i18n/<code>.json in the assembly (#143): a language
     // appears in the picker once its translation file exists.
@@ -940,12 +965,6 @@ public sealed class SceneProjector : System.IDisposable
         // head on Android too, which has no entry assembly.
         var (version, git) = AppBuild.Read();
 
-        var langs = _langCodes.Select(code =>
-        {
-            string name = code;
-            try { name = new System.Globalization.CultureInfo(code).NativeName + " (" + code + ")"; } catch { }
-            return new AppLangDto(code, name);
-        }).ToList();
         var current = string.IsNullOrEmpty(_settings.Settings.Language) ? "en" : _settings.Settings.Language;
 
         var dirs = new System.Collections.Generic.List<AppDirDto>
@@ -967,7 +986,7 @@ public sealed class SceneProjector : System.IDisposable
                 (int)e.Level, e.Message))
             .ToList();
 
-        return new AppInfoDto(version, git, current, langs, dirs, hotkeys, logs, _state.BugReportStatus ?? "", _state.BugReportSendStatus ?? "");
+        return new AppInfoDto(version, git, current, _languages, dirs, hotkeys, logs, _state.BugReportStatus ?? "", _state.BugReportSendStatus ?? "");
     }
 
     private static AppDirDto DirInfo(string name, string path) =>

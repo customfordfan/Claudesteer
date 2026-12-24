@@ -36,8 +36,11 @@ public class ForkExtrasTests
             Assert.That(ForkExtras.Find("xteBackground"), Is.Null);
             Assert.That(ForkExtras.Find("androidBars"), Is.Null);
             Assert.That(ForkExtras.FromKeys(new[] { "xteBackground", "androidBars" }), Is.EqualTo(ForkExtra.None));
-            Assert.That(Enum.GetValues<ForkExtra>().Select(x => (uint)x), Does.Not.Contain(536870912u).And.Not.Contain(1073741824u),
-                "their bits are free");
+            // The full screen button's bit is free; the background's is the start direction's since 22 Dec 2026, under a
+            // key of its own, so a settings file that named the background off switches nothing of it off.
+            Assert.That(Enum.GetValues<ForkExtra>().Select(x => (uint)x), Does.Not.Contain(1073741824u), "its bit is free");
+            Assert.That((uint)ForkExtra.StartDirection, Is.EqualTo(536870912u));
+            Assert.That(ForkExtras.Find("startDirection")?.Extra, Is.EqualTo(ForkExtra.StartDirection));
         });
     }
 

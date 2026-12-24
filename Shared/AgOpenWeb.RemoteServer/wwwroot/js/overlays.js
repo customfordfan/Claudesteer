@@ -368,7 +368,7 @@ const SB = {
   gcLat: document.getElementById('gc-lat'), gcLon: document.getElementById('gc-lon'),
   gcElev: document.getElementById('gc-elev'), gcSats: document.getElementById('gc-sats'),
   gcHdop: document.getElementById('gc-hdop'), gcFix: document.getElementById('gc-fix'),
-  gcAge: document.getElementById('gc-age'), gcHdg: document.getElementById('gc-hdg'),
+  gcAge: document.getElementById('gc-age'), gcBase: document.getElementById('gc-base'), gcHdg: document.getElementById('gc-hdg'),
   gcRoll: document.getElementById('gc-roll'), gcFps: document.getElementById('gc-fps'),
   gcSentence: document.getElementById('gc-sentence'),
   // Implement-GPS card (fork only): the implement receiver's own, beside the tractor's.
@@ -836,6 +836,7 @@ function renderStatusBar() {
     SB.gcHdop.textContent = Number.isFinite(s.hdop) ? s.hdop.toFixed(2) : '—';
     SB.gcFix.textContent = s.fixText || '—';
     SB.gcAge.textContent = Number.isFinite(s.age) ? s.age.toFixed(1) : '—';
+    SB.gcBase.textContent = baseDistanceText(s);
     // Incoming sentence (#157); flagged when Dual GPS is on but there's no dual heading.
     SB.gcSentence.textContent = (s.gpsSentence ? '$' + s.gpsSentence : '—')
       + (s.dualHeadingMissing ? ' ' + tr('(no dual heading)', {}) : '');
