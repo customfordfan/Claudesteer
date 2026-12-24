@@ -768,74 +768,22 @@ document.getElementById('dlg-qab-cancel').addEventListener('pointerdown', e => {
 let trkSel = -1; // index into scene.trackList, or -1
 const expandedRowSets = new Set(); // rowSetIds currently expanded in Tracks Manager
 function renderRowCaptureControls() {
-  const a = config && config.autosteer;
-  if (a) {
-    const cb = document.getElementById('trk-row-auto');
-    const dist = document.getElementById('trk-row-dist');
-    const hdg = document.getElementById('trk-row-hdg');
-    const apRows = document.getElementById('trk-ap-rows');
-    const apSp = document.getElementById('trk-ap-spacing');
-    const apAlign = document.getElementById('trk-apg-align');
-    const apAvoid = document.getElementById('trk-apg-avoid');
-    const apGuess = document.getElementById('trk-apg-showguess');
-    const apShift = document.getElementById('trk-apg-shift');
-    if (cb) cb.checked = !!a.isAutoSelectRowEnabled;
-    if (dist && document.activeElement !== dist) dist.value = (a.rowCaptureDistance ?? 1.5).toFixed(2);
-    if (hdg && document.activeElement !== hdg) hdg.value = Math.round(a.rowCaptureHeadingDegrees ?? 30);
-    if (apRows && document.activeElement !== apRows) apRows.value = a.autoPathRowCount ?? 12;
-    if (apSp && document.activeElement !== apSp) apSp.value = (a.autoPathRowSpacing ?? 0.762).toFixed(3);
-    if (apAlign && document.activeElement !== apAlign) apAlign.value = String(a.autoPathAlignmentMode ?? 0);
-    if (apAvoid) apAvoid.checked = !!a.autoPathAvoidGuessRows;
-    if (apGuess) apGuess.checked = a.autoPathShowGuessRows !== false;
-    if (apShift && document.activeElement !== apShift) apShift.value = a.autoPathRowPhaseShift ?? 0;
-  }
+  // SureTrack keeps to two buttons: the closest line, the rows, the alignment and the guess lines are automatic, and
+  // the rows are the implement's sections' (Tool, Sections; Docs/SURETRACK.md).
   const apBtn = document.getElementById('trk-ap-toggle');
   if (apBtn) {
-    const rec = !!(scene && scene.isAutoPathRecording);
-    apBtn.textContent = rec ? tr('Stop AutoPath') : tr('Record AutoPath');
+    const rec = !!(scene && scene.isSureTrackRecording);
+    apBtn.textContent = rec ? tr('Stop SureTrack') : tr('Record SureTrack');
     apBtn.style.background = rec ? '#b91c1c' : '';
   }
-  const setSel = document.getElementById('trk-apg-set');
   const gBtn = document.getElementById('trk-apg-toggle');
-  const gStatus = document.getElementById('trk-apg-status');
-  const gPrev = document.getElementById('trk-apg-prev');
-  const gNext = document.getElementById('trk-apg-next');
   const rsets = (scene && scene.rowSets) || [];
-  const activeSetId = (scene && scene.autoPathActiveRowSetId) || '';
-  const guiding = activeSetId.length > 0;
-  if (setSel && document.activeElement !== setSel) {
-    const prevVal = setSel.value;
-    setSel.innerHTML = '';
-    if (!rsets.length) {
-      const opt = document.createElement('option');
-      opt.value = '';
-      opt.textContent = tr('No row sets');
-      setSel.appendChild(opt);
-      setSel.disabled = true;
-    } else {
-      setSel.disabled = false;
-      for (const rs of rsets) {
-        const opt = document.createElement('option');
-        opt.value = rs.id;
-        opt.textContent = rs.name + ' (' + rs.rowCount + ')';
-        setSel.appendChild(opt);
-      }
-      if (guiding && rsets.some(r => r.id === activeSetId)) setSel.value = activeSetId;
-      else if (prevVal && rsets.some(r => r.id === prevVal)) setSel.value = prevVal;
-    }
-  }
+  const guiding = ((scene && scene.sureTrackActiveRowSetId) || '').length > 0;
   if (gBtn) {
     gBtn.disabled = !rsets.length && !guiding;
-    gBtn.textContent = guiding ? tr('Stop Guide') : tr('Guide AutoPath');
+    gBtn.textContent = guiding ? tr('Stop Guide') : tr('Guide SureTrack');
     gBtn.style.background = guiding ? '#0284c7' : '';
   }
-  if (gStatus) {
-    const pCnt = (scene && scene.autoPathPassCount) || 0;
-    const pNum = (scene && scene.autoPathActivePassNumber) || 0;
-    gStatus.textContent = !guiding ? tr('Off') : pNum > 0 ? tr('Pass {n}/{total}', { n: pNum, total: pCnt }) : tr('{total} passes', { total: pCnt });
-  }
-  if (gPrev) gPrev.disabled = !guiding;
-  if (gNext) gNext.disabled = !guiding;
 }
 function openTracksManager() { trkSel = -1; renderTracksList(); renderRowCaptureControls(); openDialog('dlg-tracks'); }
 function renderTrackRow(list, t, i, indented) {
@@ -876,7 +824,7 @@ function renderTracksList() {
   if (!tl.length) { list.innerHTML = '<div class="trk-empty">No tracks in this field</div>'; return; }
   list.innerHTML = '';
 
-  // Group AutoPath rows sharing a rowSetId under collapsible headers; keep normal tracks flat.
+  // Group SureTrack rows sharing a rowSetId under collapsible headers; keep normal tracks flat.
   const groups = new Map();
   const order = [];
   tl.forEach((t, i) => {
@@ -900,7 +848,7 @@ function renderTracksList() {
     }
     const g = entry.group;
     const allVis = g.items.every(x => x.t.visible);
-    const isGuidingSet = !!(scene && scene.autoPathActiveRowSetId === g.id);
+    const isGuidingSet = !!(scene && scene.sureTrackActiveRowSetId === g.id);
     const anyActive = isGuidingSet || g.items.some(x => x.t.active);
     const expanded = expandedRowSets.has(g.id);
     const hdr = document.createElement('div');
@@ -923,18 +871,18 @@ function renderTracksList() {
     hdr.querySelector('.trk-set-guide').addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (!iHoldControl) return;
-      transport.send(isGuidingSet ? 'autopath.guideDisable' : ('autopath.guideEnable|' + g.id));
+      transport.send(isGuidingSet ? 'suretrack.guideDisable' : ('suretrack.guideEnable|' + g.id));
     });
     const cb = hdr.querySelector('.trk-vis');
     cb.addEventListener('change', e => {
       e.stopPropagation();
-      transport.send('autopath.setVisible|' + g.id + ',' + (cb.checked ? 1 : 0));
+      transport.send('suretrack.setVisible|' + g.id + ',' + (cb.checked ? 1 : 0));
     });
     hdr.querySelector('.trk-set-del').addEventListener('pointerdown', e => {
       e.preventDefault(); e.stopPropagation();
       if (!iHoldControl) return;
       showConfirm(tr('Delete Row Set'), tr("Delete '{name}' ({count} rows)? This cannot be undone.", { name: g.name, count: g.items.length }),
-        () => { transport.send('autopath.deleteSet|' + g.id); trkSel = -1; },
+        () => { transport.send('suretrack.deleteSet|' + g.id); trkSel = -1; },
         () => { renderTracksList(); openDialog('dlg-tracks'); });
     });
     list.appendChild(hdr);
@@ -991,39 +939,15 @@ document.getElementById('trk-new').addEventListener('pointerdown', e => {
   closeDialog(); qabHeadingReset(); qabSetSide('right'); openDialog('dlg-quickab');
 });
 document.getElementById('trk-recpaths').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('track.toggleRecPaths'); });
-document.getElementById('trk-nearest-row').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('track.selectNearestRow'); });
-document.getElementById('trk-row-auto').addEventListener('change', e => { transport.send('config.set|row.autoSelect:' + (e.target.checked ? '1' : '0')); });
-document.getElementById('trk-row-dist').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v > 0) transport.send('config.set|row.captureDistance:' + v); });
-document.getElementById('trk-row-hdg').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v > 0) transport.send('config.set|row.captureHeading:' + v); });
 document.getElementById('trk-ap-toggle').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  const rec = !!(scene && scene.isAutoPathRecording);
-  transport.send(rec ? 'autopath.stop' : 'autopath.start');
+  const rec = !!(scene && scene.isSureTrackRecording);
+  transport.send(rec ? 'suretrack.stop' : 'suretrack.start');
 });
-document.getElementById('trk-ap-rows').addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (isFinite(v) && v >= 1) transport.send('config.set|autopath.rowCount:' + v); });
-document.getElementById('trk-ap-fit').addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation();
-  const sel = document.getElementById('trk-apg-set');
-  transport.send('autopath.fitToolWidth|' + (sel && sel.value ? sel.value : ''));
-});
-document.getElementById('trk-ap-spacing').addEventListener('change', e => { const v = parseFloat(e.target.value); if (isFinite(v) && v > 0) transport.send('config.set|autopath.rowSpacing:' + v); });
 document.getElementById('trk-apg-toggle').addEventListener('pointerdown', e => {
   e.preventDefault(); e.stopPropagation();
-  const activeSetId = (scene && scene.autoPathActiveRowSetId) || '';
-  const sel = document.getElementById('trk-apg-set');
-  const chosen = (sel && sel.value) || '';
-  if (activeSetId && (!chosen || activeSetId === chosen)) transport.send('autopath.guideDisable');
-  else transport.send('autopath.guideEnable|' + chosen);
+  const activeSetId = (scene && scene.sureTrackActiveRowSetId) || '';
+  transport.send(activeSetId ? 'suretrack.guideDisable' : 'suretrack.guideEnable|');
 });
-document.getElementById('trk-apg-set').addEventListener('change', e => {
-  const activeSetId = (scene && scene.autoPathActiveRowSetId) || '';
-  if (activeSetId && e.target.value) transport.send('autopath.guideEnable|' + e.target.value);
-});
-document.getElementById('trk-apg-align').addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (isFinite(v)) transport.send('config.set|autopath.alignment:' + v); });
-document.getElementById('trk-apg-avoid').addEventListener('change', e => { transport.send('config.set|autopath.avoidGuessRows:' + (e.target.checked ? '1' : '0')); });
-document.getElementById('trk-apg-showguess').addEventListener('change', e => { transport.send('config.set|autopath.showGuessRows:' + (e.target.checked ? '1' : '0')); });
-document.getElementById('trk-apg-shift').addEventListener('change', e => { const v = parseInt(e.target.value, 10); if (isFinite(v) && v >= 0) transport.send('config.set|autopath.rowPhaseShift:' + v); });
-document.getElementById('trk-apg-prev').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('autopath.stepPass|-1'); });
-document.getElementById('trk-apg-next').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('autopath.stepPass|1'); });
 document.getElementById('trk-import').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); lnOpen('importtracks'); });
 document.getElementById('dlg-tracks-close').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });

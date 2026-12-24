@@ -237,13 +237,12 @@ public static class SettingRules
         // ── Simulator ── its heading as it drives: any direction.
         R<SimulatorConfig>(nameof(SimulatorConfig.Heading), null, "Simulator heading", -Inf, Inf),
 
-        // ── AutoPath (rows recorded while planting, from GeminiSteer) ──
-        R<ToolConfig>(nameof(ToolConfig.AutoPathRowCount), null, "AutoPath row count", 1, 96, whole: true),
-        R<ToolConfig>(nameof(ToolConfig.AutoPathRowSpacing), null, "AutoPath row spacing", 0.1, 5.0, SettingUnit.Metre),
-        R<ToolConfig>(nameof(ToolConfig.AutoPathRowLateralOffset), null, "AutoPath row lateral offset", -5, 5, SettingUnit.Metre),
-        R<ToolConfig>(nameof(ToolConfig.AutoPathRowLongitudinalOffset), null, "AutoPath row longitudinal offset", -10, 10, SettingUnit.Metre),
-        R<ToolConfig>(nameof(ToolConfig.AutoPathAlignmentMode), null, "AutoPath alignment mode", 0, 2, whole: true),
-        R<ToolConfig>(nameof(ToolConfig.AutoPathRowPhaseShift), null, "AutoPath row phase shift", 0, 95, whole: true),
+        // ── SureTrack (rows recorded while planting, from GeminiSteer) ──
+        R<ToolConfig>(nameof(ToolConfig.RowsPerSection), "tool.rowsPerSection", "Rows per section", 1, ToolConfig.MaxRowsPerSection, whole: true),
+        R<ToolConfig>(nameof(ToolConfig.SureTrackRowLateralOffset), null, "SureTrack row lateral offset", -5, 5, SettingUnit.Metre),
+        R<ToolConfig>(nameof(ToolConfig.SureTrackRowLongitudinalOffset), null, "SureTrack row longitudinal offset", -10, 10, SettingUnit.Metre),
+        R<ToolConfig>(nameof(ToolConfig.SureTrackAlignmentMode), null, "SureTrack alignment mode", 0, 2, whole: true),
+        R<ToolConfig>(nameof(ToolConfig.SureTrackRowPhaseShift), null, "SureTrack row phase shift", 0, 95, whole: true),
         R<GuidanceConfig>(nameof(GuidanceConfig.RowCaptureDistance), null, "Row capture distance", 0.25, 25, SettingUnit.Metre),
         R<GuidanceConfig>(nameof(GuidanceConfig.RowCaptureHeadingDegrees), null, "Row capture heading", 5, 85, SettingUnit.Degree),
 

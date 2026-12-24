@@ -361,7 +361,7 @@ public class GuidanceConfig : SettingsObject
     public const double DefaultRowCaptureDistance = 1.5;
     public const double DefaultRowCaptureHeadingDegrees = 30.0;
 
-    private bool _isAutoSelectRowEnabled;
+    private bool _isAutoSelectRowEnabled = true; // always the closest line: no setting on the screen
     /// <summary>When enabled, engaging AutoSteer automatically selects the nearest qualifying
     /// finite row track within <see cref="RowCaptureDistance"/> and <see cref="RowCaptureHeadingDegrees"/>.
     /// Never engages AutoSteer by itself.</summary>
