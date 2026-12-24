@@ -233,10 +233,10 @@ function populateToolCfg(force) {
   document.getElementById('tc-rows').textContent = implementRowsText(config.autosteer);
 }
 
-// The implement's rows as its sections give them (Tool > Sections, and the Tracks dialog's AutoPath bar).
+// The implement's rows as its sections give them (Tool > Sections, and the Tracks dialog's SureTrack bar).
 function implementRowsText(a) {
-  const n = a.autoPathRowCount;
-  return n > 1 ? tr('{n} rows, {spacing} apart', { n, spacing: fmtUnit((a.autoPathRowSpacing || 0) * 100, 'cm', 1) }) : tr('1 row');
+  const n = a.sureTrackRowCount;
+  return n > 1 ? tr('{n} rows, {spacing} apart', { n, spacing: fmtUnit((a.sureTrackRowSpacing || 0) * 100, 'cm', 1) }) : tr('1 row');
 }
 
 // ---- AutoSteer config panel — 9 tabs + live Test Mode ----

@@ -8,11 +8,11 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 namespace AgOpenWeb.Services.Interfaces;
 
 /// <summary>
-/// AutoPath source-pass recorder (Phase 3 of PR #292 / Issue #954).
+/// SureTrack source-pass recorder (Phase 3 of PR #292 / Issue #954).
 /// Records individual finite <see cref="Models.Track.TrackType.Row"/> paths for every active
 /// row unit on the implement during a planting or strip-till source pass.
 /// </summary>
-public interface IAutoPathRecorderService
+public interface ISureTrackRecorderService
 {
     bool IsRecording { get; }
     string? ActiveRowSetId { get; }
@@ -20,7 +20,7 @@ public interface IAutoPathRecorderService
     int CompletedRowCount { get; }
     int CurrentPassIndex { get; }
 
-    /// <summary>Begin recording an AutoPath source pass using the current <see cref="Models.Configuration.ToolConfig"/>.</summary>
+    /// <summary>Begin recording an SureTrack source pass using the current <see cref="Models.Configuration.ToolConfig"/>.</summary>
     void Start(string? rowSetName = null);
 
     /// <summary>

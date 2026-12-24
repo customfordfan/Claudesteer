@@ -9,11 +9,11 @@ using NUnit.Framework;
 namespace AgOpenWeb.RemoteServer.Tests;
 
 /// <summary>
-/// AutoPath (from GeminiSteer): its settings end the Config frame's tail and its rows, row sets and passes end the Scene
+/// SureTrack (from GeminiSteer): its settings end the Config frame's tail and its rows, row sets and passes end the Scene
 /// frame, after every field written before them, so a page from before reads every byte it knows where it was.
 /// </summary>
 [TestFixture]
-public class AutoPathFrameTests
+public class SureTrackFrameTests
 {
     /// <summary>Its bytes at the end of the Config frame: row capture (u8, f64, f64), the rows (i32, f64, f64, f64),
     /// then the cross-width guidance (i32, u8, i32, u8) and the rows in each section (i32).</summary>
@@ -37,7 +37,7 @@ public class AutoPathFrameTests
         config.NumSections = 8;
         config.Tool.SetAllSectionWidths(152.4);
         config.Tool.RowsPerSection = 2;
-        config.Tool.AutoPathRowPhaseShift = 3;
+        config.Tool.SureTrackRowPhaseShift = 3;
         Assert.That(p.ConfigFingerprint(), Is.Not.EqualTo(before), "a change sends the frame again");
         byte[] set = WireCodec.EncodeConfig(p.BuildConfig());
         int rows = set.Length - ConfigTail + 1 + 8 + 8;

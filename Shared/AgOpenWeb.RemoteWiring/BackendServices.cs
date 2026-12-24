@@ -92,9 +92,20 @@ public static class BackendServices
         services.AddSingleton<ITrackGuidanceService, TrackGuidanceService>();
         services.AddSingleton<IRowSelectionService, RowSelectionService>();
         services.AddSingleton<IImplementPoseSource, ToolPositionImplementPoseSource>();
-        services.AddSingleton<IAutoPathRecorderService, AutoPathRecorderService>();
-        services.AddSingleton<IAutoPathGuidanceService, AutoPathGuidanceService>();
-        services.AddSingleton<AgOpenWeb.ViewModels.AutoPath.AutoPathController>(); // AutoPath's commands, beside the view model (started by WebBackend)
+        services.AddSingleton<ISureTrackRecorderService, SureTrackRecorderService>();
+        services.AddSingleton<ISureTrackGuidanceService, SureTrackGuidanceService>();
+        services.AddSingleton<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(); // SureTrack's commands, beside the view model (started by WebBackend)
+        // SureTrack on by itself with a trusted implement receiver: ImplementGpsService.IsReceiverTrusted (started by WebBackend)
+        services.AddSingleton(sp => new AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord(
+            sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(),
+            sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field,
+            sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().UI,
+            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<IUiTimerFactory>(),
+            () => sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementGpsService>()
+                .IsReceiverTrusted(System.Environment.TickCount64),
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>>()));
 
         // AutoSteer pipeline service (zero-copy GPS→PGN path)
         services.AddSingleton<IAutoSteerService, AutoSteerService>();

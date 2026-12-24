@@ -166,12 +166,12 @@ public static class ToolProfileJsonService
                 TrailingMaxAngle = store.Tool.TrailingMaxAngle,
                 SteerTrimInWork = store.Tool.SteerTrimInWork,
                 RowsPerSection = store.Tool.RowsPerSection,
-                AutoPathRowLateralOffset = store.Tool.AutoPathRowLateralOffset,
-                AutoPathRowLongitudinalOffset = store.Tool.AutoPathRowLongitudinalOffset,
-                AutoPathAlignmentMode = store.Tool.AutoPathAlignmentMode,
-                AutoPathAvoidGuessRows = store.Tool.AutoPathAvoidGuessRows,
-                AutoPathRowPhaseShift = store.Tool.AutoPathRowPhaseShift,
-                AutoPathShowGuessRows = store.Tool.AutoPathShowGuessRows,
+                SureTrackRowLateralOffset = store.Tool.SureTrackRowLateralOffset,
+                SureTrackRowLongitudinalOffset = store.Tool.SureTrackRowLongitudinalOffset,
+                SureTrackAlignmentMode = store.Tool.SureTrackAlignmentMode,
+                SureTrackAvoidGuessRows = store.Tool.SureTrackAvoidGuessRows,
+                SureTrackRowPhaseShift = store.Tool.SureTrackRowPhaseShift,
+                SureTrackShowGuessRows = store.Tool.SureTrackShowGuessRows,
             },
             Sections = new SectionsDto
             {
@@ -294,13 +294,13 @@ public static class ToolProfileJsonService
         store.Tool.SteerTrimInWork = dto.Tool?.SteerTrimInWork ?? 0;
         // The crop rows in each section; missing = one, a clutch on every row.
         store.Tool.RowsPerSection = dto.Tool?.RowsPerSection ?? 1;
-        // AutoPath: the rows' offsets, and how a later implement lines up on them; missing = the defaults.
-        store.Tool.AutoPathRowLateralOffset = dto.Tool?.AutoPathRowLateralOffset ?? 0.0;
-        store.Tool.AutoPathRowLongitudinalOffset = dto.Tool?.AutoPathRowLongitudinalOffset ?? 0.0;
-        store.Tool.AutoPathAlignmentMode = dto.Tool?.AutoPathAlignmentMode ?? 0;
-        store.Tool.AutoPathAvoidGuessRows = dto.Tool?.AutoPathAvoidGuessRows ?? false;
-        store.Tool.AutoPathRowPhaseShift = dto.Tool?.AutoPathRowPhaseShift ?? 0;
-        store.Tool.AutoPathShowGuessRows = dto.Tool?.AutoPathShowGuessRows ?? true;
+        // SureTrack: the rows' offsets, and how a later implement lines up on them; missing = the defaults.
+        store.Tool.SureTrackRowLateralOffset = dto.Tool?.SureTrackRowLateralOffset ?? 0.0;
+        store.Tool.SureTrackRowLongitudinalOffset = dto.Tool?.SureTrackRowLongitudinalOffset ?? 0.0;
+        store.Tool.SureTrackAlignmentMode = dto.Tool?.SureTrackAlignmentMode ?? 0;
+        store.Tool.SureTrackAvoidGuessRows = dto.Tool?.SureTrackAvoidGuessRows ?? false;
+        store.Tool.SureTrackRowPhaseShift = dto.Tool?.SureTrackRowPhaseShift ?? 0;
+        store.Tool.SureTrackShowGuessRows = dto.Tool?.SureTrackShowGuessRows ?? true;
         // Overlay saved colors onto the full MaxSections-length array so older
         // 16-color profiles keep palette defaults for sections 17–64.
         if (dto.Tool?.SectionColors != null && dto.Tool.SectionColors.Length > 0)
@@ -458,13 +458,13 @@ public static class ToolProfileJsonService
         public double? SteerTrimInWork { get; set; }
         /// <summary>The crop rows in each section; 1 when missing.</summary>
         public int? RowsPerSection { get; set; }
-        /// <summary>AutoPath: the rows' offsets and how a later implement lines up on them.</summary>
-        public double? AutoPathRowLateralOffset { get; set; }
-        public double? AutoPathRowLongitudinalOffset { get; set; }
-        public int? AutoPathAlignmentMode { get; set; }
-        public bool? AutoPathAvoidGuessRows { get; set; }
-        public int? AutoPathRowPhaseShift { get; set; }
-        public bool? AutoPathShowGuessRows { get; set; }
+        /// <summary>SureTrack: the rows' offsets and how a later implement lines up on them.</summary>
+        public double? SureTrackRowLateralOffset { get; set; }
+        public double? SureTrackRowLongitudinalOffset { get; set; }
+        public int? SureTrackAlignmentMode { get; set; }
+        public bool? SureTrackAvoidGuessRows { get; set; }
+        public int? SureTrackRowPhaseShift { get; set; }
+        public bool? SureTrackShowGuessRows { get; set; }
     }
 
     internal class SectionsDto

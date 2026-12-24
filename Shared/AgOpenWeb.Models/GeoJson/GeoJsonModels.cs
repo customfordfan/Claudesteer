@@ -130,6 +130,7 @@ public static class FieldPropertyKeys
     public const string RowSpacing = "rowSpacing";
     public const string SourcePassIndex = "sourcePassIndex";
     public const string RowIndexInPass = "rowIndexInPass";
+    public const string RowsInPass = "rowsInPass";
 }
 
 /// <summary>

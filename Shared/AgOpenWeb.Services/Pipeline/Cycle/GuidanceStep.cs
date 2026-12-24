@@ -302,7 +302,7 @@ internal sealed class GuidanceStep
     public void ApplyIntents(PipelineIntentBatch intents, UTurnStep uTurn,
         Models.Track.Track? snapTrack = null, Boundary? snapBoundary = null)
     {
-        // A single row (AutoPath) has no passes beside it and no nudge.
+        // A single row (SureTrack) has no passes beside it and no nudge.
         if (_guidanceWorking.ActiveTrack is { IsRow: true })
         {
             _guidanceWorking.HowManyPathsAway = 0;
@@ -441,7 +441,7 @@ internal sealed class GuidanceStep
         {
             if (track!.IsRow)
             {
-                // A single row (AutoPath): no pass beside it, no nudge.
+                // A single row (SureTrack): no pass beside it, no nudge.
                 passNumber = 0;
                 nudgeOffset = 0;
                 _guidanceWorking.HowManyPathsAway = 0;
@@ -669,7 +669,7 @@ internal sealed class GuidanceStep
                     isYouTurnTriggered, isReverse, roll, cycleCounter, boundary);
                 if (track!.IsRow && isReverse && autoSteerEngaged)
                 {
-                    // A single row (AutoSteer from AutoPath) is not steered in reverse: AutoSteer off.
+                    // A single row (AutoSteer from SureTrack) is not steered in reverse: AutoSteer off.
                     autoSteerEngaged = false;
                     autoSteerDisengaged = true;
                     disengageReason = GpsPipelineService.RowReverseReason;

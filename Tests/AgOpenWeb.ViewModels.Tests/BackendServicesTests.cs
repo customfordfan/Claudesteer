@@ -101,6 +101,16 @@ public class BackendServicesTests
         });
     }
 
+    /// <summary>SureTrack's rows are recorded where the sections are placed: by the same turn, from the container.</summary>
+    [Test]
+    public void SureTracks_rows_are_recorded_by_the_turn_the_sections_are_placed_by()
+    {
+        using var sp = Build();
+        var source = (AgOpenWeb.Services.Track.ToolPositionImplementPoseSource)sp.GetRequiredService<IImplementPoseSource>();
+        Assert.That(source.ImplementHeading, Is.SameAs(sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementSectionHeading>()));
+        Assert.That(sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>(), Is.Not.Null);
+    }
+
     /// <summary>
     /// Fork: Fork Extras › U-turns by the search planner is read from the settings when the pipeline is made, so the
     /// pipeline (and the Fork Extras service, for the Hello frame's old-method bit) get the planner only with it on then.

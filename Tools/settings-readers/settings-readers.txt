@@ -5,58 +5,6 @@
 
 # Settings no app or page code reads (0):
 
-autopath.alignment
-  writes   ToolConfig.AutoPathAlignmentMode
-  app      AutoPathGuidanceService.ComputeInputFingerprint
-  app      AutoPathGuidanceService.RebuildLocked
-  page     SceneProjector.BuildAutoSteer -> AutoPathAlignmentMode
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathAlignmentMode: tracks.js
-  save     ToolProfileJsonService
-
-autopath.avoidGuessRows
-  writes   ToolConfig.AutoPathAvoidGuessRows
-  app      AutoPathGuidanceService.ComputeInputFingerprint
-  app      AutoPathGuidanceService.RebuildLocked
-  page     SceneProjector.BuildAutoSteer -> AutoPathAvoidGuessRows
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathAvoidGuessRows: tracks.js
-  save     ToolProfileJsonService
-
-autopath.lateralOffset
-  writes   ToolConfig.AutoPathRowLateralOffset
-  app      AutoPathRecorderService.Start
-  page     SceneProjector.BuildAutoSteer -> AutoPathRowLateralOffset
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathRowLateralOffset: used by no script
-  save     ToolProfileJsonService
-
-autopath.longitudinalOffset
-  writes   ToolConfig.AutoPathRowLongitudinalOffset
-  app      AutoPathRecorderService.Start
-  page     SceneProjector.BuildAutoSteer -> AutoPathRowLongitudinalOffset
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathRowLongitudinalOffset: used by no script
-  save     ToolProfileJsonService
-
-autopath.rowPhaseShift
-  writes   ToolConfig.AutoPathRowPhaseShift
-  app      AutoPathGuidanceService.ComputeInputFingerprint
-  app      AutoPathGuidanceService.RebuildLocked
-  page     SceneProjector.BuildAutoSteer -> AutoPathRowPhaseShift
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathRowPhaseShift: tracks.js
-  save     ToolProfileJsonService
-
-autopath.showGuessRows
-  writes   ToolConfig.AutoPathShowGuessRows
-  app      AutoPathGuidanceService.ComputeInputFingerprint
-  app      AutoPathGuidanceService.RebuildLocked
-  page     SceneProjector.BuildAutoSteer -> AutoPathShowGuessRows
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathShowGuessRows: tracks.js
-  save     ToolProfileJsonService
-
 autosteer.ackermann
   writes   AutoSteerConfig.Ackermann
   app      AckermannTestStepViewModel.AckermannBefore
@@ -1356,32 +1304,86 @@ roll.setZero
 
 row.autoSelect
   writes   GuidanceConfig.IsAutoSelectRowEnabled
-  app      AutoPathController.AfterCycle
-  app      AutoPathController.BeforeEngage
   app      GuidanceStep.Run
+  app      SureTrackController.AfterCycle
+  app      SureTrackController.BeforeEngage
   page     SceneProjector.BuildAutoSteer -> IsAutoSelectRowEnabled
   page     SceneProjector.ConfigFingerprint
-  js       isAutoSelectRowEnabled: tracks.js
+  js       isAutoSelectRowEnabled: used by no script
   save     VehicleProfileJsonService
 
 row.captureDistance
   writes   GuidanceConfig.RowCaptureDistance
-  app      AutoPathController.AfterCycle
-  app      AutoPathController.TryNearest
   app      GuidanceStep.Run
+  app      SureTrackController.AfterCycle
+  app      SureTrackController.TryNearest
   page     SceneProjector.BuildAutoSteer -> RowCaptureDistance
   page     SceneProjector.ConfigFingerprint
-  js       rowCaptureDistance: tracks.js
+  js       rowCaptureDistance: used by no script
   save     VehicleProfileJsonService
 
 row.captureHeading
   writes   GuidanceConfig.RowCaptureHeadingDegrees
-  app      AutoPathController.AfterCycle
-  app      AutoPathController.TryNearest
+  app      SureTrackController.AfterCycle
+  app      SureTrackController.TryNearest
   page     SceneProjector.BuildAutoSteer -> RowCaptureHeadingDegrees
   page     SceneProjector.ConfigFingerprint
-  js       rowCaptureHeadingDegrees: tracks.js
+  js       rowCaptureHeadingDegrees: used by no script
   save     VehicleProfileJsonService
+
+suretrack.alignment
+  writes   ToolConfig.SureTrackAlignmentMode
+  app      SureTrackGuidanceService.ComputeInputFingerprint
+  app      SureTrackGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> SureTrackAlignmentMode
+  page     SceneProjector.ConfigFingerprint
+  js       sureTrackAlignmentMode: used by no script
+  save     ToolProfileJsonService
+
+suretrack.avoidGuessRows
+  writes   ToolConfig.SureTrackAvoidGuessRows
+  app      SureTrackGuidanceService.ComputeInputFingerprint
+  app      SureTrackGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> SureTrackAvoidGuessRows
+  page     SceneProjector.ConfigFingerprint
+  js       sureTrackAvoidGuessRows: used by no script
+  save     ToolProfileJsonService
+
+suretrack.lateralOffset
+  writes   ToolConfig.SureTrackRowLateralOffset
+  app      SureTrackAutoRecord.RowsNow
+  app      SureTrackRecorderService.Start
+  page     SceneProjector.BuildAutoSteer -> SureTrackRowLateralOffset
+  page     SceneProjector.ConfigFingerprint
+  js       sureTrackRowLateralOffset: used by no script
+  save     ToolProfileJsonService
+
+suretrack.longitudinalOffset
+  writes   ToolConfig.SureTrackRowLongitudinalOffset
+  app      SureTrackAutoRecord.RowsNow
+  app      SureTrackRecorderService.Start
+  page     SceneProjector.BuildAutoSteer -> SureTrackRowLongitudinalOffset
+  page     SceneProjector.ConfigFingerprint
+  js       sureTrackRowLongitudinalOffset: used by no script
+  save     ToolProfileJsonService
+
+suretrack.rowPhaseShift
+  writes   ToolConfig.SureTrackRowPhaseShift
+  app      SureTrackGuidanceService.ComputeInputFingerprint
+  app      SureTrackGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> SureTrackRowPhaseShift
+  page     SceneProjector.ConfigFingerprint
+  js       sureTrackRowPhaseShift: used by no script
+  save     ToolProfileJsonService
+
+suretrack.showGuessRows
+  writes   ToolConfig.SureTrackShowGuessRows
+  app      SureTrackGuidanceService.ComputeInputFingerprint
+  app      SureTrackGuidanceService.RebuildLocked
+  page     SceneProjector.BuildAutoSteer -> SureTrackShowGuessRows
+  page     SceneProjector.ConfigFingerprint
+  js       sureTrackShowGuessRows: used by no script
+  save     ToolProfileJsonService
 
 tool.coverageMargin
   writes   ToolConfig.CoverageMargin
@@ -1395,12 +1397,6 @@ tool.coverageMargin
 
 tool.defaultSectionWidth
   writes   ToolConfig.DefaultSectionWidth, ToolConfig.SectionWidths
-  app      AutoPathController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      AutoSteerService.SendSectionDimensions  (via ConfigurationStore.NumSections)
   app      ConfigurationViewModel.CalculatedSectionTotal
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ConfigurationStore.NumSections)
@@ -1528,6 +1524,12 @@ tool.defaultSectionWidth
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      SprayerService.OnUdpDataReceived  (via ToolConfig.GetSectionWidth)
   app      SprayerService.OnUdpDataReceived  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
+  app      SureTrackController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1776,12 +1778,6 @@ tool.minCoverage
 
 tool.numSections
   writes   ConfigurationStore.NumSections, ToolConfig.SectionWidths
-  app      AutoPathController.AfterCycle  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
-  app      AutoPathController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.RebuildLocked  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      AutoSteerService.SendSectionDimensions
   app      ConfigurationViewModel.CalculatedSectionTotal
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
@@ -1898,6 +1894,12 @@ tool.numSections
   app      SectionControlService.NumSections
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      SprayerService.OnUdpDataReceived  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
+  app      SureTrackController.AfterCycle  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      SureTrackController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.ComputeInputFingerprint  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
@@ -2269,10 +2271,11 @@ tool.pivotSide
 
 tool.rowsPerSection
   writes   ToolConfig.RowsPerSection
-  app      AutoPathRecorderService.Start
   app      ImplementRows (initializer)
   app      ImplementRows.Count
   app      ImplementRows.Spacing
+  app      SureTrackAutoRecord.RowsNow
+  app      SureTrackRecorderService.Start
   page     SceneProjector.BuildConfig -> RowsPerSection
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
@@ -2289,9 +2292,6 @@ tool.sectionColor
 
 tool.sectionWidth
   writes   ToolConfig._sectionWidths
-  app      AutoPathController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ToolConfig.GetSectionWidth)
   app      ContourStep.ContourParamsFor  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ContourStep.ProcessContour  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -2348,6 +2348,9 @@ tool.sectionWidth
   app      RenderPose.OnRenderPullTick  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig.GetSectionWidth)
   app      SprayerService.OnUdpDataReceived  (via ToolConfig.GetSectionWidth)
+  app      SureTrackController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      UTurnPlannerLink.KeyOf  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)

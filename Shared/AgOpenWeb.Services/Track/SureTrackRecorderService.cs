@@ -15,26 +15,38 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 namespace AgOpenWeb.Services.Track;
 
 /// <summary>
-/// Default <see cref="IImplementPoseSource"/> backed by <see cref="IToolPositionService"/>'s
-/// lock-free seqlock snapshot.
+/// Default <see cref="IImplementPoseSource"/>: the implement's place from <see cref="IToolPositionService"/>'s lock-free
+/// snapshot, turned about the pin by the turn the control tick places the sections by
+/// (<see cref="Implement.ImplementSectionHeading.PlacedRad"/>), so with a trailed implement's own receiver followed the
+/// rows are recorded where the implement really ran, as the coverage is painted; without one, the model's place.
+/// Any thread; nothing kept.
 /// </summary>
 public sealed class ToolPositionImplementPoseSource : IImplementPoseSource
 {
     private readonly IToolPositionService _toolPositionService;
+    private readonly Implement.ImplementSectionHeading? _implementHeading;
 
-    public ToolPositionImplementPoseSource(IToolPositionService toolPositionService)
+    public ToolPositionImplementPoseSource(IToolPositionService toolPositionService,
+        Implement.ImplementSectionHeading? implementHeading = null)
     {
         _toolPositionService = toolPositionService;
+        _implementHeading = implementHeading;
     }
+
+    /// <summary>The turn the rows are placed by, null for the model's place always.</summary>
+    public Implement.ImplementSectionHeading? ImplementHeading => _implementHeading;
 
     public ImplementPose GetCurrentPose()
     {
         var pos = _toolPositionService.ToolPosition;
-        return new ImplementPose(
-            pos.Easting,
-            pos.Northing,
-            _toolPositionService.ToolHeading,
-            _toolPositionService.IsToolPositionReady);
+        double heading = _toolPositionService.ToolHeading;
+        bool ready = _toolPositionService.IsToolPositionReady;
+        double turn = _implementHeading?.PlacedRad ?? 0;
+        if (turn == 0) return new ImplementPose(pos.Easting, pos.Northing, heading, ready);
+        var pin = _toolPositionService.HitchPosition;
+        var (e, n, h) = Models.GPS.ImplementSectionPlacement.TurnAboutPin(pin.Easting, pin.Northing,
+            pos.Easting, pos.Northing, heading, turn);
+        return new ImplementPose(e, n, h, ready);
     }
 }
 
@@ -46,7 +58,7 @@ public sealed class ToolPositionImplementPoseSource : IImplementPoseSource
 /// Threading: owned by the host loop (called from the UI/host GPS-result handler and user
 /// Start/Stop commands). Completely decoupled from <c>GuidanceStep</c> / <c>PoseStep</c>.
 /// </summary>
-public sealed class AutoPathRecorderService : IAutoPathRecorderService
+public sealed class SureTrackRecorderService : ISureTrackRecorderService
 {
     private const double MinSampleSpacingMeters = 0.75;
     private const double MinSampleSpacingSq = MinSampleSpacingMeters * MinSampleSpacingMeters;
@@ -59,6 +71,8 @@ public sealed class AutoPathRecorderService : IAutoPathRecorderService
 
     private bool _isRecording;
     private string? _rowSetId;
+    private string? _startedAtId; // the second the last set was begun in, and how many were begun in it
+    private int _startsInSecond;
     private string? _rowSetName;
     private int _rowCount;
     private int _rowsPerSection = 1;
@@ -70,7 +84,7 @@ public sealed class AutoPathRecorderService : IAutoPathRecorderService
     private int _completedRowCount;
     private List<Vec3>[] _activeBuffers = Array.Empty<List<Vec3>>();
 
-    public AutoPathRecorderService(
+    public SureTrackRecorderService(
         ConfigurationStore configStore,
         IImplementPoseSource poseSource,
         ISectionControlService sectionControlService)
@@ -92,12 +106,16 @@ public sealed class AutoPathRecorderService : IAutoPathRecorderService
         _rowCount = ImplementRows.Count(_configStore);
         _rowsPerSection = Math.Max(1, tool.RowsPerSection);
         _rowSpacing = ImplementRows.Spacing(_configStore);
-        _lateralOffset = tool.AutoPathRowLateralOffset;
-        _longitudinalOffset = tool.AutoPathRowLongitudinalOffset;
+        _lateralOffset = tool.SureTrackRowLateralOffset;
+        _longitudinalOffset = tool.SureTrackRowLongitudinalOffset;
 
-        _rowSetId = $"ap-{DateTime.UtcNow:yyyyMMdd-HHmmss}";
+        // Named by the second it began: one begun in the same second as the last is a set of its own too.
+        string id = $"ap-{DateTime.UtcNow:yyyyMMdd-HHmmss}";
+        _startsInSecond = string.Equals(id, _startedAtId, StringComparison.Ordinal) ? _startsInSecond + 1 : 1;
+        _startedAtId = id;
+        _rowSetId = _startsInSecond == 1 ? id : $"{id}-{_startsInSecond}";
         _rowSetName = string.IsNullOrWhiteSpace(rowSetName)
-            ? $"AutoPath {_rowCount}R ({_rowSpacing * 100.0:F0} cm)"
+            ? $"SureTrack {_rowCount}R ({_rowSpacing * 100.0:F0} cm)"
             : rowSetName.Trim();
 
         _currentPassIndex = 1;
@@ -222,7 +240,8 @@ public sealed class AutoPathRecorderService : IAutoPathRecorderService
             _rowSetName!,
             _rowSpacing,
             _currentPassIndex,
-            rowIndexInPass);
+            rowIndexInPass,
+            _rowCount);
 
         string name = $"{_rowSetName} P{_currentPassIndex} R{rowIndexInPass + 1}";
         return TrackModel.FromRow(name, withHeadings, meta);

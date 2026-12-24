@@ -35,6 +35,9 @@ public partial class GeoJsonFieldService
     /// </summary>
     public const int CurrentFormatVersion = 1;
 
+    /// <summary>The most rows an implement can have: more in a file is not a row count.</summary>
+    private const int MostRowsInPass = Models.Configuration.ToolConfig.MaxSections * Models.Configuration.ToolConfig.MaxRowsPerSection;
+
     // The properties each role's reader reads (and its builder writes). Every other property of
     // a feature is kept in the part's UnknownProperties and written back.
     private static readonly HashSet<string> MetadataKeys = new()
@@ -525,6 +528,7 @@ public partial class GeoJsonFieldService
             props[FieldPropertyKeys.RowSpacing] = rm.RowSpacingMeters;
             props[FieldPropertyKeys.SourcePassIndex] = rm.SourcePassIndex;
             props[FieldPropertyKeys.RowIndexInPass] = rm.RowIndexInPass;
+            if (rm.RowsInPass > 0) props[FieldPropertyKeys.RowsInPass] = rm.RowsInPass;
         }
         return new GeoJsonFeature
         {
@@ -699,7 +703,8 @@ public partial class GeoJsonFieldService
                 GetStringProp(feature, FieldPropertyKeys.RowSetName) ?? rowSetId,
                 GetDoubleProp(feature, FieldPropertyKeys.RowSpacing),
                 GetIntProp(feature, FieldPropertyKeys.SourcePassIndex),
-                GetIntProp(feature, FieldPropertyKeys.RowIndexInPass));
+                GetIntProp(feature, FieldPropertyKeys.RowIndexInPass),
+                GetIntProp(feature, FieldPropertyKeys.RowsInPass) is > 0 and <= MostRowsInPass and var n ? n : 0);
         }
         return new Models.Track.Track
         {

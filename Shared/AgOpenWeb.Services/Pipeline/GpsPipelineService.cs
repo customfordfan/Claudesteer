@@ -638,7 +638,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     public void SetActiveTrack(Models.Track.Track? track, int passNumber, double nudgeOffset)
     {
-        // A single row (AutoPath) has no passes beside it and no nudge.
+        // A single row (SureTrack) has no passes beside it and no nudge.
         if (track is { IsRow: true })
         {
             passNumber = 0;
@@ -1926,7 +1926,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         TurnLines(track, boundary, headlandOn, ref headlandLine, ref headlandCalculatedWidth,
             out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? workHeadland);
 
-        // A single row (AutoPath) has no U-turn: AutoSteer goes off at its end.
+        // A single row (SureTrack) has no U-turn: AutoSteer goes off at its end.
         if (track is { IsRow: true })
             youTurnEnabled = false;
 

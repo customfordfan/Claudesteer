@@ -125,7 +125,7 @@ public sealed class AutoTrackPicker
         {
             var t = tracks[i];
             bool isSelected = ReferenceEquals(t, selected);
-            if (!t.IsVisible || !t.IsGuidanceTrack || t.IsRow || t.Points.Count < 2) continue; // a row is picked by AutoPath (its own capture), never as a pass
+            if (!t.IsVisible || !t.IsGuidanceTrack || t.IsRow || t.Points.Count < 2) continue; // a row is picked by SureTrack (its own capture), never as a pass
             double headingBonus = ReferenceEquals(t, _lastEngaged) ? LastEngagedHeadingBonusRad : 0;
             if (!Score(t, pivot, headingRad, isSelected, widthMinusOverlap, toolOffset, nudgeOf(t),
                     out double score, out double diff, lookAheadM, headingBonus))
@@ -182,7 +182,7 @@ public sealed class AutoTrackPicker
         for (int i = 0; i < tracks.Count; i++)
         {
             var t = tracks[i];
-            if (!t.IsVisible || !t.IsGuidanceTrack || t.IsRow || t.Points.Count < 2) continue; // a row is picked by AutoPath (its own capture), never as a pass
+            if (!t.IsVisible || !t.IsGuidanceTrack || t.IsRow || t.Points.Count < 2) continue; // a row is picked by SureTrack (its own capture), never as a pass
             double headingBonus = ReferenceEquals(t, _lastEngaged) ? LastEngagedHeadingBonusRad : 0;
             if (Score(t, pivot, headingRad, false, widthMinusOverlap, toolOffset, nudgeOf(t), out double score, out double diff, lookAheadM, headingBonus)
                 && (score -= (ReferenceEquals(t, _lastEngaged) ? LastEngagedBonusM : 0)

@@ -50,12 +50,12 @@ public sealed class SceneProjector : System.IDisposable
 
     /// <summary>The headland builder has an edit to undo (#978): the VM's, supplied by the host.</summary>
     public System.Func<bool>? HeadlandCanUndoProvider { get; set; }
-    /// <summary>AutoPath source-pass recording on: supplied by the host.</summary>
-    public System.Func<bool>? AutoPathRecordingProvider { get; set; }
-    /// <summary>A change stamp of the AutoPath cross-width guidance, read without allocating.</summary>
-    public System.Func<long>? AutoPathGuidanceFingerprintProvider { get; set; }
-    /// <summary>The AutoPath cross-width guidance's passes, guess rows and row sets for the Scene frame.</summary>
-    public System.Func<AutoPathGuidanceSceneDto>? AutoPathGuidanceProvider { get; set; }
+    /// <summary>SureTrack source-pass recording on: supplied by the host.</summary>
+    public System.Func<bool>? SureTrackRecordingProvider { get; set; }
+    /// <summary>A change stamp of the SureTrack cross-width guidance, read without allocating.</summary>
+    public System.Func<long>? SureTrackGuidanceFingerprintProvider { get; set; }
+    /// <summary>The SureTrack cross-width guidance's passes, guess rows and row sets for the Scene frame.</summary>
+    public System.Func<SureTrackGuidanceSceneDto>? SureTrackGuidanceProvider { get; set; }
     // Heading chart (AgOpenGPS FormGraphHeading): GPS fix-to-fix and IMU-corrected
     // heading, degrees (IMU NaN when there's none). Host-supplied (#111).
     public System.Func<(double Gps, double Imu)>? HeadingChartProvider { get; set; }
@@ -182,7 +182,7 @@ public sealed class SceneProjector : System.IDisposable
                 (int)t.Type,
                 t.Points.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()))
             .ToList();
-        // A pass the AutoPath guidance made from a row set is the active track without being saved in the field's list.
+        // A pass the SureTrack guidance made from a row set is the active track without being saved in the field's list.
         if (tracks.Count == 0 && f.ActiveTrack is { Points.Count: >= 2 } synthActive)
         {
             tracks.Add(new TrackDto(
@@ -297,7 +297,7 @@ public sealed class SceneProjector : System.IDisposable
             .Where(t => t.Type == Models.Track.TrackType.Row && t.IsVisible && !t.IsActive && t.Points.Count >= 2)
             .Select(t => (IReadOnlyList<Vec2Dto>)t.Points.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList())
             .ToList();
-        var apg = AutoPathGuidanceProvider?.Invoke();
+        var apg = SureTrackGuidanceProvider?.Invoke();
         var cref = _state.Operation.IsContourOn ? _state.Operation.ContourRef : null;
         IReadOnlyList<Vec2Dto>? contourRef = cref?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList();
 
@@ -346,7 +346,7 @@ public sealed class SceneProjector : System.IDisposable
             _state.FieldTools.AreaSelection?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList(),
             tramPasses, tram?.OnPassShown ?? false, tram?.Every ?? 0,
             rowPaths,
-            AutoPathRecordingProvider?.Invoke() ?? false,
+            SureTrackRecordingProvider?.Invoke() ?? false,
             apg?.ActiveRowSetId ?? "",
             apg?.PassCount ?? 0,
             apg?.ActivePassNumber ?? 0,
@@ -1112,9 +1112,9 @@ public sealed class SceneProjector : System.IDisposable
             a.XteFilterMinCm, a.XteFilterSeconds,
             g.IsAutoSelectRowEnabled, g.RowCaptureDistance, g.RowCaptureHeadingDegrees,
             ImplementRows.Count(_config), ImplementRows.Spacing(_config),
-            _config.Tool.AutoPathRowLateralOffset, _config.Tool.AutoPathRowLongitudinalOffset,
-            _config.Tool.AutoPathAlignmentMode, _config.Tool.AutoPathAvoidGuessRows,
-            _config.Tool.AutoPathRowPhaseShift, _config.Tool.AutoPathShowGuessRows);
+            _config.Tool.SureTrackRowLateralOffset, _config.Tool.SureTrackRowLongitudinalOffset,
+            _config.Tool.SureTrackAlignmentMode, _config.Tool.SureTrackAvoidGuessRows,
+            _config.Tool.SureTrackRowPhaseShift, _config.Tool.SureTrackShowGuessRows);
     }
 
     private DisplayConfigDto BuildDisplay()
@@ -1260,13 +1260,13 @@ public sealed class SceneProjector : System.IDisposable
                                   asc.ManualTurnsSpeed, asc.MinSteerSpeed, asc.MaxSteerSpeed, asc.NextGuidanceTime, asc.WheelSpeedDegS,
                                   asc.XteFilterMinCm, asc.XteFilterSeconds,
                                   gdc.RowCaptureDistance, gdc.RowCaptureHeadingDegrees, ImplementRows.Spacing(_config),
-                                  _config.Tool.AutoPathRowLateralOffset, _config.Tool.AutoPathRowLongitudinalOffset })
+                                  _config.Tool.SureTrackRowLateralOffset, _config.Tool.SureTrackRowLongitudinalOffset })
             h = h * 31 + d.GetHashCode();
-        // AutoPath (each in its own place, so no two changes together leave the sum as it was).
+        // SureTrack (each in its own place, so no two changes together leave the sum as it was).
         h = h * 31 + _config.Tool.RowsPerSection;
-        h = h * 31 + _config.Tool.AutoPathAlignmentMode;
-        h = h * 31 + _config.Tool.AutoPathRowPhaseShift;
-        h = h * 31 + (_config.Tool.AutoPathAvoidGuessRows ? 1 : 0) + (_config.Tool.AutoPathShowGuessRows ? 2 : 0);
+        h = h * 31 + _config.Tool.SureTrackAlignmentMode;
+        h = h * 31 + _config.Tool.SureTrackRowPhaseShift;
+        h = h * 31 + (_config.Tool.SureTrackAvoidGuessRows ? 1 : 0) + (_config.Tool.SureTrackShowGuessRows ? 2 : 0);
         return h;
     }
 
@@ -1325,8 +1325,8 @@ public sealed class SceneProjector : System.IDisposable
         }
         // Undo can become possible, or not, with the list unchanged (the first rename back).
         h = h * 31 + ((HeadlandCanUndoProvider?.Invoke() ?? false) ? 1 : 0);
-        h = h * 31 + ((AutoPathRecordingProvider?.Invoke() ?? false) ? 1 : 0);
-        h = h * 31 + (AutoPathGuidanceFingerprintProvider?.Invoke() ?? 0);
+        h = h * 31 + ((SureTrackRecordingProvider?.Invoke() ?? false) ? 1 : 0);
+        h = h * 31 + (SureTrackGuidanceFingerprintProvider?.Invoke() ?? 0);
         h = h * 31 + (f.ActiveTrack?.Name?.GetHashCode() ?? 0);
 
         // Tram systems (Field Builder list) + generated-line count — refresh on any tram edit.

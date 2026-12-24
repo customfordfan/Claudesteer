@@ -120,10 +120,10 @@ public class TramPassFrameTests
         int lines = 3 * 4 + (2 + 2 + 3) * 8;
         Assert.Multiple(() =>
         {
-            Assert.That(none[^(SceneTail + AutoPathFrameTests.SceneTail)..^AutoPathFrameTests.SceneTail], Is.EqualTo(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "none by definition");
+            Assert.That(none[^(SceneTail + SureTrackFrameTests.SceneTail)..^SureTrackFrameTests.SceneTail], Is.EqualTo(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0, 0 }), "none by definition");
             Assert.That(frame.Length - none.Length, Is.EqualTo(lines), "each line as the guidelines are written");
             Assert.That(RunTransport(frame, scene: true), Is.EqualTo("3 [48,-100;48,50;49,100] true 8"));
-            Assert.That(RunTransport(none[..^(SceneTail + AutoPathFrameTests.SceneTail)], scene: true), Is.EqualTo("0 [] false 0"),
+            Assert.That(RunTransport(none[..^(SceneTail + SureTrackFrameTests.SceneTail)], scene: true), Is.EqualTo("0 [] false 0"),
                 "a host from before them: nothing highlighted");
         });
         long shown = p.SceneFingerprint();

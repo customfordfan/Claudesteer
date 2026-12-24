@@ -582,7 +582,7 @@ public class ToolConfig : SettingsObject
     private int _rowsPerSection = 1;
     /// <summary>
     /// Crop rows in each section (Tool › Sections), 1 by default: a planter with a clutch on every row. With the
-    /// sections' count and widths it is all AutoPath needs to know where the implement's rows are
+    /// sections' count and widths it is all SureTrack needs to know where the implement's rows are
     /// (<see cref="Tool.ImplementRows"/>).
     /// </summary>
     public int RowsPerSection
@@ -591,55 +591,55 @@ public class ToolConfig : SettingsObject
         set => Set(ref _rowsPerSection, value);
     }
 
-    // AutoPath row-unit geometry (Phase 3 of PR #292 / Issue #954)
-    private double _autoPathRowLateralOffset;
+    // SureTrack row-unit geometry (Phase 3 of PR #292 / Issue #954)
+    private double _sureTrackRowLateralOffset;
     /// <summary>Lateral offset (y_0, metres, + = right) of the rows from the places the sections give them.</summary>
-    public double AutoPathRowLateralOffset
+    public double SureTrackRowLateralOffset
     {
-        get => _autoPathRowLateralOffset;
-        set => Set(ref _autoPathRowLateralOffset, value);
+        get => _sureTrackRowLateralOffset;
+        set => Set(ref _sureTrackRowLateralOffset, value);
     }
 
-    private double _autoPathRowLongitudinalOffset;
+    private double _sureTrackRowLongitudinalOffset;
     /// <summary>Longitudinal offset (x_0, metres, + = forward) of the row units from the implement working point.</summary>
-    public double AutoPathRowLongitudinalOffset
+    public double SureTrackRowLongitudinalOffset
     {
-        get => _autoPathRowLongitudinalOffset;
-        set => Set(ref _autoPathRowLongitudinalOffset, value);
+        get => _sureTrackRowLongitudinalOffset;
+        set => Set(ref _sureTrackRowLongitudinalOffset, value);
     }
 
-    // AutoPath downstream cross-width guidance (Phase 4 of PR #292 / Issue #954)
-    private int _autoPathAlignmentMode; // AutoPathAlignmentMode: 0 Auto, 1 BetweenRows, 2 OnRow
+    // SureTrack downstream cross-width guidance (Phase 4 of PR #292 / Issue #954)
+    private int _sureTrackAlignmentMode; // SureTrackAlignmentMode: 0 Auto, 1 BetweenRows, 2 OnRow
     /// <summary>How the downstream implement's centreline aligns to crop rows (0 Auto, 1 BetweenRows, 2 OnRow).</summary>
-    public int AutoPathAlignmentMode
+    public int SureTrackAlignmentMode
     {
-        get => _autoPathAlignmentMode;
-        set => Set(ref _autoPathAlignmentMode, value);
+        get => _sureTrackAlignmentMode;
+        set => Set(ref _sureTrackAlignmentMode, value);
     }
 
-    private bool _autoPathAvoidGuessRows;
+    private bool _sureTrackAvoidGuessRows;
     /// <summary>When true, downstream passes stay strictly within each source planter pass
     /// instead of straddling guess rows between adjacent planter passes (ideal for corn heads).</summary>
-    public bool AutoPathAvoidGuessRows
+    public bool SureTrackAvoidGuessRows
     {
-        get => _autoPathAvoidGuessRows;
-        set => SetProperty(ref _autoPathAvoidGuessRows, value);
+        get => _sureTrackAvoidGuessRows;
+        set => SetProperty(ref _sureTrackAvoidGuessRows, value);
     }
 
-    private int _autoPathRowPhaseShift;
+    private int _sureTrackRowPhaseShift;
     /// <summary>Whole-row lateral shift applied to continuous cross-width pass tiling.</summary>
-    public int AutoPathRowPhaseShift
+    public int SureTrackRowPhaseShift
     {
-        get => _autoPathRowPhaseShift;
-        set => Set(ref _autoPathRowPhaseShift, value);
+        get => _sureTrackRowPhaseShift;
+        set => Set(ref _sureTrackRowPhaseShift, value);
     }
 
-    private bool _autoPathShowGuessRows = true;
+    private bool _sureTrackShowGuessRows = true;
     /// <summary>When true, highlights guess-row seams between adjacent source planter passes on the map.</summary>
-    public bool AutoPathShowGuessRows
+    public bool SureTrackShowGuessRows
     {
-        get => _autoPathShowGuessRows;
-        set => SetProperty(ref _autoPathShowGuessRows, value);
+        get => _sureTrackShowGuessRows;
+        set => SetProperty(ref _sureTrackShowGuessRows, value);
     }
 
     /// <summary>
