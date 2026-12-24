@@ -316,6 +316,12 @@ body.fx-off-barButtons [data-fx="barButtons"] { display: none !important; }
   filter: brightness(1.45) saturate(1.15);
 }
 
+/* The Vehicle & Tool picker's list of implements for a new tool (js/wizards.js) is in the tool's column only: the
+   vehicle's name box and buttons stay level with the tool's. As wide as the column, not as its longest implement. */
+#vehtoolhub .hub-col { display: flex; flex-direction: column; }
+#vth-vehconfig { margin-bottom: auto; }
+#vth-implement { width: 0; min-width: 100%; }
+
 /* App Settings › Start with the Tablet (the Android app; js/app-menu.js). */
 #as-start-allow[hidden] { display: none; } /* .sa-act's display: flex would show it while hidden */
 #as-start-hint { font-size: 12px; margin-top: 4px; }
