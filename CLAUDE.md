@@ -228,6 +228,10 @@ the grid to hold the box too and keeps what is painted (`GrowBoundsToHold`, `Res
 painting near the edge uses); an empty grid takes the box as before, and a field closing clears the bounds first
 (`ClearFieldBounds`), so another field starts empty. The last boundary deleted with worked area on the map keeps
 the grid as well. Tests: `CoverageBoundaryEditTests`, `DeleteFieldAndBoundaryTests`.
+What the threads that take no lock read (the U-turn step's worked passes, `IsPointCovered`) is one object replaced whole
+once the grown grid has the worked area in it (`_readGrid`, `CoverageBits`): read field by field, a GPS cycle in the middle of a
+growth read painted ground as not painted, or past the end of the bits, and was lost (the beta robot, simulator, 23 Dec 2026;
+official develop the same). Tests: `CoverageReadWhileGrowingTests`.
 
 ### Data quality: one monitor, many sensors
 AgOpenWeb runs on many set-ups (a tablet on a cable, a board with the app on it, a phone as a second
