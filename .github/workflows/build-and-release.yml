@@ -88,7 +88,7 @@ jobs:
           AUTHOR: ${{ github.event.pull_request.user.login }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
-          ALLOWED: chriskinal renatorgr
+          ALLOWED: chriskinal renatorgr customfordfan
         run: |
           if ! git diff --quiet "$BASE...$HEAD" -- CLAUDE.md; then
             for a in $ALLOWED; do [ "$AUTHOR" = "$a" ] && { echo "CLAUDE.md changed by $AUTHOR: allowed"; exit 0; }; done
