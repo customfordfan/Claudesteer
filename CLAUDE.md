@@ -2278,7 +2278,7 @@ the Android host's notification and its channel (`BackendService`), the iOS app'
 it says which build this is, whatever is switched off. At a sync keep the fork's on those lines. Tests: `ForkNameTests`.
 
 **Check for Updates** (Help; 24 Dec 2026, an installer's ask: he could not tell whether his build was the newest, and the
-button opened the official releases, whose app is another one). On the press, never by itself, the page asks GitHub
+button opened the official releases, whose app is another one). On the press the page asks GitHub
 (`js/update-check.js`, `UpdateCheck`) for the fork's `beta` release and how the host's commit stands to it (the `compare`
 answer's `status`, its second page, which leaves the files out), waits 10 s at most and says so under the button: the
 latest beta, a newer one, a build newer than it, or one that can't be compared (a build of one's own). *Download* opens
@@ -2287,6 +2287,14 @@ and only on the device the host runs on (the page on localhost): the host tells 
 (`AppInfoDto.Platform`), which `transport.js` reads only when the frame has it. *Beta Page* opens the release anywhere.
 Nothing is installed by the app. Nothing of the host or the operator is sent but the commit asked about. Help › *GitHub
 Repository* opens the fork's too. At a sync keep the fork's buttons. Tests: `UpdateCheckTests`, `ForkNameTests`.
+**It also asks by itself** (Renato, 24 Dec 2026: told as the module pages tell a newer firmware): 10 s after the page loads
+and then every 6 hours (`UpdateCheck.look`, called every minute from `js/frame.js`, two questions each; GitHub answers 60 an
+hour to one address, so the answer is kept in the browser with the build's commit and used over a page load), and half an
+hour after a look that got no answer. A newer beta puts a green dot on the File menu's button, on Help and on Check for
+Updates (`body.beta-newer`, `css/fork-extras.css`), and Help opens with it said and its *Download*. No sound and no message
+over the map, and no internet says nothing. The dots go once the host runs that beta (another commit: the answer kept is not
+its own). Never for a build of one's own (`-dirty`, no commit) nor in a browser a program drives (`navigator.webdriver`: the
+scenario harnesses open more pages an hour than GitHub answers).
 
 **About's version on Android and iOS** (19 Dec 2026; Renato's tablet: "Version" with nothing after it): About read the
 version from the process's entry assembly, which an Android app does not have (no managed `Main`), and the Android and iOS

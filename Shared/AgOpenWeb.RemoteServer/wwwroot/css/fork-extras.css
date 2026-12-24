@@ -288,6 +288,11 @@ body.fx-off-steerResponseColours [data-fx="steerResponseColours"] { display: non
 #hu-how:empty { display: none; }
 .hu-btns { display: flex; gap: 6px; margin-top: 8px; }
 .hu-btns .fo-btn { flex: 1; justify-content: center; }
+/* A newer beta: a green dot on the way to it, as the module pages put on their Firmware tab. */
+body.beta-newer #ln-filemenu { position: relative; }
+body.beta-newer :is(#ln-filemenu, #fm-help, #hp-updates)::after { content: ""; flex: none; width: 10px; height: 10px;
+  border-radius: 50%; background: #3cb44b; }
+body.beta-newer #ln-filemenu::after { position: absolute; top: 4px; right: 4px; box-shadow: 0 0 0 2px var(--panel); }
 
 /* The tram passes highlighted (Tool > Tram > Highlight tram passes; fork only): "Tram pass" beside the pass label when
    the pass shown is one, and the tab's hint. */
