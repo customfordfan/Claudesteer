@@ -95,41 +95,6 @@ port 9999 must be free (no AgOpenWeb or other harness running on the machine).
 The report gets one table, a row per setting: from and to, the probe, what was expected,
 what changed, and the verdict.
 
-## Forwards or reverse at the start (fork)
-
-`StartDirection.cs` drives the first metres after a start with one antenna, where the app cannot yet
-tell forwards from reverse (the first movement is taken as forwards), and with two antennas while the
-heading between them does not come (the app then works as with one). Each start is a short story on
-the truth machine, standing, backing out or driving out, with the receiver's sentences, the IMU's
-heading from a new zero at every power-up, and the steer module's wheel angle (PGN 253):
-
-| Start | What it drives |
-|---|---|
-| S1, S2 | parked, the app closed and opened, backing out and driving out forwards |
-| S3 | nothing kept: backs out, then a bend |
-| S4, S5 | the heading the wrong way round with AutoSteer on (paused, and steering while backing): it is turned round only once AutoSteer is off |
-| S6, S17 | moved with the app off: started somewhere else, and 2 m away with RTK fixed both times |
-| S7 | parked back on the same spot the other way round, with the app off (the stated limit) |
-| S8 | one antenna and no IMU |
-| S9 | two antennas: the heading the antennas' own and kept where it parks; nothing said, nothing turned (a bend backing with the wheel angle sensor the wrong way round) |
-| S10 | the kept heading's file cut short by a power cut |
-| S11 | careless: the wheel angle sensor the wrong way round (Invert WAS) |
-| S12 | the key off and on with the tablet left on |
-| S13 | no steer module: only the travel rule can tell |
-| S14 | Fork Extras › *Forwards or reverse known at the start* switched off: as the official app |
-| S15 | the app opened with the tractor already backing off the spot |
-| S16 | parked with RTK fixed, started on RTK float with the position reading 2 m off |
-| S18, S19 | two antennas: the antennas' heading lost while backing, and while standing before backing out (trees, the second antenna's cable): the antennas' last heading goes on |
-| S20 | two antennas: parked, the app closed and opened, backs out before the antennas' heading comes |
-| S21 | Dual GPS on with the second antenna unplugged: backs out, then a bend |
-
-The measure is the machine's own nose and way of travel against what the app says at every fix: the
-heading's error and whether forwards or reverse is right while standing, a metre after the first
-move, and the distance from which both stay right (the report's *Starts* table, with what the
-operator was told). A start that does not go as its story says is a finding (`START-...`), with the
-app's bug report dump as evidence, like any drive. About 4 minutes; they run with the careful
-operator, or alone with `AGOPENWEB_SCENARIO_OPERATOR=start`.
-
 ## Host-loop budget
 
 `HostLoopBudgetTests.cs` holds the host loop and the 10 Hz broadcast to a work budget with a
@@ -156,8 +121,8 @@ folder, or to `AGOPENWEB_SCENARIO_REPORT`. Other switches:
 | Variable | Effect |
 |---|---|
 | `AGOPENWEB_SCENARIO_REPORT=path.md` | where to write the report |
-| `AGOPENWEB_SCENARIO_OPERATOR=careful` | only one operator (`careful` or `careless`), only the settings sweep (`sweep`), or only the starts (`start`; they also run with `careful`); a comma-separated list for several (the nightly runs `careful,careless` and `sweep` as two jobs side by side) |
-| `AGOPENWEB_SCENARIO_ONLY=V-WB` | only drives whose code or name contains this (`settings`, `profiles` for those checks; `S7` for a start); in the sweep, only settings or probes containing it (`Slope\|Deadzone`: either) |
+| `AGOPENWEB_SCENARIO_OPERATOR=careful` | only one operator (`careful` or `careless`), or only the settings sweep (`sweep`); a comma-separated list for several (the nightly runs `careful,careless` and `sweep` as two jobs side by side) |
+| `AGOPENWEB_SCENARIO_ONLY=V-WB` | only drives whose code or name contains this (`settings`, `profiles` for those checks); in the sweep, only settings or probes containing it (`Slope\|Deadzone`: either) |
 | `AGOPENWEB_SCENARIO_VERBOSE=1` | the machine and AgOpenWeb side by side every 4 s, and every finding |
 | `AGOPENWEB_SCENARIO_EVIDENCE=all` / `0` | evidence also at the end of every drive, sweep group and check / none |
 

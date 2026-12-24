@@ -576,8 +576,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         ConfigurationStore configStore,
         IPositionEstimator? positionEstimator = null,
         TurnPlannerService? turnPlanner = null,
-        Track.GoAroundPasses? goAround = null,
-        Gps.StartDirectionService? startDirection = null) // fork only: forwards or reverse at the start, one antenna
+        Track.GoAroundPasses? goAround = null)
     {
         _gpsService = gpsService;
         // One set of bent passes and pins for the pipeline and the U-turn planner: given by the
@@ -602,7 +601,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _autoSteerRules = new AutoSteerRules(configStore, audioService);
         _headlandStep = new HeadlandStep(configStore, sectionControlService);
         _intents = intents;
-        _poseStep = new PoseStep(configStore, headingFusion, startDirection);
+        _poseStep = new PoseStep(configStore, headingFusion);
         _logger = logger;
         if (youTurnStateMachine?.GoAround is { } planners && !ReferenceEquals(_goAround, planners))
             _logger.LogWarning("[Go around] The pipeline and the U-turn planner were given two sets of bent passes: the planner does not see the sides the pipeline holds round an obstacle");
@@ -1968,7 +1967,6 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
         // ── Step 5: the fix's pose (PoseStep) ────────────────────────────
         _poseStep.SimulatorEnabled = simulatorEnabled; // the RTK hold is never used with it (fork only)
-        _poseStep.AutoSteerEngaged = autoSteerEngaged; // a heading is turned round only while it is off (fork only)
         _poseStep.Locate(data, ref pos, committedLocalPlane, hasActiveField, driftE, driftN,
             out LocalPlane? firstFixLocalPlane, out LocalPlane? replacementLocalPlane, out double replacementDistanceKm,
             out FarFromFieldWarning? farFromFieldWarning, out LocalPlane? headingPlane, out string? jumpNotice,

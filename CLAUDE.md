@@ -1913,102 +1913,22 @@ started, starting it turns *Send corrected position* on, and the one the app sta
 frame (type 101). The Windows zip carries GPS_Out in `GPS_Out\`, built from AgOpenGPS's source at the commit pinned in
 `deploy/windows/package.sh` (`GPS_OUT_COMMIT`; T asked 17 Dec 2026); an empty path finds it (`BundledFolder`).
 Docs/GPS_RECEIVERS.md, "NMEA out to another device". Tests: `GpsOutServiceTests`.
-## Forwards or reverse at the start, one antenna
-Fork Extras › *Forwards or reverse known at the start (one antenna)* (`startDirection`, `ForkExtra.StartDirection`, bit
-`1u << 29`, Steering group, on by definition; fork only; Derek, an installer, 22 Dec 2026: backing out of the shed first
-was "a big problem"; Renato: "Avança", and both ways in the PR). With one antenna the heading comes from the way the
-antenna moves, so the heading fusion takes the first movement after a start as forwards (`GpsHeadingFusionService`, about
-0.35 m at 1.5 km/h or more; AgOpenGPS and official develop the same): backed out first, the tractor is 180° out, forwards
-and reverse swapped, until it is tapped on the map (Reset Direction). An IMU's heading can't be kept across a power-off (a
-BNO085 and a TM171 start from a new zero). `StartDirectionService` (`Services/Gps`, registered in `BackendServices`, its
-file read and its `Notice` joined to the view model's toast by `WebBackend.StartServices` before the pipeline starts, let
-go by `StopServices`; called by the cycle's `PoseStep` round the heading fusion, `Before` and `After`, nothing allocated
-per fix; its class comment states its thread) puts it right three ways, none of them in the firmware:
-- **The heading kept where the tractor was parked** (`ParkedHeading`, `Models/GPS`; `<data folder>/ParkedHeading.json`,
-  `format` `agopenweb-parked-heading` version 1: latitude, longitude, `headingDeg`, `knownBy`, `fixQuality`, `savedUtc`;
-  written aside, flushed and moved into place, off the cycle's thread, so a power cut leaves the file before or the new
-  one; one that does not read is not used, said in the log). Written once the tractor has stood 2 s within 0.10 m with a
-  heading that is trusted (`ParkedHeading.IsTrusted`: Parked, Travel, Bend, Operator, Dual; never a first move only taken
-  as forwards), **deleted as soon as it leaves the spot**, so a heading is never kept for another place. At a start, and
-  after the fixes stopped for 2 s (the key off with the tablet left on), standing on that spot it is the first heading
-  (`IGpsHeadingFusionService.OfferParkedHeading`, `HeadingKnownBy.Parked`), told once, as the tractor moves off
-  ("Heading kept from where the tractor was parked. Turned round since? Tap the tractor on the map (Reset Direction).";
-  not when it is taken: at the start of the app that is the first fix, before any screen is connected, and a toast sent
-  to no screen is lost; not told when Reset Direction was tapped before it moved). The same spot is 1 m with RTK
-  fixed then and now, else 3 m (`SameSpotWithinM`: RTK float just after the power-up can still be a metre or two out;
-  counted as RTK, the harness's start S16 lost the kept heading at the first move). Already moving at the first fix, or
-  standing elsewhere, it is not used and goes at the first move.
-- **The first bend** (`BendDirection`, `Models/GPS`, pure): the side the wheels are turned to and the way the tractor
-  turns agree going forwards and disagree in reverse. Only the sign of the wheel angle counts (Renato, 22 Dec: "mesmo com
-  erro, nunca seriam 40°"): wheels 10° or more (PGN 253, heard in the last second; the simulator's own wheels on the
-  simulator), 1 km/h or more, 20° turned, 80 % of it one way, the turn 0.4 to 2.5 times what the wheels give on the
-  wheelbase. It checks only a heading not yet confirmed (a first move, a kept one, any heading again after the fixes
-  stopped), never one the operator set with Reset Direction, nor once travel has said forwards. Invert WAS changed starts
-  it again.
-- **Travel** (`ForwardTravel`): nobody backs up 100 m at over 7 km/h. Read as forwards all that way, a first move is
-  trusted (`ConfirmFirstMove`, `HeadingKnownBy.Travel`); read as reversing all that way, the heading is turned round
-  however it was known, and a bend that had said so is told as a wheel angle sensor the wrong way round ("check Invert
-  WAS"); a bend saying wrong against 100 m saying right leaves the heading and says the same.
-**A heading is turned round only while AutoSteer is off** (`IGpsHeadingFusionService.TurnRound`, the fusion's reverse
-state with it): found with it on, the operator is told ("The heading looks the wrong way round (forwards and reverse
-swapped). It is turned round when AutoSteer goes off.") and it waits. Never while the antennas' heading is the heading
-(Dual GPS on and that heading coming: nothing is checked, turned or told; *Two antennas*, below), nor with reverse
-detection off, nor with the extra off (the official app's way); with the simulator as the
-position source nothing is kept or read, and the simulator switched on or off starts the heading again
-(`StartAgain`, `AnotherSource`). The fusion says how its heading is known (`KnownBy`: None, FirstMove, Parked, Travel, Operator, Dual,
-Bend). **Stated limits**: moved with the app off and parked back on the same spot the other way round starts 180° out
-until the first bend, 100 m or Reset Direction; Invert WAS set wrong turns a right heading round at the first bend, put
-right after 100 m; with the heading the wrong way round and AutoSteer steering while truly backing, the steering runs to the lock
-until the operator takes it off (as before, now told). **Patents looked at** (22 Dec 2026, not legal advice): Deere
-EP1787889 (yaw rate against the steering direction, a course stored at each stop) was filed 9 Nov 2006 and ran out in
-Europe 9 Nov 2026; Leica US8798925B2 / EP2596380B1 (priority 20 Jul 2010, in force to 2031) claims an IMU heading aligned
-to the GNSS motion at the start and turned 180° when a test says so, a wheel angle test among those it lists, and says
-nothing of a heading stored at a stop: the kept heading is clear of it by that reading, the bend check and the turn
-round by travel are close to it, which the PR and the official issue say so the maintainers can decide. Official develop
-has none of this. Tests: `StartDirectionRulesTests` (Models), `HeadingAtStartFusionTests`, `StartDirectionServiceTests`,
-`StartDirectionCycleTests` (the real GPS cycle), `ForkExtrasTests`; the Vehicle & Tool harness's starts
-(`StartDirection.cs`, S1 to S21, with the careful operator or `AGOPENWEB_SCENARIO_OPERATOR=start`, 4 minutes: parked and
-backed out, right from 0.4 m; nothing kept and backed out, right after the first bend, 14 m; no steer module, right after
-115 m; the extra off, never; its `README.md`). Hand test 272.
+## Two antennas: the antennas' heading lost
+A bug fix, the official app's (#1152, issue #1151), and its code (`GpsHeadingFusionService`; at a sync take official's).
+With Dual GPS on, a fix with no antennas' heading (trees over one antenna, the second antenna's cable, a receiver starting
+up) is steered as with one antenna, and that was started from nothing: the first move after it was taken as forwards.
+- **The antennas' last heading goes on** (`KeepDualHeading`): such a fix within `DualKeptGapSeconds` (2 s) of one that had
+  the heading, from the same position source, keeps the heading and the reverse state, and sets the IMU's offset on it.
+  After a longer silence, or from another source (`IGpsHeadingFusionService.AnotherSource`, called by `PoseStep` when the
+  simulator is switched on or off), the heading is learned again, as before.
+- **The antennas' heading standing in for the IMU** (*Auto dual fix*) is the first heading itself, and is not read with an
+  offset learned for the real IMU.
+Tests: `DualHeadingLostTests`.
 
-**Two antennas: the antennas' heading lost** (23 Dec 2026; Renato: "Com duas antenas não há mesmo possibilidade de o AOW
-interpretar mal o sentido de marcha?"; the first two changes below are official since #1152, the third is fork only). With Dual GPS on and the receiver's heading between its antennas coming,
-the heading is theirs at every fix and reverse is read every 0.25 m: nothing to get wrong. But a fix with no antennas'
-heading (the receiver starting up, trees over one antenna, the second antenna's cable; a `$PANDA`, or a `$PAOGI` with its
-heading empty) is steered as with one antenna, and the fusion started that from nothing at the first such fix (official
-#157: `_isFirstHeadingSet = false`): the first move after it was taken as forwards, so backing then the tractor was 180°
-out, and with an IMU the heading shown until that first move was the IMU's own, from its own zero (110° out in the test),
-until the antennas' heading came back. Three changes, the first two in `GpsHeadingFusionService`:
-- **The antennas' last heading goes on** (`KeepDualHeading`; a bug fix, no Fork Extras switch): a fix with no antennas'
-  heading that comes within `DualKeptGapSeconds` (2 s, the monotonic clock) of a fix that had it, from the same position
-  source, keeps the heading and the reverse state the antennas gave, sets the IMU's offset on that heading (owed until the
-  IMU's first heading when that fix has none, `_imuOffsetOwed`; without an IMU the reverse filter starts in the state the
-  antennas read) and starts the stored steps again. `KnownBy` stays `Dual`. After a longer silence (the module off and on,
-  the key off with the tablet on) the tractor may have been moved: started from nothing, as before, unless the heading
-  kept where it parked applies. Another position source's heading is never kept (`IGpsHeadingFusionService.AnotherSource`,
-  called by `PoseStep` when the simulator is switched on or off: the simulator gives a heading with every fix, as two
-  antennas do).
-- **The antennas' heading standing in for the IMU** (*Auto dual fix* above its switch speed) is the first heading itself
-  when there is none yet (the app started with the tractor already moving, Reset Direction): the first move taken as
-  forwards locked the offset half a turn out while backing, with two antennas (180° in the test). And it is not read with
-  an offset learned for the real IMU while the antennas' heading was missing (`_offsetIsDuals`: back above the switch
-  speed, 147° out and forwards read as reverse).
-- **The one-antenna rules act while the antennas' heading is missing** (`StartDirectionService.On` no longer asks for
-  Dual GPS off; the fusion's parked offer, `TurnRound` and `StartAgain` go by whether the last fix had the antennas'
-  heading, not by the setting): a two-antenna tractor keeps its heading where it parks too (`knownBy` `Dual`), so a start
-  with the tractor backing out before the receiver gives its heading takes the heading kept; and with Dual GPS left on and
-  the second antenna unplugged the first bend and the 100 m act as with one antenna (that was a stated limit). With the
-  antennas' heading coming nothing is checked: a kept heading offered at such a fix is not taken, and a pending offer is
-  dropped once the antennas say the heading.
-**Stated limits**: after a keep the heading is known by the antennas (`Dual`), so no bend and no travel checks it: turned
-round by hand without the antennas' heading and with no IMU, it is wrong until that heading is back or Reset Direction; the
-fixes stopped for more than 2 s and back without the antennas' heading, away from where it parked, start from nothing as
-before; a cycle with no position at all (fix quality 0) still reaches the fusion as before, in every mode. Official develop
-has the keep and the *Auto dual fix* part since #1152 (issue #1151), the port of this; at a sync keep the fork's fusion, which
-holds both and the rules. Tests: `DualHeadingLostTests` (the fusion: 16 of its 23 cases fail
-without the fix, the others hold what must stay as it was), `HeadingAtStartFusionTests`, `StartDirectionServiceTests` (`With_two_antennas_...`,
-`With_Dual_GPS_on_and_never_an_antennas_heading_...`), `StartDirectionCycleTests` (the real GPS cycle: lost while backing,
-a start before the antennas' heading comes, another position source); the harness's starts S9 and S18 to S21. Hand test 273.
+**Not in this fork: forwards or reverse known at the start with one antenna** (T, 24 Dec 2026: "Don't add this part").
+Renato's fork has it (his #738 and the one-antenna rules of the commit after it: `StartDirectionService`, `ParkedHeading`,
+`BendDirection`, `HeadingKnownBy`, `TurnRound`, Fork Extras › `startDirection`, bit `1u << 29`). With one antenna the first
+movement after a start is taken as forwards, as official. At a sync leave it out, and take official's heading fusion.
 
 ## Features switched off
 The work is on the foundation and navigation first. The VT cards, web cards (with the card pane) and AgShare
@@ -2340,7 +2260,7 @@ by definition are hidden too (`fork-extras.js` adds their `fx-off-` classes as i
 (19 Dec 2026, an installer's asks) until the official app took both (#1107, #1110, the sync of 20 Dec 2026): official
 draws the background always (`#lb .lb-core::after` in `css/map-hud.css`) and the Android app's ⛶ always shows and hides
 Android's bars (`inAndroidApp`, `androidBarsIcon` in `js/overlays.js`, `html.android-bars` in `css/base.css`,
-`MainActivity.ShowSystemBars`, `WebScreenBridge`), so their switches went. Their bits were `1u << 29` (now *Forwards or reverse known at the start*) and `1u << 30` (free),
+`MainActivity.ShowSystemBars`, `WebScreenBridge`), so their switches went. Their bits were `1u << 29` and `1u << 30` (both free),
 and a saved key of theirs is left out on reading. Tests: `XteReadoutBackgroundTests`, `AndroidBarsButtonTests` (official's),
 `ForkExtrasTests` (`The_extras_the_official_app_took_...`).
 *Colours on the Steer Response slider* (`steerResponseColours`, **off by default**, the page only; the same installer, 19 Dec
@@ -2353,7 +2273,7 @@ of it, under the thumb's travel (the − button, the gap, the slider's margin an
 it). Fast and Slow above it lose their green and red while it shows. A guide only: the value stays the operator's,
 nothing is refused or moved. The bands are the installer's from AgOpenGPS, whose Look Ahead Hold is this same number
 (`GoalPointLookAheadHold`, 3 by definition in both): 0 to 1.5 too aggressive, 2 to 3.5 usable, 3.5 to 5 very slow. It is
-the **last of the 32 bits** (`1u << 31`): the next extra takes the one bit left free above (`1u << 30`),
+the **last of the 32 bits** (`1u << 31`): the next extra takes one of the two free bits above (`1u << 29`, `1u << 30`),
 then `ForkExtra` and the Config frame's field are made wider. Official develop the same (the slider alone). Tests:
 `SteerResponseColoursTests`.
 *U-turns by the search planner* (`uTurnPlanner`, on by default, at the next start): off, the U-turn method before the
