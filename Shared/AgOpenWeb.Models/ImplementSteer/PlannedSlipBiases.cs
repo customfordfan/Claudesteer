@@ -148,7 +148,7 @@ public sealed class PlannedSlipBiases
         else
         {
             double t = Math.Clamp(dt, 0, 1);
-            if (!Held) { _nCurve.Add(now.CurveBias, t); _nRear.Add(now.RearBias, t); _nImpl.Add(now.ImplementBias, t); }
+            if (!Held) { _nCurve.Add(now.CurveBias, t, onSlope); _nRear.Add(now.RearBias, t, onSlope); _nImpl.Add(now.ImplementBias, t, onSlope); }
             double tauAll = _d.SmoothSeconds + (_d.SlopeSeconds - _d.SmoothSeconds) * slope;
             if (double.IsFinite(_d.BendSeconds))
             {
@@ -245,7 +245,8 @@ public sealed class PlannedSlipBiases
     {
         private double _fast, _age, _sum;
         private bool _started;
-        /// <summary>The mean square so far: over the time looked at, not over the whole half minute from the start.</summary>
+        /// <summary>The mean square so far: over the time looked at, not over the whole half minute from the start. On a
+        /// real hillside over the half minute: there a slip is expected, and until its noise is known it is planned with.</summary>
         public double Var { get; private set; }
 
         public void Reset(double raw)
@@ -253,7 +254,7 @@ public sealed class PlannedSlipBiases
             _fast = raw; Var = _sum = 0; _age = 0; _started = double.IsFinite(raw);
         }
 
-        public void Add(double raw, double dt)
+        public void Add(double raw, double dt, double onSlope)
         {
             if (!double.IsFinite(raw)) return;
             if (!_started) { Reset(raw); return; }
@@ -263,7 +264,7 @@ public sealed class PlannedSlipBiases
             if (_age >= NoiseWarmSeconds) d2 = Math.Min(d2, NoiseClip * Var);
             _sum += (d2 - _sum) * b;
             _age += dt;
-            Var = _age > 0 ? _sum / (1 - Math.Exp(-_age / NoiseSeconds)) : 0;
+            Var = _age > 0 ? _sum / (1 - (1 - onSlope) * Math.Exp(-_age / NoiseSeconds)) : 0;
         }
     }
 }

@@ -229,6 +229,7 @@ public sealed class ChainEstimator
         var (de, dn, _) = GroundPoint.FromAntenna(heading, r.RollDeg, r.PitchDeg, _g.AntennaHeight);
         double ge = r.AntennaE + de, gn = r.AntennaN + dn;
 
+        SteeringSlip.OnLine = !OnPlannedPath && !_holdWander;
         SteeringSlip.Add(r.T, r.SpeedMs, r.WheelDeg, r.YawRateDegS, _g.Wheelbase);
         if (!_started) { Start(r, heading, ge, gn); return; }
 

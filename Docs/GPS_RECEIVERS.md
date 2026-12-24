@@ -305,12 +305,16 @@ the controller that uses it (phases 5 to 7). **It steers nothing.**
   steered into or out of reads as a steady one and a tractor that is steered all the time (the planner's, below) is
   read too; a regression over 1.5 s with the tractor turning at 1.5°/s or more; held on straights. It first read
   only with the wheels held still for 1.5 s, and on the sandy strip under the planner it never read (phase 5).
-  The 1 it starts from counts for a little (`FirstWeight`, 23 Dec 2026), for less with every reading and for nothing after
-  a second or two of a slow turn (`FirstGoneAfter`: kept, it left η 6.6 % off in sand): from half a second of a slow turn as
-  it came onto its pass a tractor read 1.13 where it was 1.0, and wove its drill 7 cm off a straight on 1 of 48 fields. A turn
-  that pushes the tractor sideways at over 0.7 m/s² is not read (`MaxSideAcceleration`), nor one while it is steered into
-  or out of (`TransitionShare`, a tenth): in a headland turn at 14 km/h the tyres give way on firm ground too (0.77), and
-  held on the pass after it the wheels were asked a quarter too much as the drill came onto it.
+  While the implement is not steered on its line (a U-turn, a turn by hand, the way onto a line and the 30 m after it) η is
+  read with more care (23 Dec 2026). The 1 it starts from counts for a little there (`FirstWeight`), for less with every
+  reading and for nothing after a second or two of a slow turn (`FirstGoneAfter`: kept, it left η 6.6 % off in sand): from
+  half a second of a slow turn as it came onto its pass a tractor read 1.13 where it was 1.0, and wove its drill 7 cm off a
+  straight on 1 of 48 fields. A turn that pushes the tractor sideways at over 0.7 m/s² is not read (`MaxSideAcceleration`),
+  nor one while it is steered into or out of (`TransitionShare`, a tenth): in a headland turn at 14 km/h the tyres give way on
+  firm ground too (0.77), and held on the pass after it the wheels were asked a quarter too much as the drill came onto it.
+  On its line (`OnLine`) none of that holds: a curve is read however hard it is driven, a reading taken while the wheels move
+  counting less (`HalfAtShareOnLine`). Read there with the same care, a 25 m S-curve at 12 mph had the tow-between seeder's
+  worst moments 21 cm off where they had been 16, and a 40 m terrace curve 10 where they had been 7.6.
 - **The prediction** (`ChainPredictor`): the chain run on through the model with the angles that will be asked,
   the wheels following them as the vehicle's calibrated steering does (speed, lag, dead time).
 
@@ -671,7 +675,8 @@ pass. Driven by hand it was not held before: AutoSteer put on after a turn by ha
 pass on average at worst; now under 1 cm, and at 5 to 19 km/h under 3 cm (tractor-only 7 to 11). How noisy a bias is, is not
 judged while it is held (`PlannedSlipBiases.Held`): a bias that does not move read as one with no noise, was planned with whole
 as it was let go, and at 5 km/h swung the drill 8 cm off its line again some 30 m on. Nor does its noise count against it round a
-bend, where it moves with the bend.
+bend, where it moves with the bend, and on a real hillside (3 to 6° of roll) it counts only as it becomes known, over the first
+half minute: slips are expected there, and held back until then a mounted cultivator ran 3 mm further off its line at 12 mph.
 
 *Measured* on the realistic simulator (a trailed 6 m drill), 240 starts from the headland at each speed, the first 40 m of
 crop, tractor-only against this in cm, averaged over the starts:

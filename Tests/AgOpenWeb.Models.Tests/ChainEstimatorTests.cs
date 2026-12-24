@@ -155,6 +155,45 @@ public class ChainEstimatorTests
     }
 
     [Test]
+    public void On_a_fast_curve_that_is_its_line_the_steering_slip_is_read_and_in_a_turn_by_hand_it_is_not()
+    {
+        // a 25 m curve at 12 mph, the tyres pushed sideways at 1.1 m/s² and turning the tractor a tenth less than its
+        // wheels say: the curve goes on, and so does what the wheels must be asked for it
+        double Read(bool planned)
+        {
+            var est = new ChainEstimator(Trailed, NoSlip) { OnPlannedPath = planned };
+            const double v = 5.36, eta = 0.9;
+            double yaw = v / 25, wheel = Math.Atan(yaw / eta * 3 / v) / Deg;
+            for (double t = 0; t < 5; t += 0.1)
+                est.AddTractor(new TractorReading(t, 25 * (1 - Math.Cos(yaw * t)), 25 * Math.Sin(yaw * t), v, yaw * t / Deg, 0, 0, yaw / Deg, wheel));
+            return est.SteeringSlip.Eta;
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(planned: false), Is.EqualTo(0.9).Within(0.01), "steered on its line");
+            Assert.That(Read(planned: true), Is.EqualTo(1), "a turn by hand or a U-turn");
+        });
+    }
+
+    [Test]
+    public void The_first_moments_of_a_curve_that_is_its_line_are_read_whole_and_those_of_a_way_onto_a_line_with_care()
+    {
+        // two tenths of a second of a turn at 6 degrees a second that turns the tractor a fifth less than its wheels say
+        double Read(bool onLine)
+        {
+            var eta = new SteeringSlipEstimator { OnLine = onLine };
+            for (int i = 0; i < 3; i++)
+                eta.Add(i * 0.1, 4, Math.Atan(6 * Deg * 3 / 4) / Deg, 0.8 * 6, 3);
+            return eta.Eta;
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(onLine: true), Is.EqualTo(0.8).Within(0.001), "a terrace curve starts: the wheels are asked for it at once");
+            Assert.That(Read(onLine: false), Is.InRange(0.82, 0.99), "joining a pass such a moment says little of it");
+        });
+    }
+
+    [Test]
     public void The_steering_slip_is_not_read_on_a_side_hill_where_the_wheels_hold_a_straight_line()
     {
         var eta = new SteeringSlipEstimator();

@@ -31,13 +31,13 @@ public class PlannedSlipBiasesTests
 
     /// <summary>The rear slip planned with, on average over the last 6 s of <paramref name="seconds"/> of an estimate that
     /// swings about its mean every 3 s.</summary>
-    private static double Planned(PlannedSlipBiases biases, LinePreview line, double seconds, ref bool running)
+    private static double Planned(PlannedSlipBiases biases, LinePreview line, double seconds, ref bool running, double rollDeg = 0)
     {
         double sum = 0;
         int n = 0, fixes = (int)Math.Round(seconds / Dt);
         for (int i = 0; i < fixes; i++)
         {
-            var now = new ChainState { Speed = 2, Eta = 1, RearBias = Mean + Swing * Math.Sin(2 * Math.PI * i * Dt / 3) };
+            var now = new ChainState { Speed = 2, Eta = 1, TractorRoll = rollDeg, ImplementRoll = rollDeg, RearBias = Mean + Swing * Math.Sin(2 * Math.PI * i * Dt / 3) };
             biases.Apply(ref now, running, Dt, line);
             running = true;
             if (i >= fixes - 60) { sum += now.RearBias; n++; }
@@ -68,6 +68,17 @@ public class PlannedSlipBiasesTests
         TestContext.Out.WriteLine($"never held {neverHeld:F5}, after a hold {afterAHold:F5} rad of {Mean}");
         Assert.That(neverHeld, Is.LessThan(0.5 * Mean), "an estimate that swings twice its own size is not planned with whole");
         Assert.That(afterAHold, Is.LessThan(0.5 * Mean), "nor after a hold, in which it did not move at all");
+    }
+
+    [Test]
+    public void On_a_side_hill_a_slip_is_planned_with_before_its_noise_is_known_and_on_level_ground_it_is_not()
+    {
+        bool running = false;
+        double level = Planned(Biases(), Line(0), 8, ref running);
+        running = false;
+        double sideHill = Planned(Biases(), Line(0), 8, ref running, rollDeg: 8);
+        TestContext.Out.WriteLine($"after 8 s: level {level:F5}, side hill {sideHill:F5} rad of {Mean}");
+        Assert.That(sideHill, Is.GreaterThan(2 * level), "held back there, the implement ran 3 mm further off its line at 12 mph");
     }
 
     [Test]
