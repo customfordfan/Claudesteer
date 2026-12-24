@@ -766,6 +766,7 @@
             <div class="cfg-grid">
               <label>Number of sections</label><input class="cfg-num" data-key="tool.numSections" type="number" step="1" min="1" max="64">
               <label>Default width (<span class="u" data-unit="cm"></span>)</label><input class="cfg-num" data-unit="cm" data-key="tool.defaultSectionWidth" type="number" step="0.1">
+              <label>Rows per section</label><input class="cfg-num" data-key="tool.rowsPerSection" type="number" step="1" min="1" max="48">
             </div>
             <div data-show="individual">
               <div class="cfg-label">Section widths (<span class="u" data-unit="cm"></span>)</div>
@@ -777,6 +778,7 @@
               <div id="tc-zoneends" class="tc-dyngrid"></div>
             </div>
             <div id="tc-totalwidth" class="cfg-note"></div>
+            <div id="tc-rows" class="cfg-note"></div>
           </div>
           <div>
             <div class="cfg-grid">
@@ -2727,7 +2729,7 @@
       </div>
       <div class="trk-head"><span>Track</span><span>Type</span><span>Active</span></div>
       <div id="trk-list" class="trk-list"></div>
-      <div class="trk-rowbar" id="trk-rowbar" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 4px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;">
+      <div class="trk-rowbar" id="trk-rowbar" style="color:var(--text);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 0 4px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;">
         <button class="dlg-btn" id="trk-nearest-row" data-t2 style="padding:4px 10px;font-size:12px;" title="Select the nearest recorded row within capture distance">Nearest Row</button>
         <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;" title="Automatically select the nearest qualifying row when engaging AutoSteer">
           <input type="checkbox" id="trk-row-auto" data-t2><span>Auto-select row</span>
@@ -2741,19 +2743,11 @@
           <input type="number" id="trk-row-hdg" data-t2 min="5" max="85" step="5" style="width:52px;padding:2px 4px;">
         </label>
       </div>
-      <div class="trk-apbar" id="trk-apbar" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0 4px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;">
+      <div class="trk-apbar" id="trk-apbar" style="color:var(--text);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0 4px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;">
         <button class="dlg-btn" id="trk-ap-toggle" data-t2 style="padding:4px 10px;font-size:12px;" title="Record all planter/implement rows automatically while sections are active">Record AutoPath</button>
-        <label style="display:inline-flex;align-items:center;gap:4px;">
-          <span>Rows</span>
-          <input type="number" id="trk-ap-rows" data-t2 min="1" max="96" step="1" style="width:50px;padding:2px 4px;">
-        </label>
-        <button class="dlg-btn" id="trk-ap-fit" data-t2 style="padding:3px 8px;font-size:11px;" title="Calculate row count from current tool width divided by row spacing">From Tool</button>
-        <label style="display:inline-flex;align-items:center;gap:4px;">
-          <span>Spacing (m)</span>
-          <input type="number" id="trk-ap-spacing" data-t2 min="0.1" max="5" step="0.01" style="width:62px;padding:2px 4px;">
-        </label>
+        <span id="trk-ap-rows" style="opacity:0.85;" title="From the implement's sections (Tool, Sections)"></span>
       </div>
-      <div class="trk-apgbar" id="trk-apgbar" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0 4px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;">
+      <div class="trk-apgbar" id="trk-apgbar" style="color:var(--text);display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0 4px;border-top:1px solid rgba(255,255,255,0.12);font-size:12px;">
         <select id="trk-apg-set" data-t2 style="max-width:165px;padding:3px 4px;font-size:12px;" title="Planted row set to follow"></select>
         <button class="dlg-btn" id="trk-apg-toggle" data-t2 style="padding:4px 10px;font-size:12px;" title="Synthesize centered cross-width guidance passes for the current implement">Guide AutoPath</button>
         <label style="display:inline-flex;align-items:center;gap:4px;" title="How the machine centerline aligns with crop rows">

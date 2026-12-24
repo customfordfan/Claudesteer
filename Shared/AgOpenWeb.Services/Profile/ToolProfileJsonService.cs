@@ -165,8 +165,7 @@ public static class ToolProfileJsonService
                 PassesOverLowObstacles = store.Tool.PassesOverLowObstacles,
                 TrailingMaxAngle = store.Tool.TrailingMaxAngle,
                 SteerTrimInWork = store.Tool.SteerTrimInWork,
-                AutoPathRowCount = store.Tool.AutoPathRowCount,
-                AutoPathRowSpacing = store.Tool.AutoPathRowSpacing,
+                RowsPerSection = store.Tool.RowsPerSection,
                 AutoPathRowLateralOffset = store.Tool.AutoPathRowLateralOffset,
                 AutoPathRowLongitudinalOffset = store.Tool.AutoPathRowLongitudinalOffset,
                 AutoPathAlignmentMode = store.Tool.AutoPathAlignmentMode,
@@ -293,9 +292,9 @@ public static class ToolProfileJsonService
         store.Tool.TrailingMaxAngle = dto.Tool?.TrailingMaxAngle ?? 0;
         // The steer angle it needs in work beside the tractor's zero (fork only); missing = 0, nothing added, as before it.
         store.Tool.SteerTrimInWork = dto.Tool?.SteerTrimInWork ?? 0;
-        // AutoPath: the planter's rows, and how a later implement lines up on them; missing = the defaults.
-        store.Tool.AutoPathRowCount = dto.Tool?.AutoPathRowCount ?? ToolConfig.DefaultAutoPathRowCount;
-        store.Tool.AutoPathRowSpacing = dto.Tool?.AutoPathRowSpacing ?? ToolConfig.DefaultAutoPathRowSpacing;
+        // The crop rows in each section; missing = one, a clutch on every row.
+        store.Tool.RowsPerSection = dto.Tool?.RowsPerSection ?? 1;
+        // AutoPath: the rows' offsets, and how a later implement lines up on them; missing = the defaults.
         store.Tool.AutoPathRowLateralOffset = dto.Tool?.AutoPathRowLateralOffset ?? 0.0;
         store.Tool.AutoPathRowLongitudinalOffset = dto.Tool?.AutoPathRowLongitudinalOffset ?? 0.0;
         store.Tool.AutoPathAlignmentMode = dto.Tool?.AutoPathAlignmentMode ?? 0;
@@ -457,9 +456,9 @@ public static class ToolProfileJsonService
         public double? TrailingMaxAngle { get; set; }
         /// <summary>The steer angle the implement needs in work beside the tractor's zero, degrees; fork only, 0 when missing.</summary>
         public double? SteerTrimInWork { get; set; }
-        /// <summary>AutoPath: the planter's rows (count, spacing, offsets) and how a later implement lines up on them.</summary>
-        public int? AutoPathRowCount { get; set; }
-        public double? AutoPathRowSpacing { get; set; }
+        /// <summary>The crop rows in each section; 1 when missing.</summary>
+        public int? RowsPerSection { get; set; }
+        /// <summary>AutoPath: the rows' offsets and how a later implement lines up on them.</summary>
         public double? AutoPathRowLateralOffset { get; set; }
         public double? AutoPathRowLongitudinalOffset { get; set; }
         public int? AutoPathAlignmentMode { get; set; }

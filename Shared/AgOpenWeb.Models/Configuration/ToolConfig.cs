@@ -576,28 +576,24 @@ public class ToolConfig : SettingsObject
         set => Set(ref _steerTrimInWork, value);
     }
 
-    // AutoPath planter / row-unit geometry (Phase 3 of PR #292 / Issue #954)
-    public const int DefaultAutoPathRowCount = 12;
-    public const double DefaultAutoPathRowSpacing = 0.762; // 30 inches in metres
+    /// <summary>The most rows a section can have (<see cref="RowsPerSection"/>).</summary>
+    public const int MaxRowsPerSection = 48;
 
-    private int _autoPathRowCount = DefaultAutoPathRowCount;
-    /// <summary>Number of individual crop rows planted/worked per pass by this implement.</summary>
-    public int AutoPathRowCount
+    private int _rowsPerSection = 1;
+    /// <summary>
+    /// Crop rows in each section (Tool › Sections), 1 by default: a planter with a clutch on every row. With the
+    /// sections' count and widths it is all AutoPath needs to know where the implement's rows are
+    /// (<see cref="Tool.ImplementRows"/>).
+    /// </summary>
+    public int RowsPerSection
     {
-        get => _autoPathRowCount;
-        set => Set(ref _autoPathRowCount, value);
+        get => _rowsPerSection;
+        set => Set(ref _rowsPerSection, value);
     }
 
-    private double _autoPathRowSpacing = DefaultAutoPathRowSpacing;
-    /// <summary>Centre-to-centre spacing between adjacent crop rows, in metres.</summary>
-    public double AutoPathRowSpacing
-    {
-        get => _autoPathRowSpacing;
-        set => Set(ref _autoPathRowSpacing, value);
-    }
-
+    // AutoPath row-unit geometry (Phase 3 of PR #292 / Issue #954)
     private double _autoPathRowLateralOffset;
-    /// <summary>Lateral offset (y_0, metres, + = right) of the row-unit array centre from the implement centre.</summary>
+    /// <summary>Lateral offset (y_0, metres, + = right) of the rows from the places the sections give them.</summary>
     public double AutoPathRowLateralOffset
     {
         get => _autoPathRowLateralOffset;
@@ -631,7 +627,7 @@ public class ToolConfig : SettingsObject
     }
 
     private int _autoPathRowPhaseShift;
-    /// <summary>Whole-row lateral shift (0 .. AutoPathRowCount - 1) applied to continuous cross-width pass tiling.</summary>
+    /// <summary>Whole-row lateral shift applied to continuous cross-width pass tiling.</summary>
     public int AutoPathRowPhaseShift
     {
         get => _autoPathRowPhaseShift;

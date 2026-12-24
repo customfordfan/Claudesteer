@@ -39,16 +39,6 @@ autopath.longitudinalOffset
   js       autoPathRowLongitudinalOffset: used by no script
   save     ToolProfileJsonService
 
-autopath.rowCount
-  writes   ToolConfig.AutoPathRowCount
-  app      AutoPathGuidanceService.ComputeInputFingerprint
-  app      AutoPathGuidanceService.RebuildLocked
-  app      AutoPathRecorderService.Start
-  page     SceneProjector.BuildAutoSteer -> AutoPathRowCount
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathRowCount: tracks.js
-  save     ToolProfileJsonService
-
 autopath.rowPhaseShift
   writes   ToolConfig.AutoPathRowPhaseShift
   app      AutoPathGuidanceService.ComputeInputFingerprint
@@ -56,16 +46,6 @@ autopath.rowPhaseShift
   page     SceneProjector.BuildAutoSteer -> AutoPathRowPhaseShift
   page     SceneProjector.ConfigFingerprint
   js       autoPathRowPhaseShift: tracks.js
-  save     ToolProfileJsonService
-
-autopath.rowSpacing
-  writes   ToolConfig.AutoPathRowSpacing
-  app      AutoPathGuidanceService.ComputeInputFingerprint
-  app      AutoPathGuidanceService.DefaultNominalSpacing
-  app      AutoPathRecorderService.Start
-  page     SceneProjector.BuildAutoSteer -> AutoPathRowSpacing
-  page     SceneProjector.ConfigFingerprint
-  js       autoPathRowSpacing: tracks.js
   save     ToolProfileJsonService
 
 autopath.showGuessRows
@@ -1417,8 +1397,10 @@ tool.defaultSectionWidth
   writes   ToolConfig.DefaultSectionWidth, ToolConfig.SectionWidths
   app      AutoPathController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      AutoPathController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      AutoSteerService.SendSectionDimensions  (via ConfigurationStore.NumSections)
   app      ConfigurationViewModel.CalculatedSectionTotal
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ConfigurationStore.NumSections)
@@ -1465,6 +1447,12 @@ tool.defaultSectionWidth
   app      GuidanceStep.SteeredLineNow  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Count  (via ConfigurationStore.NumSections)
+  app      ImplementRows.Spacing  (via ConfigurationStore.NumSections)
+  app      ImplementRows.Spacing  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Spacing  (via ToolConfig.GetSectionWidth)
+  app      ImplementRows.Spacing  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Spacing  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      ImplementWorkSide.Shift  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ImplementWorkSide.Shift  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      JobRig.From  (via ConfigurationStore.NumSections)
@@ -1790,8 +1778,10 @@ tool.numSections
   writes   ConfigurationStore.NumSections, ToolConfig.SectionWidths
   app      AutoPathController.AfterCycle  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      AutoPathController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.RebuildLocked  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      AutoSteerService.SendSectionDimensions
   app      ConfigurationViewModel.CalculatedSectionTotal
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
@@ -1835,6 +1825,11 @@ tool.numSections
   app      GuidanceStep.SteeredLineNow  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Count
+  app      ImplementRows.Spacing
+  app      ImplementRows.Spacing  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Spacing  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Spacing  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      ImplementWorkSide.Shift  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      ImplementWorkSide.Shift  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      JobRig.From
@@ -2272,6 +2267,18 @@ tool.pivotSide
   js       trailingToolToPivotLength: machine-pictures.js, map-draw.js; shown in cfg-controls.js, index.html
   save     ProfileJsonServiceV1, ToolProfileJsonService
 
+tool.rowsPerSection
+  writes   ToolConfig.RowsPerSection
+  app      AutoPathRecorderService.Start
+  app      ImplementRows (initializer)
+  app      ImplementRows.Count
+  app      ImplementRows.Spacing
+  page     SceneProjector.BuildConfig -> RowsPerSection
+  page     SceneProjector.ConfigFingerprint
+  report   DebugDumpService.BuildConfigSnapshot
+  js       rowsPerSection: not decoded by transport.js under this name
+  save     ToolProfileJsonService
+
 tool.sectionColor
   writes   ToolConfig._sectionColors
   app      CoverageMapService.GetZoneColor  (via ToolConfig.GetSectionColor)
@@ -2283,7 +2290,8 @@ tool.sectionColor
 tool.sectionWidth
   writes   ToolConfig._sectionWidths
   app      AutoPathController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      AutoPathGuidanceService.FitRowCountToToolWidth  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      AutoPathGuidanceService.RebuildLocked  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ConfigurationViewModel.CalculatedSectionTotal  (via ToolConfig.GetSectionWidth)
   app      ContourStep.ContourParamsFor  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ContourStep.ProcessContour  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -2305,6 +2313,8 @@ tool.sectionWidth
   app      GuidanceStep.Run  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.SteeredLineNow  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      GuidanceStep.UpdateDisplayTrack  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Spacing  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ImplementRows.Spacing  (via ToolConfig.GetSectionWidth)
   app      ImplementWorkSide.Shift  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      JobRig.From  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      JobRig.From  (via ToolConfig.GetSectionWidth)

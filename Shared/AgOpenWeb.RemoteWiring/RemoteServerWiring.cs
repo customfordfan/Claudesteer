@@ -698,9 +698,6 @@ public static partial class RemoteServerWiring
                                 case "autopath.guideDisable":
                                     autoPath?.DisableGuidance();
                                     return;
-                                case "autopath.fitToolWidth": // arg = rowSetId, or empty for the active set
-                                    autoPath?.FitRowsToTool(string.IsNullOrWhiteSpace(arg) ? null : arg.Trim());
-                                    return;
                                 case "autopath.stepPass": // arg = +1 / -1
                                     if (int.TryParse(arg, System.Globalization.NumberStyles.Integer, inv, out var apStep) && apStep != 0)
                                         autoPath?.StepPass(Math.Sign(apStep));

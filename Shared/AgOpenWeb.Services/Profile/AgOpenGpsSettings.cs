@@ -112,6 +112,7 @@ public static class AgOpenGpsSettings
         store.Tool.TrailingMaxAngle = 0; // AgOpenGPS springs a jackknifed implement back instead (fork only)
         store.Tool.SteerTrimInWork = 0; // AgOpenGPS has one WAS zero for every implement (fork only)
         store.Tool.ImportedPicture = ""; // the app's own picture (fork only)
+        store.Tool.RowsPerSection = 1; // AgOpenGPS has no rows: one in each section
 
         // Tool config
         store.Tool.Width = GetDouble(settings, "setVehicle_toolWidth", 6.0);
