@@ -589,7 +589,8 @@ the rest is steered for the implement too: U-turns, the way onto a pass, the S b
   in the log (`SteerSupervisor`, `SteerStops`): the implement's fix lost, the implement or the tractor no longer RTK
   fixed, the tractor's roll lost, a roll sensor on the implement gone silent (never swapped for borrowed roll), the
   planner failing twice running, and the wheels not following the angle asked for 2 s (`WheelFollowWatch`: a steering
-  fault). It never falls back to plain line guidance by itself. Each stop is triggered in `ImplementSteerStepTests`.
+  fault; judged by how much further from the angle asked they are than wheels of the speed set would be, so wheels quicker
+  than that are never a fault). It never falls back to plain line guidance by itself. Each stop is triggered in `ImplementSteerStepTests`.
   **No stop for the implement's distance off its line** (T, 11 Dec 2026): the original program never takes AutoSteer
   off for how far the tractor or the implement is from the line, and a stop for an error that kept growing took it off
   round ordinary bends; the operator watches the distance, and the wheels' own runaway check (`SteerRunawayDetector`)

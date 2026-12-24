@@ -90,8 +90,11 @@ public sealed class WheelFollowWatch
         if (!double.IsFinite(_expected)) _expected = wheelDeg;
         double step = steering.RateDegS * dt;
         _expected += Math.Clamp(target - _expected, -step, step);
-        double clampedAsked = Math.Clamp(_expected, -maxSteerDeg, maxSteerDeg);
-        bool off = Math.Abs(wheelDeg - clampedAsked) > ToleranceDeg && Math.Abs(speedMs) >= MinSpeedMs;
+        // further from the angle asked than wheels of that speed would be: wheels quicker than the speed assumed are
+        // already there, and are no fault
+        double asked = Math.Clamp(target, -maxSteerDeg, maxSteerDeg);
+        double due = Math.Clamp(_expected, -maxSteerDeg, maxSteerDeg);
+        bool off = Math.Abs(wheelDeg - asked) > Math.Abs(due - asked) + ToleranceDeg && Math.Abs(speedMs) >= MinSpeedMs;
         if (!off) { _since = double.NaN; OffSeconds = 0; return false; }
         if (double.IsNaN(_since)) _since = t;
         OffSeconds = t - _since;
