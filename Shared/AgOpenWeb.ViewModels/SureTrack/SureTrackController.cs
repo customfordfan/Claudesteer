@@ -123,7 +123,7 @@ public sealed class SureTrackController
         Look();
     }
 
-    // "Autoguide Lines Available - Use them?" once the field is open and nothing else is shown (the headland offer and
+    // "SureTrack Lines Available - Use Them?" once the field is open and nothing else is shown (the headland offer and
     // the other field questions go first); never over the map while AutoSteer steers. Yes turns the passes on with the
     // closest one chosen (no distance limit), No leaves them to the Tracks screen.
     private void Look()
@@ -135,7 +135,7 @@ public sealed class SureTrackController
         if (!_vm.IsFieldOpen || _guidance.IsEnabled || _recorder.IsRecording || _vm.IsAutoSteerEngaged) return;
         if (!HasRowsToOffer(_vm.SavedTracks)) return;
         _logger?.LogInformation("[SureTrack] Field opened with saved rows: offered");
-        Ask?.Invoke("Autoguide Lines Available", "Autoguide Lines Available - Use them?", "Use them", "Not now",
+        Ask?.Invoke("SureTrack Lines Available", "SureTrack Lines Available - Use Them?", "Use them", "Not now",
             () => EnableGuidance(null));
     }
 

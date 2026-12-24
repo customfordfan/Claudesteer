@@ -10,7 +10,7 @@ using AgOpenWeb.ViewModels.SureTrack;
 namespace AgOpenWeb.ViewModels.Tests;
 
 /// <summary>
-/// A field that opens with saved SureTrack rows asks "Autoguide Lines Available - Use them?" (fork only,
+/// A field that opens with saved SureTrack rows asks "SureTrack Lines Available - Use Them?" (fork only,
 /// <c>SureTrackController</c>); closest-line finding needs no setting, so it is on by default.
 /// </summary>
 [TestFixture]
