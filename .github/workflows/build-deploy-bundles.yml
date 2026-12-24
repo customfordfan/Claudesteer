@@ -419,6 +419,40 @@ jobs:
           { echo 'body<<CHANGES_EOF'; cat "$RUNNER_TEMP/changes.md"; echo; echo 'CHANGES_EOF'; } >> "$GITHUB_OUTPUT"
         id: changes
 
+      # renatorgr fork: the beta's page lists every PR merged since the beta it replaces. Made before
+      # that one is deleted (below), while its tag is still there to count from. A list that can't be
+      # made never stops the beta: the page then says so.
+      - name: Changes since the previous beta
+        id: beta-changes
+        if: steps.meta.outputs.beta == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          OUT="$RUNNER_TEMP/beta-changes.md"
+          PREV=$(gh api "repos/${GITHUB_REPOSITORY}/commits/tags/beta" --jq .sha 2>/dev/null) || PREV=""
+          if [ -z "$PREV" ]; then
+            echo "No previous beta to compare with." > "$OUT"
+          elif [ "$PREV" = "$GITHUB_SHA" ]; then
+            echo "Nothing: the previous beta was built from the same commit." > "$OUT"
+          else
+            LINK="[\`${PREV::8}\` → \`${GITHUB_SHA::8}\`](${REPO_URL}/compare/${PREV}...${GITHUB_SHA})"
+            # GitHub's own list, less its title, its comment and its link (to a tag that never exists); each
+            # line ends in the pull request's number, with its author's name only when not the fork's owner.
+            if gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" -f tag_name=beta-next \
+                -f "target_commitish=$GITHUB_SHA" -f previous_tag_name=beta --jq .body > "$RUNNER_TEMP/notes.md"; then
+              { grep -vE '^(<!--|## What|\*\*Full Changelog)' "$RUNNER_TEMP/notes.md" | sed '/./,$!d' \
+                  | sed -E -e 's#( by @[^ ]+) in https://[^ ]+/pull/([0-9]+)$#\1 (\#\2)#' \
+                      -e "s# by @${GITHUB_REPOSITORY_OWNER} \(# (#" || true
+                echo "All the changes: $LINK"; } > "$OUT"
+            else
+              echo "::warning::GitHub did not give the list of changes; the beta's page has the link only."
+              echo "All the changes: $LINK" > "$OUT"
+            fi
+          fi
+          cat "$OUT"
+          { echo 'body<<CHANGES_EOF'; echo "### 📝 Changes since the previous beta"; echo; cat "$OUT"; echo; echo 'CHANGES_EOF'; } >> "$GITHUB_OUTPUT"
+
       - name: List bundles
         run: find dist -type f \( -name '*.tar.gz' -o -name '*.zip' -o -name '*.dmg' -o -name '*.apk' \)
 
@@ -467,7 +501,7 @@ jobs:
 
             See each download's bundled `README` for full prerequisites and details.
 
-            ${{ steps.changes.outputs.body }}
+            ${{ steps.changes.outputs.body }}${{ steps.beta-changes.outputs.body }}
           draft: false
           files: |
             dist/**/*.tar.gz
