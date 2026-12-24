@@ -1,0 +1,116 @@
+{
+ "head": "ecd9cd3510a8af7cada338042b0dab75cfdd5e44",
+ "base": "e4311b62bad69552db92b53ef79a1509e36d626c",
+ "runs": {
+  "dump-replay": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "field": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "gps-ntrip": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "isobus": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "job": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "machine-module": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "steer-wizard": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "update": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "vehicle-tool": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "web-client": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ],
+  "working-day": [
+   {
+    "side": "fix",
+    "only": ""
+   },
+   {
+    "side": "base",
+    "only": ""
+   }
+  ]
+ }
+}
