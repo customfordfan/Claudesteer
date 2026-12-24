@@ -169,7 +169,7 @@ public sealed class WebBackend
         }
         // SureTrack rows (#292 / #954): picks the row under the tractor as AutoSteer goes on, follows the GPS cycle
         if (sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>() is { } sureTrack)
-        {   // saved rows in a field that opens: "Autoguide Lines Available - Use them?" in the view model's dialog
+        {   // saved rows in a field that opens: "SureTrack Lines Available - Use Them?" in the view model's dialog
             sureTrack.Ask += vm.ShowConfirmationDialog;
             sureTrack.Start();
         }

@@ -48,7 +48,7 @@ implement's rows begin a set of their own; a recording the operator started is l
 receiver, nothing starts by itself. Tests: `SureTrackAutoRecordTests`, `SureTrackRecorderTests`.
 
 **Saved rows are offered when a field opens, and the screen is kept small** (fork only; T, 23 Dec 2026). A field that opens
-with shown rows asks "Autoguide Lines Available - Use them?" (`SureTrackController.Ask`, joined to the view model's
+with shown rows asks "SureTrack Lines Available - Use Them?" (`SureTrackController.Ask`, joined to the view model's
 confirmation dialog in `WebBackend`; asked once the field has finished opening and no other dialog is shown, never while
 AutoSteer steers). *Use them* turns the passes on (`EnableGuidance`) with the closest pass chosen, no distance limit;
 *Not now* leaves them to the Tracks screen. Finding the closest line needs no setting: *Auto-select row* is on by default
