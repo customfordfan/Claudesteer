@@ -16,7 +16,77 @@ This fork's goal is the best precision the system can reach when the implement i
 - **Data written for field trials.** The implement GPS day file records how far the implement is from its pass, so trials can be judged afterwards.
 - **Zeroing the roll by turning round**, for the implement and for the tractor.
 - **Show all lines**, **Quick AB** recording from the tractor or the implement, **Check for Updates** (Windows) that installs this fork's beta or stable release, and the tractor's tip speeds in PGN 229.
-- **Documentation:** this fork's `CLAUDE.md` and the pages in `Docs/` describe each of these in detail.
+- **Documentation:** this fork's `CLAUDE.md` and the pages in `Docs/` describe each of these in detail. A plain-language explanation of every feature follows [just below](#the-features-this-fork-adds-in-plain-words).
+
+## The features this fork adds, in plain words
+
+Everything below is on top of Renato's fork. Where it lives in the app is given for each one, and "off by default" means you switch it on yourself. Most of this has been tried in the simulator; features marked "not tried on a tractor yet" in the longer notes in `CLAUDE.md` should be tested carefully before you rely on them.
+
+### Knowing where the implement really is
+
+**A GPS on the implement** (Network IO › Implement GPS, off by default). A second receiver on a trailed implement, such as a seed drill, tells the app where the implement really is. A trailed implement normally follows the tractor's hitch and the app assumes it never slides; on a hillside it does slide downhill, and the map used to show it in the wrong place. With this on, the implement is drawn where its own GPS says it is. The receiver's own page (a small card on the top bar, button "Impl") shows its position, satellites, fix quality and roll. Only one board is listened to at a time, and the app ignores copies of the same reading. How to use it: fit the second receiver, set it to its "Implement" role, switch Implement GPS on in Network IO, and fill in its height and sideways position in the same panel.
+
+**The implement's work switch.** The same board can have a sensor wired to its WORK input (for example one that tells whether the drill is lifted). An option in Network IO lets that sensor act as the work switch for the sections, instead of the tractor module's switch. If the app can't tell the state, it treats the implement as not working, so sections never stay on by accident.
+
+**Sections and painting follow the implement.** When the implement's GPS can be trusted (both receivers have their best, "RTK fixed" quality and the readings are fresh), the sections switch on and off, and the map paints, where the implement really is rather than where the tractor's hitch says. The safety stops at the field fence and at obstacles look at that same place. If the implement's GPS is lost, the app quietly goes back to the normal calculation. This is always on once Implement GPS is on; there is no extra setting.
+
+**The implement's roll on the roll gauge.** If the implement's board measures tilt, the roll gauge on the map shows it as a thinner orange bar over the tractor's green bar, with the implement's number under the gauge. If the implement has no tilt sensor, the tractor's roll is shown as "borrowed" so you are never misled.
+
+**Which distance is whose.** With steering for the implement on, the light bar's big number is the tractor's distance from the line, marked with a small green "Tractor", and under it is the implement's own distance, in the colour of the predicted path. An arrow shows which way to steer. The distance sits on a background so it can be read over the guidance line in day mode.
+
+**Zero the roll by turning round** (Network IO › Implement GPS › "Zero by turning round…", and the tractor's version in the steer wizard's Roll step and under Tools › Roll Correction). You rarely have perfectly level ground to calibrate tilt on. Instead you stand still for ten seconds, turn the machine a half turn on the same spot, and stand still for ten more. The app takes the average of the two readings as the "zero", and half of the difference is how much the ground leans. A card shows live checks (still enough, good GPS, turned about 180°, standing on the same spot) in green and red, so you know the result is trustworthy. Every result is kept in the calibration history.
+
+**Where the implement was recorded.** With Implement GPS on, one line per reading is written to a daily file in the data folder (`ImplementGps/`), including how far the implement was from its pass. It is for judging field trials afterwards and goes into bug reports (last five minutes).
+
+**Better elevation record.** The field's height log (`elevation.csv`) now records the ground under the tractor's wheels instead of under the antenna, which matters on side hills (the antenna sits high and leans). Older logs and logs imported from AgOpenGPS are still read correctly.
+
+### Steering the tractor so the implement stays on the line
+
+**Steer the tractor for the implement** (Network IO › Implement GPS › "Steer the tractor for the implement", off by default). Normally AutoSteer keeps the tractor on the line, and a trailed drill wanders off it on slopes and in bends. With this on, the app steers the tractor so that the working point of the implement stays on the line instead. It works on AB lines, curves, contour passes, recorded paths and U-turns (U-turns only need to be about 10–15 cm accurate). It needs the machine's measurements in the vehicle and tool profiles, RTK on both receivers, and the tractor's roll.
+
+**It learns.** For each tractor and implement pair, the app learns how the drill slips on different slopes and keeps what it learned (in the data folder, separately for the simulator so the simulator's lessons never reach a real field). Tool › Type has **Reset implement learning**, which asks first and wipes what was learned for the pair in use.
+
+**Safe by design.** Whenever the app can no longer trust the situation (implement GPS lost, no RTK, roll lost, steering that isn't following, the error growing), AutoSteer is switched off with an alarm and a message, and a short record of the last 10 seconds is saved in the log. It never quietly falls back to ordinary line steering. It cannot be switched on while AutoSteer is on, and is refused if a measurement is missing.
+
+**Where the steering looks.** The planned path of the implement is drawn on the map. Its hard-fence and obstacle guards also look where the real implement is, including during a U-turn.
+
+### Trying it without a tractor
+
+**Realistic simulator.** The simulator bar has a tick box "Add realistic roll, pitch and side draft". Ticked, the simulated tractor leans and slips on gentle, average side hills like a real one, and a trailed implement sends its own GPS readings just like a real second board. Without the tick box, the simulator still sends an implement GPS if Implement GPS is on. The simulator also stops turning its wheels at the tractor's own steering lock, uses the real wheelbase and antenna position of the vehicle profile, and never steers a real steer module (a "Bench" button is the one exception, for a steering motor on a desk).
+
+**The 10x button is a time-lapse.** At 10x the simulator runs time ten times faster at the speed shown, instead of driving the tractor ten times faster, so a whole field can be worked in a tenth of the time with the same U-turns and sections.
+
+### Lines and tracks
+
+**Show all lines** (button on the right bar). Shows every saved AB line and curve of the field on screen at any zoom, hidden ones in grey. Tap one to pick it, then choose *Use line* (or *Unhide*, or *Delete line* with a confirmation). With AutoSteer on you can look and tidy, but not use or change the line you are steering on.
+
+**Auto Track** (button on the right bar). With AutoSteer off, the app chooses for you the line the tractor is driving along: it compares the tractor's heading (looked at a few metres ahead) with the lines in the field and picks the nearest one that fits. It holds on to the chosen line and doesn't flip between parallel lines. A boundary curve counts only near its first lap.
+
+**Quick AB: record from the tractor or the implement.** In the Quick AB dialog, when the implement's GPS is heard, you can choose "Record from: Tractor / Implement" to put point A, point B or a curve where the implement works, not where the tractor drives. If that position isn't good enough, the app says so instead of using the tractor's.
+
+**SureTrack** (Tracks screen; documented in `Docs/SURETRACK.md`). Brought over from T's GeminiSteer fork, in the way John Deere's AutoPath works: the rows a planter puts down are recorded, then later machines (sprayer, harvester) steer along them. How a farmer uses it:
+- With a trusted implement receiver, the rows are **recorded by themselves** while the sections are on; the Tracks screen also has *Record SureTrack* if you want to start it yourself.
+- Each planted pass keeps **its own line**, so a pass driven round a wet spot or bend is followed exactly, not copied from a straight neighbour.
+- When you open a field with saved rows, the app asks **"SureTrack Lines Available - Use Them?"**. Say yes and it steers along the closest pass, across the whole width, even with a different implement (a 12-row header over 24-row corn).
+- The number of rows comes from the implement's sections (Tool › Sections › *Rows per section*), not from a separate setting. The Tracks screen is kept to the line list, *Record SureTrack* and *Guide SureTrack*.
+
+### Machine and tablet
+
+**Tip speeds in PGN 229.** The speed of the implement's left and right tips (which differs from the tractor's in a bend) is sent to the machine module, like AgOpenGPS does, so a rate controller or planter drive can compensate in turns.
+
+**Check for Updates** (File / Application Menu). On Windows, press it to see whether the newer beta or stable build of this fork is available; if so, it downloads it, checks it, closes the app, installs it and starts the new version (and puts the old one back if the new one doesn't come up). On Android it opens the new APK download in the phone's browser for you to install. A green dot says a newer beta exists. Nothing is checked until you press it (the dot aside).
+
+**GPS_Out started with the app** (Network IO, Windows only). Starts the GPS_Out program with AgOpenWeb, as AgIO's "Auto run GPS_Out" does, so a third-party device gets its NMEA position; the Windows download carries GPS_Out.
+
+**Android extras.** A full-screen button that shows and hides Android's bars; "Start with the Tablet" (App Settings, off until you switch it on) opens the app when the tablet is switched on; the fork's Android app has an app ID and signing key of its own so it installs next to others.
+
+**Reading the screen.** The map accepts two-finger pinch to zoom and twist to turn; the section buttons strip can be folded down to a thin bar with a small arrow; the map bars' icons are sharp on big screens and brighter at night; the start-up screen shows the app's logo; and the distance to the RTK base is shown in System Data and on the GPS card, also when corrections arrive by radio.
+
+**Bug reports are saved, not sent.** "Save the Report" writes the dump as a zip that you send to whoever gave you the build; no server is involved.
+
+### Writing it down
+
+`CLAUDE.md` and the pages in `Docs/` describe every feature above in detail for programmers. The longer lists of what Renato's fork adds follow below.
 
 ## From Renato's fork
 
