@@ -7,6 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.Guidance;
 using AgOpenWeb.Models.State;
 using NUnit.Framework;
 
@@ -17,6 +18,7 @@ namespace AgOpenWeb.RemoteServer.Tests;
 /// (<see cref="QuickButtons.All"/>), each a button after the AB line button with its own picture, sent at the end of the
 /// Config frame's tail (u32) and read by <c>transport.js</c> only when the frame has it; a press starts what the Quick AB
 /// dialog's button of the same name starts, the first pass on the right, and the straight line is Drive AB, never A+.
+/// Tram pass here makes the pass shown a highlighted tram pass in one tap, saved with the tool profile.
 /// </summary>
 [TestFixture]
 public class QuickButtonsPageTests
@@ -167,7 +169,7 @@ public class QuickButtonsPageTests
 
             """);
         script.AppendLine(start);
-        foreach (var q in QuickButtons.All.Where(x => x.Button != QuickButton.Tracks))
+        foreach (var q in QuickButtons.All.Where(x => x.Button is not (QuickButton.Tracks or QuickButton.TramHere)))
             script.AppendLine($"out.push('-- {q.Key}'); startQuickTrack('{q.Key}', 'right');");
         script.AppendLine("process.stdout.write(out.join('\\n'));");
         Assert.That(Node(script.ToString()).Split('\n'), Is.EqualTo(new[]
@@ -182,6 +184,82 @@ public class QuickButtonsPageTests
         Assert.That(tracks, Does.Contain("closeDialog();\n  startQuickTrack(b.dataset.qab, qabSide);"), "the dialog starts its lines there too");
     }
 
+    [Test]
+    public void Tram_pass_here_is_taken_from_the_screen_in_control_and_not_while_a_line_is_made()
+    {
+        var r = RunPress("""
+            press('tramHere');
+            control = false; press('tramHere');
+            control = true; flow = 'straight'; press('tramHere');
+            """);
+        Assert.That(r, Is.EqualTo(new[]
+        {
+            "close", "tram here",
+            "close",
+            "close", "hint Finish or cancel the line being made first",
+        }));
+    }
+
+    [Test]
+    public void Tram_pass_here_makes_the_pass_shown_a_tram_pass_and_saves_it()
+    {
+        // An installer, 24 Dec 2026: "a quick access nudge tramline button would be good". A 3 m drill and a 24 m
+        // sprayer: one pass in 8. The first highlighted pass is the host's own rule (TramPassRule.FirstFor).
+        var r = RunTramHere("""
+            press(4); press(-1); press(20);
+            config.tram.highlight = false; press(4);
+            """);
+        Assert.That(r, Is.EqualTo(new[]
+        {
+            "tram.highlightFirst:" + TramPassRule.FirstFor(4, 8), "save", "toast Tram pass: 5R, one pass in 8",
+            "tram.highlightFirst:" + TramPassRule.FirstFor(-1, 8), "save", "toast Tram pass: 1L, one pass in 8",
+            "tram.highlightFirst:" + TramPassRule.FirstFor(20, 8), "save", "toast Tram pass: 21R, one pass in 8",
+            "tram.highlight:1", "tram.highlightFirst:5", "save", "toast Tram pass: 5R, one pass in 8",
+        }));
+        Assert.That(TramPassRule.IsTramPass(20, TramPassRule.FirstFor(20, 8), 8), Is.True, "the pass pressed on is one of them");
+    }
+
+    [Test]
+    public void Tram_pass_here_changes_nothing_with_no_pass_shown_or_no_tram_width()
+    {
+        var r = RunTramHere("""
+            tick.guidanceActive = false; press(4);
+            tick.guidanceActive = true; tick.op.contour = true; press(4);
+            tick.op.contour = false; config.tram.width = 4; press(4);
+            tick = null; tramPassHere();
+            config = null; tramPassHere();
+            """);
+        Assert.That(r, Is.EqualTo(new[]
+        {
+            "toast Choose a line first: no pass is shown",
+            "toast Choose a line first: no pass is shown",
+            "toast The tram width is less than two passes: set it in Tool › Tram",
+            "toast Choose a line first: no pass is shown",
+        }));
+    }
+
+    // The quick button Tram pass here of config-panels.js, run in node with a 3 m drill and a 24 m tram width.
+    private static string[] RunTramHere(string body)
+    {
+        var js = Js("config-panels.js");
+        var script = new StringBuilder("""
+            const out = [];
+            const tr = (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => v[k]) : s;
+            const showToast = t => out.push('toast ' + t);
+            const cfgSend = (k, v) => out.push(k + ':' + v);
+            const saveProfile = () => out.push('save');
+            let config = { tram: { width: 24, highlight: true, highlightFirst: 1 }, tool: { totalWidth: 3.1, overlap: 0.1 } };
+            let tick = { guidanceActive: true, op: { passNumber: 0, contour: false } };
+
+            """);
+        foreach (var f in new[] { "tramEvery", "tramPassLabel", "tramFirstFor", "tramPassHere" })
+            script.AppendLine(Definition(js, f));
+        script.AppendLine("const press = q => { tick.op.passNumber = q; tramPassHere(); };");
+        script.AppendLine(body);
+        script.AppendLine("process.stdout.write(out.join('\\n'));");
+        return Node(script.ToString()).Split('\n');
+    }
+
     // The press of bar-buttons.js, run in node with what it calls recorded.
     private static string[] RunPress(string body)
     {
@@ -194,6 +272,7 @@ public class QuickButtonsPageTests
             const openTracksManager = () => out.push('tracks');
             const flashHint = t => out.push('hint ' + t);
             const startQuickTrack = (k, side) => out.push('start ' + k + ' ' + side);
+            const tramPassHere = () => out.push('tram here');
 
             """);
         script.AppendLine(press.Replace("iHoldControl", "control").Replace("abFlow", "flow"));

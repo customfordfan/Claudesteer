@@ -11,7 +11,7 @@ bridge: the AiO board (building `$PANDA` / `$PAOGI`, or in passthrough), a Teens
 doing nothing but serial-to-UDP, or the HAT daemon. The app side is the same for all of
 them.
 
-The app listens on three UDP ports:
+The app listens on these UDP ports:
 
 | Port | Use |
 |---|---|
@@ -19,6 +19,7 @@ The app listens on three UDP ports:
 | 2211 | GPS1 (Ace's convention), for a bridge that keeps two receivers apart |
 | 2222 | GPS2 |
 | 9990 | Fork only, when switched on: a GPS on a trailed implement ([below](#a-gps-on-a-trailed-implement-fork-only)); steers only by moving the line a little, and places the sections where it really is, each when its option is on |
+| 2233 | Fork only, and only while the positions come from another address than this computer's: the corrections a steer module's radio hears, which it shares with the other boards, read for the distance to the base (nothing is sent on) |
 
 The System Data card (Network IO → GPS → More) names the source as `address · port`.
 
@@ -154,7 +155,7 @@ second at most) and *Implement GPS sentences* (do they arrive whole). A fault is
 | Antenna behind the tool's hitch | A tow-between tool only: from the tool's hitch on the cart back to the antenna, along the tool's centre line. 0 (not measured) draws nothing |
 | Invert roll | When the roll shown is to the wrong side on a slope |
 | Zero roll | Press on level ground: the roll read then is "level" |
-| Zero by turning round… | No level ground: opens its own card. Lift the implement, stand still and press; turn it round on the same spot (180 ± 5°, its centre line within 0.5 m across and 5 m along: the card shows the turn and the spot as you make them, green when they are taken) and press again. Each way is 10 s of roll, RTK fixed, with the dual's heading ($PAOGI) and standing still, no gap over 2 s; the zero is the mean of the two ways (the board's mounting error reads the same both ways, the ground's roll the other way round), and the message says how much the ground tilts there |
+| Zero by turning round… | No level ground: opens its own card. Lift the implement, stand still and press; turn it round on the same spot (180 ± 5°, its centre line within 0.15 m across and 5 m along: the card shows the turn and the spot as you make them, green when they are taken) and press again. Each way is 10 s of roll, RTK fixed, with the dual's heading ($PAOGI) and standing still, no gap over 2 s; the zero is the mean of the two ways (the board's mounting error reads the same both ways, the ground's roll the other way round), and the message says how much the ground tilts there |
 
 The pin and the working centre are the tool's own (Vehicle › Hitch, Tool › Hitch): a **trailing** or a **tow-between**
 tool is solved; a fixed one is not.

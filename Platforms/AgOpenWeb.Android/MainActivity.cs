@@ -194,6 +194,8 @@ public class MainActivity : Activity
         // app hides them (EnableImmersiveMode); before it the button asks the web view, as before.
         if (OperatingSystem.IsAndroidVersionAtLeast(30))
             web.AddJavascriptInterface(new WebScreenBridge(), "agscreen");
+        // window.agstart: App Settings › Start with the Tablet (fork only).
+        web.AddJavascriptInterface(new WebStartBridge(), "agstart");
         return web;
     }
 

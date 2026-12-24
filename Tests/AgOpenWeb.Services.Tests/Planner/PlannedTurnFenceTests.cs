@@ -36,7 +36,8 @@ public class PlannedTurnFenceTests
     // order; wheels turning at most 15°/s and 10°/s. Each case also says how its run ends, so a stop for another
     // reason before the turns that went over the fence (Sourcery on fork #681) fails it: on Baetas, Tapada da Casa and
     // Olival the fence guard takes AutoSteer off with the implement inside the fence, where without the fix the
-    // implement was 3.86, 1.95 and 1.70 m over it first; on Quinta Torta the turns go on (at 10°/s until the planner
+    // implement was 3.86, 1.95 and 1.70 m over it first (the look at the tractor's own wheels gets there about a second
+    // before the look at the implement); on Quinta Torta the turns go on (at 10°/s until the planner
     // has no turn before an obstacle).
     [TestCase("Baetas", 15.0, FenceStop), TestCase("Tapada da Casa", 10.0, FenceStop), TestCase("Olival", 10.0, FenceStop),
      TestCase("Quinta Torta", 15.0, NoStop), TestCase("Quinta Torta", 10.0, "no U-turn before it")]
@@ -68,7 +69,7 @@ public class PlannedTurnFenceTests
     }
 
     /// <summary>The hard fence guard's stop (GpsPipelineService), and a run of every fix with AutoSteer on.</summary>
-    private const string FenceStop = "the implement is heading across the hard boundary", NoStop = "";
+    private const string FenceStop = "the tractor is heading across the hard boundary", NoStop = "";
 
     // One fix of the rig, then the tractor's step made again with the wheels turned towards the app's angle by at most
     // rate degrees a second: the rig steps the pose at the app's angle itself, so the step is made again from where the

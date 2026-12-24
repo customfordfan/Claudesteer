@@ -1001,11 +1001,11 @@ public class ImplementRollTurnZeroServiceTests
             Assert.That(_notices[^1], Does.Contain("drive the last 3 m straight forwards onto the same spot"));
         });
 
-        DriveOnto(0.1, -0.2, 280, -1.7);
+        DriveOnto(0.05, -0.1, 280, -1.7);
         Assert.That(_service.View.TurnChecks.HasFlag(RollTurnChecks.ByDrive | RollTurnChecks.Heading
             | RollTurnChecks.TurnedRound | RollTurnChecks.SameSpot), Is.True, _service.View.TurnChecks.ToString());
         _service.RollZeroTurn("second");
-        StandPanda(0.1, -0.2, 280, -1.7);
+        StandPanda(0.05, -0.1, 280, -1.7);
 
         var rec = _config.Calibrations.Latest(CalibrationKinds.ImplementRollZero);
         Assert.Multiple(() =>

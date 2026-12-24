@@ -286,8 +286,8 @@ autosteer.maxSteerAngle
   app      AutoSteerService.UpdateGuidanceResults
   app      ContourStep.ContourParamsFor
   app      GoAroundPasses.Radius  (via VehicleConfig.MinTurningRadius)
+  app      GpsPipelineService.GuardSteering
   app      GpsPipelineService.PlanSideStep  (via VehicleConfig.MinTurningRadius)
-  app      GpsPipelineService.RunCycle
   app      GpsPipelineService.UpdateHeadlandWay  (via VehicleConfig.MinTurningRadius)
   app      GpsSimulationService.Tick
   app      GuidanceStep.CalculateDisplayGuidance
@@ -325,6 +325,7 @@ autosteer.maxSteerSpeed
   app      AutoSteerRules.CheckSteerSpeedLimits
   app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      SpeedAndSensorsStepViewModel.OnEntering
   app      SpeedAndSensorsStepViewModel.ReloadFromStore
@@ -339,6 +340,7 @@ autosteer.minPwm
   app      AutoMotorCalibrationStepViewModel.RunKpRampAsync
   app      MainViewModel.TramValueRefused  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      ProfilePicker.Apply  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel.ApplyAsync
@@ -360,6 +362,7 @@ autosteer.minPwmLeft
   app      PgnBuilder (initializer)
   app      PgnBuilder.BuildSteerConfigPgn
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      ProfilePicker.Apply  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel (initializer)
@@ -384,6 +387,7 @@ autosteer.minPwmRight
   app      PgnBuilder (initializer)
   app      PgnBuilder.BuildSteerConfigPgn
   app      PgnBuilder.BuildSteerSettingsPgn
+  app      ProfilePicker.Apply  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via AutoSteerConfig.MinPwmRight > VehicleToolLimits.Check)
   app      SteerSettingsLog.AutoSteerSettings
   app      TuneSteeringStepViewModel (initializer)
@@ -406,6 +410,7 @@ autosteer.minSteerSpeed
   app      MainViewModel.InitializeTrackCommands  (via VehicleToolLimits.WhyCannotSteer)
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
   app      PgnBuilder.BuildSteerConfigPgn
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      SpeedAndSensorsStepViewModel.OnEntering
   app      SpeedAndSensorsStepViewModel.ReloadFromStore
@@ -645,6 +650,7 @@ autosteer.wasOffset
 
 autosteer.wheelSpeed
   writes   AutoSteerConfig.WheelSpeedDegS
+  app      GpsPipelineService.GuardSteering
   app      GpsSimulationService.Tick
   app      ProfileChain.From
   app      ProfileChain.Stamp
@@ -1513,6 +1519,8 @@ tool.defaultSectionWidth
   app      PlannedDrive.Complete  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ProfilePicker.Apply  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
+  app      ProfilePicker.Apply  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
   app      RealisticSimulation.Width  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RealisticSimulation.Width  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
@@ -1885,6 +1893,8 @@ tool.numSections
   app      PlannedDrive.Complete  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ProfilePicker.Apply  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
+  app      ProfilePicker.Apply  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
   app      RealisticSimulation.Width  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      RealisticSimulation.Width  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
@@ -2103,6 +2113,7 @@ tool.overlap
   app      PlannedDrive.Aim
   app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      ToolProfilePassWidths.Read
   app      UTurnPlannerLink.KeyOf
@@ -2171,6 +2182,7 @@ tool.overlapSide
   app      PlannedDrive.Aim
   app      PlannedDrive.Complete
   app      PlannerInputsFromApp.Build
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      ToolProfilePassWidths.Read
   app      UTurnPlannerLink.KeyOf
@@ -2343,6 +2355,7 @@ tool.sectionWidth
   app      PlannedDrive.Aim  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannedDrive.Complete  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ProfilePicker.Apply  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RealisticSimulation.Width  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RenderPose.OnRenderPullTick  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -2642,7 +2655,7 @@ tram.width
   app      TramLineService.GenerateParallelTramLines
   page     SceneProjector.BuildConfig -> Width
   page     SceneProjector.ConfigFingerprint
-  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, machine-pictures.js, map-draw.js, map-layers.js, overlays.js, skia-setup.js, updates.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, config-panels.js, index.html
+  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, overlays.js, skia-setup.js, updates.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, config-panels.js, index.html
   save     AgOpenGpsSettings, ToolProfileJsonService, ToolProfileService
 
 units
@@ -2661,6 +2674,7 @@ units
   app      MainViewModel.SpeedLargeValue
   app      MainViewModel.TramValueRefused  (via VehicleToolLimits.Check)
   app      MainViewModel.WorkRateDisplay
+  app      ProfilePicker.Apply  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via VehicleToolLimits.Check)
   app      RemoteServerWiring.SetWizardProp
   page     SceneProjector.BuildStatus -> IsMetric
@@ -3051,14 +3065,14 @@ vehicle.frontHitchLength
   page     SceneProjector.BuildConfig -> FrontHitchLength
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       frontHitchLength: machine-pictures.js, map-draw.js; shown in config-panels.js, index.html, settings-panels.js
+  js       frontHitchLength: machine-pictures.js, map-draw.js, wizards.js; shown in config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, HitchMigration, VehicleProfileJsonService
 
 vehicle.frontTyre
   writes   VehicleConfig.FrontTyre
   page     SceneProjector.BuildConfig -> FrontTyre
   page     SceneProjector.ConfigFingerprint
-  js       frontTyre: map-draw.js; shown in settings-panels.js
+  js       frontTyre: map-draw.js, wizards.js; shown in settings-panels.js
   save     VehicleProfileJsonService
 
 vehicle.hitchLength
@@ -3119,7 +3133,7 @@ vehicle.rearTyre
   writes   VehicleConfig.RearTyre
   page     SceneProjector.BuildConfig -> RearTyre
   page     SceneProjector.ConfigFingerprint
-  js       rearTyre: map-draw.js; shown in settings-panels.js
+  js       rearTyre: map-draw.js, wizards.js; shown in settings-panels.js
   save     VehicleProfileJsonService
 
 vehicle.threePointHitchLength
@@ -3148,6 +3162,7 @@ vehicle.trackWidth
   app      GoAroundPasses.KeepOut
   app      GoAroundPasses.LowKeepOutFor
   app      GpsPipelineService.PlannerObstacleWithoutTurn
+  app      GpsPipelineService.TractorHeadingOut
   app      GpsPipelineService.UpdateHeadlandWay
   app      ImplementWorkSide.Shift
   app      PassEnds.RigSides
@@ -3222,8 +3237,9 @@ vehicle.wheelbase
   app      CpdCircleTestStepViewModel.ProcessGpsUpdate
   app      GoAroundPasses.Radius  (via VehicleConfig.MinTurningRadius)
   app      GoAroundPasses.TractorOffLineOnBend
+  app      GpsPipelineService.GuardSteering
   app      GpsPipelineService.PlanSideStep  (via VehicleConfig.MinTurningRadius)
-  app      GpsPipelineService.RunCycle
+  app      GpsPipelineService.TractorHeadingOut
   app      GpsPipelineService.UpdateHeadlandWay
   app      GpsPipelineService.UpdateHeadlandWay  (via VehicleConfig.MinTurningRadius)
   app      GpsSimulationService.Tick
@@ -3256,6 +3272,6 @@ vehicle.wheelbase
   page     SceneProjector.BuildConfig -> Wheelbase
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
-  js       wheelbase: machine-pictures.js, map-draw.js, wizards.js; shown in index.html
+  js       wheelbase: machine-pictures.js, map-draw.js, network.js, wizards.js; shown in index.html
   save     ConfigurationService, ProfileJsonServiceV1, VehicleProfileJsonService
 

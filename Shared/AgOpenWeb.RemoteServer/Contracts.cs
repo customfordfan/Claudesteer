@@ -432,8 +432,10 @@ public record StatusDto(
     // "not measured yet", which is not a fault at all.
     bool ControlLoopStalled = false,
     // The installer lock (fork only): whether a PIN is set, which parts it locks and whether they are locked now. After
-    // the control loop's fields, the frame's tail last.
-    InstallerLockDto? InstallerLock = null);
+    // the control loop's fields.
+    InstallerLockDto? InstallerLock = null,
+    // The way to the corrections' base (fork only), by NTRIP or by radio; ends the frame's tail.
+    BaseDistanceDto? BaseDistance = null);
 
 /// <summary>The installer lock (fork only; File › Installer Lock, <c>InstallerLockService</c>): the Status frame's tail,
 /// last.</summary>
@@ -631,6 +633,12 @@ public record NtripRtcmDto(
     long NotSent,        // replaced by a newer message before sending, or dropped by the memory guard
     bool Unframed,       // the stream is not RTCM 3 and is forwarded as it comes
     IReadOnlyList<NtripRtcmTypeDto> Types);
+
+/// <summary>The way to the base the corrections come from (fork only; the Status frame's tail, last).</summary>
+/// <param name="Metres">From the tractor to the base; NaN while the base's position or the tractor's is not known.</param>
+/// <param name="IsVirtual">The network worked the base out near the tractor: there is no station there.</param>
+/// <param name="ByRadio">The corrections come by radio, not by NTRIP (<c>RadioCorrectionsService</c>).</param>
+public record BaseDistanceDto(double Metres, bool IsVirtual, bool ByRadio);
 
 /// <param name="EverySeconds">Mean spacing; NaN after a single message.</param>
 public record NtripRtcmTypeDto(int Type, long Count, double EverySeconds, double LastSeconds);
@@ -1018,7 +1026,14 @@ public record AppInfoDto(
     IReadOnlyList<AppHotkeyDto> Hotkeys,
     IReadOnlyList<AppLogDto> Logs,
     string BugReportStatus,
-    string BugReportSendStatus);
+    string BugReportSendStatus)
+{
+    /// <summary>The system this host runs on ("android", "windows", "linux", "macos", "ios"), for the file Help › Check for
+    /// Updates offers: the page may be on another device. Fork only; the frame's tail.</summary>
+    public string Platform { get; init; } =
+        System.OperatingSystem.IsAndroid() ? "android" : System.OperatingSystem.IsWindows() ? "windows"
+        : System.OperatingSystem.IsIOS() ? "ios" : System.OperatingSystem.IsMacOS() ? "macos" : "linux";
+}
 
 /// <summary>Field Tools read-frame. Grows per sub-increment (append-only). Import
 /// Tracks: the other fields on disk that have saved tracks (current field excluded).

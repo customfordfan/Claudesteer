@@ -111,6 +111,15 @@ public class BackendServicesTests
         Assert.That(sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>(), Is.Not.Null);
     }
 
+    /// <summary>Fork: the listener for the radio's corrections is in the container; left out, the distance to a radio base
+    /// would be a dash with nothing said.</summary>
+    [Test]
+    public void The_radio_corrections_service_is_registered()
+    {
+        using var sp = Build();
+        Assert.That(sp.GetRequiredService<AgOpenWeb.Services.Gps.RadioCorrectionsService>().IsListening, Is.False);
+    }
+
     /// <summary>
     /// Fork: Fork Extras › U-turns by the search planner is read from the settings when the pipeline is made, so the
     /// pipeline (and the Fork Extras service, for the Hello frame's old-method bit) get the planner only with it on then.

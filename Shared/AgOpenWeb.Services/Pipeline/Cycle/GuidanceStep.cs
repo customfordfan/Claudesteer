@@ -133,6 +133,14 @@ internal sealed class GuidanceStep
     /// else the line shown, bent round Go around obstacles): the cycle's Go around net reads it. Fork only.</summary>
     public double LastLineXte => _lastLineXte;
 
+    // The tractor's heading off the line steered last cycle, either way along it, degrees; not a number with none steered.
+    private double _lastLineHeadingOffDeg = double.NaN;
+    private const double FollowsWithinM = 0.5, FollowsWithinDeg = 10;
+
+    /// <summary>Whether the tractor followed the line steered last cycle: within half a metre of it and 10° of its
+    /// heading, not still joining it. The fence guard's look at the tractor's wheels reads it. Fork only.</summary>
+    public bool FollowsTheLine => Math.Abs(_lastLineXte) <= FollowsWithinM && _lastLineHeadingOffDeg <= FollowsWithinDeg;
+
     /// <summary>The operator's note of a Go around obstacle with no room on this pass, once. Fork only.</summary>
     public string? TakeObstacleNotice() => Interlocked.Exchange(ref _obstacleNotice, null);
 
@@ -1202,6 +1210,7 @@ internal sealed class GuidanceStep
             _trackGuidanceState.CurrentLocationIndex = output.CurrentLocationIndex;
 
         _lastLineXte = output.CrossTrackError; // from the bent line: the Go around net (5b'') reads it
+        _lastLineHeadingOffDeg = Math.Abs(output.HeadingErrorDegrees);
 
         // A bend round a Go around obstacle a few seconds ahead and the tractor too fast for it: the
         // speed to slow down to, with a sound (only a warning: nothing steers or slows). Pure Pursuit
@@ -1684,6 +1693,7 @@ internal sealed class GuidanceStep
             : CalculatePerpendicularDistance(track, pivotEasting, pivotNorthing) - distAway;
         if (!_guidanceWorking.IsHeadingSameWay) xte = -xte; // set for this cycle before any line (#172, #446)
         _lastLineXte = xte;
+        _lastLineHeadingOffDeg = double.NaN;
 
         _autoSteerService.UpdateGuidanceResults(0, xte);
         return (nearestPass, resultTrack, xte, onReference);

@@ -16,7 +16,7 @@ for (const b of document.querySelectorAll('.fm-back'))
   b.addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('filemenu', 'ln-filemenu'); });
 document.getElementById('fm-language').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('language', 'ln-filemenu', renderLanguage); });
 document.getElementById('fm-reset').addEventListener('pointerdown', e => { e.stopPropagation(); showConfirm(tr('Reset All Settings'), tr('Reset all settings to their defaults? They are kept as a restore point first: File › Restore Settings puts them back.'), () => transport.send('app.resetSettings')); });
-document.getElementById('fm-appsettings').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('appsettings', 'ln-filemenu', renderAppSettings); });
+document.getElementById('fm-appsettings').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('appsettings', 'ln-filemenu', renderAppSettings); renderStartWithTablet(); });
 document.getElementById('fm-viewsettings').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('viewsettings', 'ln-filemenu', renderViewSettings); });
 document.getElementById('fm-logviewer').addEventListener('pointerdown', e => { e.stopPropagation(); logViewerParent = 'filemenu'; lnOpen('logviewer', 'ln-filemenu', renderLogViewer); });
 document.getElementById('fm-hotkeys').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('hotkeys', 'ln-filemenu', renderHotkeys); });
@@ -45,6 +45,40 @@ for (const b of document.querySelectorAll('#appsettings .ln-segbtn[data-units]')
   b.addEventListener('pointerdown', e => { e.stopPropagation(); transport.send('config.set|units:' + b.dataset.units); });
 for (const b of document.querySelectorAll('#appsettings .as-tgl'))
   b.addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend(b.dataset.key, b.classList.contains('active') ? '0' : '1'); });
+
+// Start with the Tablet (fork only): the Android app opens by itself when the tablet is switched on (window.agstart,
+// WebStartBridge; none in a browser or on another system, where the setting stays hidden). From Android 10 that needs
+// "Display over other apps", which the operator allows in Android's settings: switched on without it, the app opens that
+// page, and the line under the button says what is missing until it is given. Read when App Settings opens and when the
+// app is on the screen again, not in renderAppSettings, which runs on every frame while the panel is open: each read
+// asks Android.
+const agStart = window.agstart && typeof window.agstart.setOn === 'function' ? window.agstart : null;
+function renderStartWithTablet() {
+  if (!agStart) return;
+  const on = agStart.isOn(), allowed = agStart.allowed();
+  document.getElementById('as-start').hidden = false;
+  document.getElementById('as-start-btn').classList.toggle('active', on);
+  document.getElementById('as-start-allow').hidden = !on || allowed;
+  const hint = document.getElementById('as-start-hint');
+  hint.classList.toggle('warn', on && !allowed);
+  hint.textContent = !on ? tr('AgOpenWeb opens by itself when this tablet is switched on. AutoSteer is always off at the start.')
+    : allowed ? tr('AgOpenWeb opens when this tablet is switched on. With a PIN or a pattern on the tablet, it opens once the tablet is unlocked.')
+    : tr('Not working yet: in Android, allow AgOpenWeb (fork) to display over other apps. Greyed out there? Android Settings › Apps › AgOpenWeb (fork) › ⋮ › Allow restricted settings, then try again.');
+}
+if (agStart) {
+  document.getElementById('as-start-btn').addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    const on = !agStart.isOn();
+    agStart.setOn(on);
+    renderStartWithTablet();
+    if (on && !agStart.allowed()) agStart.askToAllow();
+  });
+  document.getElementById('as-start-allow').addEventListener('pointerdown', e => { e.stopPropagation(); agStart.askToAllow(); });
+  // Back from Android's settings, the line says whether it was allowed.
+  for (const type of ['focus', 'visibilitychange'])
+    (type === 'focus' ? window : document).addEventListener(type, renderStartWithTablet);
+  renderStartWithTablet();
+}
 
 // Language picker
 function renderLanguage() {

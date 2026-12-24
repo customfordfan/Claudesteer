@@ -11,6 +11,8 @@ ABTrackLongestEdge.png: an AB line along the longest edge of the boundary.
 Both 128 x 128, transparent, in the colours of ABTrackAB.png and ABTrackCurve.png (green line, orange A).
 ABDrawStraight.png: ABDraw.png (a pencil drawing a curve, for a curve drawn on the map) with its line straight, for a
 straight line drawn on the map; read from the icons folder, its size kept.
+TramPassHere.png: the pass shown made a tram pass (the passes grey as in ABTrackAB.png, the tram pass orange as on the
+map, an arrow on it). 128 x 128, transparent.
 out_dir defaults to the web client's icons folder.
 """
 import math
@@ -21,6 +23,7 @@ from PIL import Image, ImageDraw
 
 SIZE, K = 128, 4  # drawn 4 times larger, then scaled down for smooth edges
 RED, GREEN, ORANGE = (230, 32, 32, 255), (34, 139, 34, 255), (245, 150, 30, 255)
+GREY = (160, 160, 160, 255)
 
 
 def dashed(d, pts, width, dash, gap, colour):
@@ -81,6 +84,17 @@ def longest_edge(path):
     done(im, path)
 
 
+def tram_pass_here(path):
+    im, d = canvas()
+    for x in (10, 34, 94, 118):
+        for y in range(10, 118, 12):
+            d.line(scaled([(x, y), (x, y + 6)]), fill=GREY, width=5 * K)
+    d.line(scaled([(64, 58), (64, 120)]), fill=ORANGE, width=12 * K)
+    d.line(scaled([(64, 6), (64, 30)]), fill=GREEN, width=12 * K)
+    d.polygon(scaled([(44, 28), (84, 28), (64, 54)]), fill=GREEN)
+    done(im, path)
+
+
 def draw_straight(source, path):
     """ABDraw.png with its blue line taken out and a straight one drawn from the pencil's tip."""
     im = Image.open(source).convert('RGBA')
@@ -128,4 +142,5 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else icons
     boundary_curve(os.path.join(out, 'ABTrackBoundaryCurve.png'))
     longest_edge(os.path.join(out, 'ABTrackLongestEdge.png'))
+    tram_pass_here(os.path.join(out, 'TramPassHere.png'))
     draw_straight(os.path.join(icons, 'ABDraw.png'), os.path.join(out, 'ABDrawStraight.png'))

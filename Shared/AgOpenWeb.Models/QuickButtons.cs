@@ -6,7 +6,8 @@ namespace AgOpenWeb.Models;
 
 /// <summary>
 /// A quick button on the map's bottom bar, after the AB line button: one tap starts a line the way the Quick AB dialog's
-/// mode of the same name does (fork only). The operator picks up to <see cref="QuickButtons.MostShown"/> on the *Bar
+/// mode of the same name does, opens the Tracks manager, or makes the pass shown a highlighted tram pass
+/// (<see cref="TramHere"/>) (fork only). The operator picks up to <see cref="QuickButtons.MostShown"/> on the *Bar
 /// Buttons* page; none by definition. Shown while Fork Extras › <see cref="ForkExtra.BarButtonsHidden"/> is on. There is
 /// no A+ among them: a line made in one press takes the heading of that moment, and an installer's customers made
 /// crooked lines with it (Derek, 20 Dec 2026); the straight one is Drive AB, where the operator presses A and then B.
@@ -22,10 +23,13 @@ public enum QuickButton : uint
     DrawStraight = 16,
     DrawCurve = 32,
     Tracks = 64,
+    /// <summary>The pass shown becomes a highlighted tram pass and the others move with it, as Tool › Tram › *Use the
+    /// pass shown* (an installer: "a quick access nudge tramline button would be good", 24 Dec 2026).</summary>
+    TramHere = 128,
 }
 
-/// <summary>One quick button: its bit, the key it is saved and sent under (the Quick AB dialog's mode, or
-/// <c>tracks</c> for the Tracks manager), and its name.</summary>
+/// <summary>One quick button: its bit, the key it is saved and sent under (the Quick AB dialog's mode,
+/// <c>tracks</c> for the Tracks manager, or <c>tramHere</c>), and its name.</summary>
 public sealed record QuickButtonInfo(QuickButton Button, string Key, string Name);
 
 /// <summary>The quick buttons the operator may put on the bottom bar, and their saved form (fork only).</summary>
@@ -45,6 +49,7 @@ public static class QuickButtons
         new QuickButtonInfo(QuickButton.DrawStraight, "drawStraight", "Draw a straight line on the map"),
         new QuickButtonInfo(QuickButton.DrawCurve, "drawCurve", "Draw a curve on the map"),
         new QuickButtonInfo(QuickButton.Tracks, "tracks", "Tracks"),
+        new QuickButtonInfo(QuickButton.TramHere, "tramHere", "Tram pass here"),
     };
 
     /// <summary>The quick button saved and sent under <paramref name="key"/>, or null for a key none has.</summary>

@@ -27,7 +27,8 @@ public class AndroidApp : global::Android.App.Application
         // The one point Android guarantees runs before any Activity or Service in this
         // process — cold start via the launcher icon and a sticky BackendService restart
         // (which can happen without MainActivity ever running) both go through here first.
-        // Must happen before anything reads AppDataRoot.Documents.
+        // Must happen before anything reads AppDataRoot.Documents. With the tablet's storage not there
+        // yet (the app opened as the tablet starts) BackendService asks again before it builds the host.
         AgOpenWeb.Android.Services.AndroidDataRoot.Initialize(this);
     }
 }

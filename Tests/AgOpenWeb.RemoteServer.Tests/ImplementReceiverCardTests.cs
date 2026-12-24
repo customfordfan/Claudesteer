@@ -24,7 +24,7 @@ namespace AgOpenWeb.RemoteServer.Tests;
 [TestFixture]
 public class ImplementReceiverCardTests
 {
-    private const int Tail = TractorRollTurnCardTests.ControlLoopBytes + TractorRollTurnCardTests.InstallerLockBytes;
+    private const int Tail = TractorRollTurnCardTests.ControlLoopBytes + TractorRollTurnCardTests.InstallerLockBytes + InstallerLockPageTests.After;
 
     private static StatusDto Base()
     {
