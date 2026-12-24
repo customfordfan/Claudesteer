@@ -994,12 +994,11 @@ public class AutoSteerUTurnNUnitTests
     }
 
     /// <summary>
-    /// Switching the YouTurn toggle off mid-turn finishes the turn, a manual one too, with AutoSteer on (Chris, 23 Dec
-    /// 2026; it was dropped, as AgOpenGPS ResetYouTurn on btnAutoYouTurn off), and a manual turn requested afterwards,
-    /// with the toggle still off, runs. Fork only.
+    /// Switching the YouTurn toggle off mid-turn leaves the turn being driven alone, a manual one too: it completes
+    /// (#1147), AutoSteer still on, on the next pass. A manual turn requested afterwards, with the toggle still off, runs.
     /// </summary>
     [Test]
-    public void YouTurnToggleOff_FinishesTheTurn_ThenManualTurnsStillRun()
+    public void YouTurnToggleOff_MidTurn_TurnCompletes_ThenManualTurnsStillRun()
     {
         for (int i = 0; i < 3; i++)
             ConfigurationStore.Instance.Tool.SetSectionWidth(i, 400.0);

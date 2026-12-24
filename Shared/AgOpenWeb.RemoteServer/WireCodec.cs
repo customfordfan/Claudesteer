@@ -14,6 +14,7 @@
 // E/N stay f64 (live position precision). Coverage cells — the bandwidth hog —
 // go out as raw i32 triples (~12 B/cell vs ~30 B as JSON).
 
+using System.Buffers;
 using System.Text;
 
 namespace AgOpenWeb.RemoteServer;
@@ -188,7 +189,11 @@ public static class WireCodec
 
     public static byte[] EncodeAppInfo(AppInfoDto a)
     {
-        using var ms = new MemoryStream();
+        // Room for the whole frame from the start: doubled as it grew, the buffer left behind twice the frame at
+        // every line logged.
+        int room = 4096;
+        foreach (var lg in a.Logs) room += lg.Message.Length + 24;
+        using var ms = new MemoryStream(room);
         using var w = new BinaryWriter(ms);
         w.Write(AppInfo);
         WriteStr(w, a.Version);
@@ -1370,10 +1375,17 @@ public static class WireCodec
         WritePts(w, pts);
     }
 
+    // Encoded into a buffer that is not left behind: the App Info frame carries the last 200 log lines and is sent
+    // again at every line logged, and an array for each string was a third of what one line cost.
     private static void WriteStr(BinaryWriter w, string? s)
     {
-        var b = Encoding.UTF8.GetBytes(s ?? "");
-        w.Write(b.Length);           // i32 byte length
-        w.Write(b);
+        s ??= "";
+        int most = Encoding.UTF8.GetMaxByteCount(s.Length);
+        byte[]? rented = most > 512 ? ArrayPool<byte>.Shared.Rent(most) : null;
+        Span<byte> buffer = rented ?? stackalloc byte[512];
+        int length = Encoding.UTF8.GetBytes(s, buffer);
+        w.Write(length);             // i32 byte length
+        w.Write(buffer[..length]);
+        if (rented != null) ArrayPool<byte>.Shared.Return(rented);
     }
 }

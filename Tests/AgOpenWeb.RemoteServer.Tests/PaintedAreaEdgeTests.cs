@@ -240,6 +240,7 @@ public class PaintedAreaEdgeTests
             function coverageWayFlip() { return 0; }
             let covWorkFx, covWorkPaint = null;
             function covWorkEffect() { if (covWorkFx === undefined) covWorkFx = CK.RuntimeEffect.Make(''); return covWorkFx; }
+            function clipOutsideCoverageEdges() {}
             let lastPaint = null;
             const CK = {
               TileMode: { Decal: 'decal', Repeat: 'repeat' }, FilterMode: { Linear: 'linear' }, MipmapMode: { None: 'none', Linear: 'linear' },
