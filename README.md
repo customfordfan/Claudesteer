@@ -374,7 +374,7 @@ Get the [Beta build of this fork](https://github.com/renatorgr/AgOpenWeb/release
 - On Android it is an app of its own, "AgOpenWeb (fork)", beside the official app, with its own folder (`Android/data/com.agopenweb.android.fork/files/AgOpenWeb`). To bring your fields and profiles from the official app, copy its `AgOpenWeb` folder (`Android/data/com.agopenweb.android/files/AgOpenWeb`) over the fork's from a computer, with the fork's app started once and closed. Each new beta installs over the last and keeps them. A fork APK from the beta of 15 December 2026 or earlier took the official app's place: copy its folder off before you uninstall it.
 - Links below that point to AgOpenGPS-Official give you the official build, without the changes above.
 
-The beta is not rebuilt on a schedule. To build a new one from `implements-extras`, go to Actions › Build Deployment Bundles › Run workflow, and keep "publish" on `beta`.
+The beta is not rebuilt on a schedule. To build a new one from `implements-extras`, go to Actions › Build Deployment Bundles › Run workflow, and keep "publish" on `beta`. Its page lists the pull requests merged since the beta before it.
 
 ## Branches and tags
 

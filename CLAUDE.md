@@ -4189,7 +4189,8 @@ GitHub Actions workflows, split by purpose:
   - on a **daily schedule** → refreshes a rolling `beta` prerelease with the same artifacts, only
     when `develop` has moved on since the beta was built (otherwise the run builds nothing);
   - on a manual dispatch, by its `publish` input: `beta` (default) refreshes the rolling
-    beta from `develop` right away (title carries build time + commit); `release` publishes
+    beta from `develop` right away (title carries build time + commit; fork only: its page lists the PRs merged since the beta it replaces,
+    step *Changes since the previous beta*, made before that beta's tag is deleted); `release` publishes
     the Release named by `release_tag`; `none` builds + uploads artifacts only (dry run).
 
 - **`pr-harness.yml`** and **`harness-report.yml`** — a PR's harness round, run in the author's fork, and the check of its
