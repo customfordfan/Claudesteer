@@ -48,6 +48,7 @@ public class WireStringTests
             Assert.That(Read(), Is.EqualTo(message));
         }
         Assert.That(new[] { Read(), Read() }, Is.EqualTo(new[] { "", "" }));
+        Assert.That(Read(), Is.EqualTo(AppInfo(messages).Platform), "the host's system, the frame's tail");
         Assert.That(r.BaseStream.Position, Is.EqualTo(frame.Length), "nothing after the last text");
     }
 

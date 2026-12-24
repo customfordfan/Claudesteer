@@ -301,3 +301,12 @@ body.fx-off-barButtons [data-fx="barButtons"] { display: none !important; }
 :root:not([data-theme="day"]) :is(img[src$="/ABTrackBoundaryCurve.png"], img[src$="/ABTrackLongestEdge.png"]) {
   filter: brightness(1.45) saturate(1.15);
 }
+
+/* Help › Check for Updates (js/update-check.js): what GitHub answered, and the beta's file. */
+#hu-box { margin: 6px 0; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+#hu-box[hidden], #hu-download[hidden] { display: none; } /* .fo-btn's display: flex would show it while hidden */
+#hu-line { color: var(--text); font: 600 13px system-ui, sans-serif; }
+#hu-how { margin-top: 3px; }
+#hu-how:empty { display: none; }
+.hu-btns { display: flex; gap: 6px; margin-top: 8px; }
+.hu-btns .fo-btn { flex: 1; justify-content: center; }

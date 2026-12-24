@@ -15,8 +15,8 @@ So a mini-PC in the cab can run the host while a phone or tablet just opens a br
 address — no extra install on the tablet. Every download is **self-contained**: you do *not* need
 to install .NET or any other framework first.
 
-> **Where to download:** All files come from the project's
-> [**Releases**](https://github.com/AgOpenGPS-Official/AgOpenWeb/releases) page. Each download
+> **Where to download:** All files come from this fork's
+> [**beta release**](https://github.com/renatorgr/AgOpenWeb/releases/tag/beta) page. Each download
 > includes a small `README` listing any prerequisites for that platform.
 
 Pick the platform below.
@@ -24,6 +24,7 @@ Pick the platform below.
 - [Windows](#windows)
 - [Linux](#linux)
 - [Mobile (Android / iOS)](#mobile)
+- [Updating](#updating)
 - [Connecting from a phone or tablet](#connecting-a-tablet-or-phone-over-wi-fi)
 - [Troubleshooting](#troubleshooting)
 
@@ -45,7 +46,7 @@ runtime from Microsoft and install it.
 
 ### Option A — Desktop window (simplest)
 
-1. Download `agopenweb-win-x64.zip` from the Releases page.
+1. Download `agopenweb-win-x64.zip` from the beta release page.
 2. Right-click the zip → **Extract All…** to a folder you'll remember (for example `C:\AgOpenWeb`).
 3. Open that folder and double-click **`AgOpenWeb.Desktop.exe`**.
 4. A full window opens showing the guidance screen. That's it.
@@ -143,7 +144,7 @@ preserved across updates (unless you `--purge`).
 
 AgOpenWeb runs entirely on the tablet — host and screen together — as an all-in-one app.
 
-1. Download `agopenweb-android.apk` from the Releases page to the tablet.
+1. Download `agopenweb-android.apk` from the beta release page to the tablet.
 2. Open it. Android will ask you to allow installing apps from this source — approve it (this is
    normal for apps installed outside the Play Store, known as *sideloading*).
 3. Launch **AgOpenWeb**. The guidance screen fills the display.
@@ -171,6 +172,24 @@ same Wi-Fi can connect to it at `http://<device-ip>:5174`.
 
 > Any iPhone or iPad can also be used purely **as a client** to a host running elsewhere — just
 > open Safari and go to `http://<host-ip>:5174`, no install needed.
+
+---
+
+## Updating
+
+**File / Application Menu › Help › Check for Updates** asks GitHub whether there is a newer beta than the one you are
+running. It needs internet, asks only when you press it, and installs nothing by itself. Your fields, jobs, profiles and
+settings are kept apart from the program, so an update leaves them as they are.
+
+- **Android:** press **Download**, open the downloaded `agopenweb-android.apk` and tap **Update**.
+- **Windows, desktop window:** press **Download**, close AgOpenWeb, then extract `agopenweb-win-x64.zip` over the folder it
+  runs from and start it again.
+- **Windows, service:** in the program's folder, from an administrator command prompt, run
+  `install-service.cmd -Action stop`, extract the zip over the folder, then run `install-service.cmd -Action start`.
+- **Linux and macOS:** press **Beta Page**, take the file for your computer and install it as the first time.
+
+On a phone or tablet that only shows another device's AgOpenWeb there is nothing to install: update the device it runs
+on, then reload the page.
 
 ---
 

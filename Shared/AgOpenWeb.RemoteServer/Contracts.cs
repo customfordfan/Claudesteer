@@ -967,7 +967,14 @@ public record AppInfoDto(
     IReadOnlyList<AppHotkeyDto> Hotkeys,
     IReadOnlyList<AppLogDto> Logs,
     string BugReportStatus,
-    string BugReportSendStatus);
+    string BugReportSendStatus)
+{
+    /// <summary>The system this host runs on ("android", "windows", "linux", "macos", "ios"), for the file Help › Check for
+    /// Updates offers: the page may be on another device. Fork only; the frame's tail.</summary>
+    public string Platform { get; init; } =
+        System.OperatingSystem.IsAndroid() ? "android" : System.OperatingSystem.IsWindows() ? "windows"
+        : System.OperatingSystem.IsIOS() ? "ios" : System.OperatingSystem.IsMacOS() ? "macos" : "linux";
+}
 
 /// <summary>Field Tools read-frame. Grows per sub-increment (append-only). Import
 /// Tracks: the other fields on disk that have saved tracks (current field excluded).
