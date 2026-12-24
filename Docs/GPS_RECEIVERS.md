@@ -694,6 +694,15 @@ as it was let go, and at 5 km/h swung the drill 8 cm off its line again some 30 
 bend, where it moves with the bend, and on a real hillside (3 to 6° of roll) it counts only as it becomes known, over the first
 half minute: slips are expected there, and held back until then a mounted cultivator ran 3 mm further off its line at 12 mph.
 
+Held, a bias goes with the hill (`SlopeShare`, `ChainEstimator.HeldShift`): after a U-turn on a side hill the ground leans
+the other way, and so does the drill's slide. How much of each bias is the hill's (so many degrees for each degree of roll)
+and how much the machine's own (it pulls to one side whichever way it goes) is fitted as they come; one pass on a side hill
+reads it mostly as the hill's, on the level as the machine's, and a pass each way tells them apart. Held as they were, the
+plan had a drill that slides 0.3° a degree slide uphill for the first 45 to 90 m of every pass: in a field job on a 5° side
+slope it ran 2.7 cm off its pass on average and 7.8 cm at the 95th percentile (tractor-only 6.6 both), and with it 0.5 and
+0.7 cm. On rolling ground, 64 U-turns on 32 fields, the first 40 m of crop after the turn: 2.2 cm on average at 8 km/h
+(tractor-only 3.8), 2.4 at 5 (3.8) and 2.8 at 12 (4.4), as near as without it.
+
 *Measured* on the realistic simulator (a trailed 6 m drill), 240 starts from the headland at each speed, the first 40 m of
 crop, tractor-only against this in cm, averaged over the starts:
 

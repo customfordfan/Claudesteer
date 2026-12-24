@@ -200,6 +200,8 @@ public sealed class ImplementSteerCore
         TakeWork(f);
         Estimator.AddTractor(new TractorReading(f.T, f.AntennaE, f.AntennaN, f.SpeedMs, f.HeadingDeg,
             f.RollDeg, f.PitchDeg, f.YawRateDegS, f.WheelDeg));
+        // every fix, steered for or not: a U-turn is the tractor's own
+        Planner.Biases.Moved(Estimator.HeldShift);
         var (pe, pn, h) = Pivot(f);
         _track.Add(pe, pn, f.AntennaUp, h, f.RollDeg, f.PitchDeg);
         if (Ground is not null && Estimator.Started)

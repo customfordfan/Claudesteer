@@ -89,6 +89,7 @@ public class ImplementSteerTurnRigTests
             _withPlanner ? new TurnPlannerService(NullLogger<TurnPlannerService>.Instance, inline: true) : null);
         _plane = new LocalPlane(Start, new SharedFieldProperties());
         _pipeline.SetLocalPlane(_plane);
+        _pipeline.SetSimulatorEnabled(true);   // the app's simulator drives: its wheels and its implement are taken
         _pipeline.SynchronousMode = true;
         _link = new ImplementSteerLink();
         _pipeline.ImplementSteer = _link;
@@ -147,7 +148,7 @@ public class ImplementSteerTurnRigTests
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
         sim.ImplementSentence += s =>
         {
-            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix);
+            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix, simulated: true);
         };
         _pipeline.SetAutoSteerEngaged(true);
 
@@ -313,7 +314,7 @@ public class ImplementSteerTurnRigTests
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
         sim.ImplementSentence += s =>
         {
-            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix);
+            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix, simulated: true);
         };
         // a few fixes standing to settle the estimator, then AutoSteer on
         double steer = 0;
@@ -467,7 +468,7 @@ public class ImplementSteerTurnRigTests
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
         sim.ImplementSentence += s =>
         {
-            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix);
+            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix, simulated: true);
         };
         _pipeline.SetAutoSteerEngaged(true);
 
@@ -565,7 +566,7 @@ public class ImplementSteerTurnRigTests
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
         sim.ImplementSentence += s =>
         {
-            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix);
+            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix, simulated: true);
         };
         var off = new List<(double At, double Off)>();
         double steer = 0, driven = 0, turned = 0, from = double.NaN, tractorE = 0;

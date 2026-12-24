@@ -106,6 +106,14 @@ public sealed class PlannedSlipBiases
     /// was planned with whole while it still settled: at 3 mph the drill, on its line, swung 8 cm off it again.</summary>
     public bool Held { get; set; }
 
+    /// <summary>The estimator moved the biases it holds with the roll (<see cref="ChainEstimator.HeldShift"/>): what is
+    /// smoothed of them moves as far, at once.</summary>
+    public void Moved(in BiasShift by)
+    {
+        if (!double.IsFinite(_curve)) return;
+        _curve += by.Curve; _rear += by.Rear; _tank += by.Tank; _impl += by.Implement;
+    }
+
     /// <summary>The share of the trailed bodies' biases last planned with (0 to 1).</summary>
     public double TrailedShare { get; private set; } = 1;
     /// <summary>How far the plan is followed (<see cref="BiasDamping.LevelHandsBack"/>): 1 where a slip shows (a slope, a
