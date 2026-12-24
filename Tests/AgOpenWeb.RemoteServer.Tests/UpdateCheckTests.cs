@@ -19,8 +19,8 @@ namespace AgOpenWeb.RemoteServer.Tests;
 [TestFixture]
 public class UpdateCheckTests
 {
-    private const string Apk = "https://github.com/renatorgr/AgOpenWeb/releases/download/beta/agopenweb-android.apk";
-    private const string Zip = "https://github.com/renatorgr/AgOpenWeb/releases/download/beta/agopenweb-win-x64.zip";
+    private const string Apk = "https://github.com/customfordfan/claudesteer/releases/download/beta/agopenweb-android.apk";
+    private const string Zip = "https://github.com/customfordfan/claudesteer/releases/download/beta/agopenweb-win-x64.zip";
 
     [TestCase("android", Apk, "Open the downloaded file and tap Update. Your fields and settings stay.")]
     [TestCase("windows", Zip, "Close AgOpenWeb, then extract the zip over the folder it runs from. Your fields and settings stay.")]
@@ -35,8 +35,8 @@ public class UpdateCheckTests
         Assert.That(r, Is.EqualTo(new[]
         {
             "There is a newer beta: DATE.|" + how + "|download"
-            + "|https://api.github.com/repos/renatorgr/AgOpenWeb/releases/tags/beta"
-            + " https://api.github.com/repos/renatorgr/AgOpenWeb/compare/2f47855...beta?per_page=1&page=2",
+            + "|https://api.github.com/repos/customfordfan/claudesteer/releases/tags/beta"
+            + " https://api.github.com/repos/customfordfan/claudesteer/compare/2f47855...beta?per_page=1&page=2",
             url,
         }));
     }
@@ -46,7 +46,7 @@ public class UpdateCheckTests
     public void With_nothing_newer_no_file_is_offered(string status, string line)
     {
         var r = Run("android", status, "await UpdateCheck.press(); out(shown()); download.fire(); page.fire(); out(opened.join(' '));");
-        Assert.That(r, Is.EqualTo(new[] { line + "||", "https://github.com/renatorgr/AgOpenWeb/releases/tag/beta" }));
+        Assert.That(r, Is.EqualTo(new[] { line + "||", "https://github.com/customfordfan/claudesteer/releases/tag/beta" }));
     }
 
     [TestCase("'2f47855'", "404", 2)]       // a commit GitHub does not know: a build of one's own
@@ -72,7 +72,7 @@ public class UpdateCheckTests
         Assert.That(r, Is.EqualTo(new[]
         {
             "GitHub did not answer. Is this device connected to the internet?||",
-            "https://github.com/renatorgr/AgOpenWeb/releases/tag/beta",
+            "https://github.com/customfordfan/claudesteer/releases/tag/beta",
         }));
     }
 

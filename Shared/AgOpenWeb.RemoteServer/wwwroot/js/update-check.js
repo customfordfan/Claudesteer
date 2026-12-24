@@ -9,7 +9,9 @@
 // firmware: a newer beta puts a green dot on the File menu, on Help and on Check for Updates, and Help then opens with
 // it. No sound, no message over the map, and nothing is said when GitHub does not answer.
 const UpdateCheck = (() => {
-  const REPO = 'renatorgr/AgOpenWeb', API = 'https://api.github.com/repos/' + REPO + '/';
+  // This fork's own builds, as the File menu's updater takes (UpdateService.DefaultRepo), never Renato's: his app is
+  // another one, without this fork's features. At a sync with Renato keep it.
+  const REPO = 'customfordfan/claudesteer', API = 'https://api.github.com/repos/' + REPO + '/';
   const PAGE = 'https://github.com/' + REPO + '/releases/tag/beta';
   // The systems with one file to take; Linux has several, so there the operator picks on the beta's page.
   const FILES = { android: 'agopenweb-android.apk', windows: 'agopenweb-win-x64.zip' };

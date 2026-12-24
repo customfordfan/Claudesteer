@@ -1258,7 +1258,6 @@ machine.user4
 
 roll.isRollInvert
   writes   AhrsConfig.IsRollInvert
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1282,7 +1281,6 @@ roll.rollFilter
 
 roll.rollZero
   writes   AhrsConfig.RollZero
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1299,7 +1297,6 @@ roll.rollZero
 
 roll.setZero
   writes   AhrsConfig.RollZero
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      NmeaParserServiceFast.ApplyAhrsRollCalibration
   app      RollCalibrationStepViewModel.CalibratedWith
@@ -1525,6 +1522,8 @@ tool.defaultSectionWidth
   app      PlannedDrive.Complete  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ProfilePicker.Apply  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
+  app      ProfilePicker.Apply  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
   app      RealisticSimulation.Width  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RealisticSimulation.Width  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
@@ -1897,6 +1896,8 @@ tool.numSections
   app      PlannedDrive.Complete  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ProfilePicker.Apply  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
+  app      ProfilePicker.Apply  (via VehicleToolLimits.ImplementWidthAfter > VehicleToolLimits.Check)
   app      RealisticSimulation.Width  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      RealisticSimulation.Width  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
@@ -2008,7 +2009,6 @@ tool.offset
   app      GuidanceStep.SteeredLineNow
   app      GuidanceStep.UpdateDisplayTrack
   app      ImplementGpsService (initializer)
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
@@ -2053,7 +2053,6 @@ tool.offsetSide
   app      GuidanceStep.SteeredLineNow
   app      GuidanceStep.UpdateDisplayTrack
   app      ImplementGpsService (initializer)
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementGpsService.SectionsAcrossM
   app      ImplementWorkSide.Shift
   app      JobRig.From
@@ -2359,6 +2358,7 @@ tool.sectionWidth
   app      PlannedDrive.Aim  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannedDrive.Complete  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      PlannerInputsFromApp.Build  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      ProfilePicker.Apply  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RealisticSimulation.Width  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      RemoteServerWiring.ApplyCheckedConfigSet  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth > VehicleToolLimits.Check)
   app      RenderPose.OnRenderPullTick  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -2468,7 +2468,6 @@ tool.tankTrailingHitchLength
 tool.trailingHitchLength
   writes   ToolConfig.TrailingHitchLength
   app      GoAroundPasses.RigBehind
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      ImplementWorkSide.Shift
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
@@ -2659,7 +2658,7 @@ tram.width
   app      TramLineService.GenerateParallelTramLines
   page     SceneProjector.BuildConfig -> Width
   page     SceneProjector.ConfigFingerprint
-  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, machine-pictures.js, map-draw.js, map-layers.js, overlays.js, skia-setup.js, updates.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, config-panels.js, index.html
+  js       width: alerts.js, app-menu.js, card-pane.js, core.js, field-builder.js, fps-test.js, frame.js, hud-tools.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, overlays.js, skia-setup.js, updates.js, vt.js, wizards.js, work-textures.js; shown in cfg-controls.js, config-panels.js, index.html
   save     AgOpenGpsSettings, ToolProfileJsonService, ToolProfileService
 
 units
@@ -2967,7 +2966,6 @@ vehicle.antennaOffset
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      ProfileChain.From
@@ -3008,7 +3006,6 @@ vehicle.antennaSide
   app      AntennaSetupStepViewModel.ReloadFromStore
   app      AntennaToPivotTransform.Apply
   app      GpsSimulationService.Tick
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      MainViewModel.SteeringGeometry
   app      PgnBuilder.BuildVehicleGeometryPgn
   app      ProfileChain.From
@@ -3084,7 +3081,6 @@ vehicle.frontTyre
 vehicle.hitchLength
   writes   VehicleConfig.HitchLength
   app      GoAroundPasses.Margin
-  app      ImplementGpsService.ForgetSlipByRollOfOtherMeasures
   app      JobRig.From
   app      MainViewModel.SteeringGeometry
   app      ProfileChain.From
@@ -3262,6 +3258,7 @@ vehicle.wheelbase
   app      ProfileChain.WhyNot
   app      RealisticSimulation.MachineStamp
   app      RealisticSimulation.Tractor
+  app      StartDirectionService.After
   app      UTurnSpeed.TractorOf
   app      VehicleDimensionsStepViewModel.OnEntering
   app      VehicleDimensionsStepViewModel.ReloadFromStore

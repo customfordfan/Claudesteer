@@ -66,7 +66,8 @@ public class ForkNameTests
         Assert.That(buttons, Has.Count.EqualTo(1), "the Help panel's update button");
         Assert.That(Regex.Matches(html, "<button [^>]*help-link[^>]*>Check for Updates</button>"), Is.Empty, "none that opens the official releases");
         Assert.That(buttons[0].Groups[1].Value, Is.EqualTo("class=\"fo-btn\" id=\"hp-updates\""), "no page opened by the press alone");
-        Assert.That(File.ReadAllText(Path.Combine(WwwRoot(), "js", "update-check.js")), Does.Contain("const REPO = 'renatorgr/AgOpenWeb'"));
+        Assert.That(File.ReadAllText(Path.Combine(WwwRoot(), "js", "update-check.js")), Does.Contain($"const REPO = '{AgOpenWeb.Services.Update.UpdateService.DefaultRepo}'"),
+            "the same place as the File menu's updater: another fork's beta is another app");
     }
 
     [Test]
