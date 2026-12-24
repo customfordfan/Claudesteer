@@ -1351,6 +1351,7 @@ suretrack.avoidGuessRows
 
 suretrack.lateralOffset
   writes   ToolConfig.SureTrackRowLateralOffset
+  app      SureTrackAutoRecord.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildAutoSteer -> SureTrackRowLateralOffset
   page     SceneProjector.ConfigFingerprint
@@ -1359,6 +1360,7 @@ suretrack.lateralOffset
 
 suretrack.longitudinalOffset
   writes   ToolConfig.SureTrackRowLongitudinalOffset
+  app      SureTrackAutoRecord.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildAutoSteer -> SureTrackRowLongitudinalOffset
   page     SceneProjector.ConfigFingerprint
@@ -1524,10 +1526,10 @@ tool.defaultSectionWidth
   app      SprayerService.OnUdpDataReceived  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      SureTrackGuidanceService.RebuildLocked  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      SureTrackGuidanceService.RebuildLocked  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1894,10 +1896,10 @@ tool.numSections
   app      SprayerService.OnUdpDataReceived  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      SureTrackController.AfterCycle  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      SureTrackGuidanceService.RebuildLocked  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
-  app      SureTrackGuidanceService.RebuildLocked  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
@@ -2272,6 +2274,7 @@ tool.rowsPerSection
   app      ImplementRows (initializer)
   app      ImplementRows.Count
   app      ImplementRows.Spacing
+  app      SureTrackAutoRecord.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildConfig -> RowsPerSection
   page     SceneProjector.ConfigFingerprint
@@ -2346,8 +2349,8 @@ tool.sectionWidth
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig.GetSectionWidth)
   app      SprayerService.OnUdpDataReceived  (via ToolConfig.GetSectionWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
-  app      SureTrackGuidanceService.RebuildLocked  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      TramLineService.DetectTramWheels  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      UTurnPlannerLink.KeyOf  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
