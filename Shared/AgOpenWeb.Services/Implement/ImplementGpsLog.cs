@@ -26,6 +26,11 @@ namespace AgOpenWeb.Services.Implement;
 public sealed class ImplementGpsLog : IDisposable
 {
     public const string FolderName = "ImplementGps";
+    /// <summary>What a day's file is called, before its date.</summary>
+    public const string FieldPrefix = "ImplementGps_";
+    /// <summary>The same for a day driven on the app's simulator: a file of its own, which nothing that reads the field's
+    /// days (the field trials, a report's day logs) takes for one.</summary>
+    public const string SimulatorPrefix = "SimulatorImplementGps_";
     public const long DefaultMaxFileBytes = 512L * 1024 * 1024;
     private const int QueueSize = 3000;   // 5 minutes at 10 Hz
 
@@ -50,8 +55,8 @@ public sealed class ImplementGpsLog : IDisposable
     private readonly string _folder;
     private readonly long _maxFileBytes;
     // Wait, not DropWrite: with DropWrite a full queue drops the row and TryWrite still says yes, so nothing is counted
-    private readonly Channel<(DateTime Utc, string? Row)> _rows =
-        Channel.CreateBounded<(DateTime, string?)>(new BoundedChannelOptions(QueueSize) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
+    private readonly Channel<(DateTime Utc, string? Row, bool Simulated)> _rows =
+        Channel.CreateBounded<(DateTime, string?, bool)>(new BoundedChannelOptions(QueueSize) { FullMode = BoundedChannelFullMode.Wait, SingleReader = true });
     private readonly Task _writer;
     private long _written, _dropped;
     private volatile string? _path;
@@ -77,10 +82,11 @@ public sealed class ImplementGpsLog : IDisposable
     /// <summary>Rows not written: the queue full, the file full, or the disk said no.</summary>
     public long Dropped => Interlocked.Read(ref _dropped);
 
-    /// <summary>Queue one row (from <see cref="Row"/>). Never waits.</summary>
-    public void Add(DateTime utc, string row)
+    /// <summary>Queue one row (from <see cref="Row"/>). Never waits. <paramref name="simulated"/>: the app's simulator's
+    /// implement, written to a file of its own (<see cref="SimulatorPrefix"/>).</summary>
+    public void Add(DateTime utc, string row, bool simulated = false)
     {
-        if (!_rows.Writer.TryWrite((utc, row))) Interlocked.Increment(ref _dropped);
+        if (!_rows.Writer.TryWrite((utc, row, simulated))) Interlocked.Increment(ref _dropped);
     }
 
     /// <summary>Close the day's file once what is queued is written (the listener was switched off), without waiting:
@@ -88,7 +94,7 @@ public sealed class ImplementGpsLog : IDisposable
     public void CloseFile()
     {
         _closeAsked = true;
-        _rows.Writer.TryWrite((default, null));   // only wakes the writer; with the queue full it is awake already
+        _rows.Writer.TryWrite((default, null, false));   // only wakes the writer; with the queue full it is awake already
     }
 
     private async Task WriteLoopAsync()
@@ -127,7 +133,8 @@ public sealed class ImplementGpsLog : IDisposable
                     try
                     {
                         // the day the row was made, on the tablet's own calendar: one file per working day
-                        string day = item.Utc.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                        string day = (item.Simulated ? SimulatorPrefix : FieldPrefix)
+                            + item.Utc.ToLocalTime().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
                         if (day != openDay)
                         {
                             Close();
@@ -203,9 +210,9 @@ public sealed class ImplementGpsLog : IDisposable
     /// file). Every one is looked at, the last too: a build of other columns makes one file a day.</summary>
     private string FileOfDay(string day)
     {
-        string path = Path.Combine(_folder, "ImplementGps_" + day + ".csv");
+        string path = Path.Combine(_folder, day + ".csv");
         for (int k = 2; HasOtherColumns(path); k++)
-            path = Path.Combine(_folder, string.Create(CultureInfo.InvariantCulture, $"ImplementGps_{day}_{k}.csv"));
+            path = Path.Combine(_folder, string.Create(CultureInfo.InvariantCulture, $"{day}_{k}.csv"));
         return path;
     }
 

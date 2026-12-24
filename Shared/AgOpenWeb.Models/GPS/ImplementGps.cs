@@ -56,6 +56,27 @@ public static class ImplementGpsSentence
     /// <summary>One sentence (a datagram may end in CR LF). False for anything else.</summary>
     public static bool TryParse(ReadOnlySpan<byte> data, out ImplementGpsFix fix) => TryParse(data, out fix, out _);
 
+    /// <summary>Whether the line is a sentence that came whole: <c>$</c>, its body and the checksum of it.</summary>
+    public static bool HasRightChecksum(ReadOnlySpan<byte> data) => TryBody(data, out _);
+
+    // what stands between the $ and the *, of a sentence whose checksum is right (it may end in CR LF)
+    private static bool TryBody(ReadOnlySpan<byte> data, out ReadOnlySpan<byte> body)
+    {
+        body = default;
+        int end = data.Length;
+        while (end > 0 && (data[end - 1] == '\r' || data[end - 1] == '\n' || data[end - 1] == ' ' || data[end - 1] == 0)) end--;
+        data = data[..end];
+        if (data.Length < 12 || data[0] != '$') return false;
+        int star = data.LastIndexOf((byte)'*');
+        if (star < 0 || star + 3 != data.Length) return false;
+        byte sum = 0;
+        for (int i = 1; i < star; i++) sum ^= data[i];
+        if (!Utf8Parser.TryParse(data.Slice(star + 1, 2), out byte given, out int used, 'X') || used != 2 || given != sum)
+            return false;
+        body = data.Slice(1, star - 1);
+        return true;
+    }
+
     /// <summary>One sentence (a datagram may end in CR LF). False for anything else, and
     /// <paramref name="workWithNoPosition"/> says when what was refused is the board's own sentence with no position
     /// in it: a right checksum, <c>$PANDA</c> / <c>$PAOGI</c>, its fields there, the latitude and the longitude both
@@ -74,18 +95,7 @@ public static class ImplementGpsSentence
         fix = default;
         workWithNoPosition = null;
         timeCentiseconds = -1;
-        int end = data.Length;
-        while (end > 0 && (data[end - 1] == '\r' || data[end - 1] == '\n' || data[end - 1] == ' ' || data[end - 1] == 0)) end--;
-        data = data[..end];
-        if (data.Length < 12 || data[0] != '$') return false;
-        int star = data.LastIndexOf((byte)'*');
-        if (star < 0 || star + 3 != data.Length) return false;
-        byte sum = 0;
-        for (int i = 1; i < star; i++) sum ^= data[i];
-        if (!Utf8Parser.TryParse(data.Slice(star + 1, 2), out byte given, out int used, 'X') || used != 2 || given != sum)
-            return false;
-
-        var body = data.Slice(1, star - 1);
+        if (!TryBody(data, out var body)) return false;
         Span<int> starts = stackalloc int[MaxFields];
         Span<int> ends = stackalloc int[MaxFields];
         int n = 0, from = 0;

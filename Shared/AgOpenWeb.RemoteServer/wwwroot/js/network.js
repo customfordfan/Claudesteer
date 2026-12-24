@@ -748,6 +748,10 @@ function dataStreamName(name) {
     case 'Machine module data (PGN 237)': return tr('Machine module (PGN 237)');
     case 'IMU data (PGN 211)': return tr('IMU (PGN 211)');
     case 'ISOBUS task controller data (PGN 240)': return tr('Task controller (PGN 240)');
+    case 'Implement GPS positions': return tr('Implement GPS positions');
+    case 'Implement GPS position times': return tr('Implement GPS position times');
+    case 'Implement GPS position rate': return tr('Implement GPS position rate');
+    case 'Implement GPS sentences': return tr('Implement GPS sentences');
     default: return name;
   }
 }
@@ -766,7 +770,9 @@ function dataStreamText(q) {
 }
 let dataStreamsShown = '';
 function renderDataStreams(streams) {
-  const rows = streams.map(q => [dataStreamName(q.name), dataStreamText(q), q.faulty]);
+  // the implement's rows only while a board is heard: most rigs have none
+  const rows = streams.filter(q => q.finding || !q.name.startsWith('Implement '))
+    .map(q => [dataStreamName(q.name), dataStreamText(q), q.faulty]);
   const key = JSON.stringify(rows);
   if (key === dataStreamsShown) return;
   dataStreamsShown = key;

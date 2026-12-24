@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -105,10 +106,16 @@ public sealed class ImplementGpsReceiver : IDisposable
     /// only queues it: <c>ImplementSteerLink.Heard</c>). Fork only, phase 8 of the passive implement steering plan.</summary>
     public Action<ImplementGpsFix>? Heard { get; set; }
 
+    /// <summary>What judges the data as it comes, whatever is done with it (null: a receiver not judged, the simulator's
+    /// implement's).</summary>
+    public ImplementGpsSensors? Sensors { get; init; }
+
     /// <summary>One datagram: one sentence, or several, each on its own line. <paramref name="from"/> is who sent it
-    /// (null: not looked at). Public for tests.</summary>
-    public void Take(ReadOnlySpan<byte> datagram, long nowMs, IPAddress? from = null)
+    /// (null: not looked at). <paramref name="timestamp"/> is when it came on the data quality sensors' clock
+    /// (<see cref="Stopwatch.GetTimestamp"/>; null: now). Public for tests.</summary>
+    public void Take(ReadOnlySpan<byte> datagram, long nowMs, IPAddress? from = null, long? timestamp = null)
     {
+        long stamp = timestamp ?? Stopwatch.GetTimestamp();
         while (datagram.Length > 0)
         {
             int nl = datagram.IndexOf((byte)'\n');
@@ -120,7 +127,11 @@ public sealed class ImplementGpsReceiver : IDisposable
             {
                 Interlocked.Increment(ref _refused);
                 // the board's own sentence with no position: nothing to draw, and its WORK input is read all the same
-                if (workWithNoPosition is { } w && Follows(from, nowMs, position: false)) KeepWork(w, timeCs, nowMs);
+                if (workWithNoPosition is { } w)
+                {
+                    if (Follows(from, nowMs, position: false)) KeepWork(w, timeCs, nowMs);
+                }
+                else if (from == null || from.Equals(_followed)) Sensors?.Refused(line, stamp);
                 continue;
             }
             if (!Follows(from, nowMs, position: true))
@@ -132,8 +143,10 @@ public sealed class ImplementGpsReceiver : IDisposable
             }
             KeepWork(fix.WorkInput, fix.TimeCentiseconds, nowMs);
             // the same fix again (the datagram came by two links)
-            if (fix.TimeCentiseconds >= 0 && fix.TimeCentiseconds == _lastTimeCs && fix.IsPaogi == _lastPaogi
-                && fix.Latitude == _lastLat && fix.Longitude == _lastLon)
+            bool again = fix.TimeCentiseconds >= 0 && fix.TimeCentiseconds == _lastTimeCs && fix.IsPaogi == _lastPaogi
+                && fix.Latitude == _lastLat && fix.Longitude == _lastLon;
+            Sensors?.Sentence(fix, again, stamp);
+            if (again)
             {
                 Interlocked.Increment(ref _repeated);
                 continue;
