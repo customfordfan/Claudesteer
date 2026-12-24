@@ -41,6 +41,8 @@ Everything below is on top of Renato's fork. Where it lives in the app is given 
 
 ### Steering the tractor so the implement stays on the line
 
+**The full story:** [what we tried for passive implement steering, what worked and what did not, in plain language](Docs/PASSIVE_STEERING_HISTORY.md).
+
 **Steer the tractor for the implement** (Network IO › Implement GPS › "Steer the tractor for the implement", off by default). Normally AutoSteer keeps the tractor on the line, and a trailed drill wanders off it on slopes and in bends. With this on, the app steers the tractor so that the working point of the implement stays on the line instead. It works on AB lines, curves, contour passes, recorded paths and U-turns (U-turns only need to be about 10–15 cm accurate). It needs the machine's measurements in the vehicle and tool profiles, RTK on both receivers, and the tractor's roll.
 
 **It learns.** For each tractor and implement pair, the app learns how the drill slips on different slopes and keeps what it learned (in the data folder, separately for the simulator so the simulator's lessons never reach a real field). Tool › Type has **Reset implement learning**, which asks first and wipes what was learned for the pair in use.
