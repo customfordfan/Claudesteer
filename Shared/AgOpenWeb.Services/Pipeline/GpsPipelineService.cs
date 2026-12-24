@@ -1755,8 +1755,14 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// <item>The AutoSteer rules (ApplyAutoSteerRules), before the guidance: a disengage steers
     /// nothing this fix.</item>
     /// <item>The contour (ContourStep).</item>
+    /// <item>The steering for a passive implement (ImplementSteerStep), before the guidance: it plans the
+    /// tractor's own front wheels, and the guidance asks it for them on the line it has worked out
+    /// (IImplementLineSteering), so its model must hold this fix and the implement's by then. A
+    /// tool-steer step stands elsewhere: it steers the tool's own wheels, on the guidance's results.</item>
     /// <item>The guidance (GuidanceStep): the line shown, the steering, free drive. A tool-steer
     /// step would follow here, on the guidance's results and the tool's position.</item>
+    /// <item>The implement steering's stop (ImplementSteerStep.StopNow), once the guidance has asked:
+    /// what it can't steer takes AutoSteer off, never back to the line's own guidance.</item>
     /// <item>The headland and the lift (HeadlandStep), and the machine state, before the PGNs read it.</item>
     /// <item>The PGNs (SendPgns).</item>
     /// <item>The headland distance (HeadlandStep), and the RTK alarm, after the PGNs as before.</item>
@@ -2783,18 +2789,26 @@ public sealed class GpsPipelineService : IGpsPipelineService
             var steerData = _autoSteerService.LastSteerData;
             bool wheelFresh = (DateTime.UtcNow - _autoSteerService.LastSteerDataUtc).TotalSeconds < 0.5;
             // the app's simulator's own wheels on its fixes: a steer module answering then reads a parked tractor's
-            double wheel = double.IsFinite(data.SimulatorWheelDeg) ? data.SimulatorWheelDeg
+            // (only while the simulator is the GPS source: never on a real tractor's fix)
+            double wheel = Simulation.SimulatedWheels.TryRead(data, simulatorEnabled, out double simulated) ? simulated
                 : wheelFresh ? steerData.ActualSteerAngle : double.NaN;
             // the dual antennas' own heading is the body's (the fused one may be held to the antenna's course)
             var con = _configStore.Connections;
             double dual = con.IsDualGps && data.HasDualHeading
                 ? _poseStep.SentenceHeading + con.DualHeadingOffset : double.NaN;
-            implementSteer.OnFix(data, pos, antennaE, antennaN, driftE + hold.OffsetE, driftN + hold.OffsetN,
-                _poseStep.Roll, headingPlane ?? committedLocalPlane, autoSteerEngaged, _poseStep.IsReverse,
-                wheel, hold.IsHolding, dual, _sectionControlService.IsAnySectionOn,
+            implementSteer.OnFix(new ImplementSteerInput
+            {
+                Data = data, Position = pos, AntennaE = antennaE, AntennaN = antennaN,
+                DriftE = driftE + hold.OffsetE, DriftN = driftN + hold.OffsetN,
+                RollDeg = _poseStep.Roll, Plane = headingPlane ?? committedLocalPlane,
+                AutoSteerEngaged = autoSteerEngaged, IsReverse = _poseStep.IsReverse,
+                WheelDeg = wheel, RtkHeld = hold.IsHolding, DualHeadingDeg = dual,
+                AnySectionOn = _sectionControlService.IsAnySectionOn,
                 // the board's own reading (W1, closed, its WORK LED on: in work) unless the operator made its input the
                 // work switch, when Tool > Switches says which level is work
-                con.ImplementGpsWorkSwitch ? _configStore.Tool.IsWorkSwitchActiveLow : true);
+                WorkSwitchActiveLow = con.ImplementGpsWorkSwitch ? _configStore.Tool.IsWorkSwitchActiveLow : true,
+                SimulatorIsSource = simulatorEnabled,
+            });
         }
 
         // ── Step 11: the guidance (GuidanceStep): the line shown, the steering, free drive ──

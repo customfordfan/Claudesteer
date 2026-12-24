@@ -132,6 +132,19 @@ until that one is silent for 5 s. A second one (another board left in the Implem
 says so with its address. The same position arriving twice is taken once, and more than 50 a second are not taken.
 If another program already has the port, the app says so and tries again every 5 s.
 
+**The simulator's implement is never the board.** With the simulator the GPS source, its implement's fixes have a
+receiver of their own and use no port: they neither keep a real board waiting for the 5 s above nor are taken for one
+(each fix says which it is from, `HeardImplementFix.Simulated`, and only those of the GPS source in use steer). They are
+written to files of their own, `SimulatorImplementGps_yyyy-MM-dd.csv`, so a day of real work holds real rows only. The
+simulated front wheels reach the steering for the implement by one door, `SimulatedWheels.TryRead`
+(`Services/Simulation`), which gives nothing with a receiver as the source.
+
+**Is its data fit to use?** Four sensors on the shared data quality monitor (`ImplementGpsSensors`) look at the board as
+the tractor's receiver is looked at: *Implement GPS positions* (do they arrive as they are sent), *Implement GPS
+position times* (is each newer than the last), *Implement GPS position rate* (as often as the app is set up for, 10 a
+second at most) and *Implement GPS sentences* (do they arrive whole). A fault is told once, is in System Data, the log
+(`[Data] ...`) and a bug report. They only warn: what the steering can't use stops it by its own rules (below).
+
 **The measures** (the three antenna measures are in Tool › Hitch › *Implement GPS antenna*, with the implement's other settings, shown with Implement GPS on, in the units the app is set to (only that system is shown: one box in metres, or a feet box and an inches box) and kept in metres; the rest are in Network IO › Implement GPS). Switching Implement GPS on in Network IO shows a reminder to set the antenna measures, with a button that opens Tool › Hitch:
 
 | Setting | What |
@@ -569,7 +582,8 @@ the rest is steered for the implement too: U-turns, the way onto a pass, the S b
 - **One core, the simulator's.** `ImplementSteerCore` (`Models/ImplementSteer`) is the estimator, the planner, the map
   preview, the ground's memory and the follower the slide simulator's gates passed; the simulator's steerers are thin
   wrappers round it now, and its gates give the same numbers to the last digit. The GPS cycle runs it in
-  `ImplementSteerStep` (`Services/Pipeline/Cycle`), before the guidance step; `GuidanceStep` takes its wheel angle for
+  `ImplementSteerStep` (`Services/Pipeline/Cycle`), given what it needs of a cycle as one `ImplementSteerInput`,
+  before the guidance step; `GuidanceStep` takes its wheel angle for
   the line (`IImplementLineSteering.TrySteer`). The line steered is the pass as the cycle has it (offset, nudged, bent
   round Go around obstacles), read round the tractor by `LineWindow`.
 - **The machine is the operator's profiles** (`ProfileChain`): the wheelbase, the antenna, the drawbar pin, the

@@ -45,6 +45,7 @@ public class ImplementSteerStepTests
         public double ImplementRoll = 0;
         public double Roll;                     // the ground's roll under both (+ right side down), degrees
         public double? WheelReading;            // the wheel angle sensor's reading (null: the true wheels)
+        public bool SimulatorIsSource, SimulatedImplement; // the fixes are the app's simulator's
         public double SpeedReading = double.NaN; // the speed the fix says (NaN: the true speed)
         public readonly List<Vec3> Line = new() { new Vec3(0, -500, 0), new Vec3(0, 2000, 0) };
 
@@ -89,7 +90,7 @@ public class ImplementSteerStepTests
                 double ae = ge - de, an = gn - dn;
                 var w = Plane.ConvertGeoCoordToWgs84(new GeoCoord(an, ae));
                 Link.Heard(new ImplementGpsFix(Cs, w.Latitude, w.Longitude, ImplementRtk ? 4 : 5, 20, 0.6, 100, 1,
-                    Speed / 0.514444, Psi * 180 / Math.PI, false, double.IsNaN(ImplementRoll) ? double.NaN : ImplementRoll + Roll, false));
+                    Speed / 0.514444, Psi * 180 / Math.PI, false, double.IsNaN(ImplementRoll) ? double.NaN : ImplementRoll + Roll, false), SimulatedImplement);
             }
             var (tde, tdn, _) = GroundPoint.FromAntenna(H, Roll, 0, 2);
             double te = E - tde, tn = N - tdn;
@@ -100,8 +101,13 @@ public class ImplementSteerStepTests
             {
                 CurrentPosition = pos, FixQuality = TractorRtk ? 4 : 5, IsValid = true,
                 ImuValid = TractorRoll, ImuHeading = H * 180 / Math.PI, ImuRoll = Roll, ImuPitch = 0, FixTimeCentiseconds = Cs,
+                MotionTimestamp = (long)(Cs / 100.0 * AgOpenWeb.Models.Timing.Clock.Current.Frequency),   // the drive's time, not the test's
             };
-            Step.OnFix(data, pos, te, tn, 0, 0, Roll, Plane, engaged, false, WheelReading ?? Wheel, rtkHeld: false);
+            Step.OnFix(new ImplementSteerInput
+            {
+                Data = data, Position = pos, AntennaE = te, AntennaN = tn, RollDeg = Roll, Plane = Plane,
+                AutoSteerEngaged = engaged, WheelDeg = WheelReading ?? Wheel, SimulatorIsSource = SimulatorIsSource,
+            });
             if (Step.Wants && Step.TrySteer(Line, false, true, out double deg)) Cmd = deg;
             else Cmd = PurePursuitOnLine();
             var stop = Step.StopNow(out _);
@@ -360,5 +366,20 @@ public class ImplementSteerStepTests
         Assert.That(ImplementSteerStep.InWorkingPosition(t, ImplementWorkInput.Unknown, double.NegativeInfinity, true, false), Is.True);
         Assert.That(ImplementSteerStep.InWorkingPosition(t, ImplementWorkInput.Unknown, double.NegativeInfinity, false, false), Is.False);
         Assert.That(ImplementSteerStep.InWorkingPosition(t, ImplementWorkInput.Closed, t - 5, false, true), Is.False, "board silent: not known");
+    }
+
+    /// <summary>The simulator's implement steers the simulator only: its fixes with a receiver as the GPS source count as
+    /// none, a board's with the simulator as the source too, and what was followed goes when the source changes.</summary>
+    [Test]
+    public void Fixes_of_the_simulators_implement_never_steer_a_real_tractor_nor_a_boards_the_simulator()
+    {
+        var both = new Rig { SimulatorIsSource = true, SimulatedImplement = true };
+        Assert.That(both.Run(10), Is.EqualTo(SteerStop.None), "the simulator with its own implement");
+
+        both.SimulatorIsSource = false;     // a receiver took over, the simulator's fixes still coming
+        Assert.That(both.Run(10), Is.EqualTo(SteerStop.ImplementFixLost));
+
+        var board = new Rig { SimulatorIsSource = true };
+        Assert.That(board.Run(10), Is.EqualTo(SteerStop.ImplementFixLost), "a board's fixes under the simulator");
     }
 }

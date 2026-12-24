@@ -118,6 +118,8 @@ public sealed class ImplementGpsService : IDisposable
 
     private readonly ConfigurationStore _configStore;
     private readonly IConfigurationService? _configService;   // saves the roll zero measured by turning round
+    private readonly IGpsPipelineService? _pipeline;          // whether the simulator is the GPS source
+    private readonly ImplementGpsSensors _sensors;            // how the board's data comes, for the data quality monitor
     private readonly IUiDispatcher _dispatcher;
     private readonly ILogger<ImplementGpsService> _logger;
     private readonly IUiTimer _statusTimer;
@@ -210,8 +212,11 @@ public sealed class ImplementGpsService : IDisposable
         ILogger<ImplementGpsService> logger,
         IConfigurationService? configService = null,
         ImplementSectionHeading? sectionHeading = null,
-        ISectionControlService? sectionControl = null)
+        ISectionControlService? sectionControl = null,
+        IGpsPipelineService? pipeline = null)
     {
+        _pipeline = pipeline;
+        _sensors = new ImplementGpsSensors(() => configStore.Connections.GpsUpdateRate);
         _configStore = configStore;
         _configService = configService;
         _sectionHeading = sectionHeading;
@@ -251,7 +256,7 @@ public sealed class ImplementGpsService : IDisposable
         {
             _steerLink = value;
             _steerHeard = value is null ? null : value.Heard;
-            if (_receiver is { } r) r.Heard = _steerHeard;
+            if (_receiver is { } r) r.Heard = HeardFor(_simulatedSession);
         }
     }
 
@@ -457,7 +462,9 @@ public sealed class ImplementGpsService : IDisposable
     /// <summary>A datagram given to the listener as if it came in on its port at <paramref name="arrivedMs"/>, from
     /// <paramref name="from"/> (null: not looked at); nothing with the listener off. For tests.</summary>
     public void Hear(ReadOnlySpan<byte> datagram, long arrivedMs, System.Net.IPAddress? from = null)
-        => _receiver?.Take(datagram, arrivedMs, from);
+    {
+        if (!_simulatedSession) _receiver?.Take(datagram, arrivedMs, from);
+    }
 
     /// <summary>How long the app's simulator's implement keeps the listener open after its last sentence, ms.</summary>
     public const long SimulatorHoldMs = 2000;
@@ -466,23 +473,47 @@ public sealed class ImplementGpsService : IDisposable
     public const long SimulatorSpacingMs = 25;
     private long _simulatorAtMs;
     private readonly byte[] _simulatorBytes = new byte[256];
+    // the receiver in use is the simulator's own: it never opens the port, so no board on the network is mixed with it
+    private bool _simulatedSession;
 
-    private bool SimulatorHeard(long now) => _simulatorAtMs != 0 && now - _simulatorAtMs < SimulatorHoldMs;
+    // A host with no pipeline (a test of this service alone) has the simulator as the source while its sentences come.
+    private bool SimulatorIsSource => _pipeline?.IsSimulatorEnabled ?? true;
+
+    private bool SimulatorHeard(long now) =>
+        _simulatorAtMs != 0 && now - _simulatorAtMs < SimulatorHoldMs && SimulatorIsSource;
+
+    // The steering's queue, each fix marked with whose it is.
+    private Action<ImplementGpsFix>? HeardFor(bool simulated) =>
+        simulated && _steerLink is { } link ? fix => link.Heard(fix, simulated: true) : _steerHeard;
+
+    /// <summary>The sensors on the board's data, for the data quality monitor (silent, not judged, with no board heard).</summary>
+    public IReadOnlyList<DataQuality.IDataSensor> DataSensors => _sensors.Sensors;
+
+    // The simulator is no longer the GPS source: everything of its implement goes at the first look, whichever comes
+    // first (the tractor's fix, the work switch's, the 5 Hz one), and the port is the real board's again.
+    private void LeaveTheSimulator()
+    {
+        if (_simulatedSession && !SimulatorIsSource) SyncListener();
+    }
 
     /// <summary>
     /// The app's simulator's implement (the sim bar's realistic roll, pitch and side draft, phase 7b; fork only): its
-    /// board's sentence, taken as the board's on UDP 9990 is, from the loopback address. It opens the listener as the
-    /// setting does (Network IO › Implement GPS need not be on), and the listener closes again
-    /// <see cref="SimulatorHoldMs"/> after the simulator's last sentence. On the host loop (the simulator's thread).
+    /// board's sentence, taken as the board's on UDP 9990 is, from the loopback address, by a receiver of its own: the
+    /// port is closed meanwhile, so a real board is never mixed with it. Network IO › Implement GPS need not be on. The
+    /// session ends <see cref="SimulatorHoldMs"/> after the simulator's last sentence, and at once when the simulator is
+    /// no longer the GPS source; nothing of it is kept. Refused unless the simulator is the GPS source. On the host loop
+    /// (the simulator's thread).
     /// </summary>
     public void TakeSimulated(string sentence)
     {
         OwnerThread.Assert(_dispatcher, "The simulator's implement");
         if (_stopping || string.IsNullOrEmpty(sentence) || sentence.Length > _simulatorBytes.Length) return;
+        if (!SimulatorIsSource) return;
         long now = Environment.TickCount64;
         if (_simulatorAtMs != 0 && now - _simulatorAtMs < SimulatorSpacingMs) return;
         _simulatorAtMs = now;
-        if (_receiver == null) SyncListener();
+        if (!_simulatedSession) SyncListener();
+        if (!_simulatedSession) return;
         int n = System.Text.Encoding.ASCII.GetBytes(sentence, _simulatorBytes);
         _receiver?.Take(_simulatorBytes.AsSpan(0, n), now, System.Net.IPAddress.Loopback);
     }
@@ -493,7 +524,10 @@ public sealed class ImplementGpsService : IDisposable
     private void SyncListener()
     {
         long now = Environment.TickCount64;
-        bool want = (_configStore.Connections.ImplementGpsEnabled || SimulatorHeard(now)) && !_stopping;
+        bool simulated = SimulatorHeard(now);
+        bool want = (_configStore.Connections.ImplementGpsEnabled || simulated) && !_stopping;
+        if (want && _receiver != null && simulated != _simulatedSession)
+            StopListening(simulated ? "the simulator drives" : "the simulator stopped");
         if (want && _receiver is { Error: not null } failed && now - _bindTriedMs >= BindRetryMs)
         {
             failed.Dispose();
@@ -501,8 +535,9 @@ public sealed class ImplementGpsService : IDisposable
         }
         if (want && _receiver == null)
         {
-            var r = new ImplementGpsReceiver { Heard = _steerHeard };
-            bool open = r.Start();
+            var r = new ImplementGpsReceiver { Heard = HeardFor(simulated), Sensors = simulated ? null : _sensors };
+            bool open = simulated || r.Start();
+            _simulatedSession = simulated;
             _receiver = r;
             _bindTriedMs = now;
             _log ??= new ImplementGpsLog(AppDataRoot.Documents);
@@ -517,7 +552,8 @@ public sealed class ImplementGpsService : IDisposable
             _sectionsFromNumber = 0;   // and after any change of implement
             // nor is a measure of the last session followed, however fresh its time (Sourcery on fork #654)
             ForgetSectionMeasures(now);
-            if (open) _logger.LogInformation("[ImplementGps] Listening on UDP {Port}", ImplementGpsReceiver.Port);
+            if (simulated) _logger.LogInformation("[ImplementGps] The simulator's implement (UDP {Port} closed meanwhile)", ImplementGpsReceiver.Port);
+            else if (open) _logger.LogInformation("[ImplementGps] Listening on UDP {Port}", ImplementGpsReceiver.Port);
             else if (r.Error != _bindError) _logger.LogWarning("[ImplementGps] {Error}", r.Error);   // once, not every 5 s
             _bindError = r.Error;
             if (_stopping) Stop();   // the backend went while the port was being opened: closed again
@@ -531,14 +567,16 @@ public sealed class ImplementGpsService : IDisposable
 
     /// <summary>Switched off: the port closed, what was already heard written (each beside the nearest tractor fix,
     /// none waited for), the file closed without waiting for the disk.</summary>
-    private void StopListening()
+    private void StopListening(string why = "Implement GPS switched off")
     {
         _receiver?.Dispose();          // no more datagrams; the queue is still there to empty
         // a roll zero by turning round under way stops first: switched off is a stop, and a stop never keeps a zero, so
         // the fixes still queued are written but never end it (Sourcery on fork #651)
-        if (_turnZero.Cancel() is { } turnNews) TellTurnZero(turnNews, "Implement GPS switched off");
+        if (_turnZero.Cancel() is { } turnNews) TellTurnZero(turnNews, why);
         Drain(flush: true);
         _receiver = null;
+        _simulatedSession = false;
+        _sensors.Reset();
         _bindError = null;
         _log?.CloseFile();
         _tracker.Clear();
@@ -564,8 +602,11 @@ public sealed class ImplementGpsService : IDisposable
     /// receiver sees no satellites still says whether the implement is in work), and not known once nothing was heard
     /// from it for <see cref="ImplementWorkSwitch.SilentMs"/> (the board off, its cable out) or with the listener off.
     /// Read from the receiver as it is heard: the work switch does not wait for the tractor's fix.</summary>
-    private ImplementWorkInput WorkInputNow(long now) =>
-        _receiver?.WorkInputAt(now, ImplementWorkSwitch.SilentMs) ?? ImplementWorkInput.Unknown;
+    private ImplementWorkInput WorkInputNow(long now)
+    {
+        LeaveTheSimulator();
+        return _receiver?.WorkInputAt(now, ImplementWorkSwitch.SilentMs) ?? ImplementWorkInput.Unknown;
+    }
 
     /// <summary>The work switch comes from the implement's board, not the tractor's module: Implement GPS on and its
     /// <i>Its WORK input is the work switch</i> on.</summary>
@@ -666,6 +707,7 @@ public sealed class ImplementGpsService : IDisposable
     public void OnCycle(GpsCycleResult result)
     {
         OwnerThread.Assert(_dispatcher, "The implement GPS's tractor fixes");
+        LeaveTheSimulator();
         // A cycle that started before another field's plane was pushed (SetLocalPlane) finishes in the last plane's
         // metres and reaches the host loop after the push: kept, it was paired with the implement's fix of its instant,
         // solved in the new plane, and the sections followed that pose (Sourcery on fork #654). Left out whole: the next
@@ -1057,7 +1099,7 @@ public sealed class ImplementGpsService : IDisposable
             string row = ImplementGpsLog.Row(utc, s, fitting, trial);
             // why AutoSteer went off and what was told: once, in the first row after
             trial = trial with { AutoSteerOff = null, Told = null };
-            log?.Add(utc, row);
+            log?.Add(utc, row, _simulatedSession);
             _recent.Add(now, row);
             RowMade?.Invoke(row);
             if (newest)
