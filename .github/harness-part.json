@@ -4,111 +4,91 @@
  "runs": {
   "dump-replay": [
    {
-    "side": "fix",
+    "side": "fix-1",
     "only": ""
    },
    {
-    "side": "base",
+    "side": "fix-2",
+    "only": ""
+   },
+   {
+    "side": "base-1",
+    "only": ""
+   },
+   {
+    "side": "base-2",
     "only": ""
    }
   ],
   "field": [
    {
-    "side": "fix",
+    "side": "fix-1",
     "only": ""
    },
    {
-    "side": "base",
-    "only": ""
-   }
-  ],
-  "gps-ntrip": [
-   {
-    "side": "fix",
+    "side": "fix-2",
     "only": ""
    },
    {
-    "side": "base",
-    "only": ""
-   }
-  ],
-  "isobus": [
-   {
-    "side": "fix",
+    "side": "base-1",
     "only": ""
    },
    {
-    "side": "base",
+    "side": "base-2",
     "only": ""
    }
   ],
   "job": [
    {
-    "side": "fix",
-    "only": ""
+    "side": "fix-1",
+    "only": "field-careful,path"
    },
    {
-    "side": "base",
-    "only": ""
-   }
-  ],
-  "machine-module": [
-   {
-    "side": "fix",
-    "only": ""
+    "side": "fix-2",
+    "only": "field-careful,path"
    },
    {
-    "side": "base",
-    "only": ""
-   }
-  ],
-  "steer-wizard": [
-   {
-    "side": "fix",
-    "only": ""
+    "side": "base-1",
+    "only": "field-careful,path"
    },
    {
-    "side": "base",
-    "only": ""
-   }
-  ],
-  "update": [
-   {
-    "side": "fix",
-    "only": ""
-   },
-   {
-    "side": "base",
-    "only": ""
+    "side": "base-2",
+    "only": "field-careful,path"
    }
   ],
   "vehicle-tool": [
    {
-    "side": "fix",
-    "only": ""
+    "side": "fix-1",
+    "only": "careless"
    },
    {
-    "side": "base",
-    "only": ""
+    "side": "fix-2",
+    "only": "careless"
+   },
+   {
+    "side": "base-1",
+    "only": "careless"
+   },
+   {
+    "side": "base-2",
+    "only": "careless"
    }
   ],
   "web-client": [
    {
-    "side": "fix",
+    "side": "fix-1",
     "only": ""
    },
    {
-    "side": "base",
-    "only": ""
-   }
-  ],
-  "working-day": [
-   {
-    "side": "fix",
+    "side": "fix-2",
     "only": ""
    },
    {
-    "side": "base",
+    "side": "base-1",
+    "only": ""
+   },
+   {
+    "side": "base-2",
     "only": ""
    }
   ]
