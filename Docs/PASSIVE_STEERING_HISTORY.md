@@ -1,6 +1,6 @@
 # Passive implement steering: what we tried, what worked, what did not
 
-*Written for T, 24 Dec 2026, in plain language. Everything here was tried in the simulator (the slide simulator and the
+*Written for T, 24 Dec 2026, in plain language, from the plans, notes and code history, and from our project chat threads. Everything here was tried in the simulator (the slide simulator and the
 app's own simulator). Nothing in this document has been proved on a real tractor yet. Where a number is quoted it is a
 simulator number, and the code marks every tuned value as "simulator only" until real field logs check it.*
 
@@ -362,6 +362,102 @@ predictable than a simple formula that learns a small number. The trial could be
 
 ---
 
+## What our project chats add (6 to 24 Dec)
+
+The sections above come from the plans, notes and code history. This part comes from reading back through our project
+threads. It fills in where the idea came from, the questions you asked along the way, and the times you decided to wait.
+
+### Where the idea started (6 Dec)
+
+Before any building, we studied another program's version of "passive toolsteer" (the Twol project). It has no motor on the
+implement. A GPS on the implement measures how far the implement is off the line, and the program then moves the
+**tractor's aim point sideways** by that amount, so the tractor steers slightly off the line and the implement lands on it.
+Two things are added up: a sideways push on bends (the tractor swings wide where a trailed implement cuts inside) and a
+running total of the implement's distance from the line, capped at one metre. What we took from it: the idea of using an
+implement GPS to steer the tractor. What we did not copy: it needs two antennas on the implement, it only works with one
+steering style (Pure Pursuit), and it measures against a rough line shift rather than a planned path. That is why we
+built a planner (phase 5) instead of a running-total correction.
+
+### Plan first, then phases (7 to 8 Dec)
+
+The plan was rewritten on 7 Dec so that **the rules you set** sit in one list ("Requirements") and the **how it works** sits
+in a separate part. Any new idea has to pass the rules list before it goes in, and anything about how the old method
+behaved was removed so the plan only says what we will build. A separate review thread (8 Dec) checked the plan was
+feasible, and your new rules plus phase 5b were added to it. One small hiccup: a "solve in under 2 thousandths of a second"
+test kept failing on GitHub's shared computers because they are slower than ours. It was a measuring problem, not a
+steering problem, so the test was made fairer.
+
+### How we compare with the big brands (8 Dec)
+
+You asked how close John Deere and others get on curves. Short answer from the research: **nobody publishes a number for
+passive implement steering on curves.**
+- John Deere (Implement Guidance): no numbers. They say it works on straights, curves and side hills.
+- Trimble (TrueGuide, also sold under Case IH and New Holland): the only figure is "typically reduces the drift of the
+  implement by more than 50 %" compared with steering the tractor alone.
+- Ag Leader: no numbers.
+- Independent tests: none found for implement steering on curves. The nearest were tractor-only tests, with curves held
+  to about 2 to 11 cm.
+- Ours, in the simulator: on the hardest terrace curve (8 degree side slope, 12 mph) the drawbar planter and the
+  tow-between seeder stayed within about 4 to 8.5 cm. Overall the implement drifted about **65 to 75 % less** than with the
+  tractor alone. The 3-point cultivator was the weak one at about 14 to 20 cm.
+- The catch, as always: their numbers are from real fields and ours are from a simulator.
+
+### Bugs and fixes found along the way
+
+- **No implement GPS in the simulator (10 to 11 Dec).** The app's simulator only made an implement GPS signal when the
+  "realistic roll, pitch and side draft" box was ticked. Unticked, the app saw no implement GPS and switched AutoSteer off
+  at once. Now it always sends one when Implement GPS is on, works for 3-point implements too, and puts the antenna where
+  your measurement says. With the box unticked (flat, firm ground) a 6 m drill held 0 cm on a straight, 0.3 cm on a wide
+  bend and 3 to 4 cm on a tight 25 m bend, against 33 to 42 cm for tractor-only on that tight bend. Unticked is easier than
+  a real field, so those numbers flatter us.
+- **Implement dragged to the inside on bends (11 Dec).** Three small things added up on every bend: the app's idea of the
+  tractor's heading was 2 to 3 degrees off, the learning of how much the implement slides was too slow to keep up, and a
+  small steady miss was left uncorrected. The fix used the tractor's true heading on bends and learned the leftover miss.
+  Results with your drill: 12 mph on a 40 m bend, 1.5 cm against 17.5 cm for tractor-only; 12 mph on a tight 25 m bend,
+  3.8 against 6.4 cm; the pass beside a boundary curve at 9 mph, 2.4 against 2.9 cm (it had been 5 cm to the inside
+  before). Better than tractor-only in all 15 bend tests.
+- **Line lost after a planner U-turn (17 Dec).** The new turn planner hands the tractor to the next line at a slant. The
+  implement's "where it should settle" guess then jumped by metres, the steering chased it, and the drill swung about
+  60 cm past the line (95 cm at worst) where tractor-only stayed within 8 cm. The fix: when the settling path arrives at
+  such a slant, do not use it; steer onto the new line the ordinary way. After the fix the drill was 9.1 cm off 20 to 60 m
+  after the turn, against 7.8 cm for tractor-only (5.7 against 7.9 with a row skipped). That 1.3 cm shortfall was
+  reported honestly, because it breaks the "never worse" rule on that one case. The neighbouring-line grab you saw in the
+  field we could not reproduce in the simulator.
+- **The ground map costing precision (22 Dec).** A long test found the map was 0.28 cm worse than no map for the air seeder
+  at 6 mph on terraced ground. The cause was traced to the 11 Dec bend fix above: its two helpers (a learned bend
+  correction and smoothing of the slide readings on a bend) cost about 0.6 and 1.5 cm on long gentle terrace curves. The
+  fix switched those two helpers on only for the tight, steady bends they were built for. You approved it and it was
+  merged. (An earlier look on 17 Dec had called the same result "luck of the draw", because with only 4 runs a case
+  swings between 5 and 9 cm; with 24 runs the map was a tie. You told us to change nothing then. The later, repeatable
+  test is what led to the real cause.)
+- **Planter on terraces at 12 mph (23 Dec).** The miss fell from about 16.0 to about 8.6 cm (tractor-only 39.8) by reacting
+  as soon as the tractor feels itself sliding, instead of waiting to learn it first. At 10 mph, 14.6 down to 7.2; at 6 mph,
+  9.1 down to 6.6. Never worse than tractor-only on any slope, speed or implement tested, except one case about 1 mm
+  behind. A few plain-hillside cases give up to about 1 cm.
+- **Joining a line by itself, however far off (24 Dec).** The old "stay tractor-only until you are close to the line"
+  rule was taken out, so implement steering takes over by itself when joining. The simulators then caught problems that were
+  fixed first: fast tight curves, side hills, terraces, sandy patches, and U-turns on a side slope. What to watch in the
+  field: headland starts at 12 km/h and faster, and how far the drill swings past the line when joining from the side.
+
+### Times you said "wait", and times you made a call
+
+- **Ground map "worse than no map" at 6 mph (17 Dec):** you said change nothing. (It came back properly on 22 Dec, above.)
+- **The straights test missing by 3 cm (17 Dec):** air seeder, terrace curve in sand, harder simulated world, 10 mph: 3.7 to
+  4.3 cm against a 3 cm target. On the plan's own first world every case passed at 2.1 to 2.8 cm. You suggested relying on
+  the implement's own heading (a dual antenna, or one antenna with a tilt-and-heading sensor). We tried a stronger link
+  to that heading and it made the miss worse (4.6 to 5.1 cm). We then dug in. Antenna lean and position maths were
+  exact, to under 1 mm. The cause turned out to be the app's picture of how the seeder and its cart swing back after a
+  slide of nearly 2 m: the app assumes the machine reacts instantly, while the harder simulated world has weight and tyres
+  that take a moment to grip, worth about 5 cm in a second. A real fix means a change to the core machine model, and every
+  test would have to run again. You said on 17 Dec to wait until more real-world testing is done, so **this is left as a
+  known shortfall**.
+- **Sand terrace turning limit (22 Dec):** we trialled a turning limit so implement steering slides less in loose sand on
+  a side-slope bend. You chose not to adopt it for now, and the trial copy was removed. Advice that came out of it: in loose
+  sand on a side-slope bend, stay at **8 mph or below** with the planter or air seeder when steering for the implement.
+  The cultivator slid badly there at every speed from 3 mph up.
+
+---
+
 ## What has worked, in one list
 
 1. Planning the tractor's path from a simple model of the machine, with the ordinary steering following it.
@@ -396,6 +492,8 @@ predictable than a simple formula that learns a small number. The trial could be
 - **A tractor that loses its grip** on very steep ground at speed is not graded; it is the machine going too fast.
 - **The tow-between on a side hill in the harder simulated world** misses its 5 cm target (6.7 to 7.2 cm).
 - **A wrong implement antenna height** cannot be detected; the operator must enter it correctly.
+- **The air seeder on a sand terrace curve in the harder simulated world** misses its 3 cm target (3.7 to 4.3 cm at 10 mph); a fix would change the core machine model, and was put on hold on 17 Dec.
+- **Loose sand on side-slope bends:** stay at 8 mph or below with the planter or air seeder; the cultivator slides there at any speed.
 - **A regraded stretch of field** is only noticed once the tractor is on it.
 - **Joins from the side** are still not within 5 cm at 100 m for tractor-only, and for implement steering the bad moments can still be a little worse in some starts (26 of 960 by at most 0.9 cm).
 - **Not yet measured:** recorded routes, contour in a full rig, a front implement, and Stanley steering (Pure Pursuit only so far).
