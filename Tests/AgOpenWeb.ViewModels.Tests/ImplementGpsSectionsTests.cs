@@ -123,6 +123,52 @@ public class ImplementGpsSectionsTests
             arrivedMs ?? _arrivedBase + tenths * 100L);
     }
 
+    // What starts by itself with a trusted implement receiver (SureTrack's recording) asks IsReceiverTrusted.
+    [Test]
+    public void The_implements_receiver_is_trusted_while_the_sections_follow_it()
+    {
+        long Now() => Environment.TickCount64;
+        Assert.That(_service.IsReceiverTrusted(Now()), Is.False, "nothing heard yet");
+        for (int t = 0; t < 5; t++) Drive(t, slipM: -0.08);
+        Assert.That(_service.IsReceiverTrusted(Now()), Is.True, "both RTK fixed at the same instant");
+        for (int t = 5; t < 20; t++) Drive(t, slipM: -0.08, boardQuality: 5);
+        Assert.That(_service.IsReceiverTrusted(Now()), Is.False, "the implement's receiver on RTK float");
+    }
+
+    [Test]
+    public void The_simulators_implement_is_trusted_though_its_fixes_carry_no_time()
+    {
+        void Step(int tenths, int quality)
+        {
+            double n = tenths * 0.2;
+            _service.OnCycle(new GpsCycleResult
+            {
+                GpsValid = true, Plane = _plane, IsToolPositionReady = true, FixTimeCentiseconds = -1,
+                Northing = n, Speed = 2, FixQuality = 4, HitchNorthing = n - 2, ToolNorthing = n - 2 - Behind,
+            });
+            var at = _plane.ConvertGeoCoordToWgs84(new GeoCoord(n - 2 - Behind, 0));
+            double lat = at.Latitude, lon = -at.Longitude;
+            string body = string.Create(CultureInfo.InvariantCulture,
+                $"PANDA,,{(int)lat:00}{(lat - (int)lat) * 60:00.0000000},N,{(int)lon:000}{(lon - (int)lon) * 60:00.0000000},W,{quality},14,0.7,85.1,1.0,3.9,65535,0,,,W1");
+            byte sum = 0;
+            foreach (char ch in body) sum ^= (byte)ch;
+            _service.TakeSimulated("$" + body + "*" + sum.ToString("X2", CultureInfo.InvariantCulture) + "\r\n");
+            _service.StatusTick();
+            Thread.Sleep((int)ImplementGpsService.SimulatorSpacingMs + 10);
+        }
+
+        for (int t = 0; t < 5; t++) Step(t, quality: 4);
+        // the tracker waits up to half a second for a tractor fix of the board's own time before it takes the nearest
+        Thread.Sleep(600);
+        for (int t = 5; t < 8; t++) Step(t, quality: 4);
+        Assert.That(_service.View.HasPose, Is.True, _service.View.ToString());
+        Assert.That(_service.SectionsViewAt(Environment.TickCount64).Following, Is.False, "no time to pair the two by: the sections stay on the model");
+        Assert.That(_service.IsReceiverTrusted(Environment.TickCount64), Is.True);
+
+        Assert.That(_service.IsReceiverTrusted(Environment.TickCount64 + ImplementGpsService.SimulatorHoldMs), Is.False,
+            "the simulator stopped");
+    }
+
     [Test]
     public void A_drill_sliding_left_has_its_sections_turned_to_where_it_works_as_the_tractor_drives()
     {

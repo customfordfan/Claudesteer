@@ -21,6 +21,32 @@ by `WebBackend`) drives it through the view model's public members, and the fini
 parameter. GeminiSteer's own passive implement steering was not brought. Tests: `SureTrackGuidanceTests`,
 `SureTrackRecorderTests`, `FiniteRowPathTests`, `SureTrackFrameTests` (RemoteServer).
 
+**Each planted pass has its own line** (T, 23 Dec 2026: "its making a clone beside the original line for me to drive on
+... every line is its on unique path"). The lines across the width were made by moving the first row of the set sideways,
+so every pass had the first one's shape: beside a pass driven round a bend or a wet spot the line steered was up to 1.5 m
+from the pass the tractor was on. Now the line for a pass an implement takes whole is worked out from the rows recorded on
+that pass and from no other (`SureTrackPassLines`: at each metre the mean of where its rows say the implement's middle
+was, `RowMetadata.RowsInPass`, `rowsInPass` in the field file, saying how many rows it had), within 3 cm of the pass as
+driven. A narrower implement takes whole parts of a pass, each from its own rows; one that reaches over two passes, a
+different alignment, or rows recorded one by one are laid out across the width as before
+(`SureTrackGuidanceService.PlantedPasses.cs`). A row missing or broken in a pass changes nothing, and a gap of more than
+3.5 m ends the line there. With more than one row set shown all of them are guided together (`AllRowSetsId`), so the
+nearest line is found whichever day it was planted on, and a set hidden or deleted lets go of a line over it, AutoSteer
+off first. Tests: `SureTrackOwnPassLineTests`.
+
+**The rows are recorded by themselves with a trusted implement receiver** (T, 23 Dec 2026: "autopath should default to
+"ON" if there is a trusted implement receiver connected"; `SureTrackAutoRecord` in `ViewModels/SureTrack`, host loop, a
+look each second). *Trusted* is the rule the sections and the painted area go by (`ImplementGpsService.IsReceiverTrusted`: a
+trailed implement's own receiver and the tractor's both RTK fixed at the same instant; in the simulator its own implement's
+GPS, whose fixes carry no receiver time), for 3 looks in a row. With a field
+open, nothing being asked (the saved lines are offered first) and no passes guiding, the recording starts and a toast says
+so once. It records only: no line is chosen and AutoSteer is never touched. The rows lie where the implement's receiver
+puts the implement (`ToolPositionImplementPoseSource`, the turn the control tick places the sections by); the receiver
+lost, the recording goes on at the model's place, so a pass has no gap. *Stop SureTrack* keeps it stopped until the field
+is opened again. Guiding along the rows ends the recording it started (driving rows again makes no new ones), and another
+implement's rows begin a set of their own; a recording the operator started is left alone. No setting. With no trusted
+receiver, nothing starts by itself. Tests: `SureTrackAutoRecordTests`, `SureTrackRecorderTests`.
+
 **Saved rows are offered when a field opens, and the screen is kept small** (fork only; T, 23 Dec 2026). A field that opens
 with shown rows asks "Autoguide Lines Available - Use them?" (`SureTrackController.Ask`, joined to the view model's
 confirmation dialog in `WebBackend`; asked once the field has finished opening and no other dialog is shown, never while

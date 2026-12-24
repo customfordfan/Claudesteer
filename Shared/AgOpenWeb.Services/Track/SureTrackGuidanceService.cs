@@ -18,7 +18,9 @@ namespace AgOpenWeb.Services.Track;
 
 /// <summary>
 /// Cross-width SureTrack downstream guidance service (Phase 4 of PR #292 / Issue #954).
-/// Indexes planted/recorded <see cref="TrackType.Row"/> sets laterally across the field,
+/// Where the implement in use takes a planted pass as it was made, or a whole part of it, its line is that pass's own
+/// recorded middle and nothing of the pass beside it (<see cref="SureTrackPassLines"/>, the PlantedPasses part). Where it
+/// reaches across two of them, the service indexes planted/recorded <see cref="TrackType.Row"/> sets laterally across the field,
 /// detects guess-row seams between source passes, and synthesizes centered finite guidance
 /// passes for downstream implements of any row count (e.g., 12-row combine or 36-row sprayer
 /// operating over 24-row planted corn).
@@ -29,7 +31,7 @@ namespace AgOpenWeb.Services.Track;
 /// (<c>SceneProjector</c>) reads <see cref="CurrentSnapshot"/> lock-free with zero allocations
 /// on the GPS cycle hot path.</para>
 /// </summary>
-public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
+public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
 {
     public const string UngroupedRowSetId = "__ungrouped__";
     public const string UngroupedRowSetName = "Recorded Rows";
@@ -50,6 +52,7 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
 
     private bool _isEnabled;
     private string? _activeRowSetId;
+    private bool _guidesWhatIsShown; // no set was named: every row shown on the field
     private long _nextVersion = 1;
     private long _cachedFingerprint = -1;
 
@@ -147,7 +150,8 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
                     }
                 }
             }
-            chosenId ??= sets[0].RowSetId;
+            _guidesWhatIsShown = chosenId == null;
+            chosenId ??= DefaultRowSetId(fieldTracks) ?? sets[0].RowSetId;
 
             _isEnabled = true;
             _activeRowSetId = chosenId;
@@ -162,6 +166,9 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         {
             if (!_isEnabled || string.IsNullOrEmpty(_activeRowSetId))
                 return _snapshot;
+
+            // Rows of another set shown, or recorded since: they are guided too.
+            if (_guidesWhatIsShown && DefaultRowSetId(fieldTracks) is { } shown) _activeRowSetId = shown;
 
             long fp = ComputeInputFingerprint(fieldTracks, _activeRowSetId);
             if (fp == _cachedFingerprint && _snapshot.IsEnabled)
@@ -353,6 +360,8 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
     {
         if (!t.IsRow || t.Points.Count < 2)
             return false;
+        if (string.Equals(rowSetId, AllRowSetsId, StringComparison.Ordinal))
+            return t.IsVisible;
         if (string.Equals(rowSetId, UngroupedRowSetId, StringComparison.Ordinal))
             return string.IsNullOrWhiteSpace(t.RowMeta?.RowSetId);
         return string.Equals(t.RowMeta?.RowSetId, rowSetId, StringComparison.Ordinal);
@@ -361,59 +370,14 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
     private SureTrackGuidanceSnapshot RebuildLocked(IReadOnlyList<TrackModel> fieldTracks, long? precomputedFp = null)
     {
         string rowSetId = _activeRowSetId!;
-        var rawRows = new List<SourceRowEntry>();
-        string rowSetName = string.Equals(rowSetId, UngroupedRowSetId, StringComparison.Ordinal)
-            ? UngroupedRowSetName
-            : rowSetId;
-        double spacingSum = 0;
-        int spacingCount = 0;
-
-        if (fieldTracks != null)
-        {
-            for (int i = 0; i < fieldTracks.Count; i++)
-            {
-                var t = fieldTracks[i];
-                if (!MatchesRowSet(t, rowSetId))
-                    continue;
-
-                if (t.RowMeta is { } meta)
-                {
-                    if (!string.IsNullOrWhiteSpace(meta.RowSetName))
-                        rowSetName = meta.RowSetName;
-                    if (meta.RowSpacingMeters > 0 && double.IsFinite(meta.RowSpacingMeters))
-                    {
-                        spacingSum += meta.RowSpacingMeters;
-                        spacingCount++;
-                    }
-                }
-
-                var cleanPts = EnsureHeadings(t.Points);
-                if (cleanPts.Count < 2)
-                    continue;
-
-                ComputeBoundsAndLength(cleanPts, out double minE, out double maxE, out double minN, out double maxN, out double len);
-                if (len < 0.5)
-                    continue;
-
-                rawRows.Add(new SourceRowEntry(
-                    t,
-                    cleanPts,
-                    minE, maxE, minN, maxN, len,
-                    t.RowMeta?.SourcePassIndex ?? 0,
-                    t.RowMeta?.RowIndexInPass ?? 0));
-            }
-        }
-
-        if (rawRows.Count == 0)
+        var rowSets = CollectRowSets(fieldTracks, rowSetId);
+        if (rowSets.Count == 0)
         {
             DisableCore();
             return _snapshot;
         }
 
-        double nominalSpacing = spacingCount > 0 ? spacingSum / spacingCount : MeasuredSpacing(rawRows);
         var tool = _configStore.Tool;
-        // As many of these rows as the implement in use is wide: its sections say, whatever it recorded or not.
-        int mRows = ImplementRows.Covered(_configStore.ActualToolWidth, nominalSpacing);
         var alignMode = Enum.IsDefined(typeof(SureTrackAlignmentMode), tool.SureTrackAlignmentMode)
             ? (SureTrackAlignmentMode)tool.SureTrackAlignmentMode
             : SureTrackAlignmentMode.Auto;
@@ -421,40 +385,19 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         bool showGuessRows = tool.SureTrackShowGuessRows;
         int phaseShift = Math.Clamp(tool.SureTrackRowPhaseShift, 0, 95);
 
-        // 1. Partition into longitudinal swath blocks so mid-field waterways keep separate finite passes.
-        var blocks = PartitionSwathBlocks(rawRows, nominalSpacing);
-
         var allPasses = new List<SureTrackPass>();
         var allGuessSeams = new List<GuessRowSeam>();
 
-        for (int b = 0; b < blocks.Count; b++)
-        {
-            var block = blocks[b];
-            // 2. Orient all rows in the block to one canonical forward direction and compute cumulative rightward U.
-            var oriented = OrientAndMeasureLateralOffsets(block);
-
-            // 3. Merge collinear longitudinal split segments into ordered CropRowSlots (Left -> Right).
-            var slots = BuildOrderedRowSlots(oriented, nominalSpacing);
-            if (slots.Count == 0)
-                continue;
-
-            // 4. Detect guess-row seams between adjacent source planter passes.
-            DetectGuessRowSeams(slots, nominalSpacing, allGuessSeams);
-
-            // 5. Partition slots into downstream swaths and synthesize centered finite passes.
-            var slices = PartitionSlotsIntoSwaths(slots, mRows, avoidGuessRows, phaseShift);
-            for (int s = 0; s < slices.Count; s++)
-            {
-                var slice = slices[s];
-                SynthesizeSwathPasses(
-                    slice,
-                    mRows,
-                    alignMode,
-                    nominalSpacing,
-                    rowSetName,
-                    allPasses);
-            }
-        }
+        // Sets of rows are never mixed: each was made by an implement of its own.
+        BuildPlantedPassLines(rowSets, fieldTracks);
+        var asPlanted = new List<RowSet>(rowSets.Count);
+        var across = new List<RowSet>();
+        foreach (var set in rowSets)
+            (FollowsPlantedPasses(set, avoidGuessRows, phaseShift) ? asPlanted : across).Add(set);
+        AddPlantedPasses(asPlanted, alignMode, allPasses, allGuessSeams);
+        foreach (var set in across)
+            AddPassesAcross(set, alignMode, avoidGuessRows, phaseShift, allPasses, allGuessSeams);
+        KeepUnchangedTracks(allPasses);
 
         _passTracks = new List<TrackModel>(allPasses.Count);
         _ownedTrackSet.Clear();
@@ -473,8 +416,8 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
             Version: _nextVersion++,
             IsEnabled: true,
             ActiveRowSetId: rowSetId,
-            ActiveRowSetName: rowSetName,
-            GuidanceRowCount: mRows,
+            ActiveRowSetName: rowSets.Count == 1 ? rowSets[0].Name : AllRowSetsName,
+            GuidanceRowCount: rowSets[0].ImplementRows,
             AlignmentMode: alignMode,
             AvoidGuessRows: avoidGuessRows,
             ShowGuessRows: showGuessRows,
@@ -484,6 +427,39 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
 
         Volatile.Write(ref _snapshot, built);
         return built;
+    }
+
+    /// <summary>
+    /// The rows of one set taken as one field of rows, whoever planted them: for an implement that reaches across two
+    /// planted passes.
+    /// </summary>
+    private static void AddPassesAcross(RowSet set, SureTrackAlignmentMode alignMode, bool avoidGuessRows, int phaseShift,
+        List<SureTrackPass> allPasses, List<GuessRowSeam> allGuessSeams)
+    {
+        double nominalSpacing = set.Spacing;
+        int mRows = set.ImplementRows;
+        // 1. Partition into longitudinal swath blocks so mid-field waterways keep separate finite passes, and
+        // 2. orient all rows in a block to one canonical forward direction with their cumulative rightward U: by the
+        //    passes they were planted on, or row by row where the rows are of no pass.
+        var blocks = set.Passes.Count > 0
+            ? PlacePasses(new List<RowSet> { set }).ConvertAll(RowsOf)
+            : PartitionSwathBlocks(set.Rows, Math.Max(8.0, 6.0 * nominalSpacing)).ConvertAll(OrientAndMeasureLateralOffsets);
+
+        foreach (var oriented in blocks)
+        {
+            // 3. Merge collinear longitudinal split segments into ordered CropRowSlots (Left -> Right).
+            var slots = BuildOrderedRowSlots(oriented, nominalSpacing);
+            if (slots.Count == 0)
+                continue;
+
+            // 4. Detect guess-row seams between adjacent source planter passes.
+            DetectGuessRowSeams(slots, nominalSpacing, allGuessSeams);
+
+            // 5. Partition slots into downstream swaths and synthesize centered finite passes.
+            var slices = PartitionSlotsIntoSwaths(slots, mRows, avoidGuessRows, phaseShift);
+            for (int s = 0; s < slices.Count; s++)
+                SynthesizeSwathPasses(slices[s], mRows, alignMode, set, allPasses);
+        }
     }
 
     // ── Data structures for synthesis ──────────────────────────────────────────
@@ -521,7 +497,7 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
 
     // ── Step 1: Longitudinal Swath Block Partitioning ──────────────────────────
 
-    private static List<List<SourceRowEntry>> PartitionSwathBlocks(List<SourceRowEntry> rows, double nominalSpacing)
+    private static List<List<SourceRowEntry>> PartitionSwathBlocks(List<SourceRowEntry> rows, double maxNeighborReach)
     {
         int n = rows.Count;
         if (n <= 1)
@@ -539,8 +515,6 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
             int ra = Find(a), rb = Find(b);
             if (ra != rb) parent[rb] = ra;
         }
-
-        double maxNeighborReach = Math.Max(8.0, 6.0 * nominalSpacing);
 
         for (int i = 0; i < n; i++)
         {
@@ -670,52 +644,37 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         result[seedIdx] = new OrientedRowSegment(block[seedIdx], block[seedIdx].Points, IsReversedFromSource: false, LateralU: 0.0);
         visited[seedIdx] = true;
 
+        // The nearest visited row of each row not visited yet, looked at again only against the row visited last.
+        var nearest = new (double DistSq, int V, Vec2 Pv, double Hv, Vec2 Pu, double Hu)[n];
+        for (int i = 0; i < n; i++) nearest[i].DistSq = double.MaxValue;
+        int visitedLast = seedIdx;
+
         for (int step = 1; step < n; step++)
         {
-            int bestV = -1, bestU = -1;
-            double bestDistSq = double.MaxValue;
-            double bestApproachHv = 0, bestApproachHu = 0;
-            Vec2 bestPv = default, bestPu = default;
-
+            int bestU = -1;
+            var ev = block[visitedLast];
             for (int u = 0; u < n; u++)
             {
                 if (visited[u]) continue;
                 var eu = block[u];
-
-                for (int v = 0; v < n; v++)
+                double aabbGapE = Math.Max(0.0, Math.Max(ev.MinE - eu.MaxE, eu.MinE - ev.MaxE));
+                double aabbGapN = Math.Max(0.0, Math.Max(ev.MinN - eu.MaxN, eu.MinN - ev.MaxN));
+                if (aabbGapE * aabbGapE + aabbGapN * aabbGapN < nearest[u].DistSq)
                 {
-                    if (!visited[v]) continue;
-                    var ev = block[v];
-
-                    double aabbGapE = Math.Max(0.0, Math.Max(ev.MinE - eu.MaxE, eu.MinE - ev.MaxE));
-                    double aabbGapN = Math.Max(0.0, Math.Max(ev.MinN - eu.MaxN, eu.MinN - ev.MaxN));
-                    if (aabbGapE * aabbGapE + aabbGapN * aabbGapN >= bestDistSq)
-                        continue;
-
-                    FindClosestApproach(
-                        result[v].Points,
-                        eu.Points,
-                        out double distSq,
-                        out Vec2 pv,
-                        out double hv,
-                        out Vec2 pu,
-                        out double hu);
-
-                    if (distSq < bestDistSq)
-                    {
-                        bestDistSq = distSq;
-                        bestV = v;
-                        bestU = u;
-                        bestPv = pv;
-                        bestPu = pu;
-                        bestApproachHv = hv;
-                        bestApproachHu = hu;
-                    }
+                    FindClosestApproach(result[visitedLast].Points, eu.Points,
+                        out double distSq, out Vec2 pv, out double hv, out Vec2 pu, out double hu);
+                    if (distSq < nearest[u].DistSq)
+                        nearest[u] = (distSq, visitedLast, pv, hv, pu, hu);
                 }
+                if (nearest[u].DistSq < double.MaxValue && (bestU < 0 || nearest[u].DistSq < nearest[bestU].DistSq))
+                    bestU = u;
             }
 
-            if (bestU < 0 || bestV < 0)
+            if (bestU < 0)
                 break;
+            int bestV = nearest[bestU].V;
+            var (_, _, bestPv, bestApproachHv, bestPu, bestApproachHu) = nearest[bestU];
+            visitedLast = bestU;
 
             double dot = Math.Sin(bestApproachHv) * Math.Sin(bestApproachHu)
                        + Math.Cos(bestApproachHv) * Math.Cos(bestApproachHu);
@@ -1097,10 +1056,11 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         SwathSlice slice,
         int mRows,
         SureTrackAlignmentMode alignMode,
-        double nominalSpacing,
-        string rowSetName,
+        RowSet set,
         List<SureTrackPass> output)
     {
+        double nominalSpacing = set.Spacing;
+        string rowSetName = set.Name;
         var swathSlots = slice.Slots;
         int count = swathSlots.Count;
         if (count == 0) return;
@@ -1148,26 +1108,39 @@ public sealed class SureTrackGuidanceService : ISureTrackGuidanceService
         var primaryCenters = new Vec3?[stCount];
         var evalCache = new Vec3?[count, stCount];
 
+        // The rows the line is taken from, where they were not recorded: where they would have run, as the rest of their
+        // own planted pass says. Taken from the nearest row there was instead, the line ran as the pass beside it.
+        int firstCenter = betweenRows
+            ? Math.Clamp((int)Math.Floor(targetPos), 0, Math.Max(0, count - 2))
+            : Math.Clamp((int)Math.Round(targetPos), 0, count - 1);
+        int lastCenter = betweenRows ? Math.Min(firstCenter + 1, count - 1) : firstCenter;
+        var asPlanted = new List<ProjectedSegment>[lastCenter - firstCenter + 1];
+        for (int j = firstCenter; j <= lastCenter; j++)
+            asPlanted[j - firstCenter] = ProjectRowAsPlanted(swathSlots[j], set, spine);
+
         for (int si = 0; si < stCount; si++)
         {
             double s = stations[si];
+            bool anyRow = false;
             for (int j = 0; j < count; j++)
             {
                 if (TryEvalProjectedSlot(projectedSlots[j], s, out Vec3 pt))
+                {
                     evalCache[j, si] = pt;
+                    anyRow = true;
+                }
             }
+            Vec3? Center(int j) => evalCache[j, si] is { } there ? there
+                : anyRow && TryEvalProjectedSlot(asPlanted[j - firstCenter], s, out Vec3 planted) ? planted : null;
 
             if (!betweenRows)
             {
-                int centerIdx = Math.Clamp((int)Math.Round(targetPos), 0, count - 1);
-                if (evalCache[centerIdx, si] is { } cp)
+                if (Center(firstCenter) is { } cp)
                     primaryCenters[si] = cp;
             }
             else if (count >= 2)
             {
-                int leftIdx = Math.Clamp((int)Math.Floor(targetPos), 0, count - 2);
-                int rightIdx = leftIdx + 1;
-                if (evalCache[leftIdx, si] is { } lp && evalCache[rightIdx, si] is { } rp)
+                if (Center(firstCenter) is { } lp && Center(lastCenter) is { } rp)
                 {
                     double h = AverageHeading(lp.Heading, rp.Heading);
                     primaryCenters[si] = new Vec3(

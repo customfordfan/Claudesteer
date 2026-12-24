@@ -11,8 +11,10 @@ using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Tool;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.GeoJson;
+using AgOpenWeb.Services.Implement;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Track;
+using NSubstitute;
 using NUnit.Framework;
 using TrackModel = AgOpenWeb.Models.Track.Track;
 
@@ -85,6 +87,7 @@ public class SureTrackRecorderTests
         {
             Assert.That(rows.Select(r => r.RowMeta!.RowIndexInPass), Is.EqualTo(new[] { 0, 1, 4, 5 }), "the middle section was off");
             Assert.That(rows.Select(r => r.Points[0].Easting), Is.EqualTo(new[] { -1.25, -0.75, 1.75, 2.25 }).Within(1e-9));
+            Assert.That(rows.Select(r => r.RowMeta!.RowsInPass), Is.All.EqualTo(6), "the implement's six, whichever were on");
             Assert.That(rows[0].RowMeta!.RowSpacingMeters, Is.EqualTo(0.7).Within(1e-9), "3.5 m from the first row to the sixth");
         });
     }
@@ -202,6 +205,51 @@ public class SureTrackRecorderTests
         Assert.That(rows, Is.Empty);
     }
 
+    /// <summary>With the implement's own receiver followed, the rows are recorded where it puts the implement, as the
+    /// painted area is; without one, at the model's place.</summary>
+    [Test]
+    public void The_rows_are_recorded_where_the_implements_receiver_puts_them()
+    {
+        var tool = Substitute.For<IToolPositionService>();
+        tool.HitchPosition.Returns(new Vec3(100, 50, 0));
+        tool.ToolPosition.Returns(new Vec3(100, 44, 0)); // 6 m behind the pin, going north
+        tool.ToolHeading.Returns(0);
+        tool.IsToolPositionReady.Returns(true);
+        var heading = new ImplementSectionHeading();
+        var source = new ToolPositionImplementPoseSource(tool, heading);
+
+        var model = source.GetCurrentPose();
+        Assert.That((model.Easting, model.Northing, model.HeadingRadians), Is.EqualTo((100.0, 44.0, 0.0)));
+
+        // Slid downhill to the left: the implement's receiver has it turned 2 degrees about the pin.
+        long now = Environment.TickCount64;
+        heading.Set(2.0 * Math.PI / 180, now);
+        heading.Place(tool.HitchPosition, tool.ToolPosition, 0, 2, now); // the control tick
+        var real = source.GetCurrentPose();
+        Assert.Multiple(() =>
+        {
+            Assert.That(real.Easting, Is.EqualTo(100 - 6 * Math.Sin(2.0 * Math.PI / 180)).Within(1e-9), "21 cm to the left");
+            Assert.That(real.Northing, Is.EqualTo(50 - 6 * Math.Cos(2.0 * Math.PI / 180)).Within(1e-9));
+            Assert.That(real.HeadingRadians, Is.EqualTo(2.0 * Math.PI / 180).Within(1e-9));
+            Assert.That(real.IsReady, Is.True);
+        });
+    }
+
+    [Test]
+    public void Two_recordings_begun_in_the_same_second_are_two_row_sets()
+    {
+        var recorder = new SureTrackRecorderService(new ConfigurationStore(), new FakeImplementPoseSource(),
+            CreateMockSections(Array.Empty<SectionControlState>()));
+        var ids = new List<string?>();
+        for (int i = 0; i < 5; i++)
+        {
+            recorder.Start();
+            ids.Add(recorder.ActiveRowSetId);
+            recorder.Stop();
+        }
+        Assert.That(ids, Is.Unique);
+    }
+
     [Test]
     public void GeoJsonRoundTrip_PreservesSureTrackRowMetadata()
     {
@@ -209,7 +257,7 @@ public class SureTrackRecorderTests
         Directory.CreateDirectory(dir);
         try
         {
-            var meta = new RowMetadata("ap-20260420", "2026 Corn 24R", 0.762, SourcePassIndex: 3, RowIndexInPass: 11);
+            var meta = new RowMetadata("ap-20260420", "2026 Corn 24R", 0.762, SourcePassIndex: 3, RowIndexInPass: 11, RowsInPass: 24);
             var row = TrackModel.FromRow("2026 Corn 24R P3 R12", new List<Vec3>
             {
                 new(0, 0, 0),
@@ -233,11 +281,34 @@ public class SureTrackRecorderTests
             Assert.That(loaded[0].RowMeta.RowSpacingMeters, Is.EqualTo(0.762).Within(1e-6));
             Assert.That(loaded[0].RowMeta.SourcePassIndex, Is.EqualTo(3));
             Assert.That(loaded[0].RowMeta.RowIndexInPass, Is.EqualTo(11));
+            Assert.That(loaded[0].RowMeta.RowsInPass, Is.EqualTo(24));
         }
         finally
         {
             if (Directory.Exists(dir)) Directory.Delete(dir, recursive: true);
         }
+    }
+
+    [TestCase(0)]
+    [TestCase(-4)]
+    [TestCase(1_000_000)]
+    public void A_row_count_no_implement_has_is_read_as_not_known(int rowsInPass)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "aow-st-rows-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var row = TrackModel.FromRow("R", new List<Vec3> { new(0, 0, 0), new(0, 50, 0) },
+                new RowMetadata("st", "Corn", 0.762, 1, 0, RowsInPass: 24));
+            GeoJsonFieldService.Save(new Models.Field { Name = "F", DirectoryPath = dir,
+                Origin = new Models.Position { Latitude = 41.5, Longitude = -93.5 } }, new[] { row });
+            var file = Path.Combine(dir, "field.geojson");
+            var text = File.ReadAllText(file);
+            Assert.That(text, Does.Match("\"rowsInPass\": ?24"));
+            File.WriteAllText(file, System.Text.RegularExpressions.Regex.Replace(text, "(\"rowsInPass\": ?)24", "${1}" + rowsInPass));
+            Assert.That(TrackFile.Load(dir, passWidth: 18.288)[0].RowMeta!.RowsInPass, Is.Zero);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
     }
 
     [Test]
