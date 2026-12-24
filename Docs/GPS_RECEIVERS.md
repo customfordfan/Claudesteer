@@ -640,7 +640,9 @@ itself, and the planner reads it exactly as a line. The S onto a line beside a h
 held to the working point's path behind it, the drill went further over the fence (11 cm against 3). On a planned path
 (and for 30 m after it) the estimator stops learning the receivers' wander and its biases, taken back to just before the
 path: the turn's error is the model's, and learned as wander it was carried onto the next pass. Lines and curves are never
-held, and give phase 8's numbers to the last digit. On the rigs (`ImplementSteerTurnRigTests`, the 6 m drill): a keyhole
+held, and give phase 8's numbers to the last digit. Where a turn's path crosses itself the tractor's place on it is looked
+for by the part it was on last (`LineWindow`, `SamePartM`): taken as the nearest, it jumped to the way back in for half a
+second and the wheels were asked for full lock one way, then the other. On the rigs (`ImplementSteerTurnRigTests`, the 6 m drill): a keyhole
 U-turn 34 cm mean from the planned path against tractor-only's 37, the next pass 4.0 cm at the 95th percentile against
 7.8; joining a pass from the headland, the first 40 m of crop 6.8 cm mean against 10.4.
 
