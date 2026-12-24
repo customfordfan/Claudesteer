@@ -3,7 +3,8 @@
 // SPDX-License-Identifier: Apache-2.0
 //
 // The Bar Buttons page (app menu): the buttons of the map's bars the operator never uses, hidden on this computer, and
-// up to five quick buttons on the bottom bar, each one tap from a line the Quick AB dialog makes (fork only).
+// up to five quick buttons on the bottom bar, each one tap from a line the Quick AB dialog makes, the Tracks manager or
+// a tram pass put where the tractor is (fork only).
 
 // Each button that can be hidden: its bit and key (BarButton and BarButtons.All in AgOpenWeb.Models, the same ones),
 // its bar and its name. The buttons themselves are marked data-bb="key" in index.html (a pair, as the nudge arrows,
@@ -41,7 +42,8 @@ const BAR_NAMES = { bottom: tr('Bottom bar'), right: tr('Right bar'), left: tr('
 // The quick buttons: their bit and key (QuickButton and QuickButtons.All in AgOpenWeb.Models, the same ones, in the same
 // order) and their name. Each is a button marked data-qb="key" on the bottom bar in index.html, after the AB line button;
 // a press starts what the Quick AB dialog's button of the same name starts (startQuickTrack in js/tracks.js), the first
-// pass on the right, and Tracks opens the Tracks manager. The straight line is Drive AB (the operator presses A and B):
+// pass on the right, Tracks opens the Tracks manager and Tram pass here makes the pass shown a highlighted tram pass
+// (tramPassHere in js/config-panels.js). The straight line is Drive AB (the operator presses A and B):
 // never A+, whose B is put by itself (an installer's customers made crooked lines with it, 20 Dec 2026). None by
 // definition, QUICK_MOST at most; the host keeps the choice in AppSettings and sends it at the end of the Config frame
 // (config.quickButtons). Shown only with Fork Extras › Buttons hidden on the Bar Buttons page on (data-fx).
@@ -53,6 +55,7 @@ const QUICK_BUTTONS = [
   { key: 'drawStraight', bit: 16, name: tr('Draw a straight line on the map') },
   { key: 'drawCurve', bit: 32, name: tr('Draw a curve on the map') },
   { key: 'tracks', bit: 64, name: tr('Tracks') },
+  { key: 'tramHere', bit: 128, name: tr('Tram pass here') },
 ];
 const QUICK_MOST = 5;
 
@@ -216,6 +219,7 @@ const BarButtons = (() => {
     if (key === 'tracks') { openTracksManager(); return; }
     if (!iHoldControl) return;
     if (abFlow) { flashHint(tr('Finish or cancel the line being made first')); return; }
+    if (key === 'tramHere') { tramPassHere(); return; }
     startQuickTrack(key, 'right');
   }
   for (const el of document.querySelectorAll('#bottomnav [data-qb]'))

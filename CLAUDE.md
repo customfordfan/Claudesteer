@@ -1074,7 +1074,7 @@ as the guidelines, then u8 on a tram pass, i32 N); the Config frame's tail ends 
 (`drawTramPassesSk` in `js/map-draw.js`), an orange glow under the guidance line on a tram pass (`drawTramPassShownSk`) and
 *Tram pass* beside the pass label (`#pass-hud-tram`, `updatePassHud` in `js/overlays.js`). The Tram tab shows the setting,
 the first pass, *Use the pass shown* (sends the first highlighted pass that makes the pass shown one,
-`tramFirstFor` in `js/config-panels.js`) and a line saying one pass in N and which (`tcTramHint`). Drawing only: the tram
+`tramFirstFor` in `js/config-panels.js`; the quick button *Tram pass here* does the same from the map) and a line saying one pass in N and which (`tcTramHint`). Drawing only: the tram
 systems, the tram lights and sections, the steering and the sections are as before. Official develop has nothing like it.
 Tests: `TramPassRuleTests` (Models), `TramPassHighlightTests` (the cycle), `ToolProfileUTurnTramTests` (the profile),
 `TramPassesWiringTests` (ViewModels: a real cycle through the wiring), `TramPassFrameTests` (RemoteServer: the frames,
@@ -2191,7 +2191,7 @@ does the way back to the page. Off, every button shows, as official, and the cho
 taps away in Quick AB, and his Claas screen has up to five buttons of his own): the page's first list picks up to five
 (`QuickButtons.MostShown`) of `QuickButtons.All` (`Shared/AgOpenWeb.Models/QuickButtons.cs`, one `QuickButton` bit and key
 each: Drive AB, Record a curve, Curve along the boundary, AB line on the longest edge, Draw a straight line, Draw a curve,
-Tracks; the page's `QUICK_BUTTONS` the same, `QuickButtonsPageTests`), none by definition. They stand on the bottom bar
+Tracks, Tram pass here; the page's `QUICK_BUTTONS` the same, `QuickButtonsPageTests`), none by definition. They stand on the bottom bar
 after the AB line button, past a thin divider (`data-qb="key"`, `#bn-qsep`, shown with `qb-on`, all hidden with the extra
 off by `data-fx`), and a press starts what the Quick AB dialog's button of the same name starts (`startQuickTrack` in
 `js/tracks.js`, which the dialog now calls too), the first pass on the right, as the dialog opens on Right; Tracks opens
@@ -2201,9 +2201,13 @@ lines with it; the straight one is Drive AB, where the operator presses A and th
 (`ForkExtrasService.SetQuickButton`: a sixth is refused with a toast, saved as `AppSettings.QuickButtons`, keys in the
 bar's order, five at most read, logged `[Bar buttons] Quick buttons: ...`; the installer lock's *Fork pages* part). The
 store's `ForkExtras.QuickButtons` ends the Config frame's tail (u32, `config.quickButtons`), and `system_info.txt` names
-them beside the buttons hidden. The Longest Edge and Bnd. Curve buttons, here and in Quick AB, got pictures of their own,
+them beside the buttons hidden. *Tram pass here* (the same installer, 24 Dec 2026: "a quick access nudge tramline button
+would be good") is Tool › Tram › *Use the pass shown* in one tap from the map (`tramPassHere` in `js/config-panels.js`, *Tram
+passes highlighted* above): the pass shown becomes a highlighted tram pass and the others move with it, the highlighting
+switched on if it was off, saved with the tool profile at once and told ("Tram pass: 5R, one pass in 8"); with no pass shown,
+or a tram width of less than two passes, nothing changes and the message says why. The Longest Edge and Bnd. Curve buttons, here and in Quick AB, got pictures of their own,
 and Draw straight a pencil drawing a straight line (`Tools/quick-button-icons.py`: `ABTrackLongestEdge.png`,
-`ABTrackBoundaryCurve.png`, `ABDrawStraight.png` from `ABDraw.png`). Official develop has nothing like it. Tests:
+`ABTrackBoundaryCurve.png`, `ABDrawStraight.png` from `ABDraw.png`, `TramPassHere.png`). Official develop has nothing like it. Tests:
 `QuickButtonsTests` (Models), `ForkExtrasServiceTests` (`A_quick_button_...`), `ConfigurationServiceMappingTests`
 (`QuickButtons_...`), `QuickButtonsPageTests` (RemoteServer: the frame and `transport.js`, the press and each line's start
 in node).
