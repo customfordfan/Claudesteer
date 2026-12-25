@@ -952,6 +952,21 @@ internal sealed class GuidanceStep
         return Math.Abs(distAway - last.DistAway) < 1e-6 ? last.Points : null;
     }
 
+    /// <summary>
+    /// The lap of a closed track AutoSteer is on: <see cref="SteeredLineNow"/>, or the plain lap when that is what is
+    /// steered. Null with no lap there. The kept pass, nothing allocated once it is made. Fork only.
+    /// </summary>
+    public List<Vec3>? LapNow(Models.Track.Track track, ConfigurationStore config)
+    {
+        if (SteeredLineNow(track, config) is { } steered) return steered;
+        double distAway = Models.Track.PassGeometry.Offset(track, _guidanceWorking.HowManyPathsAway,
+            config.ActualToolWidth - config.Tool.Overlap, _guidanceWorking.NudgeOffset,
+            Models.Track.PassGeometry.ToolShift(config.Tool.Offset, _guidanceWorking.IsHeadingSameWay));
+        var made = Math.Abs(distAway) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed)
+            : _offsetPasses.Get(track, distAway, config.Guidance.UTurnRadius);
+        return made.Points.Count > 2 ? made.Points : null;
+    }
+
     // The line a front-mounted implement's pivot steers (FrontToolLine), for the pass, bend and
     // implement it was made for. Cycle-owned. Fork only.
     private (Models.Track.Track? Track, List<Vec3>? TrackPoints, double DistAway, List<Vec3>? Bent, int Count,

@@ -3003,6 +3003,9 @@ the offset. An implement fixed behind the tractor is drawn as planned. Only the 
 tractor, unless its exit is swung for the implement (*The U-turn's exit swung wide for a trailed implement*, below).
 Tests: `TrailedToolPathOnMapTests` (RemoteServer). Fork Extras › *Map drawings* off: both are drawn as planned, for the
 pivot, as official (*The Fork Extras page*, above).
+**A drawbar of no length is refused** (*Trailing hitch*, *Tank trailing hitch*: 0.1 m at least, `SettingRules`, as official):
+0 was taken, and the implement was then placed some 4 m from where it is (the harness round of 24 Dec 2026). Test:
+`SettingRefusalCommandTests` (`A_drawbar_of_no_length_is_refused`).
 **A trailed implement's largest angle to the tractor** (Tool › Hitch › *Largest angle to the tractor*, shown with a
 trailing or TBT tool; `ToolConfig.TrailingMaxAngle`, degrees, `tool.trailingMaxAngle`, saved with the tool profile as
 `trailingMaxAngle`, the Config frame's f64 after *Passes over low obstacles*; 0, the default, is no limit, as before,
@@ -3340,6 +3343,11 @@ Sourcery on fork #318). The neck check (`PassUnfit`) is made on the unbent lap. 
 either side on a lap is a blocked obstacle: AutoSteer goes off 10 m plus 2 s before it, with the toast "No room
 to go around Inner N on this lap: steer round by hand". Tests: `ClosedLapGoAroundTests`, `ObstacleDetourTests`
 (`A_lap_is_bent_as_a_loop...`), `GoAroundPassesTests`.
+The obstacle ahead with no turn before it (`ObstacleAheadWithoutTurn`) looks straight ahead of the tractor, and a lap is a
+bend: what it finds on a lap is looked at again along the lap steered (`GpsPipelineService.ObstacleOnLapAhead`,
+`GuidanceStep.LapNow`, across the lap's seam), and only an obstacle the rig meets there takes AutoSteer off. Moving onto the
+last circle round a water pivot, the pad in the middle, which the circle goes round, took it off with the boom some 2 m clear
+of it (the harness round of 24 Dec 2026). Tests: `ClosedLapGoAroundTests` (`Moving_over_onto_the_last_circle_...`).
 
 **A corner of a hard fence the implement does not fit past** is gone round as a tree is (fork only). A pass that runs
 past a spike or a bay of a hard fence with the rig over it ended there (`PassEnds.RigFits`, *One end of a pass*): the

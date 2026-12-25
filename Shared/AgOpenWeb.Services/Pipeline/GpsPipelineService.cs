@@ -1284,6 +1284,19 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private const double PlannerObstacleWheelRoom = 0.3;
 
     /// <summary>
+    /// The first obstacle the lap steered meets within <paramref name="reach"/>, with what the rig keeps from it, or -1;
+    /// <paramref name="seenAhead"/>, the one seen straight ahead, when there is no lap to look along. Fork only.
+    /// </summary>
+    private int ObstacleOnLapAhead(Boundary boundary, Models.Track.Track track, int seenAhead, double reach,
+        double easting, double northing, double headingRad, ConfigurationStore config)
+    {
+        if (_guidance.LapNow(track, config) is not { Count: > 2 } lap) return seenAhead;
+        var (hard, soft) = PlannerKeepOuts(config.ActualToolWidth, config.Tool.Offset, config.Vehicle.TrackWidth);
+        return ObstacleAlongLine(boundary, lap, easting, northing, headingRad, reach, hard, soft,
+            config.Tool.MayPassOverLowObstacles, closed: true);
+    }
+
+    /// <summary>
     /// The line steered walked ahead from the tractor's nearest point on it, the way the tractor faces, to
     /// <paramref name="reach"/>, each piece looked at by <see cref="ObstacleNearSegment"/>; the first obstacle met, or
     /// -1. Nothing allocated. Fork only.
@@ -1301,9 +1314,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// line crosses itself near the tractor, the branch it follows is the piece clearly more along its heading, hardly
     /// further than the nearest (the nearest piece, on the other branch, was walked, and an obstacle on the way the
     /// tractor goes was missed).
+    /// <paramref name="closed"/>: the line is a lap, walked on across its seam and once round at most, never straight on.
     /// </summary>
     internal static int ObstacleAlongLine(Boundary boundary, List<Vec3> line, double easting, double northing,
-        double headingRad, double reach, double hardKeepOut, double softKeepOut, bool passesOverLow)
+        double headingRad, double reach, double hardKeepOut, double softKeepOut, bool passesOverLow, bool closed = false)
     {
         int nearest = -1;
         double nearestD = double.MaxValue, nearestE = 0, nearestN = 0, nearestT = 0;
@@ -1379,8 +1393,17 @@ public sealed class GpsPipelineService : IGpsPipelineService
         double off = Math.Sqrt(nearestD);
         double approach = off > PlannerApproachFromM ? Math.Min(reach, ApproachAlong(off)) : double.NaN;
         double left = reach, fromE = nearestE, fromN = nearestN;
-        while (left > 0 && next >= 0 && next < line.Count)
+        int pieces = 0;
+        while (left > 0)
         {
+            if (closed)
+            {
+                // A lap goes on across its seam (its last point repeats its first: a piece of no length), once round.
+                if (pieces++ > line.Count) break;
+                if (next >= line.Count) next = 0;
+                else if (next < 0) next = line.Count - 1;
+            }
+            else if (next < 0 || next >= line.Count) break;
             double toE = line[next].Easting, toN = line[next].Northing;
             double len = Math.Sqrt((toE - fromE) * (toE - fromE) + (toN - fromN) * (toN - fromN));
             if (len > 1e-9) { dirE = (toE - fromE) / len; dirN = (toN - fromN) / len; }
@@ -1408,6 +1431,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             next += step;
         }
         if (left <= 1e-9) return -1;
+        if (closed) // once round with nothing met, on a lap shorter than the look: the way onto it is all that is left
+            return double.IsNaN(approach) ? -1
+                : ObstacleNearSegment(boundary, easting, northing, fromE, fromN, hardKeepOut, softKeepOut, passesOverLow);
         // The line ends within the reach: the rest straight on along its last heading. A tractor already past its end
         // is looked ahead of from where it is along that heading, never from the line's end behind it, and its way
         // onto the line's run-on judged from there (Sourcery's eighth review of fork #678: from the end, an obstacle
@@ -2165,6 +2191,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
                     : _youTurnStateMachine.ObstacleAheadWithoutTurn(in tickCtx, _uTurnStep.Working, reach, _goAround.CurrentBlocked))
                 : PlannerObstacleWithoutTurn(boundary, track, reach, driftedEasting, driftedNorthing, headingRad, pos.Speed, config);
             if (!plannersLook) _plannerObstacleWaiting = false;
+            // That look is straight ahead, and a tight lap bends away from what it meets: on the last circle round a
+            // pivot's pad AutoSteer went off with the pad 2 m clear of the boom, and again each time it was put on. On a
+            // lap it counts only when the lap steered, or the way onto it, meets an obstacle too.
+            if (inner >= 0 && !plannerLooks && track is { IsClosed: true })
+                inner = ObstacleOnLapAhead(boundary, track, inner, reach, driftedEasting, driftedNorthing, headingRad, config);
             if (inner >= 0)
             {
                 autoSteerEngaged = false;
