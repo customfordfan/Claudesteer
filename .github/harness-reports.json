@@ -1,8 +1,8 @@
 {
   "runs": [
-    51686259799
+    51710105982
   ],
-  "pattern": "base-*-job-scenarios-report-field-careful",
+  "pattern": "fix-1-*",
   "files": "*.md",
-  "note": "confirm reruns, complete"
+  "note": "the parts repeated with the three fixes"
 }
