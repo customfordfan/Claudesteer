@@ -2,7 +2,7 @@
   "runs": [
     51686259799
   ],
-  "pattern": "*-scenarios-report*",
+  "pattern": "base-*-job-scenarios-report-field-careful",
   "files": "*.md",
-  "note": "confirm reruns"
+  "note": "confirm reruns, complete"
 }
