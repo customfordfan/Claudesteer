@@ -144,7 +144,10 @@ preserved across updates (unless you `--purge`).
 
 AgOpenWeb runs entirely on the tablet — host and screen together — as an all-in-one app.
 
-1. Download `agopenweb-android.apk` from the beta release page to the tablet.
+1. Download `agopenweb-android-small.apk` from the beta release page to the tablet. It works on almost every phone and
+   tablet from the last 8 years or so (64-bit ARM). If Android says the app isn't compatible, take
+   `agopenweb-android.apk` instead: the same app for any device, three times the size. Either installs over the other.
+   If Android says *There's a problem with the app file*, the download stopped part way: delete it and download again.
 2. Open it. Android will ask you to allow installing apps from this source — approve it (this is
    normal for apps installed outside the Play Store, known as *sideloading*).
 3. Launch **AgOpenWeb**. The guidance screen fills the display.
