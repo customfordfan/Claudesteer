@@ -122,6 +122,9 @@ doesn't exist.
    scrolls: give it no `overflow: hidden` and no max-height of its own. A panel with bars that
    must stay (AutoSteer's title and Set/Act/Err bars) scrolls the part between them (`.as-body`).
    Test: `PanelFitTests`.
+   A button on a bar worked by a finger is 44 px wide or more: the section bar's fold arrow (28 px) was pressed
+   by mistake beside section 1. It is the last button in the bar, so the bar's first is section 1; the CSS places it on
+   the left. Test: `SectionBarMinimizeTests` (fork only).
    A long explanation of a setting starts folded (fork only): the orange `.cfg-note` gets an `id` and
    `hidden`, and its label a `?` button, `<button class="cfg-why" data-why="<the note's id>"
    aria-expanded="false" aria-label="What it does">?</button>`, in a label marked `cfg-whyrow` with its

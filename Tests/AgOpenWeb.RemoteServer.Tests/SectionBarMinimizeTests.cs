@@ -29,6 +29,27 @@ public class SectionBarMinimizeTests
         Assert.That(handler, Does.Not.Contain("transport.send"));
     }
 
+    [Test]
+    public void The_handle_is_a_fingers_size_and_comes_after_the_section_buttons()
+    {
+        // 28 px was hard to tap, and as the bar's first button it was pressed in place of section 1.
+        Assert.That(Read("js", "overlays.js"), Does.Contain("sectionBar.append(h)").And.Not.Contain("sectionBar.prepend(h)"));
+        var css = Read("css", "map-hud.css");
+        Assert.That(Px(css, "#sectionbar .sec-handle {", "width"), Is.GreaterThanOrEqualTo(40));
+        Assert.That(Px(css, "#sectionbar.minimized {", "min-height"), Is.GreaterThanOrEqualTo(40), "folded too");
+        Assert.That(Px(css, "#sectionbar { position: relative;", "padding-left"),
+            Is.GreaterThanOrEqualTo(Px(css, "#sectionbar .sec-handle {", "width") + 4), "clear of the section buttons");
+    }
+
+    private static int Px(string css, string rule, string property)
+    {
+        int at = css.IndexOf(rule, StringComparison.Ordinal);
+        Assert.That(at, Is.GreaterThanOrEqualTo(0), rule);
+        var m = System.Text.RegularExpressions.Regex.Match(css.Substring(at, css.IndexOf('}', at) - at), @"[;{\s]" + property + @":\s*(\d+)px");
+        Assert.That(m.Success, Is.True, rule + " " + property);
+        return int.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private static string Read(params string[] parts) => File.ReadAllText(Path.Combine(new[] { WwwRoot() }.Concat(parts).ToArray()));
 
     private static string WwwRoot()
