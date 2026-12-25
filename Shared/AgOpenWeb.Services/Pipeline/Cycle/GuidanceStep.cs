@@ -133,6 +133,14 @@ internal sealed class GuidanceStep
     /// else the line shown, bent round Go around obstacles): the cycle's Go around net reads it. Fork only.</summary>
     public double LastLineXte => _lastLineXte;
 
+    // The tractor's heading off the line steered last cycle, either way along it, degrees; not a number with none steered.
+    private double _lastLineHeadingOffDeg = double.NaN;
+    private const double FollowsWithinM = 0.5, FollowsWithinDeg = 10;
+
+    /// <summary>Whether the tractor followed the line steered last cycle: within half a metre of it and 10° of its
+    /// heading, not still joining it. The fence guard's look at the tractor's wheels reads it. Fork only.</summary>
+    public bool FollowsTheLine => Math.Abs(_lastLineXte) <= FollowsWithinM && _lastLineHeadingOffDeg <= FollowsWithinDeg;
+
     /// <summary>The operator's note of a Go around obstacle with no room on this pass, once. Fork only.</summary>
     public string? TakeObstacleNotice() => Interlocked.Exchange(ref _obstacleNotice, null);
 
@@ -302,6 +310,14 @@ internal sealed class GuidanceStep
     public void ApplyIntents(PipelineIntentBatch intents, UTurnStep uTurn,
         Models.Track.Track? snapTrack = null, Boundary? snapBoundary = null)
     {
+        // A single row (SureTrack) has no passes beside it and no nudge.
+        if (_guidanceWorking.ActiveTrack is { IsRow: true })
+        {
+            _guidanceWorking.HowManyPathsAway = 0;
+            _guidanceWorking.NudgeOffset = 0;
+            return;
+        }
+
         // #50. A snap mid-turn is IGNORED entirely: applying it would shift the
         // displayed track (HowManyPathsAway) while the tractor is committed to the
         // executing arc's already-computed target — so it lands on the OLD pass and
@@ -421,14 +437,24 @@ internal sealed class GuidanceStep
         displayTrack = null;
         baseTrack = null;
         guideLines = null;
+        _tramPasses = null;
         (double Width, double Shift, bool Extend, int Count)? guideArgs = null;
         toolPass = null;
         (double Width, bool Extend)? toolPassArgs = null;
+        double tramShift = 0; // the tool's shift the tram passes were drawn with, for the pass nearest (fork only)
         shownLandingPass = null; // the pass a U-turn being driven lands on, while it is the one shown
 
         // Always compute the display track when we have a track (for map visualization)
         if (hasTrack)
         {
+            if (track!.IsRow)
+            {
+                // A single row (SureTrack): no pass beside it, no nudge.
+                passNumber = 0;
+                nudgeOffset = 0;
+                _guidanceWorking.HowManyPathsAway = 0;
+                _guidanceWorking.NudgeOffset = 0;
+            }
             var config2 = _configStore;
             // Which way along the track we drive decides which side of the pass the tractor
             // steers with a tool offset (#446), so it is known before any line is placed. Held
@@ -459,7 +485,7 @@ internal sealed class GuidanceStep
             // there's no visible gap between the guidance line and the turn (the line the
             // tractor follows, CalculateTrackGuidance, is extended the same way). No-op for
             // closed loops.
-            bool extendDisp = track!.Points.Count > 2 && !track.IsClosed;
+            bool extendDisp = track!.Points.Count > 2 && !track.IsClosed && !track.IsRow;
 
             if (Math.Abs(distAway) < 0.01)
             {
@@ -516,6 +542,8 @@ internal sealed class GuidanceStep
                 guideLines = GuideLines(track, shownPass, widthMinusOverlap, nudgeOffset, toolShift, extendDisp,
                     config2.Display.ExtraGuidelinesCount, uTurn.TurnTargetPass());
             }
+            tramShift = toolShift;
+            _tramPasses = TramPasses(track, shownPass, widthMinusOverlap, nudgeOffset, toolShift, extendDisp, uTurn.TurnTargetPass());
         }
 
         diagPathAnchorA = 0;
@@ -537,9 +565,9 @@ internal sealed class GuidanceStep
                 if (autoSteerEngaged)
                 {
                     steerAngle = cs.SteerAngle;
-                    // the implement held on the contour pass (phase 9), as on a line
+                    // the implement held on the contour pass, as on a line
                     if (contourDisplay is { Points.Count: >= 2 } cline)
-                        SteerForImplement(cline.Points, planned: false,
+                        SteerForImplement(cline.Points,
                             IsHeadingSameWayOn(cline, driftedEasting, driftedNorthing, headingRad), isReverse, ref steerAngle);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
@@ -561,8 +589,9 @@ internal sealed class GuidanceStep
                 if (autoSteerEngaged)
                 {
                     steerAngle = rp.SteerAngleDegrees;
-                    // the implement on the recorded path, as on a line; on the way to it where that way puts it (phase 9)
-                    SteerForImplement(recordedPath.CurrentPath, planned: recordedPath.OnApproach, sameWay: true, isReverse, ref steerAngle);
+                    // the implement on the recorded path, as on a line; the way to it is the tractor's
+                    if (recordedPath.OnApproach) ImplementSteer?.DrivenByTheApp(steerAngle);
+                    else SteerForImplement(recordedPath.CurrentPath, sameWay: true, isReverse, ref steerAngle);
                     hasGuidance = true;
                     Volatile.Write(ref _simulatorSteerAngle, steerAngle);
                     _autoSteerService.UpdateGuidanceResults(steerAngle, crossTrackError);
@@ -580,12 +609,17 @@ internal sealed class GuidanceStep
         }
         else if (autoSteerEngaged && hasTrack)
         {
+            // steered for the implement, the line takes over as soon as the tractor is on the way's last straight: that
+            // is the pass itself, and the implement is brought onto it before the crop
+            if (lineEntryPath != null && SteersForImplement(isReverse)
+                && OnLastStraight(lineEntryPath, driftedEasting, driftedNorthing, headingRad))
+                lineEntryPath = null;
             if (lineEntryPath != null && FollowWay(ref lineEntryPath, pos with { Easting = driftedEasting, Northing = driftedNorthing },
                     isReverse, out var entrySteer))
             {
                 // On the way to the start of the pass (fork only); the line takes over at its end.
                 steerAngle = entrySteer.steerAngle;
-                SteerForImplement(lineEntryPath!, planned: true, sameWay: true, isReverse, ref steerAngle);
+                ImplementSteer?.DrivenByTheApp(steerAngle);
                 crossTrackError = entrySteer.xte;
                 goalE = entrySteer.goalE;
                 goalN = entrySteer.goalN;
@@ -596,10 +630,8 @@ internal sealed class GuidanceStep
             {
                 // On the S onto a line beside a hard fence (fork only); the line takes over at its end.
                 steerAngle = stepSteer.steerAngle;
-                // the S keeps the app's own steering, implement steering or not (phase 9): it is planned for the
-                // implement already (its ends kept inside the fence), and held to the working point's path behind it a
-                // trailed drill swung 11 cm over the fence after the S where the app's own steering went 3 cm (the
-                // realistic rig, ImplementSteerTurnRigTests). The pass after it is steered for the implement.
+                // planned for the implement already (its ends kept inside the fence); the pass after it is steered for it
+                ImplementSteer?.DrivenByTheApp(steerAngle);
                 crossTrackError = stepSteer.xte;
                 goalE = stepSteer.goalE;
                 goalN = stepSteer.goalN;
@@ -619,8 +651,7 @@ internal sealed class GuidanceStep
                     goalN = ytResult.Value.goalN;
                     youTurnCompleted = ytResult.Value.turnComplete;
                     hasGuidance = !youTurnCompleted;
-                    // the implement held where the turn puts it (phase 9); its end and the checks are the turn's own
-                    if (hasGuidance) SteerForImplement(youTurnPath, planned: true, sameWay: true, isReverse, ref steerAngle);
+                    if (hasGuidance) ImplementSteer?.DrivenByTheApp(steerAngle);
                     if (youTurnCompleted && uTurn.IsExecuting)
                     {
                         // Guidance ran off the end of the path before the state machine's
@@ -642,10 +673,21 @@ internal sealed class GuidanceStep
                 // No turn followed: the next one is followed from its start.
                 _turnFollowed = null;
                 // Normal track guidance
-                var guidanceResult = CalculateTrackGuidance(
+                var guidanceResult = track!.IsRow && isReverse && autoSteerEngaged
+                    ? null
+                    : CalculateTrackGuidance(
                     pos, track!, passNumber, nudgeOffset, driftedEasting, driftedNorthing, headingRad,
                     isYouTurnTriggered, isReverse, roll, cycleCounter, boundary);
-                if (guidanceResult is { hasLine: false } noLine)
+                if (track!.IsRow && isReverse && autoSteerEngaged)
+                {
+                    // A single row (AutoSteer from SureTrack) is not steered in reverse: AutoSteer off.
+                    autoSteerEngaged = false;
+                    autoSteerDisengaged = true;
+                    disengageReason = GpsPipelineService.RowReverseReason;
+                    _trackGuidanceState = null;
+                    _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
+                }
+                else if (guidanceResult is { hasLine: false } noLine)
                 {
                     // No pass where the tractor is (#694): tell the module there is no line (PGN
                     // 254's no-line distance), as AgOpenGPS does. With AutoSteer on, it goes off
@@ -674,7 +716,21 @@ internal sealed class GuidanceStep
                     // steering on into what the line leaves out (#694).
                     autoSteerEngaged = false;
                     autoSteerDisengaged = true;
-                    disengageReason = GpsPipelineService.PastEndOfCurveReason;
+                    disengageReason = track!.IsRow
+                        ? GpsPipelineService.RowEndReason
+                        : GpsPipelineService.PastEndOfCurveReason;
+                    _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
+                }
+                else if (guidanceResult != null && autoSteerEngaged
+                    && track!.IsRow
+                    && _configStore.Guidance.IsAutoSelectRowEnabled
+                    && Math.Abs(guidanceResult.Value.xte) > _configStore.Guidance.RowCaptureDistance)
+                {
+                    // Nearest-row mode: the tractor further from the row than the capture distance
+                    // has lost the row, and AutoSteer goes off.
+                    autoSteerEngaged = false;
+                    autoSteerDisengaged = true;
+                    disengageReason = GpsPipelineService.RowCaptureLostReason;
                     _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
                 }
                 else if (guidanceResult is { unfitAhead: true })
@@ -758,6 +814,8 @@ internal sealed class GuidanceStep
                 // The guidelines go either side of the pass shown.
                 if (guideArgs is { } ga)
                     guideLines = GuideLines(track!, nearestPass, ga.Width, nudgeOffset, ga.Shift, ga.Extend, ga.Count, uTurn.TurnTargetPass());
+                if (toolPassArgs is { } tp)
+                    _tramPasses = TramPasses(track!, nearestPass, tp.Width, nudgeOffset, tramShift, tp.Extend, uTurn.TurnTargetPass());
                 if (toolPassArgs is { } ta)
                     toolPass = ToolPass(track!, nearestPass, ta.Width, nudgeOffset, ta.Extend, driftedEasting, driftedNorthing);
 
@@ -802,7 +860,7 @@ internal sealed class GuidanceStep
         BuildGuidanceSnapshot(
             WithLineLabel(_guidanceWorking, shownLandingPass), displayTrack, baseTrack, hasGuidance,
             diagPathAnchorA, diagPathAnchorB, diagTurnPathCount, diagAntiTangentGuardFired)
-            with { GuideLines = guideLines, ToolPass = toolPass, XteToPass = _xteToPass };
+            with { GuideLines = guideLines, ToolPass = toolPass, XteToPass = _xteToPass, TramPasses = _tramPasses };
 
     // This cycle's cross-track error is to the pass (GuidanceSnapshot.XteToPass); set by Run, read by Snapshot.
     private bool _xteToPass;
@@ -894,6 +952,21 @@ internal sealed class GuidanceStep
         return Math.Abs(distAway - last.DistAway) < 1e-6 ? last.Points : null;
     }
 
+    /// <summary>
+    /// The lap of a closed track AutoSteer is on: <see cref="SteeredLineNow"/>, or the plain lap when that is what is
+    /// steered. Null with no lap there. The kept pass, nothing allocated once it is made. Fork only.
+    /// </summary>
+    public List<Vec3>? LapNow(Models.Track.Track track, ConfigurationStore config)
+    {
+        if (SteeredLineNow(track, config) is { } steered) return steered;
+        double distAway = Models.Track.PassGeometry.Offset(track, _guidanceWorking.HowManyPathsAway,
+            config.ActualToolWidth - config.Tool.Overlap, _guidanceWorking.NudgeOffset,
+            Models.Track.PassGeometry.ToolShift(config.Tool.Offset, _guidanceWorking.IsHeadingSameWay));
+        var made = Math.Abs(distAway) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed)
+            : _offsetPasses.Get(track, distAway, config.Guidance.UTurnRadius);
+        return made.Points.Count > 2 ? made.Points : null;
+    }
+
     // The line a front-mounted implement's pivot steers (FrontToolLine), for the pass, bend and
     // implement it was made for. Cycle-owned. Fork only.
     private (Models.Track.Track? Track, List<Vec3>? TrackPoints, double DistAway, List<Vec3>? Bent, int Count,
@@ -974,7 +1047,7 @@ internal sealed class GuidanceStep
         // extension — a heading step at the algorithm handoff (the entry "hunt"). Extending
         // the steering line lets the tractor commit to the extension direction during the
         // (smooth) approach instead. No-op for closed loops.
-        bool extendCurve = track.Points.Count > 2 && !track.IsClosed;
+        bool extendCurve = track.Points.Count > 2 && !track.IsClosed && !track.IsRow;
 
         if (Math.Abs(distAway) < 0.01)
         {
@@ -1119,8 +1192,8 @@ internal sealed class GuidanceStep
 
         // Steered for the implement: the wheels are the planner's, which follows the implement's measured place and
         // holds it on this line (the line's own Pure Pursuit, with the operator's tuning, drives the planner's model).
-        // The cross-track error shown is still the tractor's. No answer this cycle (settling, no fix yet, a line that
-        // can't be read): the line's own guidance, and the supervisor stops AutoSteer when that lasts.
+        // The cross-track error shown is still the tractor's. No answer this cycle (the tractor still coming onto the
+        // line, no fix yet, a line that can't be read): the line's own guidance; for a line that can't be steered the supervisor stops AutoSteer when that lasts.
         bool implementSteered = false;
         if (forImplement && ImplementSteer!.TrySteer(currentTrack.Points, currentTrack.IsClosed, isHeadingSameWay, out double implementDeg))
         {
@@ -1128,6 +1201,7 @@ internal sealed class GuidanceStep
             output.GuidanceLineSteerAngle = (short)(output.SteerAngle * 100);
             implementSteered = true;
         }
+        else if (forImplement) ImplementSteer!.DrivenByTheApp(output.SteerAngle);
 
         // On a front implement's line, near it, Pure Pursuit's early turn into a bend and out of it
         // is swung out by the implement's reach: the wheels follow the line's own bend there instead
@@ -1151,6 +1225,7 @@ internal sealed class GuidanceStep
             _trackGuidanceState.CurrentLocationIndex = output.CurrentLocationIndex;
 
         _lastLineXte = output.CrossTrackError; // from the bent line: the Go around net (5b'') reads it
+        _lastLineHeadingOffDeg = Math.Abs(output.HeadingErrorDegrees);
 
         // A bend round a Go around obstacle a few seconds ahead and the tractor too fast for it: the
         // speed to slow down to, with a sound (only a warning: nothing steers or slows). Pure Pursuit
@@ -1378,40 +1453,84 @@ internal sealed class GuidanceStep
     private IReadOnlyList<IReadOnlyList<Vec3>> GuideLines(Models.Track.Track track, int pass, double widthMinusOverlap,
         double nudge, double toolShift, bool extend, int count, int? turnTarget)
     {
-        if (track.IsPivot) return Array.Empty<IReadOnlyList<Vec3>>();
+        if (track.IsPivot || track.IsRow) return Array.Empty<IReadOnlyList<Vec3>>();
         var key = (track, track.Points, pass, widthMinusOverlap, nudge, toolShift, extend, count, turnTarget);
         if (_guideLines != null && _guideKey.Equals(key)) return _guideLines;
 
         var lines = new List<IReadOnlyList<Vec3>>(2 * count);
         for (int k = 1; k <= count; k++)
             foreach (int side in new[] { -1, 1 })
-            {
-                int q = pass + side * k;
-                double shift = Models.Track.PassGeometry.IsDrivenOtherWay(q, pass, turnTarget) ? -toolShift : toolShift;
-                double dist = Models.Track.PassGeometry.Offset(track, q, widthMinusOverlap, nudge, shift);
-                if (track.Points.Count == 2)
-                {
-                    // An AB line: A and B moved sideways; the map draws it across the field.
-                    var a = track.Points[0];
-                    var b = track.Points[1];
-                    double right = Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing) + Math.PI / 2;
-                    double de = Math.Sin(right) * dist, dn = Math.Cos(right) * dist;
-                    lines.Add(new List<Vec3> { new(a.Easting + de, a.Northing + dn, a.Heading), new(b.Easting + de, b.Northing + dn, b.Heading) });
-                    continue;
-                }
-                var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.Guidance.UTurnRadius);
-                if (made.Points.Count < 2) continue; // no pass there (#694)
-                // A closed track's pass is drawn only where it fits (CurveProcessing.PassUnfit).
-                if (track.IsClosed && PassUnfit(track, dist) is { } unfit
-                    && unfit.Length == made.Points.Count)
-                {
-                    lines.AddRange(CurveProcessing.FitPieces(made.Points, unfit));
-                    continue;
-                }
-                lines.Add(extend ? CurveProcessing.ExtendPass(made) : made.Points);
-            }
+                AddPassLines(lines, track, pass + side * k, pass, widthMinusOverlap, nudge, toolShift, extend, turnTarget);
         _guideKey = key;
         return _guideLines = lines;
+    }
+
+    /// <summary>
+    /// The line of pass <paramref name="q"/> as the map draws a pass beside the one shown (<paramref name="pass"/>),
+    /// added to <paramref name="lines"/>: an AB line's two points moved across, a curve's pass offset from the
+    /// reference with the collision test, a closed track's only where it fits. The extra guidelines and the tram passes
+    /// highlighted are drawn by it.
+    /// </summary>
+    private void AddPassLines(List<IReadOnlyList<Vec3>> lines, Models.Track.Track track, int q, int pass,
+        double widthMinusOverlap, double nudge, double toolShift, bool extend, int? turnTarget)
+    {
+        double shift = Models.Track.PassGeometry.IsDrivenOtherWay(q, pass, turnTarget) ? -toolShift : toolShift;
+        double dist = Models.Track.PassGeometry.Offset(track, q, widthMinusOverlap, nudge, shift);
+        if (track.Points.Count == 2)
+        {
+            // An AB line: A and B moved sideways; the map draws it across the field.
+            var a = track.Points[0];
+            var b = track.Points[1];
+            double right = Math.Atan2(b.Easting - a.Easting, b.Northing - a.Northing) + Math.PI / 2;
+            double de = Math.Sin(right) * dist, dn = Math.Cos(right) * dist;
+            lines.Add(new List<Vec3> { new(a.Easting + de, a.Northing + dn, a.Heading), new(b.Easting + de, b.Northing + dn, b.Heading) });
+            return;
+        }
+        var made = Math.Abs(dist) < 0.01 ? CurveProcessing.ReferencePass(track.Points, track.IsClosed) : _offsetPasses.Get(track, dist, _configStore.Guidance.UTurnRadius);
+        if (made.Points.Count < 2) return; // no pass there (#694)
+        // A closed track's pass is drawn only where it fits (CurveProcessing.PassUnfit).
+        if (track.IsClosed && PassUnfit(track, dist) is { } unfit
+            && unfit.Length == made.Points.Count)
+        {
+            lines.AddRange(CurveProcessing.FitPieces(made.Points, unfit));
+            return;
+        }
+        lines.Add(extend ? CurveProcessing.ExtendPass(made) : made.Points);
+    }
+
+    private (Models.Track.Track Track, List<Vec3> Points, int Pass, double Width, double Nudge, double Shift, bool Extend,
+        int? Target, int First, int Every) _tramKey;
+    private TramPassLines? _tramLines;
+    private readonly List<int> _tramNear = new();
+
+    // This cycle's tram passes highlighted (TramPasses): set by Run, read by Snapshot. Null when none.
+    private TramPassLines? _tramPasses;
+
+    /// <summary>
+    /// The tram passes the map highlights near the pass shown (fork only; Tool › Tram › <i>Highlight tram passes</i>,
+    /// <see cref="TramPassRule"/>): one pass in every tram width over the pass width, counted from the first highlighted
+    /// pass, within <see cref="TramPassRule.Reach"/> tram widths either side, drawn as the extra guidelines are
+    /// (<see cref="AddPassLines"/>), whether or not those are shown. Null with the setting off, no whole number of passes
+    /// of 2 or more in the tram width, or a water pivot (no passes beside its line). The same object until the pass or a
+    /// setting changes. Drawing only.
+    /// </summary>
+    private TramPassLines? TramPasses(Models.Track.Track track, int pass, double widthMinusOverlap, double nudge,
+        double toolShift, bool extend, int? turnTarget)
+    {
+        var tram = _configStore.Tram;
+        if (!tram.HighlightPasses || track.IsPivot) return null;
+        int every = TramPassRule.Every(tram.TramWidth, widthMinusOverlap);
+        if (every == 0) return null;
+        int first = tram.HighlightFirstPass;
+        var key = (track, track.Points, pass, widthMinusOverlap, nudge, toolShift, extend, turnTarget, first, every);
+        if (_tramLines != null && _tramKey.Equals(key)) return _tramLines;
+
+        TramPassRule.Near(pass, first, every, _tramNear);
+        var lines = new List<IReadOnlyList<Vec3>>(_tramNear.Count);
+        foreach (int q in _tramNear)
+            AddPassLines(lines, track, q, pass, widthMinusOverlap, nudge, toolShift, extend, turnTarget);
+        _tramKey = key;
+        return _tramLines = new TramPassLines(lines, TramPassRule.IsTramPass(pass, first, every), every);
     }
 
     // Passes of the active track wholly outside the hard outer boundary (HardFencePasses), worked out
@@ -1589,6 +1708,7 @@ internal sealed class GuidanceStep
             : CalculatePerpendicularDistance(track, pivotEasting, pivotNorthing) - distAway;
         if (!_guidanceWorking.IsHeadingSameWay) xte = -xte; // set for this cycle before any line (#172, #446)
         _lastLineXte = xte;
+        _lastLineHeadingOffDeg = double.NaN;
 
         _autoSteerService.UpdateGuidanceResults(0, xte);
         return (nearestPass, resultTrack, xte, onReference);
@@ -1607,26 +1727,57 @@ internal sealed class GuidanceStep
     /// can correlate steering anomalies with the path-anchor advancement
     /// pattern.
     /// </summary>
+    /// <summary>
+    /// On a recorded path or the contour pass, the wheels the implement steering asks for, in the place of the path's own
+    /// guidance's <paramref name="steerAngle"/>, while it steers (<see cref="SteersForImplement"/>). While the tractor is
+    /// still coming onto the path its own angle stays. Never a fall back: with no answer once on it the supervisor turns
+    /// AutoSteer off when that lasts (StopNow). The path's own guidance still says where the path ends and what the guards
+    /// read. Fork only.
+    /// </summary>
+    private void SteerForImplement(IReadOnlyList<Vec3> path, bool sameWay, bool isReverse, ref double steerAngle)
+    {
+        if (!SteersForImplement(isReverse) || path.Count < 2) return;
+        if (!ImplementSteer!.TrySteer(path, closed: false, sameWay, out double deg))
+        {
+            ImplementSteer.DrivenByTheApp(steerAngle);
+            return;
+        }
+        double most = _configStore.Vehicle.MaxSteerAngle;
+        steerAngle = Math.Clamp(deg, -most, most);
+    }
+
+    /// <summary>The setting on, AutoSteer on, going forward, Pure Pursuit (Stanley is not steered for the
+    /// implement).</summary>
+    private bool SteersForImplement(bool isReverse) =>
+        ImplementSteer is { Wants: true } && !isReverse && !_configStore.Guidance.IsStanley;
+
+    /// <summary>The tractor is on the way's last straight (its points within 3 cm of the direction it ends in), as near it
+    /// as the implement steering takes a line over.</summary>
+    private static bool OnLastStraight(List<Vec3> way, double e, double n, double headingRad)
+    {
+        int last = way.Count - 1;
+        if (last < 1) return false;
+        var end = way[last];
+        double de = end.Easting - way[last - 1].Easting, dn = end.Northing - way[last - 1].Northing;
+        double length = Math.Sqrt(de * de + dn * dn);
+        if (length < 1e-6) return false;
+        de /= length; dn /= length;
+        double straight = 0;
+        for (int i = last - 1; i >= 0; i--)
+        {
+            double x = end.Easting - way[i].Easting, y = end.Northing - way[i].Northing;
+            if (Math.Abs(x * dn - y * de) > 0.03) break;
+            straight = x * de + y * dn;
+        }
+        double toE = end.Easting - e, toN = end.Northing - n;
+        return toE * de + toN * dn <= straight
+            && Math.Abs(toE * dn - toN * de) <= ImplementSteerStep.JoinWithinM
+            && Math.Abs(Math.IEEERemainder(headingRad - Math.Atan2(de, dn), 2 * Math.PI)) <= ImplementSteerStep.JoinWithinDeg * Math.PI / 180;
+    }
+
     /// <summary>The steer along a way onto the line (to the start of the pass, an S beside a hard
     /// fence); false, and the way dropped, at its end, where the line takes over in the same cycle.
     /// Fork only.</summary>
-    /// <summary>
-    /// Phase 9 of the plan for steering a passive implement: on a path that is not a line (a U-turn, a way onto a pass,
-    /// an S beside a fence, a recorded path and the way to it, the contour pass), the wheels the implement steering asks
-    /// for, in the place of the path's own guidance's <paramref name="steerAngle"/>, while it steers (the setting on,
-    /// AutoSteer on, going forward, Pure Pursuit: Stanley is not steered for the implement). Never a fall back: with no
-    /// answer the path's own angle stays and the supervisor turns AutoSteer off when that lasts (StopNow). The path's
-    /// own guidance still says where the path ends and what the guards and the turn's checks read. Fork only.
-    /// </summary>
-    private bool SteerForImplement(IReadOnlyList<Vec3> path, bool planned, bool sameWay, bool isReverse, ref double steerAngle)
-    {
-        if (ImplementSteer is not { Wants: true } steer || isReverse || _configStore.Guidance.IsStanley || path.Count < 2) return false;
-        if (!steer.TrySteerPath(path, planned, sameWay, out double deg)) return false;
-        double most = _configStore.Vehicle.MaxSteerAngle;
-        steerAngle = Math.Clamp(deg, -most, most);
-        return true;
-    }
-
     private bool FollowWay(ref List<Vec3>? way, Position pivot, bool isReverse,
         out (double steerAngle, double xte, double goalE, double goalN) steer)
     {

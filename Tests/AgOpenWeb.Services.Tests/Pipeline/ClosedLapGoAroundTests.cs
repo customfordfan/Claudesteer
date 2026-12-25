@@ -395,6 +395,133 @@ public class ClosedLapGoAroundTests
         });
     }
 
+    // ── The last circle round a water pivot's pad ──
+
+    private const double Pad = 4;
+
+    /// <summary>A 150 m field with a hard pad 4 m round at its middle, the boom at the rear links, no U-turns.</summary>
+    private void OpenPivot(int pass, double trackRadius)
+    {
+        var config = ConfigurationStore.Instance;
+        config.Tool.IsToolFrontFixed = false;
+        config.Tool.IsToolRearFixed = true;
+        config.Vehicle.ThreePointHitchLength = 1.2;
+        var boundary = new Boundary
+        {
+            OuterBoundary = new BoundaryPolygon
+            {
+                Points = new() { new(-75, -75, 0), new(-75, 75, 0), new(75, 75, 0), new(75, -75, 0) },
+                IsHard = true,
+            },
+        };
+        boundary.InnerBoundaries.Add(new BoundaryPolygon
+        {
+            Points = Enumerable.Range(0, 24).Select(i => i * Math.PI / 12)
+                .Select(a => new BoundaryPoint(Pad * Math.Sin(a), Pad * Math.Cos(a), 0)).ToList(),
+            IsHard = true,
+            AtObstacle = ObstacleAction.Turn,
+        });
+        _pipeline.SetBoundary(boundary);
+        _pipeline.SetActiveTrack(Models.Track.Track.FromPivot("Pivot", new Vec3(0, 0, 0), trackRadius), passNumber: pass, nudgeOffset: 0);
+        _pipeline.SetHasActiveField(true);
+        _pipeline.SetAutoSteerEngaged(true);
+    }
+
+    /// <summary>Clockwise round the pad from <paramref name="r"/> m east of its middle for <paramref name="metres"/>;
+    /// the reason AutoSteer went off, or none, and the nearest and furthest the pivot was from the middle after
+    /// <paramref name="settled"/> metres.</summary>
+    private (string? Off, double Near, double Far) DriveRound(double r, double metres, double settled)
+    {
+        double e = r, n = 0, h = Math.PI, near = double.MaxValue, far = 0, step = SpeedKmh / 3.6 * 0.1;
+        for (double driven = 0; driven < metres; driven += step)
+        {
+            var c = Cycle(e, n, (h % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI));
+            if (c.AutoSteerDisengagedThisCycle) return ($"after {driven:F1} m, {Math.Sqrt(e * e + n * n):F1} m from the middle: {c.DisengageReason}", near, far);
+            if (driven >= settled)
+            {
+                near = Math.Min(near, Math.Sqrt(e * e + n * n));
+                far = Math.Max(far, Math.Sqrt(e * e + n * n));
+            }
+            h += step / Wheelbase * Math.Tan(c.Guidance!.SteerAngle * Math.PI / 180.0);
+            e += Math.Sin(h) * step;
+            n += Math.Cos(h) * step;
+        }
+        return (null, near, far);
+    }
+
+    /// <summary>The radius of the circle the pipeline is on, from its own line.</summary>
+    private double Circle(double startR) =>
+        Cycle(startR, 0, Math.PI).Guidance!.DisplayTrack!.Points.Average(p => Math.Sqrt(p.Easting * p.Easting + p.Northing * p.Northing));
+
+    [Test]
+    public void The_last_circle_round_a_pivots_pad_is_driven_with_AutoSteer_on()
+    {
+        // The harness round of 24 Dec 2026 (P3, P4): on the last circle, 10 m from the pivot, the look straight ahead met
+        // the pad the circle goes round, 2 m clear of the boom, and AutoSteer went off each time it was put on.
+        OpenPivot(pass: 0, trackRadius: 14);
+        double r = Circle(10);
+        Assume.That(r, Is.EqualTo(10).Within(0.2), "the circle beside the pad");
+        var d = DriveRound(r, metres: 3 * 2 * Math.PI * r, settled: 0);
+        Assert.Multiple(() =>
+        {
+            Assert.That(d.Off, Is.Null);
+            Assert.That(d.Near, Is.GreaterThan(9), "on the circle, the boom's end off the pad");
+            Assert.That(d.Far, Is.LessThan(11));
+        });
+    }
+
+    [Test]
+    public void Moving_over_onto_the_last_circle_round_a_pivots_pad_keeps_AutoSteer_on()
+    {
+        OpenPivot(pass: 0, trackRadius: 14);
+        double r = Circle(18);
+        var d = DriveRound(r + Width, metres: 150, settled: 80);
+        Assert.Multiple(() =>
+        {
+            Assert.That(d.Off, Is.Null);
+            Assert.That(d.Far, Is.LessThan(r + 1), "and it got onto it");
+        });
+    }
+
+    [Test]
+    public void A_circle_whose_implement_runs_into_the_pad_still_takes_AutoSteer_off()
+    {
+        // 6 m from the middle the 4 m of boom inside the circle is 2 m into the pad.
+        OpenPivot(pass: 0, trackRadius: 10);
+        double r = Circle(6);
+        Assume.That(r, Is.EqualTo(6).Within(0.2));
+        Assert.That(DriveRound(r, metres: 40, settled: 0).Off, Does.Contain("Inner 1"));
+    }
+
+    [TestCase(1)]
+    [TestCase(-1)]
+    public void A_lap_is_looked_along_across_its_seam(int way)
+    {
+        // A square lap whose seam is at (0, 0), 6 m ahead of the tractor, and a tree 5 m past the seam round the lap.
+        // Looked at as an open line it stops at the seam and goes straight on, past the tree.
+        var lap = new List<Vec3> { new(0, 0, 0), new(0, 40, 0), new(40, 40, 0), new(40, 0, 0), new(0, 0, 0) };
+        double e = way > 0 ? 6 : 0, n = way > 0 ? 0 : 6, h = way > 0 ? 1.5 * Math.PI : Math.PI;
+        double te = way > 0 ? 0 : 5, tn = way > 0 ? 5 : 0;
+        var field = new Boundary();
+        field.InnerBoundaries.Add(new BoundaryPolygon
+        {
+            Points = new() { new(te - 1, tn - 1, 0), new(te - 1, tn + 1, 0), new(te + 1, tn + 1, 0), new(te + 1, tn - 1, 0) },
+        });
+        int Look(double reach, bool closed) =>
+            GpsPipelineService.ObstacleAlongLine(field, lap, e, n, h, reach, 0.5, 0.5, false, closed);
+        Assert.Multiple(() =>
+        {
+            Assert.That(Look(15, closed: true), Is.EqualTo(0));
+            Assert.That(Look(15, closed: false), Is.EqualTo(-1));
+            Assert.That(Look(8, closed: true), Is.EqualTo(-1), "further on than the look");
+        });
+        // A lap shorter than the look is walked once round, and the look ends.
+        field.InnerBoundaries.Clear();
+        field.InnerBoundaries.Add(new BoundaryPolygon { Points = new() { new(200, 200, 0), new(200, 210, 0), new(210, 210, 0) } });
+        var small = lap.Select(p => new Vec3(p.Easting / 20, p.Northing / 20, 0)).ToList();
+        Assert.That(GpsPipelineService.ObstacleAlongLine(field, small, 1, 0, h, 60, 0.5, 0.5, false, closed: true), Is.EqualTo(-1));
+    }
+
     private double DistanceToBox(double e, double n)
     {
         double e0 = _obstacle.Min(p => p.E), e1 = _obstacle.Max(p => p.E), n0 = _obstacle.Min(p => p.N), n1 = _obstacle.Max(p => p.N);

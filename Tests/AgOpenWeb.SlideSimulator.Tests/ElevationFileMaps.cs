@@ -16,7 +16,7 @@ namespace AgOpenWeb.SlideSimulator.Tests;
 /// earlier season's passes round a course logged by a tractor with its antenna 3 m up, written as this app's
 /// <c>elevation.csv</c> or as AgOpenGPS's <c>Elevation.txt</c> (with an IMU's roll, or from a receiver with no tilt sensor),
 /// then imported (<see cref="ElevationLogService.ImportAgOpenGpsFile"/>), read (<see cref="ElevationLogService.Read"/>)
-/// and built (<see cref="TerrainSurfaceService.AddRows"/>) by the app's own code. The ground, the passes, the seasons and
+/// and built (<see cref="GroundFile.FromRows"/>) by the app's own code. The ground, the passes, the seasons and
 /// the noise are <see cref="ElevationMaps.Logged"/>'s; each season's passes are driven as a snake, so each season is one
 /// run of the log (a source of its own), as a day's work is.
 /// </summary>
@@ -46,7 +46,7 @@ internal static class ElevationFileMaps
             if (writer != Writer.App) ElevationLogService.ImportAgOpenGpsFile(dir);
             var rows = ElevationLogService.Read(dir, AntennaHeight);
             var b = new TerrainSurfaceBuilder();
-            TerrainSurfaceService.AddRows(b, rows, null, out _, out _);
+            foreach (var point in GroundFile.FromRows(rows)) b.Add(point);
             return b.Build();
         }
         finally
@@ -61,7 +61,7 @@ internal static class ElevationFileMaps
         var heights = course.Terrain;
         var path = course.Path;
         var inv = CultureInfo.InvariantCulture;
-        var app = new ElevationLogService { IsEnabled = true };
+        var app = new StringBuilder(ElevationLogService.Header).AppendLine();
         var aog = new StringBuilder();
         aog.AppendLine("2026-December-09 10:00:00 AM").AppendLine("$FieldDir").AppendLine("Elevation").AppendLine("$Offsets")
             .AppendLine("0,0").AppendLine("Convergence").AppendLine("0").AppendLine("StartFix").AppendLine("45,-93")
@@ -96,7 +96,8 @@ internal static class ElevationFileMaps
                     double hDeg = h * 180 / Math.PI;
                     if (writer == Writer.App)
                     {
-                        app.LogPoint(45, -93, au, AntennaHeight, 4, ae, an, hDeg, rollRead, pitchRead, hDeg);
+                        var (gE, gN, gUp) = GroundPoint.FromAntenna(h, rollRead, pitchRead, AntennaHeight);
+                        app.AppendLine(ElevationLogService.Row(45, -93, au + gUp, 4, ae + gE, an + gN, hDeg, rollRead, pitchRead));
                         continue;
                     }
                     // AgOpenGPS (Position.designer.cs): pn.fix moved sideways by sin(roll) × −antenna height when the IMU
@@ -117,7 +118,7 @@ internal static class ElevationFileMaps
                 }
             }
         }
-        if (writer == Writer.App) app.Flush(dir);
+        if (writer == Writer.App) File.WriteAllText(Path.Combine(dir, ElevationLogService.FileName), app.ToString());
         else File.WriteAllText(Path.Combine(dir, "Elevation.txt"), aog.ToString());
     }
 

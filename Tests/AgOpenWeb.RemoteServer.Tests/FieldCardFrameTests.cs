@@ -125,10 +125,12 @@ public class FieldCardFrameTests
 
         Assert.Multiple(() =>
         {
-            // After it, the tool's steer angle in work (f64; SteerTrimFrameTests).
-            Assert.That(BitConverter.ToInt32(solid, solid.Length - 12), Is.EqualTo(100));
-            Assert.That(BitConverter.ToInt32(seeThrough, seeThrough.Length - 12), Is.EqualTo(50));
-            Assert.That(Differing(solid, seeThrough), Is.All.InRange(solid.Length - 12, solid.Length - 9),
+            // After it, the tool's steer angle in work (f64; SteerTrimFrameTests), the machine pictures (two empty
+            // strings and no pack, 12 bytes; MachinePictureFrameTests) and the XTE display filter (XteDisplayFilterTests).
+            const int after = 8 + 12 + XteDisplayFilterTests.ToEnd;
+            Assert.That(BitConverter.ToInt32(solid, solid.Length - after - 4), Is.EqualTo(100));
+            Assert.That(BitConverter.ToInt32(seeThrough, seeThrough.Length - after - 4), Is.EqualTo(50));
+            Assert.That(Differing(solid, seeThrough), Is.All.InRange(solid.Length - after - 4, solid.Length - after - 1),
                 "a page from before the setting reads every byte it knows as it was: the Display part, the "
                 + "AutoSteer part after it, the extras switched off and the buttons hidden");
         });
@@ -169,12 +171,12 @@ public class FieldCardFrameTests
                 "w.Write(fd?.WorkSeconds ?? double.NaN);\n        w.Write(fd?.SectionsOnSeconds ?? double.NaN);"),
             "the two times, one after the other");
         string afterTimes = status[(status.IndexOf("w.Write(fd?.SectionsOnSeconds", StringComparison.Ordinal))..];
-        Assert.That(Regex.Matches(afterTimes, @"w\.Write\(").Count, Is.EqualTo(1 + 3 + 4 + 2 + 3 + 7 + 2 + 8 + (2 + 1 + 1 + 12 + 1 + 4)),
+        Assert.That(Regex.Matches(afterTimes, @"w\.Write\(").Count, Is.EqualTo(1 + 3 + 4 + 2 + 3 + 7 + 2 + 8 + (2 + 1 + 1 + 12 + 1 + 4) + 4 + 4 + 3),
             "after them only the implement's roll zero by turning round and its card (ImplementRollTurnZeroFrameTests), "
             + "where its sections are placed (ImplementSectionsFrameTests), Smart WAS's three (SmartWasFrameTests), the "
             + "implement's own steer angle in work (SteerTrimFrameTests), the session's count (SessionCountFrameTests), the "
             + "tractor's roll zero card (TractorRollTurnCardTests), then the fork's own end: the tow-between tool's two "
-            + "fields, the simulator's realistic tick box, the implement steering's part and the implement receiver's fix for the top bar card (ImplementGpsTowBetweenFrameTests, ImplementReceiverCardTests)");
+            + "fields, the simulator's realistic tick box, the implement steering's part and the implement receiver's fix for the top bar card (ImplementGpsTowBetweenFrameTests, ImplementReceiverCardTests), then upstream's control loop rate and the installer lock (TractorRollTurnCardTests, InstallerLockPageTests) and the distance to the base (DistanceToBaseTests)");
         string afterRollTurn = status[status.IndexOf("var tt = s.TractorRollTurn;", StringComparison.Ordinal)..];
         Assert.That(afterRollTurn, Does.Contain(
                 "w.Write((byte)(ig is { TowBetween: true } ? 1 : 0));\n        w.Write((float)(ig?.AntennaBehindHitch ?? 0));\n"),
@@ -188,8 +190,11 @@ public class FieldCardFrameTests
         var config = codec[codec.IndexOf("public static byte[] EncodeConfig(", StringComparison.Ordinal)..];
         config = config[..config.IndexOf("return ms.ToArray();", StringComparison.Ordinal)].TrimEnd();
         Assert.That(config, Does.Contain("w.Write(d.FieldCardOpacity);"), "the Config frame's tail: the card's background");
-        Assert.That(config, Does.EndWith("w.Write(c.Tool.SteerTrimInWork);"),
-            "then the tool's steer angle in work, last (SteerTrimFrameTests)");
+        Assert.That(config, Does.Contain("w.Write(c.Tool.SteerTrimInWork);"),
+            "then the tool's steer angle in work (SteerTrimFrameTests)");
+        string afterTrim = config[(config.IndexOf("w.Write(c.Tool.SteerTrimInWork);", StringComparison.Ordinal) + 32)..];
+        Assert.That(afterTrim, Does.StartWith("\n        // Machine pictures").And.Contain("WriteStr(w, c.Vehicle.ImportedPicture);"),
+            "and after it only the machine pictures (MachinePictureFrameTests)");
     }
 
     private static string WwwRoot()

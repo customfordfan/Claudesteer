@@ -72,12 +72,10 @@ answers and the simulator's own logs to each other.
 The app keeps a map of the open field's ground slope and the tractor's track behind it
 (`TerrainSurfaceService` in `Services/Fields`, the maths in `Models/ImplementSteer`). It steers nothing yet.
 
-- **The map** (`TerrainSurfaceBuilder`): 1 m cells, each a plane fitted over 3 m (6 m where the points are
-  sparse, 1.5 m where 3 m fits poorly) to the ground points of the field's `elevation.csv` (RTK fixed rows
-  only) and, 20 s after they are driven, to the tractor's own fixes. The tractor's roll and pitch go into the
-  fit as slope readings, so one pass gives the slope across it. Each run of the log (a session) has its own
-  height offset, so a day's RTK height shift is not read as a slope. A cell whose points disagree (a
-  terrace's ridge) has no slope.
+- **The map** (`TerrainSurfaceBuilder`, `GroundBlend`): the likeliest smooth ground through the logged points' heights
+  and the slopes the tractor read on them, with how sure it is at each place, worked out near the tractor from the
+  field's own points and, 20 s after they are driven, today's. Each run of the log (a session) has its own height
+  offset, so a day's RTK height shift is not read as a slope.
 - **Borrowed roll** (`BorrowedRoll`, `TractorTrack`): an implement antenna with no roll sensor takes the roll
   the tractor had where the implement is now, turned to the implement's heading. The track keeps 50 m, or
   twice the antenna-to-antenna distance.
@@ -219,7 +217,7 @@ ahead against 3. At 6 mph the slope's quick mean costs the trailed implements 2 
 `ImplementLineSteerer` takes a terrain map (`Map`) and reads its slopes along the line at every fix; the planner runs
 the chain model ahead on them (`Docs/GPS_RECEIVERS.md`, *The map preview*). The steerer runs phase 3's live check and
 the map's trust (`MapPreviewTrust`) on the tractor's fixes, as the app will. `ElevationMaps` makes the maps the way the
-elevation log logs a field (passes 3 m apart, a row every 2.9 m, four seasons' tillage, a receiver's height and
+elevation log logged a field before 23 Dec 2026 (passes 3 m apart, a row every 2.9 m, where it now logs every 0.61 m, four seasons' tillage, a receiver's height and
 attitude noise) and the wrong ones: the field's plane set up 15 m off, tilted 3° as a whole, another field's (mirrored
 across the path), a stretch regraded since it was logged.
 
@@ -231,12 +229,16 @@ across the path), a stretch regraded since it was logged.
 - **Never worse than tractor-only with a right map**: every course of phase 5's gate and the coves, level ground on
   16 seeds; against phase 5 a case may be at most 2.5 mm worse on its mean and 1 cm on its 95th percentile (T's
   allowance, 8 Dec 2026).
+- **Curves on a grade** (`Diving_into_a_curve_and_down_one_...`): a nose dive into a curve
+  (`Courses.NoseDive`, 14 %) and a curve all the way down or up a 14 % grade (`Courses.DownhillCurve`), what a grade does
+  to the pull of a tow-between's load (`ChainSlips.For`; the other implements keep the level's numbers) against the numbers of the level (`ChainSlips.Default`), and never
+  worse than tractor-only.
 - **No worse with a wrong map**: each wrong map on the sloped courses: never worse than tractor-only, and within 2 %
-  of phase 5 on the whole (the regraded stretch within 3 % on its mean and 11 % at its 95th percentile: a wrong stretch ahead is only found when
-  the tractor gets there).
+  of phase 5 on the whole (changed ground too, every pass the first over it: the
+  map is dropped within a metre or so of the tractor's tilt parting from it).
 
 `Look` (`MAP`, `ANCHOR`, `FT` a fixed trust, `ONLY`, `MPHS`, `SEEDS`), `Where` (where along a course the error comes
-from) and `LevelLook` are explicit looks.
+from) `GradeLook` (the curves on a grade) and `LevelLook` are explicit looks.
 
 ## Phase 7: learning on the job
 

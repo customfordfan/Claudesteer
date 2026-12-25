@@ -42,6 +42,36 @@ const Updates = (() => {
     }
   }
 
+  // The place updates come from (Claudesteer or GeminiSteer): the host keeps the choice and forgets what
+  // an earlier check found; the page only shows the list the host gives and sends the pick.
+  function renderSources(s, canAsk, busy) {
+    const box = document.getElementById('up-src-box');
+    const list = (s && s.sources) || [];
+    box.style.display = list.length > 1 ? '' : 'none';
+    const holder = document.getElementById('up-sources');
+    holder.replaceChildren();
+    for (const src of list) {
+      const b = document.createElement('button');
+      b.className = 'fo-btn';
+      if (src.id === s.source) { b.style.borderColor = '#39FF6A'; b.style.borderWidth = '2px'; }
+      b.textContent = (src.id === s.source ? '\u2713 ' : '') + src.name;
+      b.disabled = !canAsk || busy;
+      b.addEventListener('pointerdown', async e => {
+        e.stopPropagation();
+        if (src.id === s.source) return;
+        askedError = await post('/update/source?id=' + encodeURIComponent(src.id));
+        poll();
+      });
+      holder.append(b);
+    }
+  }
+
+  function sourceName() {
+    const s = last;
+    const m = s && (s.sources || []).find(x => x.id === s.source);
+    return m ? m.name : '';
+  }
+
   function render() {
     const panel = document.getElementById('updates');
     if (!panel.classList.contains('open')) return;
@@ -62,6 +92,7 @@ const Updates = (() => {
     bar.style.display = s && s.state === 'downloading' ? '' : 'none';
     document.getElementById('up-barfill').style.width = (s ? s.percent : 0) + '%';
 
+    renderSources(s, canAsk, busy);
     const list = document.getElementById('up-list');
     list.replaceChildren();
     if (!s) return;
@@ -106,7 +137,8 @@ const Updates = (() => {
   }
 
   async function install(channel) {
-    showConfirm(tr('Update AgOpenWeb'),
+    const from = sourceName();
+    showConfirm(from ? tr('Update from {source}', { source: from }) : tr('Update AgOpenWeb'),
       tr('The program will close and open again by itself. On Android, your browser opens the GitHub download page: download the Android APK file there, then tap it and Install. Make sure AutoSteer is off and nothing is being worked.'),
       async () => {
         askedError = await post('/update/install?channel=' + channel);

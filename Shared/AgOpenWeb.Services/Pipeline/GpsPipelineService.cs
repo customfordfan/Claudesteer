@@ -178,7 +178,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         }
     }
 
-    /// <summary>Tests only: the guidance asks this for the implement's angle instead of the link's step (phase 9's
+    /// <summary>Tests only: the guidance asks this for the implement's angle instead of the link's step (the
     /// tests of which path each kind of guidance hands it).</summary>
     internal IImplementLineSteering? ImplementSteeringForTests { set => _guidance.ImplementSteer = value; }
 
@@ -220,6 +220,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
     // started with AutoSteer on (FenceInTurnWatch); forgotten with no turn driven, AutoSteer off
     // (also off and on again between two cycles: TakeHostChanges) or no hard fence. Cycle-owned.
     private readonly FenceInTurnWatch _fenceInTurn = new();
+    private readonly FenceInTurnWatch _tractorInTurn = new(); // the tractor's pivot, as the implement
+
+    /// <summary>The curvature the tractor is driving, from its own fixes: where the fence and hard obstacle guards'
+    /// look-ahead starts (<see cref="GuardSteering"/>). The cycle's worker. Fork only.</summary>
+    private readonly DrivenCurvature _driven = new();
 
     // ── The way through the headland at a dead end (fork only) ──────────
     // No U-turn at the end of the pass ahead: a way on through the headland to a pass still to do,
@@ -232,6 +237,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// <see cref="HardFenceGuard.Margin"/> further over a hard fence than it was at the turn's start.</summary>
     public const string FenceInTurnReason =
         "AutoSteer off: the U-turn is taking the implement over the hard boundary. Steer by hand.";
+
+    /// <summary>As <see cref="FenceInTurnReason"/>, for the tractor's pivot.</summary>
+    public const string TractorFenceInTurnReason =
+        "AutoSteer off: the U-turn is taking the tractor over the hard boundary. Steer by hand.";
 
     /// <summary>AutoSteer off when, in a U-turn beside a hard fence, how far the implement is over it can't be measured
     /// (a fence corner, a place or a heading that is no number).</summary>
@@ -638,6 +647,12 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     public void SetActiveTrack(Models.Track.Track? track, int passNumber, double nudgeOffset)
     {
+        // A single row (SureTrack) has no passes beside it and no nudge.
+        if (track is { IsRow: true })
+        {
+            passNumber = 0;
+            nudgeOffset = 0;
+        }
         lock (_stateLock)
         {
             // A track chosen anew (not the same one pushed again) is named, so the cycle logs what it opens with
@@ -796,6 +811,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 _fieldOpenedPending = true; // the latch is the cycle's: reset at its next start
             _hasActiveField = hasActiveField;
         }
+        // The control loop's PGN 229 goes only with a field open (#1164).
+        _autoSteerService.SetFieldOpen(hasActiveField);
     }
 
     /// <summary>
@@ -1267,6 +1284,19 @@ public sealed class GpsPipelineService : IGpsPipelineService
     private const double PlannerObstacleWheelRoom = 0.3;
 
     /// <summary>
+    /// The first obstacle the lap steered meets within <paramref name="reach"/>, with what the rig keeps from it, or -1;
+    /// <paramref name="seenAhead"/>, the one seen straight ahead, when there is no lap to look along. Fork only.
+    /// </summary>
+    private int ObstacleOnLapAhead(Boundary boundary, Models.Track.Track track, int seenAhead, double reach,
+        double easting, double northing, double headingRad, ConfigurationStore config)
+    {
+        if (_guidance.LapNow(track, config) is not { Count: > 2 } lap) return seenAhead;
+        var (hard, soft) = PlannerKeepOuts(config.ActualToolWidth, config.Tool.Offset, config.Vehicle.TrackWidth);
+        return ObstacleAlongLine(boundary, lap, easting, northing, headingRad, reach, hard, soft,
+            config.Tool.MayPassOverLowObstacles, closed: true);
+    }
+
+    /// <summary>
     /// The line steered walked ahead from the tractor's nearest point on it, the way the tractor faces, to
     /// <paramref name="reach"/>, each piece looked at by <see cref="ObstacleNearSegment"/>; the first obstacle met, or
     /// -1. Nothing allocated. Fork only.
@@ -1284,9 +1314,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// line crosses itself near the tractor, the branch it follows is the piece clearly more along its heading, hardly
     /// further than the nearest (the nearest piece, on the other branch, was walked, and an obstacle on the way the
     /// tractor goes was missed).
+    /// <paramref name="closed"/>: the line is a lap, walked on across its seam and once round at most, never straight on.
     /// </summary>
     internal static int ObstacleAlongLine(Boundary boundary, List<Vec3> line, double easting, double northing,
-        double headingRad, double reach, double hardKeepOut, double softKeepOut, bool passesOverLow)
+        double headingRad, double reach, double hardKeepOut, double softKeepOut, bool passesOverLow, bool closed = false)
     {
         int nearest = -1;
         double nearestD = double.MaxValue, nearestE = 0, nearestN = 0, nearestT = 0;
@@ -1362,8 +1393,17 @@ public sealed class GpsPipelineService : IGpsPipelineService
         double off = Math.Sqrt(nearestD);
         double approach = off > PlannerApproachFromM ? Math.Min(reach, ApproachAlong(off)) : double.NaN;
         double left = reach, fromE = nearestE, fromN = nearestN;
-        while (left > 0 && next >= 0 && next < line.Count)
+        int pieces = 0;
+        while (left > 0)
         {
+            if (closed)
+            {
+                // A lap goes on across its seam (its last point repeats its first: a piece of no length), once round.
+                if (pieces++ > line.Count) break;
+                if (next >= line.Count) next = 0;
+                else if (next < 0) next = line.Count - 1;
+            }
+            else if (next < 0 || next >= line.Count) break;
             double toE = line[next].Easting, toN = line[next].Northing;
             double len = Math.Sqrt((toE - fromE) * (toE - fromE) + (toN - fromN) * (toN - fromN));
             if (len > 1e-9) { dirE = (toE - fromE) / len; dirN = (toN - fromN) / len; }
@@ -1391,6 +1431,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             next += step;
         }
         if (left <= 1e-9) return -1;
+        if (closed) // once round with nothing met, on a lap shorter than the look: the way onto it is all that is left
+            return double.IsNaN(approach) ? -1
+                : ObstacleNearSegment(boundary, easting, northing, fromE, fromN, hardKeepOut, softKeepOut, passesOverLow);
         // The line ends within the reach: the rest straight on along its last heading. A tractor already past its end
         // is looked ahead of from where it is along that heading, never from the line's end behind it, and its way
         // onto the line's run-on judged from there (Sourcery's eighth review of fork #678: from the end, an obstacle
@@ -1749,8 +1792,14 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// <item>The AutoSteer rules (ApplyAutoSteerRules), before the guidance: a disengage steers
     /// nothing this fix.</item>
     /// <item>The contour (ContourStep).</item>
+    /// <item>The steering for a passive implement (ImplementSteerStep), before the guidance: it plans the
+    /// tractor's own front wheels, and the guidance asks it for them on the line it has worked out
+    /// (IImplementLineSteering), so its model must hold this fix and the implement's by then. A
+    /// tool-steer step stands elsewhere: it steers the tool's own wheels, on the guidance's results.</item>
     /// <item>The guidance (GuidanceStep): the line shown, the steering, free drive. A tool-steer
     /// step would follow here, on the guidance's results and the tool's position.</item>
+    /// <item>The implement steering's stop (ImplementSteerStep.StopNow), once the guidance has asked:
+    /// what it can't steer takes AutoSteer off, never back to the line's own guidance.</item>
     /// <item>The headland and the lift (HeadlandStep), and the machine state, before the PGNs read it.</item>
     /// <item>The PGNs (SendPgns).</item>
     /// <item>The headland distance (HeadlandStep), and the RTK alarm, after the PGNs as before.</item>
@@ -1914,6 +1963,10 @@ public sealed class GpsPipelineService : IGpsPipelineService
         TurnLines(track, boundary, headlandOn, ref headlandLine, ref headlandCalculatedWidth,
             out bool noPassOffset, out List<Vec3>? turnLine, out List<Vec3>? workHeadland);
 
+        // A single row (SureTrack) has no U-turn: AutoSteer goes off at its end.
+        if (track is { IsRow: true })
+            youTurnEnabled = false;
+
         _uTurnStep.Mirror(youTurnEnabled, nextUTurnDirectionOverride);
         // With the search planner and automatic U-turns on, the planner goes round an obstacle on an open pass itself,
         // and no open pass is bent (GoAroundPasses.ByThePlanner). Only while the planner can make the turn: it has its
@@ -1953,6 +2006,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         if (_poseStep.RtkHoldLimitReached && _configStore.Connections.RtkLostAlarm)
             _audioService.Play(SoundEffect.RtkLost);
         _guidance.SetReverse(_poseStep.IsReverse);
+        _driven.Add(driftedEasting, driftedNorthing, headingRad, _poseStep.IsReverse); // the guards' look-ahead (fork only)
         _autoSteerService.SetReverse(_poseStep.IsReverse); // deadzone is off in reverse (#110)
         _sectionControlService.IsReversing = _poseStep.IsReverse; // Auto sections off in reverse (#173)
 
@@ -2004,7 +2058,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         passNumber = _guidance.PassNumber;
         nudgeOffset = _guidance.NudgeOffset;
 
-        if (_uTurnStep.OnYouTurnSwitch(youTurnEnabled))
+        if (_uTurnStep.OnYouTurnSwitch(youTurnEnabled, canFinish: autoSteerEngaged && hasTickableTrack))
         {
             isYouTurnTriggered = false;
             isInYouTurn = false;
@@ -2044,7 +2098,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // the guards look at the model's place, as before (17 Dec 2026, T). Guidance, turns and saved points stay the model's.
         var guardPos = toolPos;
         double guardHeading = toolHeading;
-        bool guardByReceiver = false;
+        double guardPlaced = 0; // radians; 0 = the model's place
         if (ImplementHeading is { } implHeading && toolPose.HasPosition)
         {
             double placed = implHeading.PlacedRad;
@@ -2054,7 +2108,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
                     toolPos.Easting, toolPos.Northing, toolHeading, placed);
                 guardPos = new Vec3(ge, gn, gh);
                 guardHeading = gh;
-                guardByReceiver = true;
+                guardPlaced = placed;
             }
         }
 
@@ -2137,6 +2191,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
                     : _youTurnStateMachine.ObstacleAheadWithoutTurn(in tickCtx, _uTurnStep.Working, reach, _goAround.CurrentBlocked))
                 : PlannerObstacleWithoutTurn(boundary, track, reach, driftedEasting, driftedNorthing, headingRad, pos.Speed, config);
             if (!plannersLook) _plannerObstacleWaiting = false;
+            // That look is straight ahead, and a tight lap bends away from what it meets: on the last circle round a
+            // pivot's pad AutoSteer went off with the pad 2 m clear of the boom, and again each time it was put on. On a
+            // lap it counts only when the lap steered, or the way onto it, meets an obstacle too.
+            if (inner >= 0 && !plannerLooks && track is { IsClosed: true })
+                inner = ObstacleOnLapAhead(boundary, track, inner, reach, driftedEasting, driftedNorthing, headingRad, config);
             if (inner >= 0)
             {
                 autoSteerEngaged = false;
@@ -2495,6 +2554,11 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // nowhere, and the tractor was steered back towards its pass, or along it the wrong way, across the
         // fence, the implement up to 3.9 m over it before the tractor itself was outside (the beta robot on
         // 7ed828ed, the night of 13 Dec 2026: 71 cases; PlannedTurnFenceTests). Fork only.
+        // The wheels turn towards that angle over the look-ahead no faster than the steering turns them,
+        // from the angle that drives the curvature measured on the tractor's way now (GuardSteering):
+        // taken to be at the angle asked at once, wheels still turned the other way as AutoSteer joined a
+        // line read as turning the implement back in, and an 8 m front boom's end went 1.4 m over the fence
+        // with AutoSteer on (the beta robot on Eucaliptal, the night of 21 Dec 2026; FenceGuardSlowWheelsTests).
         if (autoSteerEngaged && !_poseStep.IsReverse && !_uTurnStep.IsExecuting
             && _guidance.LastLineSteerAngle is double lastSteer
             && boundary?.OuterBoundary is { IsHard: true, IsValid: true } hardOuter
@@ -2512,14 +2576,20 @@ public sealed class GpsPipelineService : IGpsPipelineService
             var toolCentre = new Vec3(guardPos.Easting + Math.Cos(guardHeading) * offset,
                 guardPos.Northing - Math.Sin(guardHeading) * offset, guardPos.Heading);
             double reach = toolWidth / 2;
-            double curvature = HardFenceGuard.Curvature(lastSteer, config.Vehicle.Wheelbase, config.Vehicle.MaxSteerAngle);
-            double outBy = HardFenceGuard.HeadingOut(hardOuter, toolCentre, guardHeading, reach, lookAhead,
-                new Vec3(driftedEasting, driftedNorthing, headingRad), curvature, TrailOf(config));
-            if (outBy > 0)
+            var steering = GuardSteering(lastSteer, pos.Speed, config);
+            var pivotHere = new Vec3(driftedEasting, driftedNorthing, headingRad);
+            bool implementOut = HardFenceGuard.HeadingOut(hardOuter, toolCentre, guardHeading, reach, lookAhead,
+                pivotHere, steering, TrailOf(config, guardPlaced)) > 0;
+            // The tractor itself too, its wheels at either axle: a towed implement is 5 to 8 m behind it, and while
+            // that was still inside, the tractor drove over the fence with AutoSteer on. Only while it joins a line: on
+            // the line the end of the pass (its U-turn, or the stop at the turn line above) is what keeps the tractor
+            // inside, and this look, a wheelbase ahead of the pivot, took AutoSteer off metres before that end.
+            if (implementOut || (!_guidance.FollowsTheLine
+                && TractorHeadingOut(hardOuter, pivotHere, lookAhead, steering, config)))
             {
                 autoSteerEngaged = false;
                 autoSteerDisengaged = true;
-                disengageReason = "AutoSteer off: the implement is heading across the hard boundary. Steer by hand.";
+                disengageReason = implementOut ? ImplementAcrossFenceReason : TractorAcrossFenceReason;
                 lock (_stateLock) _autoSteerEngaged = false;
                 _audioService.Play(SoundEffect.UTurnTooClose);
             }
@@ -2555,7 +2625,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 // point placed by two offsets (Sourcery on fork #686).
                 double offset = config.Tool.Offset;
                 // Where the implement's own GPS is trusted the watch follows it (guardPos, guardHeading); the start is
-                // then measured by the same source, and a change of source starts it afresh (the key holds it).
+                // then each source's own, kept while the other one is followed (FenceInTurnWatch.Look, byReceiver).
                 double turnHeading = guardHeading;
                 var toolCentre = new Vec3(guardPos.Easting + Math.Cos(turnHeading) * offset,
                     guardPos.Northing - Math.Sin(turnHeading) * offset, guardPos.Heading);
@@ -2564,7 +2634,16 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 // every point at once, and the place takes the change only at the loop's next update; Sourcery on
                 // fork #686).
                 var verdict = _fenceInTurn.Look(turnFence, toolCentre, turnHeading, toolWidth / 2, engagement,
-                    HashCode.Combine(turnTool.Rig, offset, guardByReceiver));
+                    HashCode.Combine(turnTool.Rig, offset), byReceiver: guardPlaced != 0);
+                bool tractorOver = false;
+                if (verdict == FenceInTurnWatch.Verdict.Fine)
+                {
+                    // The tractor's pivot as well: a turn keeps it inside the turn line, and a towed implement
+                    // follows far behind it.
+                    verdict = _tractorInTurn.Look(turnFence, new Vec3(driftedEasting, driftedNorthing, headingRad),
+                        headingRad, 0, engagement);
+                    tractorOver = verdict != FenceInTurnWatch.Verdict.Fine;
+                }
                 // A point further over is measured against the start kept for the time AutoSteer was on when the
                 // cycle began (engagement). Switched off and on again since, by a screen while the cycle ran, it is
                 // another time on, and the operator's new engagement is not undone: the next cycle measures it from
@@ -2583,20 +2662,25 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 if (stop)
                 {
                     if (verdict == FenceInTurnWatch.Verdict.FurtherOver)
-                        _logger.LogWarning("[AutoSteer] The implement is {Over:F2} m over the hard boundary in a U-turn ({Start:F2} m at that point when it started): AutoSteer off",
-                            _fenceInTurn.OverNow, _fenceInTurn.OverAtStart);
+                        _logger.LogWarning("[AutoSteer] The {What} is {Over:F2} m over the hard boundary in a U-turn ({Start:F2} m at that point when it started): AutoSteer off",
+                            tractorOver ? "tractor" : "implement", (tractorOver ? _tractorInTurn : _fenceInTurn).OverNow,
+                            (tractorOver ? _tractorInTurn : _fenceInTurn).OverAtStart);
                     else
                         _logger.LogWarning("[AutoSteer] The implement's place against the hard boundary can't be read in a U-turn (a corner, a place, a heading or a tool offset that is not a finite number, a fence too big to copy or of more corners than one look measures, or an implement width of {Width} m): AutoSteer off",
                             toolWidth);
                     autoSteerEngaged = false;
                     autoSteerDisengaged = true;
-                    disengageReason = verdict == FenceInTurnWatch.Verdict.FurtherOver ? FenceInTurnReason : FenceInTurnUnreadReason;
+                    disengageReason = verdict != FenceInTurnWatch.Verdict.FurtherOver ? FenceInTurnUnreadReason
+                        : tractorOver ? TractorFenceInTurnReason : FenceInTurnReason;
                     PlayStopAlarm(SoundEffect.UTurnTooClose);
                 }
             }
         }
         else
+        {
             _fenceInTurn.Forget();
+            _tractorInTurn.Forget();
+        }
 
         // (5b'''') The same for a hard obstacle while AutoSteer is bringing the tractor onto a
         // line from the side (engaged off it, a lateral move, another track): on the line the pass
@@ -2646,9 +2730,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
             double lookOffLine = Math.Abs(pos.Speed) > HardFenceGuard.MovingSpeed
                 ? Math.Max(lookAhead, HardFenceGuard.MinLookAhead) : lookAhead;
             double reach = toolWidth / 2 + Math.Abs(config.Tool.Offset);
-            double curvature = HardFenceGuard.Curvature(steerNow, config.Vehicle.Wheelbase, config.Vehicle.MaxSteerAngle);
+            var steering = GuardSteering(steerNow, pos.Speed, config);
             var pivotNow = new Vec3(driftedEasting, driftedNorthing, headingRad);
-            var trail = TrailOf(config);
+            var trail = TrailOf(config, guardPlaced);
             // A low obstacle (a ditch) the implement passes over is not the implement's to keep out of; the
             // tractor's own checks still keep its wheels out (fork only).
             bool implementOverLow = config.Tool.MayPassOverLowObstacles;
@@ -2665,13 +2749,51 @@ public sealed class GpsPipelineService : IGpsPipelineService
                 bool inIt = HardFenceGuard.In(inner, guardPos, guardHeading, reach) > HardFenceGuard.ObstacleMargin;
                 if (!inIt && (turning || (!offLine && !turnedAt))) continue;
                 if (!inIt && HardFenceGuard.HeadingIn(inner, guardPos, guardHeading, reach, offLine ? lookOffLine : lookOnLine,
-                        pivotNow, curvature, trail) <= 0) continue;
+                        pivotNow, steering, trail) <= 0) continue;
                 autoSteerEngaged = false;
                 autoSteerDisengaged = true;
                 disengageReason = inIt ? HardObstacleInReason(i) : HardObstacleReason(i);
                 lock (_stateLock) _autoSteerEngaged = false;
                 _audioService.Play(SoundEffect.UTurnTooClose);
                 break;
+            }
+        }
+
+        // (5b'''') The tractor itself in an obstacle that is not driven through, soft, hard or low, whatever was chosen
+        // at it (fork only). Every way the app steers keeps the tractor out of such an obstacle: a turn's lines, a Go
+        // around bend, the planner's turns (the U-turn distance from it), the way through the headland. A tractor more
+        // than HardFenceGuard.ObstacleMargin inside one has left them all, and nothing else looked at a soft one: the
+        // hard obstacle guard above is the implement's, and only for a hard obstacle. With the search planner a turn
+        // lost far off its path is ended by the official off-path net (more than 4 m off it), the line takes over 40 to
+        // 90 degrees off, and with a turn laid out ahead nothing looks at the way back onto the pass: the beta robot
+        // (Couto da Ribeira, 17 Dec 2026, 15 km/h with the wheels at 15 deg/s) drove the tractor 1.7 m into a soft Go
+        // around obstacle twice with AutoSteer on, until the fence guard stopped it. The pivot is looked at, not the
+        // wheels: with a U-turn distance of 0 the planner keeps only the pivot clear. A state, not a look ahead, so
+        // in any state AutoSteer is on, reversing too. A place or a corner that is no number is counted as in, never as
+        // clear (the planner's obstacle guard counts such an outline as met). Asked and switched off in one step, only for
+        // the time AutoSteer was on when the cycle began (engagement): switched off and on again by a screen while the
+        // cycle ran, the operator's new engagement is not undone here, and the next cycle finds the tractor in it again;
+        // switched off and not on again, it is the operator's own stop, told nothing (as the fence in a turn, #686;
+        // Sourcery on fork #696).
+        if (autoSteerEngaged && boundary is { InnerBoundaries.Count: > 0 })
+        {
+            int tractorIn = TractorInObstacle(boundary, driftedEasting, driftedNorthing, out bool tractorUnread);
+            if (tractorIn >= 0)
+            {
+                BeforeTractorInObstacleStop?.Invoke();
+                bool stop;
+                lock (_stateLock)
+                {
+                    stop = _autoSteerEngaged && _engagements == engagement;
+                    if (stop) _autoSteerEngaged = false;
+                }
+                if (stop)
+                {
+                    autoSteerEngaged = false;
+                    autoSteerDisengaged = true;
+                    disengageReason = tractorUnread ? TractorInObstacleUnreadReason(tractorIn) : TractorInObstacleReason(tractorIn);
+                    PlayStopAlarm(SoundEffect.UTurnTooClose);
+                }
             }
         }
 
@@ -2735,18 +2857,26 @@ public sealed class GpsPipelineService : IGpsPipelineService
             var steerData = _autoSteerService.LastSteerData;
             bool wheelFresh = (DateTime.UtcNow - _autoSteerService.LastSteerDataUtc).TotalSeconds < 0.5;
             // the app's simulator's own wheels on its fixes: a steer module answering then reads a parked tractor's
-            double wheel = double.IsFinite(data.SimulatorWheelDeg) ? data.SimulatorWheelDeg
+            // (only while the simulator is the GPS source: never on a real tractor's fix)
+            double wheel = Simulation.SimulatedWheels.TryRead(data, simulatorEnabled, out double simulated) ? simulated
                 : wheelFresh ? steerData.ActualSteerAngle : double.NaN;
             // the dual antennas' own heading is the body's (the fused one may be held to the antenna's course)
             var con = _configStore.Connections;
             double dual = con.IsDualGps && data.HasDualHeading
                 ? _poseStep.SentenceHeading + con.DualHeadingOffset : double.NaN;
-            implementSteer.OnFix(data, pos, antennaE, antennaN, driftE + hold.OffsetE, driftN + hold.OffsetN,
-                _poseStep.Roll, headingPlane ?? committedLocalPlane, autoSteerEngaged, _poseStep.IsReverse,
-                wheel, hold.IsHolding, dual, _sectionControlService.IsAnySectionOn,
+            implementSteer.OnFix(new ImplementSteerInput
+            {
+                Data = data, Position = pos, AntennaE = antennaE, AntennaN = antennaN,
+                DriftE = driftE + hold.OffsetE, DriftN = driftN + hold.OffsetN,
+                RollDeg = _poseStep.Roll, Plane = headingPlane ?? committedLocalPlane,
+                AutoSteerEngaged = autoSteerEngaged, IsReverse = _poseStep.IsReverse,
+                WheelDeg = wheel, RtkHeld = hold.IsHolding, DualHeadingDeg = dual,
+                AnySectionOn = _sectionControlService.IsAnySectionOn,
                 // the board's own reading (W1, closed, its WORK LED on: in work) unless the operator made its input the
                 // work switch, when Tool > Switches says which level is work
-                con.ImplementGpsWorkSwitch ? _configStore.Tool.IsWorkSwitchActiveLow : true);
+                WorkSwitchActiveLow = con.ImplementGpsWorkSwitch ? _configStore.Tool.IsWorkSwitchActiveLow : true,
+                SimulatorIsSource = simulatorEnabled,
+            });
         }
 
         // ── Step 11: the guidance (GuidanceStep): the line shown, the steering, free drive ──
@@ -2859,6 +2989,8 @@ public sealed class GpsPipelineService : IGpsPipelineService
             Easting = driftedEasting,
             Northing = driftedNorthing,
             Plane = headingPlane, // the plane those metres are in (fork only)
+            // chosen as the source, or a fix of its own still on its way as it is switched off
+            Simulated = simulatorEnabled || double.IsFinite(data.SimulatorWheelDeg),
             Heading = pos.Heading,
             Speed = pos.Speed,
             RollDegrees = _poseStep.Roll,
@@ -2991,7 +3123,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         // (below) so it stays where you put it — it starts on the boundary (pass 0, seeded from
         // NudgeDistance) instead of jumping to the pass nearest a parked tractor. Laterals,
         // nudges and U-turns still change the pass normally; we don't pin it here.
-        noPassOffset = track != null && track.NoPassOffset;
+        noPassOffset = track != null && (track.NoPassOffset || track.IsRow);
 
         // No-headland workflow: substitute the outer-boundary TURN LINE for the
         // missing headland line — the AgOpen model (CTurn.BuildTurnLines): the
@@ -3270,6 +3402,9 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     /// <summary>Why AutoSteer went off at the end of an open curve (AgOpenGPS gsGuidanceStopped, gsPastEndOfCurve).</summary>
     public const string PastEndOfCurveReason = "AutoSteer disengaged - past end of curve";
+    public const string RowEndReason = "AutoSteer disengaged - end of row";
+    public const string RowCaptureLostReason = "AutoSteer disengaged - lost row capture";
+    public const string RowReverseReason = "AutoSteer disengaged - reversing on row";
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
     /// <summary>Why AutoSteer went off before a stretch of a closed track's pass that does not fit
     /// (<see cref="CurveProcessing.PassUnfit"/>). Fork only.</summary>
@@ -3352,13 +3487,50 @@ public sealed class GpsPipelineService : IGpsPipelineService
 
     private static readonly double JoinWithinCos = Math.Cos(JoinWithinDeg * Math.PI / 180.0);
 
+    /// <summary>
+    /// How the tractor steers over the guards' look-ahead (fork only): its wheels at the angle that drives the curvature
+    /// measured on its own way now (<see cref="DrivenCurvature"/>), turning towards <paramref name="askedDeg"/>, the
+    /// angle the line asked, no faster than the steering turns them (AutoSteer › wheel speed as Tune steering measured
+    /// it, else 15°/s, as the simulator and the U-turn warning take it) at <paramref name="speed"/> (m/s; under
+    /// <see cref="HardFenceGuard.MovingSpeed"/> taken as that). Before a curvature is measured (just engaged from
+    /// standing, a jump), the angle asked all along, as before.
+    /// </summary>
+    private HardFenceGuard.Steering GuardSteering(double askedDeg, double speed, ConfigurationStore config)
+    {
+        double wheelbase = config.Vehicle.Wheelbase;
+        double wheelSpeed = GpsSimulationService.WheelSpeed(config.AutoSteer.WheelSpeedDegS);
+        double moving = double.IsFinite(speed) ? Math.Max(Math.Abs(speed), HardFenceGuard.MovingSpeed) : HardFenceGuard.MovingSpeed;
+        return HardFenceGuard.Steering.Towards(_driven.WheelAngleDeg(wheelbase), askedDeg, wheelSpeed / moving,
+            wheelbase, config.Vehicle.MaxSteerAngle);
+    }
+
+    /// <summary>What AutoSteer says when it goes off with the implement, or the tractor itself, about to cross a hard
+    /// outer boundary.</summary>
+    public const string ImplementAcrossFenceReason = "AutoSteer off: the implement is heading across the hard boundary. Steer by hand.";
+
+    /// <inheritdoc cref="ImplementAcrossFenceReason"/>
+    public const string TractorAcrossFenceReason = "AutoSteer off: the tractor is heading across the hard boundary. Steer by hand.";
+
+    /// <summary>Whether a wheel of the tractor, half the track either side of the rear or the front axle's middle, is
+    /// heading out across the fence, looked at as a fixed implement's ends are (<see cref="HardFenceGuard"/>).</summary>
+    private static bool TractorHeadingOut(BoundaryPolygon fence, Vec3 pivot, double lookAhead, in HardFenceGuard.Steering steering,
+        ConfigurationStore config)
+    {
+        double halfTrack = config.Vehicle.TrackWidth / 2, wheelbase = config.Vehicle.Wheelbase;
+        var frontAxle = new Vec3(pivot.Easting + Math.Sin(pivot.Heading) * wheelbase,
+            pivot.Northing + Math.Cos(pivot.Heading) * wheelbase, pivot.Heading);
+        return HardFenceGuard.HeadingOut(fence, pivot, pivot.Heading, halfTrack, lookAhead, pivot, steering) > 0
+            || HardFenceGuard.HeadingOut(fence, frontAxle, pivot.Heading, halfTrack, lookAhead, pivot, steering) > 0;
+    }
+
     /// <summary>A trailed or TBT implement for the guards' look-ahead to pull along the curve steered
-    /// (<see cref="HardFenceGuard.Trail"/>), with the tank's heading now; null for a fixed one.</summary>
-    private HardFenceGuard.Trail? TrailOf(ConfigurationStore config)
+    /// (<see cref="HardFenceGuard.Trail"/>), with the tank's heading now and how far its own GPS finds it turned
+    /// about the pin (<paramref name="slideRad"/>); null for a fixed one.</summary>
+    private HardFenceGuard.Trail? TrailOf(ConfigurationStore config, double slideRad)
     {
         var geometry = Models.Tool.RigGeometry.Geometry(config.Vehicle, config.Tool, config.ActualToolWidth);
         return geometry.Mount is Models.Tool.ToolMount.Trailing or Models.Tool.ToolMount.TBT
-            ? new HardFenceGuard.Trail(geometry, _toolPositionService.TankPosition.Heading)
+            ? new HardFenceGuard.Trail(geometry, _toolPositionService.TankPosition.Heading, slideRad)
             : null;
     }
 
@@ -3371,6 +3543,37 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// was chosen at it and wherever the tractor is from the line.</summary>
     public static string HardObstacleInReason(int inner) =>
         $"AutoSteer off: the implement is in Inner {inner + 1}. Steer by hand.";
+
+    /// <summary>The first obstacle not driven through (any level, any choice) with the point (e, n) more than
+    /// <see cref="HardFenceGuard.ObstacleMargin"/> inside it, or whose place against it can't be read (a point or a
+    /// corner that is no number, <see cref="HardFenceGuard.PointIn"/>: <paramref name="unread"/> true; counted as met,
+    /// never as clear, as the planner's obstacle guard counts such an outline), -1 with none. Fork only.</summary>
+    internal static int TractorInObstacle(Boundary boundary, double easting, double northing, out bool unread)
+    {
+        unread = false;
+        for (int i = 0; i < boundary.InnerBoundaries.Count; i++)
+        {
+            var inner = boundary.InnerBoundaries[i];
+            if (inner.IsDriveThrough || !inner.IsValid) continue;
+            double inBy = HardFenceGuard.PointIn(inner, easting, northing);
+            if (double.IsNaN(inBy)) { unread = true; return i; }
+            if (inBy > HardFenceGuard.ObstacleMargin) return i;
+        }
+        return -1;
+    }
+
+    /// <summary>What AutoSteer says when it goes off with the tractor in the obstacle <paramref name="inner"/> (0-based).</summary>
+    public static string TractorInObstacleReason(int inner) =>
+        $"AutoSteer off: the tractor is in Inner {inner + 1}. Steer by hand.";
+
+    /// <summary>What AutoSteer says when it goes off with the tractor's place against the obstacle
+    /// <paramref name="inner"/> (0-based) not read: a place, or a corner of the obstacle, that is not a number.</summary>
+    public static string TractorInObstacleUnreadReason(int inner) =>
+        $"AutoSteer off: the tractor's place against Inner {inner + 1} can't be read (a place or a corner that is not a number). Steer by hand.";
+
+    /// <summary>A test's look between the cycle finding the tractor in an obstacle and AutoSteer going off for it: where a
+    /// screen's off, or off and on again, comes during a cycle (Sourcery on fork #696).</summary>
+    internal Action? BeforeTractorInObstacleStop { get; set; }
 
     // ══════════════════════════════════════════════════════════════════════
     // Joining a new line at the start of the pass (fork only)
@@ -3416,7 +3619,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
         _lineEntryWasEngaged = autoSteerEngaged;
 
         bool canPlan = autoSteerEngaged && !otherGuidance
-            && track != null && track.Points.Count >= 2 && !track.IsClosed
+            && track != null && track.Points.Count >= 2 && !track.IsClosed && !track.IsRow // a single row is joined where the tractor is
             && headlandLine is { Count: >= 3 } && boundary?.OuterBoundary is { IsValid: true }
             && !_poseStep.IsReverse && !_uTurnStep.IsExecuting;
         bool possible = mode != LineEntryMode.Nearest && canPlan;

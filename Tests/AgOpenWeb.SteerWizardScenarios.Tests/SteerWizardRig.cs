@@ -119,6 +119,7 @@ public sealed class SteerWizardRig : IAsyncDisposable
         services.AddSingleton<IUiTimerFactory>(dispatcher);
         var sp = services.BuildServiceProvider();
 
+        sp.GetRequiredService<AgOpenWeb.Services.SettingRefusalReporter>(); // listening before the first file is read (#1098)
         sp.GetRequiredService<ISettingsService>().Load();
         var configService = sp.GetRequiredService<IConfigurationService>();
         configService.LoadAppSettings();
@@ -236,7 +237,7 @@ public sealed class SteerWizardRig : IAsyncDisposable
         services.AddSingleton<IToolProfileService, ToolProfileService>();
         services.AddSingleton<INtripProfileService, NtripProfileService>();
         services.AddSingleton<IConfigurationService, ConfigurationService>();
-        services.AddSingleton<IElevationLogService, ElevationLogService>();
+        services.AddSingleton<AgOpenWeb.Services.SettingRefusalReporter>(); // what the store refuses (#1098)
         services.AddSingleton<AgOpenWeb.Models.Pipeline.IPipelineIntents, PipelineIntents>();
         services.AddSingleton<IGpsHeadingFusionService, GpsHeadingFusionService>();
         services.AddSingleton<IPositionEstimator, PositionEstimator>();
@@ -489,4 +490,5 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
 internal sealed class NoNetworkInterfaces : ILocalNetworkInfoProvider
 {
     public IReadOnlyList<LocalNetworkAddress> GetIPv4Addresses() => Array.Empty<LocalNetworkAddress>();
+    public bool LoopbackOnly => true; // a real module on the LAN is not heard either
 }

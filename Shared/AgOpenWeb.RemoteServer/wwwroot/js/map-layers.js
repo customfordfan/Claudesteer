@@ -205,8 +205,14 @@ function reanchorCoverage(init) {
 
   // Carry queued (not-yet-drained) delta batches, shifted into the new grid coords.
   for (const b of oldCov.pending) {
-    const c = b.cells;
-    for (let i = 0; i + 2 < c.length; i += 3) { c[i] += offX; c[i + 1] += offY; }
+    if (b.runs) { // runs: x, y, length, value
+      const r = b.runs;
+      for (let i = 0; i + 3 < r.length; i += 4) { r[i] += offX; r[i + 1] += offY; }
+      nc.pending.push(b);
+      continue;
+    }
+    const c = b.cells, st = b.stride || 3;
+    for (let i = 0; i + st - 1 < c.length; i += st) { c[i] += offX; c[i + 1] += offY; }
     nc.pending.push(b);
   }
 
@@ -229,21 +235,34 @@ function drawCoverageSk(canvas) {
     if (cov.pending.length && cov.pending[0].t <= cutoff) {
       // Let the last snapshot go first. While it is held, Skia keeps what it shows by copying the whole target
       // before the first cell is drawn (copy on write): on a big field's 0.1 m grid (3000 x 4000 cells, 48 MB) a
-      // whole-image copy in every frame that paints, while the implement works (fork only).
+      // whole-image copy in every frame that paints, while the implement works.
       if (cov.skImg) { cov.skImg.delete(); cov.skImg = null; }
       const sk = cov.surface.getCanvas(), paint = cov.covPaint, H = cov.height;
       let lastRgb = -1, drained = 0, budget = COV_DRAIN_BUDGET;
       for (const batch of cov.pending) {
         if (batch.t > cutoff) break;
-        const c = batch.cells;
-        let i = batch.off || 0; // resume a batch we ran out of budget on last frame
-        for (; i + 2 < c.length && budget > 0; i += 3) {
-          const x = c[i], y = c[i + 1], v = c[i + 2] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
-          if (v !== lastRgb) { paint.setColor(CK.Color((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, ((v >>> 24) & 0xFF) / 255)); lastRgb = v; covEdgeRgb = v & 0xFFFFFF; }
-          sk.drawRect(CK.XYWHRect(x, H - 1 - y, 1, 1), paint); // flip: high northing at top
-          covCells++; budget--;
+        if (batch.runs) { // a piece of the seed: one rectangle for each run of cells (fork only)
+          const r = batch.runs;
+          let j = batch.off || 0;
+          for (; j + 3 < r.length && budget > 0; j += 4) {
+            const v = r[j + 3] >>> 0;
+            if (v !== lastRgb) { paint.setColor(CK.Color((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, ((v >>> 24) & 0xFF) / 255)); lastRgb = v; covEdgeRgb = v & 0xFFFFFF; }
+            sk.drawRect(CK.XYWHRect(r[j], H - 1 - r[j + 1], r[j + 2], 1), paint);
+            covCells += r[j + 2]; budget--;
+          }
+          if (j + 3 < r.length) { batch.off = j; break; }
+          drained++;
+          continue;
         }
-        if (i + 2 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
+        const c = batch.cells, st = batch.stride || 3; // cells (x, y, argb) or runs (x, y, length, argb)
+        let i = batch.off || 0; // resume a batch we ran out of budget on last frame
+        for (; i + st - 1 < c.length && budget > 0; i += st) {
+          const x = c[i], y = c[i + 1], len = st === 4 ? c[i + 2] : 1, v = c[i + st - 1] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
+          if (v !== lastRgb) { paint.setColor(CK.Color((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF, ((v >>> 24) & 0xFF) / 255)); lastRgb = v; covEdgeRgb = v & 0xFFFFFF; }
+          sk.drawRect(CK.XYWHRect(x, H - 1 - y, len, 1), paint); // flip: high northing at top
+          covCells += len; budget--;
+        }
+        if (i + st - 1 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
         drained++;
       }
       cov.pending.splice(0, drained);
@@ -263,21 +282,38 @@ function drawCoverageSk(canvas) {
       let lastRgb = -1, drained = 0, budget = COV_DRAIN_BUDGET;
       for (const batch of cov.pending) {
         if (batch.t > cutoff) break;
-        const c = batch.cells;
+        if (batch.runs) { // a piece of the seed, as runs (fork only)
+          const r = batch.runs;
+          let j = batch.off || 0;
+          for (; j + 3 < r.length && budget > 0; j += 4) {
+            const v = r[j + 3] >>> 0;
+            if (v !== lastRgb) {
+              cctx.fillStyle = 'rgba(' + ((v >> 16) & 0xFF) + ',' + ((v >> 8) & 0xFF) + ',' + (v & 0xFF) + ',' + (((v >>> 24) & 0xFF) / 255) + ')';
+              lastRgb = v;
+            }
+            cctx.clearRect(r[j], H - 1 - r[j + 1], r[j + 2], 1);
+            cctx.fillRect(r[j], H - 1 - r[j + 1], r[j + 2], 1);
+            covCells += r[j + 2]; budget--;
+          }
+          if (j + 3 < r.length) { batch.off = j; break; }
+          drained++;
+          continue;
+        }
+        const c = batch.cells, st = batch.stride || 3; // cells (x, y, argb) or runs (x, y, length, argb)
         let i = batch.off || 0; // resume a batch we ran out of budget on last frame
-        for (; i + 2 < c.length && budget > 0; i += 3) {
-          const x = c[i], y = c[i + 1], v = c[i + 2] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
+        for (; i + st - 1 < c.length && budget > 0; i += st) {
+          const x = c[i], y = c[i + 1], len = st === 4 ? c[i + 2] : 1, v = c[i + st - 1] >>> 0; // (a<<24)|(r<<16)|(g<<8)|b
           if (v !== lastRgb) {
             cctx.fillStyle = 'rgba(' + ((v >> 16) & 0xFF) + ',' + ((v >> 8) & 0xFF) + ',' + (v & 0xFF) + ',' + (((v >>> 24) & 0xFF) / 255) + ')';
             lastRgb = v;
           }
           // clear+fill = replace (the 2D analogue of BlendMode.Src) so re-emitted edge
           // cells set their exact alpha instead of blending toward opaque.
-          cctx.clearRect(x, H - 1 - y, 1, 1);
-          cctx.fillRect(x, H - 1 - y, 1, 1); // flip: high northing at offscreen top
-          covCells++; budget--;
+          cctx.clearRect(x, H - 1 - y, len, 1);
+          cctx.fillRect(x, H - 1 - y, len, 1); // flip: high northing at offscreen top
+          covCells += len; budget--;
         }
-        if (i + 2 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
+        if (i + st - 1 < c.length) { batch.off = i; break; } // budget hit mid-batch; finish next frame
         drained++;
       }
       cov.pending.splice(0, drained);
@@ -294,13 +330,106 @@ function drawCoverageSk(canvas) {
   const cs = cov.cellSize;
   const minE = cov.originE, minN = cov.originN;
   const maxE = cov.originE + cov.width * cs, maxN = cov.originN + cov.height * cs;
-  if (drawCoverageWorkSk(canvas, minE, minN, maxE, maxN)) return;
-  if (drawCoverageSharpSk(canvas, minE, minN, maxE, maxN)) return;
-  // A screen that draws on the CPU, or no shader: bilinear (Linear), mip-free: smooths the
-  // cell-grid stair-step at the worked-area edge without the per-update mip-regen cost. The
-  // surface is cleared to premultiplied TRANSPARENT, so the boundary fades cleanly to
-  // transparent (no dark fringe).
-  drawImageWorldSk(canvas, cov.skImg, minE, minN, maxE, maxN, CK.FilterMode.Linear, CK.MipmapMode.None);
+  const saves = canvas.getSaveCount();
+  try {
+    clipOutsideCoverageEdges(canvas);
+    if (drawCoverageWorkSk(canvas, minE, minN, maxE, maxN)) return;
+    if (drawCoverageSharpSk(canvas, minE, minN, maxE, maxN)) return;
+    // A screen that draws on the CPU, or no shader: bilinear (Linear), mip-free: smooths the
+    // cell-grid stair-step at the worked-area edge without the per-update mip-regen cost. The
+    // surface is cleared to premultiplied TRANSPARENT, so the boundary fades cleanly to
+    // transparent (no dark fringe).
+    drawImageWorldSk(canvas, cov.skImg, minE, minN, maxE, maxN, CK.FilterMode.Linear, CK.MipmapMode.None);
+  } finally {
+    canvas.restoreToCount(saves); // the clip goes with it
+  }
+}
+
+// ---- The painted cells cut off past a live pass's edge (#1162) ----
+// A cell the implement painted in part holds that share, and the sharp cut (or the bilinear fade) puts
+// the painted area's edge where that share, smoothed between cell centres, is a half. Along a pass at an
+// angle to the cells that wanders up to most of a cell past the swept edge: a bump every metre or two
+// beside the implement, which the edge band, lying inside the edge, does not cover. Each edge line comes
+// with the unworked side on its left (CoverageMapService.EmitPerimeterSide), so the cells are clipped off
+// a strip there, from EDGE_CLIP_IN inside the swept edge (under the band's solid middle) to a cell and
+// EDGE_CLIP_OUT past it, and the band draws the edge. The strip is a path in field metres, clipped through
+// the ground's projection as the cells are drawn. Seen from above it is made again only when the lines or
+// the cell size change (the lines come about twice a second). Tilted, a point behind the near plane
+// projects to a flipped place and would turn the clip inside out, so the strips are cut at the plane as the
+// band's lines are (drawCoverageEdgeSk), and made again every frame. The clip is not anti-aliased: where it
+// starts the band lies over it, and where it ends nothing is painted.
+const EDGE_CLIP_IN = 0.05, EDGE_CLIP_OUT = 0.1; // metres
+let _edgeClip = null, _edgeClipLines = null, _edgeClipCell = 0;
+// The strips' path; near: the least depth (w) a strip's point may have, or 0 seen from above (no cut).
+function makeCoverageEdgeClip(near) {
+  const d0 = EDGE_HALF - EDGE_CLIP_IN, d1 = EDGE_HALF + cov.cellSize + EDGE_CLIP_OUT; // from the line, leftwards
+  // A strip's corner is at most d1 from its line on the ground (a bend's wedge too), so its depth is at most
+  // d1 * SLANT under the line's: the line is cut that much in front of the plane.
+  const M = perspM, m12 = M[12], m13 = M[13], m15 = M[15];
+  const lineNear = near ? near + d1 * Math.hypot(m12, m13) : 0;
+  const depth = (e, n) => m12 * (e - camE) + m13 * (n - camN) + m15;
+  const cmds = [];
+  let quads = 0;
+  // One quad, always counter-clockwise, so where the strips overlap the winding rule keeps them filled.
+  const quad = (ax, ay, bx, by, cx, cy, dx, dy) => {
+    const twice = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay) + (cx - ax) * (dy - ay) - (dx - ax) * (cy - ay);
+    if (!(Math.abs(twice) > 1e-12)) return;
+    const L = CK.LINE_VERB;
+    if (twice > 0) cmds.push(CK.MOVE_VERB, ax, ay, L, bx, by, L, cx, cy, L, dx, dy, CK.CLOSE_VERB);
+    else cmds.push(CK.MOVE_VERB, ax, ay, L, dx, dy, L, cx, cy, L, bx, by, CK.CLOSE_VERB);
+    quads++;
+  };
+  for (const pl of coverageEdges) {
+    let pnx = NaN, pny = NaN; // the left of the step before, while the strip goes on unbroken
+    for (let i = 0; i + 1 < pl.length; i++) {
+      let ae = pl[i].e, an = pl[i].n, be = pl[i + 1].e, bn = pl[i + 1].n;
+      const sx = be - ae, sy = bn - an, l = Math.hypot(sx, sy);
+      if (!(l > 1e-6)) continue;
+      let whole = true;
+      if (near) {
+        const wa = depth(ae, an), wb = depth(be, bn);
+        if (!(wa >= lineNear) && !(wb >= lineNear)) { pnx = NaN; continue; } // behind the plane
+        if (!(wa >= lineNear)) { const t = (lineNear - wa) / (wb - wa); ae += sx * t; an += sy * t; pnx = NaN; }
+        else if (!(wb >= lineNear)) { const t = (lineNear - wa) / (wb - wa); be = ae + sx * t; bn = an + sy * t; whole = false; }
+      }
+      const nx = -sy / l, ny = sx / l; // the left of the step: the unworked side
+      quad(ae + nx * d0, an + ny * d0, be + nx * d0, bn + ny * d0, be + nx * d1, bn + ny * d1, ae + nx * d1, an + ny * d1);
+      // At a bend the two steps' strips leave a wedge on the outer side: filled by one more quad.
+      if (pnx === pnx) quad(ae + pnx * d0, an + pny * d0, ae + nx * d0, an + ny * d0, ae + nx * d1, an + ny * d1, ae + pnx * d1, an + pny * d1);
+      if (whole) { pnx = nx; pny = ny; } else pnx = NaN;
+    }
+  }
+  if (!quads) return null;
+  const path = CK.Path.MakeFromCmds(cmds);
+  if (path) path.setFillType(CK.FillType.Winding);
+  return path || null;
+}
+// The clip, set on the canvas in field metres through the ground's projection (perspM, the camera taken
+// off), and the canvas's matrix put back as it was after it; the caller's restore takes the clip off.
+function clipOutsideCoverageEdges(canvas) {
+  if (EDGE_OFF || !perspM || !perspMInv || !coverageEdges || !coverageEdges.length) return;
+  const M = perspM, flat = Math.abs(M[12]) + Math.abs(M[13]) <= 1e-9 * Math.abs(M[15]);
+  let clip, once = null;
+  if (flat) {
+    if (_edgeClipLines !== coverageEdges || _edgeClipCell !== cov.cellSize) {
+      if (_edgeClip) _edgeClip.delete();
+      _edgeClip = makeCoverageEdgeClip(0);
+      _edgeClipLines = coverageEdges; _edgeClipCell = cov.cellSize;
+    }
+    clip = _edgeClip;
+  } else {
+    clip = once = makeCoverageEdgeClip(1); // the band's near plane: a metre in front of the camera
+  }
+  if (!clip) return;
+  try {
+    canvas.concat(perspM);
+    canvas.concat([1, 0, -camE, 0, 1, -camN, 0, 0, 1]);
+    canvas.clipPath(clip, CK.ClipOp.Difference, false);
+    canvas.concat([1, 0, camE, 0, 1, camN, 0, 0, 1]);
+    canvas.concat(perspMInv);
+  } finally {
+    if (once) once.delete();
+  }
 }
 
 // ---- A sharp edge on the painted area (fork only) ----
@@ -407,7 +536,7 @@ function coverageWork() {
   const pic = IMPLEMENT_PICTURES.find(q => q.id === (tl.picture | 0));
   if (!pic || !pic.work || pic.type !== (tl.type | 0) || !pic.vehicles.includes(veh.type | 0)) return null;
   const tex = workTile(pic.work, toolWidthM() - (tl.overlap || 0),
-    { track: pic.work === 'sprayed' ? Number(veh.trackWidth) || 0 : 0, pair: !!pic.swathSide });
+    { track: pic.work === 'sprayed' ? Number(veh.trackWidth) || 0 : 0, pair: !!pic.swathSide, swaths: pic.swaths || null });
   const way = pic.work === 'rolled' ? 'rolled' : pic.swathSide || null;
   return tex ? { tex, mode: (tl.paintedArea | 0) === PAINTED_AREA.colourWithPattern ? 1 : 0, way } : null;
 }
@@ -548,7 +677,7 @@ function drawCoverageWorkSk(canvas, minE, minN, maxE, maxN) {
 // band ends at the edge of the tool, and its ends are square so it doesn't run past the ends of
 // a pass either (#325). Lines are cut at the near plane (see below). Reloaded fields have no
 // perimeter: the painted area's own cut (drawCoverageSharpSk) keeps their edge sharp, a CPU screen's feathers.
-// One mesh, not a stroke per line (fork only): Skia strokes an anti-aliased path through a CPU
+// One mesh, not a stroke per line: Skia strokes an anti-aliased path through a CPU
 // mask the size of its box on the screen, every frame, and the edge of a job painted live
 // grows with the job: a tester's sprayer in an olive grove had 7 to 3 frames a second with
 // much of the field painted (4 Dec 2026), and 1,000 edges of 18 m drawn in pieces took the
@@ -854,7 +983,7 @@ function lightbarSk(canvas) {
   const SIDE = 7, W = 18, H = 16, GAP = 4;
   // AutoSteer › cm per pixel (AgOpenGPS lightbarCmPerPixel): cm of XTE per lit cell (#110).
   const cpp = Math.max(1, (cfg.cmPerPixel | 0) || 5);
-  const val = tick.crossTrackError || 0, PER = cpp / 100; // + = right of line
+  const val = XteFilter.shown(tick), PER = cpp / 100; // + = right of line (the XTE display filter's, as the readout)
   const lit = Math.min(Math.round(Math.abs(val) / PER), SIDE);
   const steerLeft = val > 0; // lights point the way to STEER
   const litCol = steerLeft ? '#ff7a3d' : '#39FF6A';
@@ -866,7 +995,7 @@ function lightbarSk(canvas) {
   while (k > 0.5 && inner0(k) + SIDE * (W + GAP) * k > 0.47 * vw) k -= 0.05;
   const inner = inner0(k), w = W * k, h = H * k, g = GAP * k, top = lbCy - h / 2;
   // The 14 cells are drawn as five paths (shadows, dark cells, lit cells, upper and lower facets), not four
-  // paths each: 56 paths made and filled in every frame cost a slow tablet a millisecond and more (fork only).
+  // paths each: 56 paths made and filled in every frame cost a slow tablet a millisecond and more.
   const cmds = { shadow: [], dark: [], lit: [], upper: [], lower: [] };
   for (let i = 1; i <= SIDE; i++) {
     const off = inner + (i - 1) * (w + g);

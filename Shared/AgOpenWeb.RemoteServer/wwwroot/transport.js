@@ -16,6 +16,7 @@ window.RemoteTransport = {
    *           onTick?:  (tick:object)=>void,
    *           onCoverageInit?: (init:object)=>void,
    *           onCoverageCells?: (cells:object)=>void,
+   *           onCoverageRuns?: (runs:object)=>void,
    *           onStatusBar?:(status:object)=>void,
    *           onHello?:(clientId:string, features:number)=>void,
    *           onControlState?:(state:object)=>void,
@@ -82,7 +83,7 @@ window.RemoteTransport = {
     window.addEventListener('offline', () => note('the device is offline'));
     window.addEventListener('online', () => note('the device is online'));
 
-    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, HAND_TESTS: 100 /* fork only */, GPS_OUT: 101 /* fork only */, ALL_LINES: 102 /* fork only */ };
+    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, HAND_TESTS: 100 /* fork only */, GPS_OUT: 101 /* fork only */, ALL_LINES: 102 /* fork only */, RESTORE_POINTS: 104 /* fork only */, COVERAGE_RUNS: 30 };
     const td = new TextDecoder();
 
     function decode(buffer) {
@@ -126,7 +127,7 @@ window.RemoteTransport = {
             : null;
           const tlc = i32(); const trackList = new Array(tlc);
           for (let k = 0; k < tlc; k++)
-            trackList[k] = { index: i32(), name: str(), type: str(), active: !!u8(), visible: !!u8() };
+            trackList[k] = { index: i32(), name: str(), type: str(), active: !!u8(), visible: !!u8(), rowSetId: '', rowSetName: '' };
           const hsc = i32(); const headlandSegs = new Array(hsc);
           for (let k = 0; k < hsc; k++)
             headlandSegs[k] = { index: i32(), name: str(), type: str(), offset: f64(), effective: !!u8(), editLine: pts(), endA: { e: f32(), n: f32() }, endB: { e: f32(), n: f32() }, sides: f64() };
@@ -149,11 +150,49 @@ window.RemoteTransport = {
           const entryPath = optPts(), entryOffer = str();
           // The area selected on the map to see what is left to paint in it (fork only).
           const areaSelection = optPts();
+          // The tram passes highlighted near the pass shown (fork only; Tool > Tram), read only when the frame has them.
+          let tramPasses = [], onTramPass = false, tramEvery = 0;
+          if (o + 9 <= dv.byteLength) {
+            const tpc = i32(); tramPasses = new Array(tpc);
+            for (let k = 0; k < tpc; k++) tramPasses[k] = pts();
+            onTramPass = !!u8(); tramEvery = i32();
+          }
+          // SureTrack rows (from GeminiSteer), read only when the frame has them: the visible finite row paths and
+          // whether an SureTrack source pass is being recorded.
+          let rowPaths = [], isSureTrackRecording = false;
+          if (o + 5 <= dv.byteLength) {
+            const rwc = i32(); rowPaths = new Array(rwc);
+            for (let k = 0; k < rwc; k++) rowPaths[k] = pts();
+            isSureTrackRecording = !!u8();
+            if (o + 4 <= dv.byteLength) {
+              const rsc = i32();
+              for (let k = 0; k < rsc; k++) {
+                const id = str(), name = str();
+                if (trackList[k]) { trackList[k].rowSetId = id; trackList[k].rowSetName = name; }
+              }
+            }
+          }
+          // SureTrack cross-width guidance, read only when the frame has it: the active row set, the passes made from
+          // it and the one steered, the passes not steered, the guess-row seams and the field's row sets.
+          let sureTrackActiveRowSetId = '', sureTrackPassCount = 0, sureTrackActivePassNumber = 0;
+          let sureTrackPasses = [], guessRowLines = [], rowSets = [];
+          if (o + 4 <= dv.byteLength) {
+            sureTrackActiveRowSetId = str();
+            sureTrackPassCount = i32(); sureTrackActivePassNumber = i32();
+            const appc = i32(); sureTrackPasses = new Array(appc);
+            for (let k = 0; k < appc; k++) sureTrackPasses[k] = pts();
+            const grlc = i32(); guessRowLines = new Array(grlc);
+            for (let k = 0; k < grlc; k++) guessRowLines[k] = pts();
+            const rsetc = i32(); rowSets = new Array(rsetc);
+            for (let k = 0; k < rsetc; k++)
+              rowSets[k] = { id: str(), name: str(), rowCount: i32(), sourcePassCount: i32(), spacingMeters: f64() };
+          }
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, boundaryKind, boundaryLow, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
-            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection,
+            guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery, rowPaths, isSureTrackRecording,
+            sureTrackActiveRowSetId, sureTrackPassCount, sureTrackActivePassNumber, sureTrackPasses, guessRowLines, rowSets,
           });
           break;
         }
@@ -468,6 +507,30 @@ window.RemoteTransport = {
             implementGps.latitude = f64(); implementGps.longitude = f64();
             implementGps.altitude = f32(); implementGps.hdop = f32();
           }
+          // The host control loop's delivered rate (official #1074; the frame's tail, last): measured Hz, requested Hz,
+          // the worst gap between ticks in the last second (ms), and whether it is running but silent. 0 Hz means
+          // "not measured yet" unless that last flag says otherwise; 0 from a host from before it.
+          let controlLoopHz = 0, controlLoopTargetHz = 0, controlLoopWorstMs = 0, controlLoopStalled = false;
+          if (o + 13 <= dv.byteLength) {
+            controlLoopHz = f32(); controlLoopTargetHz = f32(); controlLoopWorstMs = f32();
+            controlLoopStalled = !!u8();
+          }
+          // The installer lock (fork only; after the control loop's fields): a PIN set, locked now, waiting after
+          // wrong PINs (bits 1, 2, 4), the parts the installer chose (InstallerLockItem bits), the seconds until it locks
+          // again (NaN while locked) and the seconds to wait; null from a host from before it (nothing locked).
+          let installerLock = null;
+          if (o + 13 <= dv.byteLength) {
+            const flags = u8(), items = dv.getUint32(o, true); o += 4;
+            const relockS = f32(), waitS = f32();
+            installerLock = { pinSet: !!(flags & 1), locked: !!(flags & 2), waiting: !!(flags & 4), items, relockS, waitS };
+          }
+          // The distance to the corrections' base (m; NaN while not known) and whether it is a virtual one, worked out by
+          // the network near the tractor (fork only; the frame's tail, last); NaN from a host from before it.
+          let baseDistanceM = NaN, baseIsVirtual = false, baseByRadio = false;
+          if (installerLock && o + 5 <= dv.byteLength) {
+            baseDistanceM = f32(); baseIsVirtual = !!u8();
+            if (o < dv.byteLength) baseByRadio = !!u8(); // ... and whether the corrections come by radio
+          }
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -481,6 +544,8 @@ window.RemoteTransport = {
             devOverlay, gpsToPgnLatencyMs, gpsSentence, dualHeadingMissing, ntripRtcm, systemData,
             gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, simDrivesSteering, sprayer,
             lineTune, onTwoLinks, secondLinks, dataQuality, implementGps, simRealistic, implementSteer,
+            controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled, installerLock,
+            baseDistanceM, baseIsVirtual, baseByRadio,
           });
           break;
         }
@@ -530,6 +595,12 @@ window.RemoteTransport = {
           handlers.onAllLines && handlers.onAllLines(lines);
           break;
         }
+        case TYPE.RESTORE_POINTS: { // fork only: File › Restore Settings, one JSON object (RestorePointService)
+          let rp = null;
+          try { rp = JSON.parse(str()); } catch (e) { console.warn('restore points frame', e); }
+          if (rp) handlers.onRestorePoints && handlers.onRestorePoints(rp);
+          break;
+        }
         case TYPE.NTRIP_MOUNTPOINTS: {
           const seq = i32(), forService = str(), status = str();
           const n = i32(); const items = new Array(n);
@@ -569,7 +640,9 @@ window.RemoteTransport = {
           const gc = i32(); const logs = new Array(gc);
           for (let k = 0; k < gc; k++) logs[k] = { time: str(), level: i32(), message: str() };
           const bugReportStatus = str(), bugReportSendStatus = str();
-          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, bugReportSendStatus });
+          // The frame's tail (fork only): the host's system, for Help › Check for Updates. A host from before it ends here.
+          const platform = o < dv.byteLength ? str() : '';
+          handlers.onAppInfo && handlers.onAppInfo({ version, gitHash, currentLanguage, languages, directories, hotkeys, logs, bugReportStatus, bugReportSendStatus, platform });
           break;
         }
         case TYPE.FIELD_TOOLS: {
@@ -623,6 +696,7 @@ window.RemoteTransport = {
             imuPivot: f64(), imuHeight: f64(), imuOffset: f64(), color: i32(), dualWheels: i32(),
             frontTyre: str(), rearTyre: str(), // as written on the tyres, '' the picture's (fork only)
             cabWidth: f64(), cabLength: f64(), cabBack: f64(), // the cab roof (m), width or length 0 the picture's (fork only)
+            importedPicture: '', // fork: a machine picture's pack id, from the frame's tail (below); none from a host before it
           };
           const gps = {
             isDualGps: !!u8(), dualHeadingOffset: f64(), dualReverseDistance: f64(),
@@ -651,6 +725,7 @@ window.RemoteTransport = {
             trailingMaxAngle: f64(), // a trailed implement's largest angle to the tractor, degrees; 0 none (fork only)
             // fork: none until the frame's tail says otherwise (below); a host from before the setting has none
             steerTrimInWork: 0,
+            importedPicture: '',
           };
           const uturn = { style: i32(), extension: f64(), smoothing: i32(), radius: f64(), distanceFromBoundary: f64(), maxTurnLength: f64(),
             goAroundRadius: f64(), goAroundMargin: f64(), crossGap: f64(), entryMode: i32(), entryStraight: f64(),
@@ -659,7 +734,8 @@ window.RemoteTransport = {
             deadEndWay: u8(),  // at a dead end, the way through the headland: 0 off, 1 ask, 2 drive without asking (fork only)
             teardrop: !!u8(),    // the teardrop U-turn where an obstacle stops the pass (fork only)
             nearCrop: !!u8() };  // U-turns at the field's edge moved towards the crop (fork only)
-          const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8() };
+          const tram = { passes: i32(), display: !!u8(), line: i32(), width: f64(), outerInverted: !!u8(),
+            highlight: false, highlightFirst: 1 }; // the last two come in the frame's tail (fork only)
           const machine = {
             hydraulicLiftEnabled: !!u8(), raiseTime: i32(), lookAhead: f64(), lowerTime: i32(), invertRelay: !!u8(),
             user1: i32(), user2: i32(), user3: i32(), user4: i32(), pinAssignments: rdI32(),
@@ -694,6 +770,13 @@ window.RemoteTransport = {
             sideBalance: i32(), sideMinExtra: i32(),
             // fork: how fast the steering turns the wheels, °/s (0 = not measured; the U-turn slow-down warning)
             wheelSpeed: f64(),
+            // fork: the XTE display filter, cm and s, from the frame's tail (below); as by default from a host before it
+            xteFilterMinCm: 1.5,
+            xteFilterSeconds: 2,
+            // SureTrack rows (from GeminiSteer): defaults until the frame's tail says otherwise (below)
+            isAutoSelectRowEnabled: false, rowCaptureDistance: 1.5, rowCaptureHeadingDegrees: 30,
+            sureTrackRowCount: 1, sureTrackRowSpacing: 1, sureTrackRowLateralOffset: 0, sureTrackRowLongitudinalOffset: 0,
+            sureTrackAlignmentMode: 0, sureTrackAvoidGuessRows: false, sureTrackRowPhaseShift: 0, sureTrackShowGuessRows: true,
           };
           // fork: the extras switched off on the Fork Extras page (ForkExtra bits), then the buttons hidden on the Bar
           // Buttons page (BarButton bits), the last bytes before the frame's tail
@@ -705,7 +788,41 @@ window.RemoteTransport = {
           if (o + 4 <= dv.byteLength) display.fieldCardOpacity = i32();
           // The implement's own steer angle in work, degrees (Tool > Switches; 0 from a host from before it).
           if (o + 8 <= dv.byteLength) tool.steerTrimInWork = f64();
-          handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden });
+          // Machine pictures users imported (fork only, MachinePictureDto): the vehicle's and the tool's choice (a pack's
+          // id or ""), then the packs; a vehicle's a and b are its rear and front axles, an implement's a its hitch and
+          // b.y its work line, in the picture's pixels.
+          let machinePictures = [];
+          if (o + 12 <= dv.byteLength) {
+            vehicle.importedPicture = str(); tool.importedPicture = str();
+            const pn = i32(); machinePictures = new Array(pn);
+            for (let k = 0; k < pn; k++) {
+              const id = str(), name = str(), author = str(), licence = str(), kind = u8();
+              const ppm = f32(), ax = f32(), ay = f32(), bx = f32(), by = f32(), workWidth = f32();
+              const width = i32(), height = i32();
+              machinePictures[k] = { id, name, author, licence, kind, ppm, ax, ay, bx, by, workWidth, width, height };
+            }
+          }
+          // The XTE display filter (fork only; the light bar's number only): minimum deviation, cm, and deviation
+          // duration, s.
+          if (o + 16 <= dv.byteLength) { autosteer.xteFilterMinCm = f64(); autosteer.xteFilterSeconds = f64(); }
+          // The tram passes highlighted on the map (Tool > Tram) and the first of them, 1 = 1R.
+          if (o + 5 <= dv.byteLength) { tram.highlight = !!u8(); tram.highlightFirst = i32(); }
+          // The quick buttons on the bottom bar (QuickButton bits; none from a host from before them).
+          const quickButtons = o + 4 <= dv.byteLength ? i32() >>> 0 : 0;
+          // SureTrack rows (from GeminiSteer): nearest-row capture, then the implement's rows as its sections
+          // give them (count, spacing) and their offsets.
+          if (o + 45 <= dv.byteLength) {
+            autosteer.isAutoSelectRowEnabled = !!u8(); autosteer.rowCaptureDistance = f64(); autosteer.rowCaptureHeadingDegrees = f64();
+            autosteer.sureTrackRowCount = i32(); autosteer.sureTrackRowSpacing = f64();
+            autosteer.sureTrackRowLateralOffset = f64(); autosteer.sureTrackRowLongitudinalOffset = f64();
+          }
+          if (o + 10 <= dv.byteLength) {
+            autosteer.sureTrackAlignmentMode = i32(); autosteer.sureTrackAvoidGuessRows = !!u8();
+            autosteer.sureTrackRowPhaseShift = i32(); autosteer.sureTrackShowGuessRows = !!u8();
+          }
+          // The crop rows in each section (Tool > Sections; one from a host from before them).
+          tool.rowsPerSection = o + 4 <= dv.byteLength ? i32() : 1;
+          handlers.onConfig && handlers.onConfig({ vehicle, gps, roll, tool, uturn, tram, machine, display, autosteer, forkExtrasOff, barButtonsHidden, machinePictures, quickButtons });
           break;
         }
         case TYPE.WIZARD: {
@@ -761,6 +878,14 @@ window.RemoteTransport = {
           // view over `buffer` would throw on the alignment requirement).
           const cells = new Int32Array(buffer.slice(o, o + n * 4));
           handlers.onCoverageCells && handlers.onCoverageCells({ cells });
+          break;
+        }
+        case TYPE.COVERAGE_RUNS: {
+          // The painted ground as runs, the seed of a connecting screen (fork only): flat
+          // [cellX, cellY, length, packedArgb, ...] int32 quads, a run being cells of one row.
+          const n = i32();
+          const runs = new Int32Array(buffer.slice(o, o + n * 4));
+          handlers.onCoverageRuns && handlers.onCoverageRuns({ runs });
           break;
         }
         case TYPE.SOUND: {

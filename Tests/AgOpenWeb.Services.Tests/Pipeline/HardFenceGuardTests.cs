@@ -164,6 +164,26 @@ public class HardFenceGuardTests
     }
 
     [Test]
+    public void An_obstacle_a_drill_held_slid_runs_into_counts()
+    {
+        // The tractor straight north from the origin, the drill 5 m behind a pin 1.7 m behind the rear axle and slid 10°
+        // to the right about it: held so, its right end (3 m out) runs 0.6 m into the tree beside the way; pulled back in
+        // line behind the pin on the way there, it only brushes it.
+        var tree = Tree(3.2, 3, 8, 5);
+        var drill = new ToolGeometry(ToolMount.Trailing, Width: 6, Offset: 0, AttachX: -1.7, TrailingHitchLength: 5,
+            TrailingToolToPivotLength: 0, TankTrailingHitchLength: 0);
+        double h = Rad(-10);
+        var centre = new Vec3(-Math.Sin(h) * 5, -1.7 - Math.Cos(h) * 5, h);
+        double In(double slide) => HardFenceGuard.HeadingIn(tree, centre, h, 3, 12, default,
+            HardFenceGuard.Steering.Constant(0), new HardFenceGuard.Trail(drill, SlideRad: slide));
+        Assert.Multiple(() =>
+        {
+            Assert.That(In(h), Is.EqualTo(0.62).Within(0.1), "held");
+            Assert.That(In(0), Is.EqualTo(0), "taken to come back in line");
+        });
+    }
+
+    [Test]
     public void Going_by_beside_an_obstacle_or_brushing_it_does_not_count()
     {
         var tree = Tree(-1, 10, 1, 12);

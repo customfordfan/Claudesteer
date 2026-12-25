@@ -9,83 +9,25 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using AgOpenWeb.Models.GPS;
-using AgOpenWeb.Services.Interfaces;
 
 namespace AgOpenWeb.Services;
 
 /// <summary>
-/// Logs the ground's height to elevation.csv in the field directory: one header row, then a row per sample once the
-/// vehicle has moved more than 2.9 m (AgOpenGPS's sampling). Each row is the ground under the tractor's antenna, the
-/// antenna taken back down the tractor's own up axis by its height through the roll and the pitch
-/// (<see cref="GroundPoint"/>): its latitude, longitude, easting and northing too, not only its height. The tractor's
-/// receiver only, never an implement's (an implement rises, lowers and works at different heights).
+/// Reads a field's <c>elevation.csv</c>: the ground's height, a row each 2.9 m, as this app logged it before its ground
+/// file (<see cref="Fields.GroundFile"/>, which takes it in once), and AgOpenGPS's <c>Elevation.txt</c>, imported into it.
 ///
-/// <para>Rows written before the <c>pitch</c> column (and AgOpenGPS's <c>Elevation.txt</c>) are the antenna's place
-/// less its height straight down: their <c>pitch</c> cell is empty, and <see cref="Read"/> corrects them from their own
-/// roll (pitch 0) and marks them as older.</para>
+/// <para>Rows written before the <c>pitch</c> column (and AgOpenGPS's) are the antenna's place less its height straight
+/// down: their <c>pitch</c> cell is empty, and <see cref="Read"/> corrects them from their own roll (pitch 0) and marks
+/// them as older.</para>
 ///
-/// <para>Thread: the host loop owns it (the view model logs each fix and flushes on save there).</para>
+/// <para>Thread: no state; the ground map's worker reads, the field's opening imports before it.</para>
 /// </summary>
-public class ElevationLogService : IElevationLogService
+public static class ElevationLogService
 {
     public const string FileName = "elevation.csv";
     public const string Header = "latitude,longitude,elevation,fixQuality,easting,northing,heading,roll,pitch";
     /// <summary>The header before the pitch column: its rows are the antenna less its height straight down.</summary>
     public const string OlderHeader = "latitude,longitude,elevation,fixQuality,easting,northing,heading,roll";
-
-    private const double MinDistanceMeters = 2.9;
-    private const double MinDistanceSq = MinDistanceMeters * MinDistanceMeters;
-
-    private readonly StringBuilder _buffer = new();
-    private double _lastEasting = double.NaN;
-    private double _lastNorthing = double.NaN;
-
-    public bool IsEnabled { get; set; }
-
-    public void LogPoint(double latitude, double longitude, double altitude,
-        double antennaHeight, int fixQuality,
-        double easting, double northing, double heading, double roll, double pitch, double vehicleHeadingDeg)
-    {
-        if (!IsEnabled) return;
-
-        // Distance gate: only log when moved >2.9m
-        if (!double.IsNaN(_lastEasting))
-        {
-            double dx = easting - _lastEasting;
-            double dy = northing - _lastNorthing;
-            if (dx * dx + dy * dy < MinDistanceSq)
-                return;
-        }
-
-        _lastEasting = easting;
-        _lastNorthing = northing;
-
-        // the ground under the antenna, along the tractor's up axis (a roll or pitch that is no reading is 0)
-        double rollUsed = GroundPoint.Angle(roll), pitchUsed = GroundPoint.Angle(pitch);
-        double h = double.IsFinite(antennaHeight) ? antennaHeight : 0;
-        double headingDeg = double.IsFinite(vehicleHeadingDeg) ? vehicleHeadingDeg : heading;
-        var (dE, dN, dUp) = GroundPoint.FromAntenna(headingDeg * Math.PI / 180.0, rollUsed, pitchUsed, h);
-        var (lat, lon) = GroundPoint.Move(latitude, longitude, dE, dN);
-
-        _buffer.AppendLine(string.Format(CultureInfo.InvariantCulture,
-            "{0:F9},{1:F9},{2:F3},{3},{4:F3},{5:F3},{6:F3},{7:F3},{8:F3}",
-            lat, lon, altitude + dUp, fixQuality,
-            easting + dE, northing + dN, heading, rollUsed, pitchUsed));
-    }
-
-    public void Flush(string fieldDirectory)
-    {
-        if (_buffer.Length == 0) return;
-        AppendRows(fieldDirectory, _buffer.ToString());
-        _buffer.Clear();
-    }
-
-    public void Clear()
-    {
-        _buffer.Clear();
-        _lastEasting = double.NaN;
-        _lastNorthing = double.NaN;
-    }
 
     // Plain UTF-8: a byte-order mark shows up as junk before "latitude" in some CSV tools.
     private static readonly Encoding Utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
@@ -122,6 +64,11 @@ public class ElevationLogService : IElevationLogService
         }
         File.Move(temp, path, overwrite: true);
     }
+
+    /// <summary>One row, as <see cref="Header"/> names its cells.</summary>
+    public static string Row(double lat, double lon, double up, int quality, double e, double n, double heading, double roll, double pitch) =>
+        string.Format(CultureInfo.InvariantCulture, "{0:F9},{1:F9},{2:F3},{3},{4:F3},{5:F3},{6:F3},{7:F3},{8:F3}",
+            lat, lon, up, quality, e, n, heading, roll, pitch);
 
     /// <summary>One point of the ground, as <see cref="Read"/> gives it. <see cref="Older"/>: the row was the antenna
     /// less its height straight down (written before the pitch column, or AgOpenGPS's), corrected here from its own roll

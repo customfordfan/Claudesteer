@@ -25,6 +25,11 @@ public sealed class LineWindow
     public const double Behind = 30;
     public const double Ahead = 70;
     public const double ChordM = 1.0;
+    /// <summary>The rear axle this near the line where it was on it last, metres, is still on that part of it: another
+    /// part passing nearer is not taken.</summary>
+    public const double SamePartM = 3;
+    /// <summary>How far along the line either way that part is looked for, metres.</summary>
+    public const double SamePartReachM = 5;
 
     private double[] _cum = new double[256];
     private IReadOnlyList<Vec3>? _points;
@@ -177,20 +182,40 @@ public sealed class LineWindow
 
     /// <summary>The length along the line (in its points' order) of the point nearest (<paramref name="e"/>,
     /// <paramref name="n"/>), and its distance right of the line (in that order). Looked for near the last one, all
-    /// along it on a new line.</summary>
+    /// along it on a new line. While the rear axle is by the part it was on last (<see cref="SamePartM"/>), that part is
+    /// kept: a U-turn's way out crosses its way in, and a tractor half a metre beside the one is nearer the other
+    /// where they cross. Taken by nearness alone, the station jumped 37 m on for half a second and the wheels were
+    /// asked for full lock one way, then the other.</summary>
     private double Project(double e, double n, out double lateral)
     {
-        int segs = _closed ? _count : _count - 1;
-        int lo = 0, hi = segs - 1;
-        if (_hint >= 0)
+        int last = (_closed ? _count : _count - 1) - 1;
+        if (_hint < 0) return Nearest(e, n, 0, last, out lateral, out _, out _);
+        int was = _hint;
+        Around(was, SamePartReachM, last, out int lo, out int hi);
+        if (!_closed || (lo > 0 && hi < last))
         {
-            // within 60 m of the last segment either way
-            lo = _hint; hi = _hint;
-            while (lo > 0 && _cum[_hint] - _cum[lo] < 60) lo--;
-            while (hi < segs - 1 && _cum[hi + 1] - _cum[_hint + 1] < 60) hi++;
-            if (_closed && (lo == 0 || hi == segs - 1)) { lo = 0; hi = segs - 1; }
+            double u = Nearest(e, n, lo, hi, out lateral, out double d2, out bool atEnd);
+            if (d2 <= SamePartM * SamePartM && !atEnd) return u;
         }
-        double best = double.PositiveInfinity, bestU = 0, bestLat = 0;
+        // within 60 m of the last segment either way
+        Around(was, 60, last, out lo, out hi);
+        if (_closed && (lo == 0 || hi == last)) { lo = 0; hi = last; }
+        return Nearest(e, n, lo, hi, out lateral, out _, out _);
+    }
+
+    // the segments within a reach of one, along the line
+    private void Around(int segment, double reachM, int last, out int lo, out int hi)
+    {
+        lo = segment; hi = segment;
+        while (lo > 0 && _cum[segment] - _cum[lo] < reachM) lo--;
+        while (hi < last && _cum[hi + 1] - _cum[segment + 1] < reachM) hi++;
+    }
+
+    // the nearest point on segments lo to hi, which is then the last one; atEnd: where those segments stop and the
+    // line goes on, so a nearer one may lie past it
+    private double Nearest(double e, double n, int lo, int hi, out double lateral, out double distanceSq, out bool atEnd)
+    {
+        double best = double.PositiveInfinity, bestU = 0, bestLat = 0, bestT = 0;
         int bestI = 0;
         var p = _points!;
         int last = _count - 1;
@@ -209,7 +234,7 @@ public sealed class LineWindow
             double d2 = (e - px) * (e - px) + (n - py) * (n - py);
             if (d2 < best)
             {
-                best = d2; bestI = i;
+                best = d2; bestI = i; bestT = tc;
                 double len = Math.Sqrt(len2);
                 bestU = _cum[i] + tc * len;
                 // + right of the direction of the points: the cross product of the segment and the point
@@ -218,6 +243,9 @@ public sealed class LineWindow
         }
         _hint = bestI;
         lateral = bestLat;
+        distanceSq = best;
+        int end = (_closed ? _count : _count - 1) - 1;
+        atEnd = (bestI == lo && lo > 0 && bestT <= 0) || (bestI == hi && hi < end && bestT >= 1);
         return bestU;
     }
 }

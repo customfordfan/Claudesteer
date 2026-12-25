@@ -11,12 +11,24 @@
 // until it ends, then the list is back. It is not a menu panel: tapping the map or opening a menu (a step may need
 // the Boundary menu) leaves it where it is; it folds to its top line. The pack's words are the tester's data:
 // always put in with textContent, never as HTML.
+// This screen's own choices, kept in the browser (localStorage), never sent: the groups of the list folded on their ▸,
+// and the window see-through (◐: its ground at 25 % so the map shows under it, kept as a test starts and ends). The
+// shared folder is the host's (HandTestService.SyncFolder): a cloud drive's folder the pack is read from and the
+// results are written to; opened from the menu with no test being done, the window asks the host to look at it.
 const HandTests = (() => {
   let state = null;        // the frame: { refusal, pack, run, results }
   let open = false;        // the window shown on this screen (always while a test is being done)
   let folded = false;      // folded to its top line (this screen only)
   let noteOpen = false;
   let lastRunId = null;    // the test shown: another one starts unfolded, its note box closed
+  let syncEditOpen = false; // the shared folder's path box shown
+
+  // This screen's choices in the browser; a browser that keeps nothing (private mode) keeps them for the page only.
+  const SEE_KEY = 'agopenweb.handTestsSee', FOLDED_KEY = 'agopenweb.handTestsFolded';
+  const stored = (key, fallback) => { try { const v = localStorage.getItem(key); return v === null ? fallback : v; } catch (_) { return fallback; } };
+  const store = (key, value) => { try { localStorage.setItem(key, value); } catch (_) { /* kept for this page only */ } };
+  let see = stored(SEE_KEY, '0') === '1';
+  const foldedGroups = new Set((() => { try { const a = JSON.parse(stored(FOLDED_KEY, '[]')); return Array.isArray(a) ? a.map(String) : []; } catch (_) { return []; } })());
 
   const $ = id => document.getElementById(id);
   const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -78,7 +90,16 @@ const HandTests = (() => {
       const groups = new Map();
       for (const t of pack.tests) (groups.get(t.group) || groups.set(t.group, []).get(t.group)).push(t);
       for (const [group, tests] of groups) {
-        list.appendChild(el('div', 'ht-group', group));
+        // The group's header folds its tests (this screen's choice, kept by the group's name).
+        const shut = foldedGroups.has(String(group));
+        const head = el('button', 'ht-group');
+        head.setAttribute('aria-expanded', shut ? 'false' : 'true');
+        head.appendChild(el('span', 'ht-tri', shut ? '▸' : '▾'));
+        head.appendChild(el('span', 'ht-gname', group));
+        head.appendChild(el('span', 'ht-gcount', String(tests.length)));
+        head.addEventListener('click', e => { e.stopPropagation(); foldGroup(String(group)); });
+        list.appendChild(head);
+        if (shut) continue;
         for (const t of tests) {
           const row = el('button', 'ht-test');
           row.appendChild(el('span', 'ht-n', String(t.id)));
@@ -94,6 +115,30 @@ const HandTests = (() => {
       }
     }
     $('ht-summary').value = summary();
+    renderSync();
+  }
+
+  function foldGroup(group) {
+    if (foldedGroups.has(group)) foldedGroups.delete(group); else foldedGroups.add(group);
+    store(FOLDED_KEY, JSON.stringify([...foldedGroups]));
+    render();
+  }
+
+  // The shared folder (HandTestService.SyncFolder): where it is, when it was last looked at and what that did.
+  const timeOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }); };
+  function renderSync() {
+    const sy = (state && state.sync) || {};
+    const lines = [];
+    if (!sy.folder) lines.push(sy.status || tr('No shared folder: the tests are loaded from a file (Load Tests…) and the results stay on this computer.'));
+    else {
+      lines.push((sy.busy ? '⏳ ' : '') + sy.folder);
+      if (sy.status) lines.push((sy.at ? timeOf(sy.at) + ' · ' : '') + sy.status);
+      if (sy.results) lines.push(tr('Your results go there as {file}', { file: sy.results }));
+    }
+    $('ht-syncline').textContent = lines.join('\n');
+    $('ht-syncnow').disabled = !sy.folder || !!sy.busy;
+    $('ht-syncfind').disabled = !!sy.busy;
+    $('ht-syncedit').hidden = !syncEditOpen;
   }
 
   function pick(t) {
@@ -196,6 +241,9 @@ const HandTests = (() => {
       : '';
     win.classList.toggle('ht-folded', folded);
     $('ht-fold').textContent = folded ? '▴' : '▾';
+    win.classList.toggle('ht-see', see);
+    $('ht-see').setAttribute('aria-pressed', see ? 'true' : 'false');
+    $('ht-see').title = see ? tr('Make the window solid') : tr('See the map through the window');
     $('ht-close').hidden = !!run;          // a test being done ends with its verdict or Stop Test
     $('ht-listview').hidden = !!run;
     $('ht-testview').hidden = !run;
@@ -446,12 +494,33 @@ const HandTests = (() => {
 
   function wire() {
     const on = (id, f) => $(id).addEventListener('click', e => { e.stopPropagation(); f(); });
-    $('fm-handtests').addEventListener('pointerdown', e => { e.stopPropagation(); lnCloseAll(); open = true; folded = false; render(); });
+    $('fm-handtests').addEventListener('pointerdown', e => {
+      e.stopPropagation(); lnCloseAll(); open = true; folded = false; render();
+      // The list opened with no test being done: the host looks at the shared folder (a newer pack, the results).
+      if (!running() && state && state.sync && state.sync.folder) transport.send('handtest.sync');
+    });
     $('fm-bugreport').addEventListener('pointerdown', onBugReportOpened);
     $('br-submit').addEventListener('pointerdown', onBugReportMade);
     document.addEventListener('pointerdown', holdCreate, true);
     on('ht-close', () => { open = false; render(); });
     on('ht-fold', () => { folded = !folded; render(); });
+    on('ht-see', () => { see = !see; store(SEE_KEY, see ? '1' : '0'); render(); });
+    on('ht-syncnow', () => transport.send('handtest.sync'));
+    on('ht-syncfind', () => transport.send('handtest.findFolder'));
+    on('ht-syncset', () => {
+      syncEditOpen = !syncEditOpen;
+      if (syncEditOpen) $('ht-syncpath').value = (state && state.sync && state.sync.folder) || '';
+      render();
+      if (syncEditOpen) $('ht-syncpath').focus();
+    });
+    on('ht-syncuse', () => {
+      const path = $('ht-syncpath').value.replace(/[\r\n\t]/g, ' ').trim();
+      if (!path) return;
+      transport.send('handtest.folder|' + path);
+      syncEditOpen = false;
+      render();
+    });
+    on('ht-syncnone', () => { transport.send('handtest.folder|'); syncEditOpen = false; render(); });
     on('ht-load', () => $('ht-file').click());
     $('ht-file').addEventListener('change', () => {
       const f = $('ht-file').files[0];

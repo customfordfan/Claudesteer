@@ -24,6 +24,8 @@ namespace AgOpenWeb.RemoteServer.Tests;
 [TestFixture]
 public class ImplementReceiverCardTests
 {
+    private const int Tail = TractorRollTurnCardTests.ControlLoopBytes + TractorRollTurnCardTests.InstallerLockBytes + InstallerLockPageTests.After;
+
     private static StatusDto Base()
     {
         var settings = Substitute.For<ISettingsService>();
@@ -53,7 +55,7 @@ public class ImplementReceiverCardTests
     {
         byte[] on = WireCodec.EncodeStatus(Base() with { ImplementGps = Gps() });
         byte[] off = WireCodec.EncodeStatus(Base());
-        int at = on.Length - 24;
+        int at = on.Length - 24 - Tail;
         Assert.Multiple(() =>
         {
             Assert.That(on[at - 1], Is.EqualTo(1), "there");
@@ -61,7 +63,7 @@ public class ImplementReceiverCardTests
             Assert.That(BitConverter.ToDouble(on, at + 8), Is.EqualTo(-9.1234567));
             Assert.That(BitConverter.ToSingle(on, at + 16), Is.EqualTo(112.4f));
             Assert.That(BitConverter.ToSingle(on, at + 20), Is.EqualTo(0.62f));
-            Assert.That(off[^1], Is.EqualTo(0), "with the implement GPS off only the byte that says none");
+            Assert.That(off[^(1 + Tail)], Is.EqualTo(0), "with the implement GPS off only the byte that says none");
         });
     }
 
@@ -69,7 +71,7 @@ public class ImplementReceiverCardTests
     public void The_page_reads_them_only_when_the_frame_has_them_and_a_frame_without_them_still_reads()
     {
         byte[] frame = WireCodec.EncodeStatus(Base() with { ImplementGps = Gps() });
-        byte[] older = frame[..^25]; // a host from before: the frame ends where the implement steering ends
+        byte[] older = frame[..^(25 + Tail)]; // a host from before: the frame ends where the implement steering ends
         Assert.Multiple(() =>
         {
             Assert.That(RunTransport(frame), Is.EqualTo("38.7123456 -9.1234567 112.40 0.62|"));

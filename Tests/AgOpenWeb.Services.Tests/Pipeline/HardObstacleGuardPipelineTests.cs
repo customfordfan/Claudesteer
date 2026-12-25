@@ -12,6 +12,7 @@ using AgOpenWeb.Models.State;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.AutoSteer;
 using AgOpenWeb.Services.Coverage;
+using AgOpenWeb.Services.Implement;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Pipeline;
 using AgOpenWeb.Services.Section;
@@ -81,7 +82,7 @@ public class HardObstacleGuardPipelineTests
         config.Vehicle.ThreePointHitchLength = config.Vehicle.FrontHitchLength = System.Math.Abs(Hitch);
         config.Tool.WorkingPointFromHitch = 0;
         config.Guidance.UTurnRadius = 8;
-        config.Guidance.UTurnExtension = 2;
+        config.Guidance.UTurnExtension = 3; // the shortest the setting takes (official #1099)
         config.Guidance.UTurnDistanceFromBoundary = 2;
 
         _gpsService = new GpsService();
@@ -359,6 +360,66 @@ public class HardObstacleGuardPipelineTests
             Assert.That(d.OffAtN, Is.Not.Null, "AutoSteer went off");
             Assert.That(d.Last.DisengageReason, Is.EqualTo(GpsPipelineService.HardObstacleReason(0)));
             Assert.That(d.WorstIn, Is.EqualTo(0));
+        });
+    }
+
+    // A towed implement in place of the front boom: its pin 1.5 m behind the rear axle, its line 3 m behind the pin.
+    private void Towed(double width)
+    {
+        var config = ConfigurationStore.Instance;
+        config.Tool.IsToolFrontFixed = false;
+        config.Tool.IsToolTrailing = true;
+        config.Vehicle.HitchLength = 1.5;
+        config.Tool.TrailingHitchLength = 3;
+        config.Tool.SetSectionWidth(0, width * 100);
+        config.Tool.Width = width;
+        config.Tool.Overlap = width - Width; // the passes 12 m apart, as with the boom
+    }
+
+    [Test]
+    public void A_U_turn_driven_wide_takes_AutoSteer_off_for_the_tractor_ahead_of_a_towed_implement()
+    {
+        Towed(width: 3);
+        Open(pass: 4, hardFence: true);
+        double over = 0; // the furthest the pivot got over the fence, m
+        var d = DriveNorth(4, 120, 900, _ => over = Math.Max(over, OutsideField(_driving!.E, _driving.N)), turnSteerShare: 0.45);
+        over = Math.Max(over, OutsideField(d.E, d.N));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(d.OffAtN, Is.Not.Null, "AutoSteer stayed on with the tractor over the fence");
+            Assert.That(d.Last.DisengageReason, Is.EqualTo(GpsPipelineService.TractorFenceInTurnReason));
+            Assert.That(over, Is.GreaterThan(HardFenceGuard.Margin).And.LessThan(0.8), "half a metre over, a cycle's travel more at most");
+        });
+    }
+
+    [Test]
+    public void A_U_turn_driven_wide_is_stopped_as_soon_with_the_implements_GPS_coming_and_going([Values(0, 1, 2, 3)] int everyCycles)
+    {
+        // A towed implement 12 m wide, its end outside the tractor in the turn. Its GPS, 1° from the model, is trusted
+        // for some cycles and not for as many: each change measured the turn's start afresh.
+        Towed(width: 12);
+        var gps = new ImplementSectionHeading();
+        _pipeline.ImplementHeading = gps;
+        Open(pass: 4, hardFence: true);
+        double over = 0; // the furthest a point of the implement got over the fence by the model, m
+        var d = DriveNorth(4, 120, 900, i =>
+        {
+            if (!_toolPosition.HasPosition) return;
+            var p = _toolPosition.ToolPosition;
+            double h = _toolPosition.ToolHeading;
+            for (double a = -Reach; a <= Reach; a += 0.25)
+                over = Math.Max(over, OutsideField(p.Easting + Math.Cos(h) * a, p.Northing - Math.Sin(h) * a));
+            bool trusted = everyCycles > 0 && i / everyCycles % 2 == 1;
+            gps.Set(trusted ? Math.PI / 180 : 0, Environment.TickCount64);
+            gps.Place(_toolPosition.HitchPosition, p, h, SpeedKmh / 3.6, Environment.TickCount64);
+        }, turnSteerShare: 0.45);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(d.OffAtN, Is.Not.Null, "AutoSteer stayed on with the implement over the fence");
+            Assert.That(d.Last.DisengageReason, Is.EqualTo(GpsPipelineService.FenceInTurnReason));
+            Assert.That(over, Is.LessThan(0.8), "half a metre over, a cycle's travel and the 1° more at most");
         });
     }
 
@@ -640,31 +701,37 @@ public class HardObstacleGuardPipelineTests
     [TestCase(double.NaN)]
     [TestCase(double.PositiveInfinity)]
     [TestCase(double.NegativeInfinity)]
-    public void A_tool_offset_that_is_not_a_finite_number_is_0_and_the_turn_is_driven_as_planned(double offset)
+    public void A_tool_offset_that_is_not_a_finite_number_is_refused_and_the_turn_is_driven_as_planned(double offset)
     {
-        // The tool offset is always a number (ToolConfig.Offset): one that was not, put in the turn, made every cycle
-        // throw where the line is offset (CurveProcessing: NaN), or held it in the hard obstacle check across an
-        // endless reach (an infinity, with a hard obstacle in the field: this one), and before the in-turn watch read
-        // the offset as unknown and took AutoSteer off (Sourcery on fork #686). Now it is 0, as a profile with one
-        // reads (ToolOffsetFiniteTests), and the turn driven as planned keeps the boom inside the fence with
-        // AutoSteer on. The watch still reads a centre that is not a finite number as unknown
+        // The tool offset is always a number: one that was not, put in the turn, made every cycle throw where the
+        // line is offset (CurveProcessing: NaN), or held it in the hard obstacle check across an endless reach (an
+        // infinity, with a hard obstacle in the field: this one), and before the in-turn watch read the offset as
+        // unknown and took AutoSteer off (Sourcery on fork #686). The store refuses it now and keeps the offset it
+        // had (official #1099; fork #688 read it as 0), and the turn driven as planned keeps the boom inside the
+        // fence with AutoSteer on. The watch still reads a centre that is not a finite number as unknown
         // (FenceInTurnWatchTests).
         Open(pass: 4, hardFence: true);
+        var store = ConfigurationStore.Instance;
+        double before = store.Tool.Offset;
         bool set = false;
         double read = double.NaN;
+        int refused = 0;
         var d = DriveNorth(4, 120, 900, i =>
         {
             if (!set && _results.Count > 0 && _results[^1].YouTurn is { IsExecuting: true })
             {
                 set = true;
-                ConfigurationStore.Instance.Tool.Offset = offset;
-                read = ConfigurationStore.Instance.Tool.Offset;
+                using var sent = SettingSource.Command(store, "test");
+                store.Tool.Offset = offset;
+                read = store.Tool.Offset;
+                refused = sent.Refused.Count;
             }
         });
         Assert.Multiple(() =>
         {
             Assert.That(set, Is.True, "the offset was set in the turn");
-            Assert.That(read, Is.EqualTo(0), "an offset that is not a number is 0");
+            Assert.That(read, Is.EqualTo(before), "an offset that is not a number is refused, the one before kept");
+            Assert.That(refused, Is.EqualTo(1));
             Assert.That(d.OffAtN, Is.Null, d.Last.DisengageReason);
             Assert.That(d.FenceOver, Is.EqualTo(0), "driven as planned, the boom stays inside the fence");
         });

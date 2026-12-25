@@ -14,9 +14,17 @@ namespace AgOpenWeb.Models.ImplementSteer;
 /// while the difference's spread is at most <see cref="FullTrustDeg"/>, none at <see cref="NoTrustDeg"/> or more, or while
 /// the difference itself is over <see cref="MaxOffsetDeg"/> (a map that far off is not this ground). A wrong map (shifted,
 /// another field's, a stretch regraded since) is found under the tractor, and the planner falls back to the ground held as
-/// it is now (phase 5). A wrong stretch ahead the tractor has not reached yet can't be found: that is the cost of a wrong
-/// map, paid where the tractor first meets it (phase 3's check then takes those cells out). Phase 3's live check (<see cref="TerrainMapCheck"/>) still takes the cells
-/// out for good; this is the quicker, softer gate.
+/// it is now (phase 5). Phase 3's live check (<see cref="TerrainMapCheck"/>) still takes the cells out for good; this is
+/// the quicker, softer gate.
+///
+/// <para><b>Dropped at once.</b> Averaged over 20 m the trust would go on for metres into ground changed since the map was
+/// logged. So the difference is also followed over the last <see cref="StopWindowM"/> metres, and where that leaves what it
+/// was by more than <see cref="StopDeg"/> the map is not used from that fix on (<see cref="Stopped"/>), until the two have
+/// agreed as before for <see cref="BackM"/> metres running: past the changed stretch the map is right again. A difference
+/// that never goes back (<see cref="NewStartM"/>) is taken as the map's own, and the trust is earned afresh. It needs only
+/// the pass being driven (T, 22 Dec 2026: fields of terraces are not driven side by side, "the tractor can be used to tell
+/// if the map is bad"). The changed ground ahead the tractor has not reached yet can't be known: coming to it the plan is
+/// made for what the map promised, for a few metres, once.</para>
 ///
 /// <para>Distance is the tractor's own travel, so the trust is the same at any speed and fix rate. Pure state, nothing
 /// allocated; one thread (the GPS cycle's in phase 8). Values Simulator-only.</para>
@@ -35,9 +43,19 @@ public sealed class MapPreviewTrust
     /// <summary>Under this speed the tractor's IMU is not compared (standing, nothing new is learnt).</summary>
     public const double MinSpeed = 0.5;
 
+    /// <summary>The metres the difference is followed over to drop a map at once. Simulator-only value.</summary>
+    public const double StopWindowM = 1.5;
+    /// <summary>How far, degrees, the difference may leave what it was before the map is dropped. Simulator-only value.</summary>
+    public const double StopDeg = 1.0;
+    /// <summary>The metres of agreeing as before that bring a dropped map back. Simulator-only value.</summary>
+    public const double BackM = 5;
+    /// <summary>A map dropped this many metres is judged afresh, by the difference as it is now.</summary>
+    public const double NewStartM = 300;
+
     private const double Deg = 180.0 / Math.PI;
     private double _meanR, _sqR, _meanP, _sqP, _checked;
     private double _lastE = double.NaN, _lastN;
+    private double _nowR, _nowP, _stoppedM, _backM;
 
     /// <summary>The trust now, 0 to 1.</summary>
     public double Trust { get; private set; }
@@ -46,6 +64,8 @@ public sealed class MapPreviewTrust
     /// <summary>The difference's mean, degrees, east and north.</summary>
     public double OffsetEastDeg => _meanR;
     public double OffsetNorthDeg => _meanP;
+    /// <summary>Dropped at once: the map and the tractor have parted, and not come back together yet.</summary>
+    public bool Stopped { get; private set; }
     /// <summary>Metres of the window the map has been checked over.</summary>
     public double CheckedM => _checked;
 
@@ -53,6 +73,7 @@ public sealed class MapPreviewTrust
     {
         _meanR = _sqR = _meanP = _sqP = _checked = 0;
         _lastE = double.NaN;
+        Stopped = false;
         Trust = 0;
         SpreadDeg = double.NaN;
     }
@@ -67,7 +88,7 @@ public sealed class MapPreviewTrust
         _lastE = e; _lastN = n;
         if (!(Math.Abs(speed) >= MinSpeed) || !double.IsFinite(rollDeg) || !(ds > 0) || ds > 5) return Trust;
         double me = e + Math.Sin(headingRad) * wheelbase / 2, mn = n + Math.Cos(headingRad) * wheelbase / 2;
-        if (!map.TryAttitude(me, mn, headingRad, out var at))
+        if (!map.TryCheckSlope(me, mn, out var shown))
         {
             // no map here: what was checked fades as the tractor goes on
             _checked *= Math.Exp(-ds / WindowM);
@@ -77,11 +98,28 @@ public sealed class MapPreviewTrust
         double a = Math.Min(1, ds / WindowM);
         // compared as slopes on the ground (east and north), not as roll and pitch: a map tilted as a whole differs by the
         // same everywhere, which the planner takes out, whichever way the tractor turns
-        double p = double.IsFinite(pitchDeg) ? pitchDeg : at.PitchDeg;
+        double p = double.IsFinite(pitchDeg) ? pitchDeg : shown.PitchDeg(headingRad);
         var felt = GroundGradient.FromAttitude(headingRad, rollDeg, p);
-        var shown = GroundGradient.FromAttitude(headingRad, at.RollDeg, at.PitchDeg);
         double dr = Math.Atan(felt.East - shown.East) * Deg, dp = Math.Atan(felt.North - shown.North) * Deg;
-        if (_checked <= 0) { _meanR = dr; _meanP = dp; _sqR = dr * dr; _sqP = dp * dp; }
+        if (_checked <= 0 && !Stopped) { _nowR = dr; _nowP = dp; StartFrom(dr, dp); }
+        double now = 1 - Math.Exp(-ds / StopWindowM);
+        _nowR += (dr - _nowR) * now;
+        _nowP += (dp - _nowP) * now;
+        bool parted = Math.Abs(_nowR - _meanR) > StopDeg || Math.Abs(_nowP - _meanP) > StopDeg;
+        if (parted && !Stopped)
+        {
+            // nothing to come back to until the map has been checked: judged from here
+            if (_checked < MinCheckedM) StartFrom(_nowR, _nowP);
+            else { Stopped = true; _stoppedM = _backM = 0; }
+        }
+        if (Stopped)
+        {
+            _stoppedM += ds;
+            _backM = parted ? 0 : _backM + ds;
+            if (_backM >= BackM) { Stopped = false; _sqR = _meanR * _meanR; _sqP = _meanP * _meanP; }
+            else if (_stoppedM >= NewStartM) { Stopped = false; StartFrom(_nowR, _nowP); }
+            else { Trust = 0; return Trust; }
+        }
         _meanR += (dr - _meanR) * a; _sqR += (dr * dr - _sqR) * a;
         _meanP += (dp - _meanP) * a; _sqP += (dp * dp - _sqP) * a;
         _checked = Math.Min(WindowM, _checked + ds);
@@ -89,11 +127,17 @@ public sealed class MapPreviewTrust
         return Trust;
     }
 
+    private void StartFrom(double r, double p)
+    {
+        _checked = 0;
+        _meanR = r; _meanP = p; _sqR = r * r; _sqP = p * p;
+    }
+
     private void Update()
     {
         double sr = Math.Sqrt(Math.Max(0, _sqR - _meanR * _meanR)), sp = Math.Sqrt(Math.Max(0, _sqP - _meanP * _meanP));
         SpreadDeg = Math.Max(sr, sp);
-        double t = _checked < MinCheckedM || Math.Abs(_meanR) > MaxOffsetDeg || Math.Abs(_meanP) > MaxOffsetDeg ? 0
+        double t = Stopped || _checked < MinCheckedM || Math.Abs(_meanR) > MaxOffsetDeg || Math.Abs(_meanP) > MaxOffsetDeg ? 0
             : Math.Clamp((NoTrustDeg - SpreadDeg) / (NoTrustDeg - FullTrustDeg), 0, 1);
         Trust = t;
     }

@@ -70,7 +70,12 @@ public sealed record ChainGeometry
 /// <param name="Memory">How much of the ground's memory (phase 7, <see cref="SlipMemory"/>: the tractor's extra slip
 /// where the body is) the body slides: 1 as much as the tractor's rear axle did there. Learned on the job
 /// (<see cref="MemoryGainLearner"/>).</param>
-public readonly record struct SlipCoefficients(double Gravity, double Curve, double Push, double Rate = 0, double Memory = 1)
+/// <param name="PullGrade">k_d: radians of slip per unit of sin(downhill grade) times the sine of the angle the body behind
+/// stands at to this one: it pulls the hitch at that angle and drags the axle ahead of it into the curve, going downhill
+/// less (or it pushes), uphill more (<see cref="UphillShare"/>). What it pulls on the level is in the curve's own
+/// term.</param>
+public readonly record struct SlipCoefficients(double Gravity, double Curve, double Push, double Rate = 0, double Memory = 1,
+    double PullGrade = 0)
 {
     /// <summary>A trailed implement on typical tyres with its openers in the ground. Simulator-only values: a least
     /// squares fit of the slide simulator's drawbar planter, semi-mounted drill and tow-between seeder's tool on 5 and 8°
@@ -85,6 +90,20 @@ public readonly record struct SlipCoefficients(double Gravity, double Curve, dou
     /// <summary>The tractor's rear axle (its crab on a side hill, and the front axle's pull in a turn). Simulator-only
     /// values (the same fit, the row-crop tractor with each implement).</summary>
     public static readonly SlipCoefficients Tractor = new(0.14, 0.015, 0, 0.6);
+
+    /// <summary>How much of <see cref="PullGrade"/> counts uphill. Simulator-only value: with all of it the tow-between at
+    /// 12 mph was 1 cm further off its line up a 14 % curve, with none its worst moments there gained nothing.</summary>
+    public const double UphillShare = 0.4;
+
+    /// <summary>The slip a grade gives by the pull of the body behind, <paramref name="joint"/> the angle from its heading to this
+    /// body's (radians), on ground pitched <paramref name="pitchDeg"/> (degrees, + nose up).</summary>
+    public double PullSlip(double joint, double pitchDeg)
+    {
+        if (PullGrade == 0) return 0;
+        double down = double.IsFinite(pitchDeg) ? -Math.Sin(pitchDeg * Math.PI / 180) : 0;
+        if (down < 0) down *= UphillShare;
+        return PullGrade * down * Math.Sin(joint);
+    }
 
     /// <summary>None: the live bias alone.</summary>
     public static readonly SlipCoefficients None = new(0, 0, 0);
@@ -104,6 +123,17 @@ public sealed record ChainSlips(SlipCoefficients Tractor, SlipCoefficients Tank,
 {
     /// <summary>The simulator-only values of <see cref="SlipCoefficients"/>.</summary>
     public static readonly ChainSlips Default = new(SlipCoefficients.Tractor, SlipCoefficients.Tank, SlipCoefficients.Implement);
+
+    /// <summary>The values for a rig: <see cref="Default"/>, and for a tow-between how a grade changes the load's pull on the
+    /// axles ahead of it (<see cref="SlipCoefficients.PullGrade"/>). Simulator-only values: a least squares fit of the slide
+    /// simulator's rigs held on circles of 25 to 60 m on grades of 0 to 14 % (tractor -0.43, tank -0.3), then the tractor's
+    /// nearly whole and the tank's at two fifths: with it whole, a tow-between at 6 mph diving into a curve was 2 cm further
+    /// off at its worst moments. One body behind the tractor pulls it far less (-0.17), and counted it steered no better: a
+    /// drawbar planter in a curve down a 14 % grade gained 1 mm, and a drill coming onto a pass from the headland was up to
+    /// 3 cm further off at its worst moments. A mounted implement pulls at no angle.</summary>
+    public static ChainSlips For(ChainGeometry g) => g.Kind == ChainKind.TowBetween
+        ? Default with { Tractor = Default.Tractor with { PullGrade = -0.40 }, Tank = Default.Tank with { PullGrade = -0.12 } }
+        : Default;
 }
 
 /// <summary>
@@ -177,7 +207,8 @@ public static class ChainModel
     {
         if (Math.Abs(s.Speed) < SlipSpeed) return 0;
         double kappa = Curvature(s, g);
-        return k.Slip(s.TractorRoll, s.Pitch, s.Speed, kappa) + k.Rate * kappa + MemorySlip(k.Memory, s.TractorMemory) + s.RearBias;
+        return k.Slip(s.TractorRoll, s.Pitch, s.Speed, kappa) + k.Rate * kappa + (g.Bodies > 0 ? k.PullSlip(s.Heading - s.Psi1, s.Pitch) : 0)
+            + MemorySlip(k.Memory, s.TractorMemory) + s.RearBias;
     }
 
     public static double ImplementSlip(in ChainState s, ChainGeometry g, SlipCoefficients k) =>
@@ -189,7 +220,7 @@ public static class ChainModel
     public static double TankSlip(in ChainState s, ChainGeometry g, SlipCoefficients k) =>
         Math.Abs(s.Speed) < SlipSpeed ? 0
         : k.Slip(0.5 * (s.TractorRoll + s.ImplementRoll) + s.TankRollShift, s.Pitch, s.Speed, Curvature(s, g))
-          + MemorySlip(k.Memory, s.TankMemory) + s.TankBias;
+          + k.PullSlip(s.Psi1 - s.Psi2, s.Pitch) + MemorySlip(k.Memory, s.TankMemory) + s.TankBias;
 
     /// <summary>Move the chain on by <paramref name="dt"/> seconds with its inputs held, in steps of at most
     /// <see cref="MaxStep"/>.</summary>

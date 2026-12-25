@@ -17,7 +17,20 @@ public record TrackDto(string Id, string Name, int Type, IReadOnlyList<Vec2Dto> 
 /// name, a display type label (Line/Curve/Path/Contour — derived host-side like native's
 /// TracksDialog), and the active/visible flags. Carries NO points (the manager only
 /// lists/selects); the render geometry rides SceneDto.Tracks.</summary>
-public record TrackInfoDto(int Index, string Name, string Type, bool Active, bool Visible);
+public record TrackInfoDto(int Index, string Name, string Type, bool Active, bool Visible,
+    string? RowSetId = null, string? RowSetName = null);
+
+/// <summary>Summary of an available SureTrack row set in the open field.</summary>
+public record RowSetSummaryDto(string Id, string Name, int RowCount, int SourcePassCount, double SpacingMeters);
+
+/// <summary>Projected cross-width SureTrack guidance overlay for the Scene frame.</summary>
+public record SureTrackGuidanceSceneDto(
+    string ActiveRowSetId,
+    int PassCount,
+    int ActivePassNumber,
+    IReadOnlyList<IReadOnlyList<Vec2Dto>> Passes,
+    IReadOnlyList<IReadOnlyList<Vec2Dto>> GuessRowLines,
+    IReadOnlyList<RowSetSummaryDto> RowSets);
 
 /// <summary>One saved line for the "show all lines" view (fork only): its index in the field's track list (the
 /// one <c>track.select</c> takes), name, type, whether it is shown and in use, and its own points as recorded
@@ -71,7 +84,18 @@ public record SceneDto(
     bool HeadlandCanUndo, // the Field Builder's headland edits can be undone (#978)
     IReadOnlyList<Vec2Dto>? EntryPath = null, // the way through the headland to the start of the pass, driven or offered (fork only)
     string? EntryOffer = null, // while EntryPath is offered, not driven: the pass it leads to ("26R"); the operator takes it or not
-    IReadOnlyList<Vec2Dto>? AreaSelection = null); // the area selected on the map to see what is left to paint in it (fork only)
+    IReadOnlyList<Vec2Dto>? AreaSelection = null, // the area selected on the map to see what is left to paint in it (fork only)
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? TramPasses = null, // the tram passes highlighted near the pass shown (fork only, TramPassLines)
+    bool OnTramPass = false, // the pass shown is one of them
+    int TramEvery = 0, // one pass in how many is (0: none highlighted)
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? RowPaths = null, // visible inactive finite row paths (SureTrack)
+    bool IsSureTrackRecording = false, // SureTrack source-pass recording on
+    string SureTrackActiveRowSetId = "", // active cross-width SureTrack row set, "" when off
+    int SureTrackPassCount = 0, // synthesized downstream pass count when on
+    int SureTrackActivePassNumber = 0, // 1-based active synthesized pass, else 0
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? SureTrackPasses = null, // inactive synthesized downstream passes
+    IReadOnlyList<IReadOnlyList<Vec2Dto>>? GuessRowLines = null, // guess-row seams between source passes
+    IReadOnlyList<RowSetSummaryDto>? RowSets = null); // row sets in the open field
 
 /// <summary>A field flag marker: field-local position (m) + display colour hex + name.</summary>
 public record FlagDto(double E, double N, string ColorHex, string Name);
@@ -95,6 +119,10 @@ public record CoverageInitDto(double CellSize, double OriginE, double OriginN, i
 
 /// <summary>Flat triples: [cellX, cellY, packedRgb, ...] where packedRgb = (R&lt;&lt;16)|(G&lt;&lt;8)|B.</summary>
 public record CoverageCellsDto(int[] Cells);
+/// <summary>Painted display cells as runs along a row: (x, y, length, argb) per run, the run going east from
+/// (x, y). A screen's seed (#1105): a worked field is long runs of one colour, about 60 times smaller than
+/// one entry per cell.</summary>
+public record CoverageRunsDto(int[] Runs);
 
 /// <summary>~10 Hz dynamic feed the client extrapolates/draws from.</summary>
 public record TickDto(
@@ -391,7 +419,36 @@ public record StatusDto(
     // The sim bar's "Add realistic roll, pitch and side draft" is ticked (phase 7b; fork only). In the frame's tail.
     bool SimRealistic = false,
     // Steering the tractor for the implement (phase 8; fork only); null with the setting off. In the frame's tail.
-    ImplementSteerDto? ImplementSteer = null);
+    ImplementSteerDto? ImplementSteer = null,
+    // The control loop's delivered rate over its last measured second (Hz), the rate it asks for,
+    // and the worst gap between ticks in that second (ms); 0 = not measured yet (or no timer).
+    // Windows' default 15.6 ms timer granularity runs a requested 100 Hz at ~65 Hz, which
+    // stretches every seconds-based section delay by the same factor — this is that number.
+    // In the fork they are the last of the frame's tail (official #1074).
+    double ControlLoopHz = 0,
+    double ControlLoopTargetHz = 0,
+    double ControlLoopWorstMs = 0,
+    // Running but not ticking (a subscriber blocking or thrown): 0 Hz would otherwise read as
+    // "not measured yet", which is not a fault at all.
+    bool ControlLoopStalled = false,
+    // The installer lock (fork only): whether a PIN is set, which parts it locks and whether they are locked now. After
+    // the control loop's fields.
+    InstallerLockDto? InstallerLock = null,
+    // The way to the corrections' base (fork only), by NTRIP or by radio; ends the frame's tail.
+    BaseDistanceDto? BaseDistance = null);
+
+/// <summary>The installer lock (fork only; File › Installer Lock, <c>InstallerLockService</c>): the Status frame's tail,
+/// last.</summary>
+/// <param name="Flags">Bits: <see cref="PinSetBit"/> a PIN is set, <see cref="LockedBit"/> the parts chosen are locked
+/// now, <see cref="WaitingBit"/> too many wrong PINs, no try taken until <paramref name="WaitSeconds"/> have passed.</param>
+/// <param name="Items">The parts the installer chose (<c>InstallerLockItem</c> bits), locked or open.</param>
+/// <param name="RelockSeconds">Open: the seconds until it locks again by itself; NaN while locked or with no PIN.</param>
+/// <param name="WaitSeconds">The seconds still to wait after too many wrong PINs; 0 otherwise.</param>
+public sealed record InstallerLockDto(byte Flags, uint Items, float RelockSeconds, float WaitSeconds)
+{
+    public const byte PinSetBit = 1, LockedBit = 2, WaitingBit = 4;
+}
+
 
 /// <summary>Steering the tractor for the implement, for Network IO and the map (phase 8 of the passive implement
 /// steering plan; fork only). Flags: 1 on, 2 steering now, 4 settled, 8 the ground map used, 16 the ground learning used,
@@ -577,6 +634,12 @@ public record NtripRtcmDto(
     bool Unframed,       // the stream is not RTCM 3 and is forwarded as it comes
     IReadOnlyList<NtripRtcmTypeDto> Types);
 
+/// <summary>The way to the base the corrections come from (fork only; the Status frame's tail, last).</summary>
+/// <param name="Metres">From the tractor to the base; NaN while the base's position or the tractor's is not known.</param>
+/// <param name="IsVirtual">The network worked the base out near the tractor: there is no station there.</param>
+/// <param name="ByRadio">The corrections come by radio, not by NTRIP (<c>RadioCorrectionsService</c>).</param>
+public record BaseDistanceDto(double Metres, bool IsVirtual, bool ByRadio);
+
 /// <param name="EverySeconds">Mean spacing; NaN after a single message.</param>
 public record NtripRtcmTypeDto(int Type, long Count, double EverySeconds, double LastSeconds);
 
@@ -603,10 +666,22 @@ public record NtripSessionDto(
 /// the wire stays append-only. Vehicle dialog = Vehicle + Gps + Roll; Tool dialog =
 /// Tool + Uturn + Tram + Machine. Fork: <c>ForkExtrasOff</c>, the fork's extras switched off on the
 /// Fork Extras page (<see cref="AgOpenWeb.Models.ForkExtra"/> bits), and <c>BarButtonsHidden</c>, the buttons hidden
-/// on the Bar Buttons page (<see cref="AgOpenWeb.Models.BarButton"/> bits), end the frame.</summary>
+/// on the Bar Buttons page (<see cref="AgOpenWeb.Models.BarButton"/> bits), end the frame's parts; <c>QuickButtons</c>,
+/// the quick buttons on the bottom bar (<see cref="AgOpenWeb.Models.QuickButton"/> bits), is in its tail.</summary>
 public record ConfigDto(VehicleConfigDto Vehicle, GpsConfigDto Gps, RollConfigDto Roll,
     ToolConfigDto Tool, UturnConfigDto Uturn, TramConfigDto Tram, MachineConfigDto Machine,
-    DisplayConfigDto Display, AutoSteerConfigDto AutoSteer, uint ForkExtrasOff = 0, uint BarButtonsHidden = 0);
+    DisplayConfigDto Display, AutoSteerConfigDto AutoSteer, uint ForkExtrasOff = 0, uint BarButtonsHidden = 0,
+    IReadOnlyList<MachinePictureDto>? MachinePictures = null, uint QuickButtons = 0);
+
+/// <summary>
+/// A machine picture a user imported (fork only, <c>MachinePictureService</c>), listed in the Config frame's tail for
+/// the Vehicle and Tool panels and drawn by the map from <c>/machine-pictures/&lt;Id&gt;.png</c>. Kind as
+/// <see cref="AgOpenWeb.Models.MachinePictures.MachinePictureKind"/>. A vehicle's A and B are its rear and front axles;
+/// an implement's A is its hitch, B its work line (Bx NaN, By the line); WorkWidth NaN for a vehicle. Pixels from the
+/// picture's top left corner.
+/// </summary>
+public record MachinePictureDto(string Id, string Name, string Author, string Licence, int Kind, double PixelsPerMetre,
+    double Ax, double Ay, double Bx, double By, double WorkWidth, int Width, int Height);
 
 /// <summary>AutoSteer config panel (ConfigStore.AutoSteer) — the full native 9-tab
 /// surface. Grouped by tab: Pure-Pursuit/Stanley, Steering-Sensor, Deadzone/Timing,
@@ -640,7 +715,22 @@ public record AutoSteerConfigDto(
     // Fork: the left / right balance (PGN 251 bytes 10, 11), -50..50 each.
     int SideBalance = 0, int SideMinExtra = 0,
     // Fork: how fast the steering turns the wheels, °/s, 0 = not measured (the U-turn slow-down warning); the last of the block.
-    double WheelSpeedDegS = 0);
+    double WheelSpeedDegS = 0,
+    // Fork: the XTE display filter, cm and s (the light bar's number only). Written in the Config frame's tail, not here.
+    double XteFilterMinCm = 1.5, double XteFilterSeconds = 2.0,
+    // SureTrack: finite row acquisition, the implement's rows as its sections give them (ImplementRows: how many and how
+    // far apart, m; to show, not settings), and cross-width guidance.
+    bool IsAutoSelectRowEnabled = false,
+    double RowCaptureDistance = 1.5,
+    double RowCaptureHeadingDegrees = 30.0,
+    int SureTrackRowCount = 1,
+    double SureTrackRowSpacing = 1.0,
+    double SureTrackRowLateralOffset = 0.0,
+    double SureTrackRowLongitudinalOffset = 0.0,
+    int SureTrackAlignmentMode = 0,
+    bool SureTrackAvoidGuessRows = false,
+    int SureTrackRowPhaseShift = 0,
+    bool SureTrackShowGuessRows = true);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start
@@ -695,7 +785,12 @@ public record ToolConfigDto(
     double TrailingMaxAngle = 0,
     // The implement's own steer angle in work, degrees (ToolConfig.SteerTrimInWork); fork only. Sent in the Config
     // frame's tail.
-    double SteerTrimInWork = 0);
+    double SteerTrimInWork = 0,
+    // The machine picture a user imported, drawn in place of the app's own (ToolConfig.ImportedPicture, a pack's id;
+    // "" none); fork only. Sent in the Config frame's tail.
+    string ImportedPicture = "",
+    // Crop rows in each section (ToolConfig.RowsPerSection). The Config frame's last field.
+    int RowsPerSection = 1);
 
 /// <summary>U-Turn tab (ConfigStore.Guidance). Style: 0 Omega, 1 Sagitta.</summary>
 /// <param name="MaxTurnLength">The longest U-turn the search planner makes, m (official 2.5a).</param>
@@ -716,7 +811,10 @@ public record UturnConfigDto(int Style, double Extension, int Smoothing, double 
     bool NearCrop = false);
 
 /// <summary>Tram Lines tab (ConfigStore.Guidance tram fields).</summary>
-public record TramConfigDto(int Passes, bool Display, int Line, double Width, bool OuterInverted);
+/// <summary>Tram tab. <paramref name="HighlightPasses"/> and <paramref name="HighlightFirstPass"/> (fork only: the tram
+/// passes highlighted on the map, TramConfig) go in the Config frame's tail.</summary>
+public record TramConfigDto(int Passes, bool Display, int Line, double Width, bool OuterInverted,
+    bool HighlightPasses = false, int HighlightFirstPass = 1);
 
 /// <summary>Machine Control tab (ConfigStore.Machine). PinAssignments: 24 PinFunction ints.</summary>
 public record MachineConfigDto(
@@ -802,7 +900,9 @@ public record VehicleConfigDto(
                                    // tractor's front and rear half (fork only)
     double CabWidth = 0,           // a tractor's cab roof on the map: width, length, back edge ahead of the rear
     double CabLength = 0,          // axle (m); width or length 0 = the picture's roof (fork only)
-    double CabBack = 0);
+    double CabBack = 0,
+    string ImportedPicture = "");  // a machine picture a user imported, drawn in place of the app's own (a pack's id,
+                                   // "" none; fork only; sent in the Config frame's tail)
 
 /// <summary>Data Sources → GPS tab (ConfigStore.Connections).</summary>
 public record GpsConfigDto(
@@ -926,7 +1026,14 @@ public record AppInfoDto(
     IReadOnlyList<AppHotkeyDto> Hotkeys,
     IReadOnlyList<AppLogDto> Logs,
     string BugReportStatus,
-    string BugReportSendStatus);
+    string BugReportSendStatus)
+{
+    /// <summary>The system this host runs on ("android", "windows", "linux", "macos", "ios"), for the file Help › Check for
+    /// Updates offers: the page may be on another device. Fork only; the frame's tail.</summary>
+    public string Platform { get; init; } =
+        System.OperatingSystem.IsAndroid() ? "android" : System.OperatingSystem.IsWindows() ? "windows"
+        : System.OperatingSystem.IsIOS() ? "ios" : System.OperatingSystem.IsMacOS() ? "macos" : "linux";
+}
 
 /// <summary>Field Tools read-frame. Grows per sub-increment (append-only). Import
 /// Tracks: the other fields on disk that have saved tracks (current field excluded).

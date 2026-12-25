@@ -18,7 +18,7 @@ public sealed class LinePreview
     /// <summary>The metres between two points (the plan's 0.5 m).</summary>
     public const double Spacing = 0.5;
 
-    private readonly double[] _e, _n, _h, _k, _roll, _gE, _gN, _memory, _learned, _target, _targetH;
+    private readonly double[] _e, _n, _h, _k, _roll, _gE, _gN, _gW, _memory, _learned;
     private readonly double[] _fx = new double[SlipFeatures.Count];
     private int _count;
 
@@ -26,9 +26,8 @@ public sealed class LinePreview
     {
         _e = new double[capacity]; _n = new double[capacity]; _h = new double[capacity];
         _k = new double[capacity]; _roll = new double[capacity];
-        _gE = new double[capacity]; _gN = new double[capacity]; _memory = new double[capacity];
+        _gE = new double[capacity]; _gN = new double[capacity]; _gW = new double[capacity]; _memory = new double[capacity];
         _learned = new double[capacity];
-        _target = new double[capacity]; _targetH = new double[capacity];
     }
 
     /// <summary>Points with the ground's slope from the map (<see cref="TakeGroundFrom"/>).</summary>
@@ -47,7 +46,6 @@ public sealed class LinePreview
         GroundPoints = 0;
         MemoryPoints = 0;
         LearnedPoints = 0;
-        HasTarget = false;
         Start = startStation;
         Anchor = startStation;
     }
@@ -68,7 +66,6 @@ public sealed class LinePreview
         _e[_count] = e; _n[_count] = n; _h[_count] = headingRad; _k[_count] = curvature; _roll[_count] = double.NaN;
         _gE[_count] = double.NaN; _gN[_count] = double.NaN; _memory[_count] = double.NaN;
         _learned[_count] = 0;
-        _target[_count] = 0; _targetH[_count] = 0;
         _count++;
         return true;
     }
@@ -127,6 +124,9 @@ public sealed class LinePreview
     public const double LearnedReachSeconds = 2.5;
     public const double LearnedReachM = 60;
 
+    /// <summary><see cref="LearnedReachSeconds"/> as set (TEMPORARY, TemporaryTuning).</summary>
+    public double LearnedSeconds { get; set; } = LearnedReachSeconds;
+
     /// <summary>The stronger learning's change of the implement's live bias at <paramref name="station"/> (phase 11): 0
     /// where it says nothing.</summary>
     public double LearnedAt(double station)
@@ -147,26 +147,27 @@ public sealed class LinePreview
     /// The stronger learning along the line (phase 11, <see cref="LearnedSlip"/>): each point from the implement's on
     /// gets the change of the implement's live bias the model in use gives from the conditions where the implement is now
     /// to those when it is there, where it is used. The conditions there: the roll the tractor read over the point (else
-    /// the implement's now behind the tractor, the tractor's ahead of it), the pitch and the speed and η as now, the
-    /// roll's change from the roll read along the line, and the curve the line has a tractor's length ahead of the point
-    /// (where the tractor is while the implement is there).
+    /// the implement's now behind the tractor, the tractor's ahead of it), the speed and η as now, and the curve and the
+    /// pitch where the tractor is while the implement is there: the pitch as now, and with a map
+    /// (<see cref="TakeGroundFrom"/>) the change the map shows from here to there, as far as it is trusted
+    /// (<paramref name="mapTrust"/>). A roll the tractor has not read yet is changed by the map the same way.
     /// </summary>
     public void TakeLearnedFrom(LearnedSlip slip, double implementStation, double tractorStation, double implementRollDeg,
-        double tractorRollDeg, double pitchDeg, double speed, double eta)
+        double tractorRollDeg, double pitchDeg, double speed, double eta, double mapTrust = 0)
     {
         ClearLearned();
         if (slip.InUse is not { } g || _count == 0) return;
         double lead = Math.Max(0, tractorStation - implementStation);
         int from = Math.Max(0, (int)Math.Floor((implementStation - Start) / Spacing));
-        double reach = Math.Min(LearnedReachM, Math.Max(1, double.IsFinite(speed) ? speed : 0) * LearnedReachSeconds);
+        double reach = Math.Min(LearnedReachM, Math.Max(1, double.IsFinite(speed) ? speed : 0) * LearnedSeconds);
         int to = Math.Min(_count - 1, (int)Math.Ceiling((implementStation + reach - Start) / Spacing));
         if (from > to) return;
-        Features(from, lead, tractorStation, implementRollDeg, tractorRollDeg, pitchDeg, speed, eta);
+        Features(from, lead, tractorStation, implementRollDeg, tractorRollDeg, pitchDeg, speed, eta, mapTrust);
         double refMean = g.Predict(_fx, out _);
         int n = 0;
         for (int i = from; i <= to; i++)
         {
-            Features(i, lead, tractorStation, implementRollDeg, tractorRollDeg, pitchDeg, speed, eta);
+            Features(i, lead, tractorStation, implementRollDeg, tractorRollDeg, pitchDeg, speed, eta, mapTrust);
             double d = slip.UsedChange(_fx, refMean);
             _learned[i] = d;
             if (d != 0) n++;
@@ -177,27 +178,39 @@ public sealed class LinePreview
     /// <summary>The part of the field (<see cref="SlipFeatures.Region"/>) the implement is in at
     /// <paramref name="implementStation"/>, by the conditions <see cref="TakeLearnedFrom"/> reads there.</summary>
     public int LearnedRegion(double implementStation, double tractorStation, double implementRollDeg, double tractorRollDeg,
-        double pitchDeg, double speed, double eta)
+        double pitchDeg, double speed, double eta, double mapTrust = 0)
     {
         if (_count == 0) return -1;
         double lead = Math.Max(0, tractorStation - implementStation);
         int i = Math.Clamp((int)Math.Floor((implementStation - Start) / Spacing), 0, _count - 1);
-        Features(i, lead, tractorStation, implementRollDeg, tractorRollDeg, pitchDeg, speed, eta);
+        Features(i, lead, tractorStation, implementRollDeg, tractorRollDeg, pitchDeg, speed, eta, mapTrust);
         return SlipFeatures.Region(_fx);
     }
 
     private void Features(int i, double lead, double tractorStation, double implementRollDeg, double tractorRollDeg,
-        double pitchDeg, double speed, double eta)
+        double pitchDeg, double speed, double eta, double mapTrust)
     {
         double st = Start + i * Spacing;
-        double held = st >= tractorStation ? tractorRollDeg : implementRollDeg;
-        double roll = double.IsFinite(_roll[i]) ? _roll[i] : held;
+        bool ahead = st >= tractorStation;
+        double roll = _roll[i];
+        if (!double.IsFinite(roll))
+            roll = ahead ? tractorRollDeg + MapChange(tractorStation, st, mapTrust, pitch: false) : implementRollDeg;
         int ki = Math.Clamp((int)Math.Round((st + lead - Start) / Spacing), 0, _count - 1);
-        SlipFeatures.Fill(_fx, roll, pitchDeg, _k[ki], speed, eta);
+        SlipFeatures.Fill(_fx, roll, pitchDeg + MapChange(tractorStation, st + lead, mapTrust, pitch: true), _k[ki], speed, eta);
     }
 
-    /// <summary>The map preview (phase 6): each point gets the slope of the map's cell it lies in, where the map has a
-    /// plane fitted there and in use (<see cref="TerrainSurface.TryRead"/>); NaN elsewhere. The ground the tractor and the
+    // the change of the tractor's pitch (or roll) the map shows along the path from one station to another, degrees, as
+    // far as the map is trusted there; 0 where it has nothing at either
+    private double MapChange(double from, double to, double trust, bool pitch)
+    {
+        if (!(trust > 0) || GroundPoints == 0 || !GroundAt(from, out var a, out double wa) || !GroundAt(to, out var b, out double wb)) return 0;
+        double ha = _h[HintAt(from)], hb = _h[HintAt(to)];
+        double d = pitch ? b.PitchDeg(hb) - a.PitchDeg(ha) : b.RollDeg(hb) - a.RollDeg(ha);
+        return trust * Math.Min(wa, wb) * d;
+    }
+
+    /// <summary>The map preview (phase 6): each point gets the map's slope there and how much it counts
+    /// (<see cref="TerrainSurface.TrySlope"/>); NaN where the map has none in use. The ground the tractor and the
     /// implement come to over the whole horizon, where the field was driven before (earlier years' elevation logs, or
     /// today's passes).</summary>
     public void TakeGroundFrom(TerrainSurface map)
@@ -205,7 +218,7 @@ public sealed class LinePreview
         int n = 0;
         for (int i = 0; i < _count; i++)
         {
-            if (map.TryRead(_e[i], _n[i], out var c)) { _gE[i] = c.Gradient.East; _gN[i] = c.Gradient.North; n++; }
+            if (map.TrySlope(_e[i], _n[i], out var g, out double w) && w > 0) { _gE[i] = g.East; _gN[i] = g.North; _gW[i] = w; n++; }
             else { _gE[i] = double.NaN; _gN[i] = double.NaN; }
         }
         GroundPoints = n;
@@ -216,46 +229,43 @@ public sealed class LinePreview
     public void SetGround(int i, GroundGradient g)
     {
         bool had = double.IsFinite(_gE[i]);
-        _gE[i] = g.East; _gN[i] = g.North;
+        _gE[i] = g.East; _gN[i] = g.North; _gW[i] = 1;
         bool has = double.IsFinite(g.East) && double.IsFinite(g.North);
         GroundPoints += (has ? 1 : 0) - (had ? 1 : 0);
     }
 
     /// <summary>The map's slope at <paramref name="station"/> (the nearest point's); false where it has none.</summary>
-    public bool GroundAt(double station, out GroundGradient g)
+    public bool GroundAt(double station, out GroundGradient g) => GroundAt(station, out g, out _);
+
+    /// <summary>The same with how much it counts, 0 to 1: less across a wide gap between two passes, where the map is an
+    /// estimate.</summary>
+    public bool GroundAt(double station, out GroundGradient g, out double weight)
     {
+        weight = 0;
         int i = _count == 0 ? -1 : (int)Math.Round((station - Start) / Spacing);
         if (i < 0 || i >= _count || !double.IsFinite(_gE[i])) { g = default; return false; }
-        g = new GroundGradient(_gE[i], _gN[i]);
+        g = new GroundGradient(_gE[i], _gN[i]); weight = _gW[i];
         return true;
     }
 
-    /// <summary>The working point's target is not on the path itself (phase 9: a U-turn, a way onto a pass or an S
-    /// planned for the tractor, where the implement follows inside the bends): <see cref="SetTarget"/> was called.</summary>
-    public bool HasTarget { get; private set; }
-
-    /// <summary>Point <paramref name="i"/>'s target for the working point: <paramref name="lateral"/> metres right of the
-    /// path, its heading <paramref name="headingOff"/> radians off the path's (+ clockwise). 0 and 0 on a line.</summary>
-    public void SetTarget(int i, double lateral, double headingOff)
-    {
-        _target[i] = lateral; _targetH[i] = headingOff;
-        if (lateral != 0 || headingOff != 0) HasTarget = true;
-    }
-
     /// <summary>The steady miss round a bend the planner's model leaves, measured and taken back, as a gain on the line's
-    /// curvature (<see cref="AimTrim"/>, square metres): the working point is aimed <see cref="TrimAt"/> right of its
-    /// target. 0: none. Not part of <see cref="TargetAt"/>, which the miss is measured against.</summary>
+    /// curvature (<see cref="AimTrim"/>, square metres): the working point is aimed <see cref="TrimAt"/> right of the
+    /// line. 0: none. The miss is measured against the line itself.</summary>
     public double Trim { get; set; }
+
+    /// <summary>A shift of the aim from the side hill's tilt (<see cref="SideHillTrim"/>), metres right of the line.</summary>
+    public double SideShift { get; set; }
 
     /// <summary>The most <see cref="TrimAt"/> shifts the aim, metres.</summary>
     public double TrimMaxM { get; set; } = 0.3;
 
-    /// <summary>The shift of the working point's aim at <paramref name="station"/>, metres right of its target:
+    /// <summary>The shift of the working point's aim at <paramref name="station"/>, metres right of the line:
     /// <see cref="Trim"/> times the line's curvature there.</summary>
     public double TrimAt(double station)
     {
-        if (Trim == 0 || _count == 0) return 0;
-        return Math.Clamp(Trim * CurvatureAt(station), -TrimMaxM, TrimMaxM);
+        if (_count == 0) return 0;
+        if (Trim == 0) return SideShift;
+        return Math.Clamp(Trim * CurvatureAt(station), -TrimMaxM, TrimMaxM) + SideShift;
     }
 
     /// <summary>The line's curvature at <paramref name="station"/> (1/m, between the two nearest points; held past the
@@ -269,27 +279,6 @@ public sealed class LinePreview
         int i = (int)x;
         double f = x - i;
         return _k[i] + (_k[i + 1] - _k[i]) * f;
-    }
-
-    /// <summary>The working point's target at <paramref name="station"/>: metres right of the path (between the two
-    /// nearest points; held past the ends). 0 on a line.</summary>
-    public double TargetAt(double station)
-    {
-        if (!HasTarget || _count == 0) return 0;
-        double x = (station - Start) / Spacing;
-        if (x <= 0) return _target[0];
-        if (x >= _count - 1) return _target[_count - 1];
-        int i = (int)x;
-        double f = x - i;
-        return _target[i] + (_target[i + 1] - _target[i]) * f;
-    }
-
-    /// <summary>The working point's target heading off the path's at <paramref name="station"/>, radians. 0 on a line.</summary>
-    public double TargetHeadingAt(double station)
-    {
-        if (!HasTarget || _count == 0) return 0;
-        int i = Math.Clamp((int)Math.Round((station - Start) / Spacing), 0, _count - 1);
-        return _targetH[i];
     }
 
     /// <summary>The point at <paramref name="station"/> (held to the ends; past them the path runs on straight).</summary>

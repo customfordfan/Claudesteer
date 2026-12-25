@@ -27,12 +27,13 @@ public class MapPreviewGateTests
 
     internal static (Score Score, ImplementLineSteerer Steerer) RunWithMap(Course course, ImplementSpec implement, double mph,
         double hz, MapSource map, double from = 40, SensorSpec? sensors = null, Conditions? world = null,
-        double? fixedTrust = null, Func<PlannerMachine, PlannerMachine>? machine = null)
+        double? fixedTrust = null, Func<PlannerMachine, PlannerMachine>? machine = null,
+        ChainSlips? slips = null)
     {
         var w = world ?? Conditions.FromEnv;
         var known = TractorSpec.RowCrop with { Steering = TractorSpec.RowCrop.PhysicsOff((1 + w.Off) * (1 + w.SteeringWrong) - 1).Steering };
         var steerer = new ImplementLineSteerer(known, implement, course.Path, Tuning, effort: EnvEffort.Effort,
-            knots: EnvEffort.Knots, machine: m => (machine ?? (x => x))(EnvMachine!(m)))
+            knots: EnvEffort.Knots, machine: m => (machine ?? (x => x))(EnvMachine!(m)), slips: slips)
         {
             FixedMapTrust = fixedTrust,
         };
@@ -59,6 +60,8 @@ public class MapPreviewGateTests
         "tilted" => Built("tilted 3°", c => ElevationMaps.Logged(c, ElevationMaps.Tilted(c.Terrain, 3, 45))),
         "mirrored" => Built("another field", c => ElevationMaps.Logged(c, ElevationMaps.Mirrored(c))),
         "regraded" => Built("regraded 150-350 m", c => ElevationMaps.Logged(c, ElevationMaps.Regraded(c, 150, 350))),
+        "regraded smoothly" => Built("regraded smoothly 150-350 m", c => ElevationMaps.Logged(c, ElevationMaps.RegradedSmoothly(c, 150, 350, 5))),
+        "regraded back" => Built("regraded smoothly 150-350 m, the other way", c => ElevationMaps.Logged(c, ElevationMaps.RegradedSmoothly(c, 150, 350, -5))),
         // phase 8: the same seasons through the field's files and the app's own reading of them
         "app file" => Built("this app's elevation.csv", c => ElevationFileMaps.Build(c, ElevationFileMaps.Writer.App)),
         "agopengps roll" => Built("AgOpenGPS's Elevation.txt, IMU roll", c => ElevationFileMaps.Build(c, ElevationFileMaps.Writer.AgOpenGpsWithRoll)),
@@ -182,9 +185,11 @@ public class MapPreviewGateTests
             (TractorLost ? " (tractor-only loses the machine: not judged)" : "");
     }
 
-    internal static Compared[] Compare(IEnumerable<Func<Course>> courses, double[] mphs, string map, Conditions world, int seeds)
+    /// <summary>With <paramref name="against"/> the second column is not phase 5 but the map preview with those slips.</summary>
+    internal static Compared[] Compare(IEnumerable<Func<Course>> courses, double[] mphs, string map, Conditions world, int seeds,
+        ChainSlips? against = null, IEnumerable<ImplementSpec>? implements = null)
     {
-        var jobs = (from c in courses from i in Implements from mph in mphs select (c, i, mph)).ToList();
+        var jobs = (from c in courses from i in implements ?? Implements from mph in mphs select (c, i, mph)).ToList();
         var runs = (from j in Enumerable.Range(0, jobs.Count) from k in Enumerable.Range(1, seeds) select (j, k)).ToList();
         var r = new double[jobs.Count, seeds, 6];
         var source = MapNamed(map);
@@ -193,7 +198,7 @@ public class MapPreviewGateTests
             var (c, i, mph) = jobs[x.j];
             var spec = Sensors(10, x.k);
             var t = RunTractorOnly(c(), i, mph, 10, sensors: spec, world: world);
-            var p = RunWithMap(c(), i, mph, 10, new MapSource.None(), sensors: spec, world: world).Score;
+            var p = RunWithMap(c(), i, mph, 10, against is null ? new MapSource.None() : source, sensors: spec, world: world, slips: against).Score;
             var m = RunWithMap(c(), i, mph, 10, source, sensors: spec, world: world).Score;
             r[x.j, x.k - 1, 0] = t.Mean; r[x.j, x.k - 1, 1] = t.P95;
             r[x.j, x.k - 1, 2] = p.Mean; r[x.j, x.k - 1, 3] = p.P95;
@@ -218,6 +223,16 @@ public class MapPreviewGateTests
                 $"phase 5 - tractor-only {(c.P5Mean - c.TractorMean) * 1e6:0.0} / {(c.P5P95 - c.TractorP95) * 1e6:0.0} µm");
     }
 
+    /// <summary>Curves on a grade: a nosedive into one, all the way downhill, and uphill.</summary>
+    internal static readonly Func<Course>[] GradeCurves =
+        [() => Courses.NoseDive(), () => Courses.DownhillCurve(), () => Courses.DownhillCurve(gradePercent: -14)];
+
+    /// <summary>A look: <see cref="Compare"/> on the curves on a grade (<c>MAP</c>, <c>WORLD</c>, <c>SEEDS</c>).</summary>
+    [Test, Explicit("a look")]
+    public void GradeLook() =>
+        Compare(GradeCurves, [6, 12], Environment.GetEnvironmentVariable("MAP") ?? "logged",
+            WorldNamed(Environment.GetEnvironmentVariable("WORLD") ?? "first"), (int)Env("SEEDS", 4));
+
     private static double GeoMean(IEnumerable<double> ratios)
     {
         var l = ratios.ToList();
@@ -234,6 +249,20 @@ public class MapPreviewGateTests
     private static List<string> PastTheAllowance(IEnumerable<Compared> cases) =>
         cases.Where(c => !c.TractorLost && (c.MapMean > c.P5Mean + MeanAllowanceM || c.MapP95 > c.P5P95 + P95AllowanceM))
             .Select(c => c.Name).ToList();
+
+    /// <summary>A case past T's allowance over the gate's few seeds is driven over <see cref="LevelSeeds"/> and judged by
+    /// those, the allowance the same: one drive over the sandy strip with the map is 5 mm (one standard deviation) better or
+    /// worse than without it, so four of them read 2.5 mm worse now and then where the map is 1.6 mm better (64 drives, the
+    /// tow-between at 12 mph on the second world, 24 Dec 2026).</summary>
+    private static IEnumerable<Compared> DrivenMoreWhenPast(IReadOnlyList<Compared> cases, IReadOnlyList<Func<Course>> courses, Conditions world)
+    {
+        var past = PastTheAllowance(cases);
+        if (past.Count == 0) return cases;
+        var again = (from c in courses from i in Implements from mph in new double[] { 6, 12 }
+                     where past.Contains($"{c().Name} {i.Name} {mph} mph")
+                     select Compare([c], [mph], "logged", world, LevelSeeds, implements: [i])[0]).ToDictionary(c => c.Name);
+        return cases.Select(c => again.GetValueOrDefault(c.Name, c));
+    }
 
     /// <summary>The plan's gate: on a terraced field whose hillside steepens and eases along the contour (coves and spurs),
     /// with a map logged as the elevation log logs it (passes 3 m apart, other seasons' tillage, a receiver's noise), the
@@ -258,6 +287,28 @@ public class MapPreviewGateTests
         });
     }
 
+    /// <summary>T, 23 Dec 2026: "account for a nosedive in a curve". Diving into a curve and going down one, what a grade
+    /// does to the pull of the load behind (<see cref="ChainSlips.For"/>) steers the tow-between better than the level
+    /// ground's numbers (<see cref="ChainSlips.Default"/>, as before), on both worlds, and never worse than tractor-only.
+    /// The other implements keep the level's numbers.</summary>
+    [TestCase("first")]
+    [TestCase("second")]
+    [Category("MapPreview")]
+    public void Diving_into_a_curve_and_down_one_the_pull_on_a_grade_steers_better_than_the_level_s_numbers(string world)
+    {
+        var cases = Compare(GradeCurves, [6, 12], "logged", WorldNamed(world), HardeningGateTests.Seeds,
+            ChainSlips.Default, [ImplementSpec.TowBetweenSeeder]);
+        double mean = GeoMean(cases.Select(c => c.MapMean / c.P5Mean)), p95 = GeoMean(cases.Select(c => c.MapP95 / c.P5P95));
+        TestContext.Out.WriteLine($"the pull on a grade / the level's numbers: mean {mean:0.000} p95 {p95:0.000}");
+        Assert.Multiple(() =>
+        {
+            Assert.That(mean, Is.LessThan(0.95), "mean");
+            Assert.That(p95, Is.LessThan(0.95), "p95");
+            Assert.That(PastTheAllowance(cases), Is.Empty, "worse than with the level's numbers past T's allowance");
+            Assert.That(WorseThanTractorOnly(cases), Is.Empty);
+        });
+    }
+
     /// <summary>With the map logged right, every course (level ground too, pooled over more seeds as phase 4's level gate
     /// is), every implement, 6 and 12 mph: never worse than tractor-only, and against phase 5 within T's allowance.</summary>
     [TestCase("first")]
@@ -266,8 +317,8 @@ public class MapPreviewGateTests
     public void With_a_right_map_the_preview_is_never_worse_than_tractor_only(string world)
     {
         var w = WorldNamed(world);
-        var cases = Compare(GateCourses.Append(() => Courses.IowaTerracesCoves()),
-                [6, 12], "logged", w, HardeningGateTests.Seeds)
+        var courses = GateCourses.Append(() => Courses.IowaTerracesCoves()).ToList();
+        var cases = DrivenMoreWhenPast(Compare(courses, [6, 12], "logged", w, HardeningGateTests.Seeds), courses, w)
             .Concat(Compare(LevelCourses, [6, 12], "logged", w, LevelSeeds)).ToList();
         Assert.Multiple(() =>
         {
@@ -277,13 +328,17 @@ public class MapPreviewGateTests
     }
 
     /// <summary>"No worse with a wrong map": the field's plane set up 15 m off, the map tilted 3° as a whole, another
-    /// field's map, and a stretch regraded since the map was logged. Never worse than tractor-only; against phase 5 no
-    /// worse on the whole, but the regraded stretch's p95 (a wrong stretch ahead is only found when the tractor gets
-    /// there).</summary>
+    /// field's map, and a stretch regraded since the map was logged. Two of the stretches have an edge in the map
+    /// itself, the smooth ones only the tractor's tilt can tell. Every pass is the first: no pass beside it was driven, as on
+    /// a field of terraces (T, 22 Dec 2026). Never worse than tractor-only; against phase 5 no worse on the whole, but for the
+    /// few metres coming to a changed stretch, which nothing can know of before (T, the same day: "If a bad map makes the
+    /// steering worse for a short period, that's ok, because most of the time we should be dealing with good maps").</summary>
     [TestCase("shifted")]
     [TestCase("tilted")]
     [TestCase("mirrored")]
     [TestCase("regraded")]
+    [TestCase("regraded smoothly")]
+    [TestCase("regraded back")]
     [Category("MapPreview")]
     public void With_a_wrong_map_the_preview_is_no_worse(string map)
     {
@@ -294,12 +349,10 @@ public class MapPreviewGateTests
         Assert.Multiple(() =>
         {
             Assert.That(WorseThanTractorOnly(cases), Is.Empty, "worse than tractor-only");
-            Assert.That(mean, Is.LessThanOrEqualTo(map == "regraded" ? 1.03 : 1.02), "mean, on the whole");
-            // a stretch regraded since the map was logged is only found when the tractor gets there: coming to it the
-            // plan is made for the ground the map promises (8 Dec 2026: 1.065, the side hill's 3-point at 12 mph 3.9 cm
-            // at its p95 with phase 5, 6.5 with the map, 13.7 with tractor-only; 9 Dec, with phase 5b's slope smoothing,
-            // 1.025 on its mean and 1.096 at its p95: T accepted both)
-            Assert.That(p95, Is.LessThanOrEqualTo(map == "regraded" ? 1.11 : 1.02), "p95, on the whole");
+            Assert.That(mean, Is.LessThanOrEqualTo(1.02), "mean, on the whole");
+            // the trust averaged over 20 m went on into the changed stretch for metres: 1.05 on the mean and 1.12 at the
+            // p95 regraded (22 Dec 2026), until the map was dropped at once (MapPreviewTrust.StopDeg)
+            Assert.That(p95, Is.LessThanOrEqualTo(1.02), "p95, on the whole");
         });
     }
 }

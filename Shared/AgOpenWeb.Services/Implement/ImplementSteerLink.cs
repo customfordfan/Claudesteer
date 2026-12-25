@@ -15,10 +15,15 @@ namespace AgOpenWeb.Services.Implement;
 /// planned for (null with <see cref="WhyNot"/>), the implement roll's own settings, and what was learned for this
 /// vehicle and tool pair before.</summary>
 public sealed record ImplementSteerSettings(bool On, ProfileChain? Chain, string? WhyNot, int Stamp, string Pair,
-    bool RollInvert, double RollZero, MemoryGainState? Learned);
+    bool RollInvert, double RollZero, MemoryGainState? Learned)
+{
+    /// <summary>TEMPORARY (TemporaryTuning): the learning numbers in force.</summary>
+    public TemporaryTuning Tune { get; init; } = TemporaryTuning.Default;
+}
 
-/// <summary>An implement fix as the steering takes it: the fix, and the motion clock's seconds when it was heard.</summary>
-public readonly record struct HeardImplementFix(ImplementGpsFix Fix, double HeardS);
+/// <summary>An implement fix as the steering takes it: the fix, the motion clock's seconds when it was heard, and whether
+/// the app's simulator's implement sent it (taken only while the simulator is the GPS source).</summary>
+public readonly record struct HeardImplementFix(ImplementGpsFix Fix, double HeardS, bool Simulated = false);
 
 /// <summary>What the cycle's steering for the implement shows (phase 8's screen): one object replaced whole.</summary>
 /// <param name="On">The setting is on.</param>
@@ -26,14 +31,14 @@ public readonly record struct HeardImplementFix(ImplementGpsFix Fix, double Hear
 /// <param name="WhyNot">Why it can't steer with these settings (the setting's own refusal), or null.</param>
 /// <param name="Settled">The estimator has settled: the planner steers from it.</param>
 /// <param name="MapUsed">The ground map ahead is used (trusted at least half).</param>
-/// <param name="LearningUsed">What was learned of the ground is used (a gain over 0 learned).</param>
+/// <param name="LearningUsed">What was learned of the ground is used (a gain other than the one it starts from).</param>
 /// <param name="RollBorrowed">The implement has no roll sensor: its roll is borrowed from the tractor's track.</param>
 /// <param name="TractorRoll">The tractor's roll correction is there (dual antenna or IMU).</param>
 /// <param name="MeasuredErrorM">The working point's distance right of its line now, metres (NaN: not known).</param>
 /// <param name="PredictedErrorM">The largest the plan expects over its horizon, metres (NaN: no plan).</param>
 /// <param name="Confidence">How much of the plan is used (the planner's own share, 0 to 1).</param>
 /// <param name="MapTrust">How much the map is trusted, 0 to 1.</param>
-/// <param name="LearnedGain">The gain learned on the ground's memory (0: physics only).</param>
+/// <param name="LearnedGain">The gain in use on the ground's memory: <see cref="SoftSpots.Gain"/> until one is learned.</param>
 /// <param name="SolveMs">The last plan's time, milliseconds.</param>
 /// <param name="PathE">The working point's predicted path, east (the cycle's plane, the Offset Fix added); null: none.</param>
 /// <param name="PathN">The same, north.</param>
@@ -83,6 +88,16 @@ public sealed class ImplementSteerLink
         set => Volatile.Write(ref _view, value);
     }
 
+    private string _learningNow = "";
+
+    /// <summary>TEMPORARY (the live feed): what the learning has worked out, a line of JSON the cycle writes once a
+    /// second.</summary>
+    public string LearningNow
+    {
+        get => Volatile.Read(ref _learningNow);
+        set => Volatile.Write(ref _learningNow, value);
+    }
+
     private ISlipModelTrainer? _trainer;
 
     /// <summary>Trains the stronger learning's model away from the cycle (phase 11, <see cref="ImplementModelTrainer"/>);
@@ -98,10 +113,13 @@ public sealed class ImplementSteerLink
 
     /// <summary>An implement fix heard (the receiver's task, or the host loop for the simulator's). Kept only while the
     /// setting is on.</summary>
-    public void Heard(ImplementGpsFix fix)
+    public void Heard(ImplementGpsFix fix) => Heard(fix, simulated: false);
+
+    /// <inheritdoc cref="Heard(ImplementGpsFix)"/>
+    public void Heard(ImplementGpsFix fix, bool simulated)
     {
         if (!Settings.On) return;
-        _fixes.Enqueue(new HeardImplementFix(fix, MotionClock.GetTimestamp() / (double)Clock.Current.Frequency));
+        _fixes.Enqueue(new HeardImplementFix(fix, MotionClock.GetTimestamp() / (double)Clock.Current.Frequency, simulated));
         while (_fixes.Count > MaxQueued && _fixes.TryDequeue(out _)) { }
     }
 

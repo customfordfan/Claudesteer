@@ -23,7 +23,8 @@ public static class ElevationMaps
     public const double HalfWidth = 30;
     /// <summary>The passes logged, metres apart (four seasons of a 12 m planter, each a quarter over).</summary>
     public const double PassSpacing = 3.05;
-    /// <summary>A row of the log every this many metres along a pass (as <c>ElevationLogService</c> writes them).</summary>
+    /// <summary>A row of the log every this many metres along a pass, as fields logged before 23 Dec 2026 have them
+    /// (<c>TerrainSurfaceService</c> logs one every 0.61 m since): the harder map to steer by.</summary>
     public const double RowSpacing = 2.9;
     /// <summary>The noise of a logged point: RTK height (one standard deviation), IMU roll and pitch.</summary>
     public const double HeightNoiseM = 0.012, AttitudeNoiseDeg = 0.15;
@@ -86,6 +87,16 @@ public static class ElevationMaps
         var p = course.Path.Project(e, n);
         if (p.Station < from || p.Station > to) return course.Terrain.Height(e, n);
         return course.Terrain.Height(p.E, p.N);
+    };
+
+    /// <summary>A stretch changed since, with no edge in the map to give it away: from <paramref name="from"/> to
+    /// <paramref name="to"/> metres along the path the map's slope across it is out by <paramref name="deg"/>, coming in and
+    /// going out over <paramref name="ramp"/> metres. Only the tractor's own tilt can tell.</summary>
+    public static Heights RegradedSmoothly(Course course, double from, double to, double deg, double ramp = 15) => (e, n) =>
+    {
+        var p = course.Path.Project(e, n);
+        double x = Math.Clamp(Math.Min(p.Station - from, to - p.Station) / ramp, 0, 1);
+        return course.Terrain.Height(e, n) + Math.Tan(deg * Math.PI / 180) * p.Lateral * x * x * (3 - 2 * x);
     };
 
     private static double Gauss(Random r)

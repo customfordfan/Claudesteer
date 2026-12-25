@@ -97,9 +97,27 @@ public static class HardFenceGuard
     /// </summary>
     public static double HeadingOut(BoundaryPolygon outer, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
         Vec3 pivot, double curvature, Trail? trail = null)
+        => HeadingOut(outer, toolCentre, toolHeading, reach, lookAhead, pivot, Steering.Constant(curvature), trail);
+
+    /// <summary>
+    /// As <see cref="HeadingOut(BoundaryPolygon, Vec3, double, double, double, Vec3, double, Trail?)"/>, with the
+    /// wheels turning over the look-ahead as <paramref name="steering"/> says: from where they are now towards the
+    /// angle the line asks, no faster than the steering turns them. Fork only.
+    /// </summary>
+    public static double HeadingOut(BoundaryPolygon outer, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
+        Vec3 pivot, in Steering steering, Trail? trail = null)
     {
         if (outer.Points.Count < 3 || lookAhead < MinLookAhead) return 0;
-        var sweep = new RigSweep(toolCentre, toolHeading, pivot, curvature, trail);
+        double worst = HeadingOut(outer, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: false);
+        return trail is { Slides: true }
+            ? Math.Max(worst, HeadingOut(outer, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: true))
+            : worst;
+    }
+
+    private static double HeadingOut(BoundaryPolygon outer, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
+        Vec3 pivot, in Steering steering, Trail? trail, bool holdSlide)
+    {
+        var sweep = new RigSweep(toolCentre, toolHeading, pivot, steering, trail, holdSlide);
         double nowLeft = OutsideBy(outer, toolCentre.Easting - reach * sweep.RightE, toolCentre.Northing - reach * sweep.RightN);
         double nowRight = OutsideBy(outer, toolCentre.Easting + reach * sweep.RightE, toolCentre.Northing + reach * sweep.RightN);
         double worst = 0;
@@ -138,10 +156,27 @@ public static class HardFenceGuard
     /// </summary>
     public static double HeadingIn(BoundaryPolygon obstacle, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
         Vec3 pivot, double curvature, Trail? trail = null)
+        => HeadingIn(obstacle, toolCentre, toolHeading, reach, lookAhead, pivot, Steering.Constant(curvature), trail);
+
+    /// <summary>
+    /// As <see cref="HeadingIn(BoundaryPolygon, Vec3, double, double, double, Vec3, double, Trail?)"/>, with the
+    /// wheels turning over the look-ahead as <paramref name="steering"/> says (<see cref="Steering"/>). Fork only.
+    /// </summary>
+    public static double HeadingIn(BoundaryPolygon obstacle, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
+        Vec3 pivot, in Steering steering, Trail? trail = null)
     {
         if (obstacle.Points.Count < 3 || lookAhead < MinLookAhead) return 0;
+        double worst = HeadingIn(obstacle, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: false);
+        return trail is { Slides: true }
+            ? Math.Max(worst, HeadingIn(obstacle, toolCentre, toolHeading, reach, lookAhead, pivot, steering, trail, holdSlide: true))
+            : worst;
+    }
+
+    private static double HeadingIn(BoundaryPolygon obstacle, Vec3 toolCentre, double toolHeading, double reach, double lookAhead,
+        Vec3 pivot, in Steering steering, Trail? trail, bool holdSlide)
+    {
         var box = Box.Of(obstacle);
-        var sweep = new RigSweep(toolCentre, toolHeading, pivot, curvature, trail);
+        var sweep = new RigSweep(toolCentre, toolHeading, pivot, steering, trail, holdSlide);
         int parts = Math.Max(1, (int)Math.Ceiling(2 * reach / ObstacleStep));
         int steps = Math.Max(Samples, (int)Math.Ceiling(lookAhead / ObstacleStep));
         // How deep each point of the implement is now (0 for all of it away from the obstacle).
@@ -186,6 +221,24 @@ public static class HardFenceGuard
             worst = Math.Max(worst, InsideBy(obstacle, toolCentre.Easting + across * rightE, toolCentre.Northing + across * rightN));
         }
         return worst;
+    }
+
+    /// <summary>
+    /// How far inside <paramref name="obstacle"/> the point (<paramref name="e"/>, <paramref name="n"/>) is now, 0
+    /// outside it, and no number (NaN) when that can't be read: a point, or a corner of the outline, that is no number
+    /// (such an outline has no box or inside to judge by, <see cref="BoundaryPolygon.IsFinite"/>). The tractor's pivot,
+    /// for the guard that takes AutoSteer off with the tractor in an obstacle
+    /// (<c>GpsPipelineService.TractorInObstacle</c>). The box and the inside are read from the obstacle's own index,
+    /// built once per outline (<see cref="BoundaryPolygon.BoxOverlaps"/>, <see cref="BoundaryPolygon.IsPointInside"/>),
+    /// so a point outside costs no walk of its corners at each fix; only a point inside walks its edges for the depth
+    /// (Sourcery on fork #696). Fork only.
+    /// </summary>
+    public static double PointIn(BoundaryPolygon obstacle, double e, double n)
+    {
+        if (obstacle.Points.Count < 3) return 0;
+        if (!double.IsFinite(e) || !double.IsFinite(n) || !obstacle.IsFinite) return double.NaN;
+        if (!obstacle.BoxOverlaps(e, e, n, n)) return 0;
+        return InsideBy(obstacle, e, n);
     }
 
     /// <summary>Half the widest implement the settings take: 64 sections of 50 m (<see cref="ToolConfig.MaxSections"/>,
@@ -515,25 +568,116 @@ public static class HardFenceGuard
     /// <see cref="ToolGeometry.MaxAngle"/>), so round a bend it cuts in. Turned with the tractor, as a
     /// rear implement is, a trailed drill 5.9 m behind the rear axle was 1.3 to 2.8 m outside where it goes
     /// on a 6 m bend over 2 s of travel at 4 to 12 km/h, and an obstacle on the inside of the bend was seen
-    /// late or not at all (Sourcery on fork #291). Fork only.
+    /// late or not at all (Sourcery on fork #291).
+    /// <see cref="SlideRad"/> is how far the implement's own GPS finds it turned about its pin from where the tool
+    /// position has it (0 with no trusted fix, and for a TBT tool). Pulled from there as the tool position pulls it, it
+    /// comes back in line within the look-ahead, and on a slope it does not: a drill 10° slid towards the fence went
+    /// 1.3 m over it with AutoSteer on. The guards look both ways, with the slide coming out and with it
+    /// held, and take the worse. Fork only.
     /// </summary>
-    public readonly record struct Trail(ToolGeometry Geometry, double TankHeading = 0);
+    public readonly record struct Trail(ToolGeometry Geometry, double TankHeading = 0, double SlideRad = 0)
+    {
+        /// <summary>Whether there is a slide to hold: a trailed implement's, a finite number that is not 0.</summary>
+        internal bool Slides => Geometry.Mount == ToolMount.Trailing && SlideRad != 0 && double.IsFinite(SlideRad);
+    }
+
+    /// <summary>
+    /// How the tractor steers over the look-ahead: one curvature all along it (<see cref="Constant"/>), or its wheels
+    /// turning from where they are now towards the angle the line asks, no faster than the steering turns them
+    /// (<see cref="Towards"/>). The look-ahead went along the angle asked, as if the wheels were there at once: on the
+    /// beta robot (Eucaliptal, simulator, the night of 21 Dec 2026) AutoSteer was engaged 45° off a line near a hard
+    /// fence with wheels turning 15°/s, the tractor sped up to 15.5 km/h with its wheels still turned towards the
+    /// line and ran 56° past it, and while the line asked left the wheels were still right: the look-ahead turned the
+    /// 8 m front boom back left, and its end went 1.4 m over the fence with AutoSteer on. Fork only.
+    /// </summary>
+    public readonly struct Steering
+    {
+        private readonly double _now, _asked, _perMetre, _wheelbase, _curvature;
+
+        /// <summary>Whether the curvature is the same all along the look-ahead.</summary>
+        public bool IsConstant { get; }
+
+        /// <summary>How far on (metres) the wheels are at the angle asked; 0 for a constant curvature.</summary>
+        public double SettledAfter { get; }
+
+        private Steering(double curvature)
+        {
+            IsConstant = true;
+            _curvature = curvature;
+            _now = _asked = _perMetre = _wheelbase = SettledAfter = 0;
+        }
+
+        private Steering(double nowDeg, double askedDeg, double degPerMetre, double wheelbase)
+        {
+            IsConstant = false;
+            _now = nowDeg; _asked = askedDeg; _perMetre = degPerMetre; _wheelbase = wheelbase;
+            _curvature = 0;
+            SettledAfter = Math.Abs(askedDeg - nowDeg) / degPerMetre;
+        }
+
+        /// <summary>One curvature (1/m, + = to the right) all along the look-ahead.</summary>
+        public static Steering Constant(double curvature) => new(curvature);
+
+        /// <summary>
+        /// The wheels at <paramref name="nowDeg"/> now, turning towards <paramref name="askedDeg"/> by at most
+        /// <paramref name="degPerMetre"/> for each metre driven (the steering's wheel speed over the tractor's speed),
+        /// each angle held within the lock as <see cref="Curvature"/> holds it (+ = right). The angle asked alone (a
+        /// constant curvature, as before) for wheels where they are not known (<paramref name="nowDeg"/> no number)
+        /// or that turn at once (a rate that is no number or infinite); the angle they are at for wheels that do not
+        /// turn (a rate of 0 or less). An angle asked that is no number is straight, as <see cref="Curvature"/> reads
+        /// it, and without a wheelbase it is straight all along.
+        /// </summary>
+        public static Steering Towards(double nowDeg, double askedDeg, double degPerMetre, double wheelbase, double maxSteerAngleDeg)
+        {
+            if (!(wheelbase > 0)) return Constant(0);
+            double max = MaxAngle(maxSteerAngleDeg);
+            double asked = double.IsFinite(askedDeg) ? Math.Clamp(askedDeg, -max, max) : 0;
+            if (!double.IsFinite(nowDeg) || double.IsNaN(degPerMetre) || double.IsPositiveInfinity(degPerMetre))
+                return Constant(Curvature(asked, wheelbase, maxSteerAngleDeg));
+            double now = Math.Clamp(nowDeg, -max, max);
+            if (!(degPerMetre > 0)) return Constant(Curvature(now, wheelbase, maxSteerAngleDeg));
+            if (now == asked) return Constant(Curvature(asked, wheelbase, maxSteerAngleDeg));
+            return new Steering(now, asked, degPerMetre, wheelbase);
+        }
+
+        /// <summary>The curvature (1/m, + = to the right) <paramref name="d"/> metres on along the look-ahead.</summary>
+        public double CurvatureAt(double d)
+        {
+            if (IsConstant) return _curvature;
+            double most = _perMetre * Math.Max(d, 0);
+            double angle = _now + Math.Clamp(_asked - _now, -most, most);
+            return Math.Tan(angle * Math.PI / 180) / _wheelbase;
+        }
+    }
 
     /// <summary>The trailed implement is pulled this far at a time along the look-ahead.</summary>
     private const double TrailStep = 0.1;
+
+    /// <summary>With the wheels turning over the look-ahead, the pivot is driven on this far at a time.</summary>
+    private const double PivotStep = 0.1;
+
+    /// <summary>The most steps the pivot is driven in at one call of the sweep (<see cref="PivotStep"/>).</summary>
+    private const int MostPivotSteps = 2000;
 
     /// <summary>Where the implement is as the tractor drives the look-ahead: along the tool's heading going
     /// straight, else turned with the tractor about its turning centre, or for a trailed implement pulled
     /// along behind its hitch. Distances only go forward (<see cref="To"/>).</summary>
     private ref struct RigSweep
     {
-        private readonly bool _straight, _trailed;
+        private readonly bool _straight, _trailed, _varying;
         private readonly double _curvature, _ce, _cn;
         private readonly Vec3 _pivot;
         private readonly double _e0, _n0, _h0;
         private readonly ToolGeometry _g;
         private readonly double _along, _across; // the given centre from the model's, in the tool's frame
+        private readonly double _slide; // held through the look-ahead (Trail.SlideRad), 0 when it comes out
+        private double _pulled; // a trailed implement's heading as it is pulled, without the slide held
         private double _d, _toolPivotE, _toolPivotN, _tankE, _tankN, _tankH;
+        // With the wheels turning (Steering not constant): the pivot driven on step by step, and a front or rear
+        // implement's centre and heading from the pivot's, in the pivot's frame.
+        private readonly Steering _steering;
+        private readonly double _rigidAlong, _rigidAcross, _rigidTurn;
+        private double _pd, _pe, _pn, _ph;
 
         /// <summary>The implement's centre (as given, moved with it) and heading at the distance reached.</summary>
         public double CentreE, CentreN, Heading;
@@ -542,11 +686,19 @@ public static class HardFenceGuard
         public double RightE => Math.Cos(Heading);
         public double RightN => -Math.Sin(Heading);
 
-        public RigSweep(Vec3 toolCentre, double toolHeading, Vec3 pivot, double curvature, Trail? trail)
+        public RigSweep(Vec3 toolCentre, double toolHeading, Vec3 pivot, in Steering steering, Trail? trail, bool holdSlide = false)
         {
-            _straight = !double.IsFinite(curvature) || Math.Abs(curvature) < Straight;
-            _curvature = _straight ? 0 : curvature;
+            _steering = steering;
+            _varying = !steering.IsConstant;
+            double curvature = _varying ? 0 : steering.CurvatureAt(0);
+            _straight = !_varying && (!double.IsFinite(curvature) || Math.Abs(curvature) < Straight);
+            _curvature = _straight || _varying ? 0 : curvature;
             _pivot = pivot;
+            _pd = 0; _pe = pivot.Easting; _pn = pivot.Northing; _ph = pivot.Heading;
+            double fromPivotE = toolCentre.Easting - pivot.Easting, fromPivotN = toolCentre.Northing - pivot.Northing;
+            _rigidAlong = fromPivotE * Math.Sin(pivot.Heading) + fromPivotN * Math.Cos(pivot.Heading);
+            _rigidAcross = fromPivotE * Math.Cos(pivot.Heading) - fromPivotN * Math.Sin(pivot.Heading);
+            _rigidTurn = toolHeading - pivot.Heading;
             // The turning centre, on the pivot's right for a right turn (curvature > 0), its left for a left one.
             double radius = _straight ? 0 : 1 / curvature;
             _ce = pivot.Easting + radius * Math.Cos(pivot.Heading);
@@ -556,11 +708,19 @@ public static class HardFenceGuard
             _d = 0;
             _g = trail?.Geometry ?? default;
             _trailed = trail.HasValue && _g.Mount is ToolMount.Trailing or ToolMount.TBT;
+            _slide = holdSlide && trail is { Slides: true } ? trail.Value.SlideRad : 0;
+            _pulled = _h0;
             _along = _across = _toolPivotE = _toolPivotN = _tankE = _tankN = _tankH = 0;
             if (!_trailed) return;
             // The rig now, from the pivot and the headings: the tool's wheels and its centre behind the hitch
             // (behind the tank for a TBT tool) along the tool's heading.
             var (hitchE, hitchN) = Hitch(pivot.Easting, pivot.Northing, pivot.Heading);
+            if (_slide != 0)
+            {
+                // The implement without its slide is what the tool position pulls; the slide is put back at each place.
+                (_e0, _n0) = About(_e0, _n0, hitchE, hitchN, -_slide);
+                _pulled = _h0 -= _slide;
+            }
             double fromE = hitchE, fromN = hitchN;
             if (_g.Mount == ToolMount.TBT)
             {
@@ -577,13 +737,54 @@ public static class HardFenceGuard
             _across = dE * Math.Cos(_h0) - dN * Math.Sin(_h0);
         }
 
-        /// <summary>The pivot <paramref name="d"/> metres on along the curve: its place and heading.</summary>
-        private readonly (double E, double N, double H) PivotAt(double d)
+        /// <summary>The pivot <paramref name="d"/> metres on along the curve: its place and heading. With the wheels
+        /// turning, driven on to there (never back).</summary>
+        private (double E, double N, double H) PivotAt(double d)
         {
+            if (_varying) { DrivePivot(d); return (_pe, _pn, _ph); }
             if (_straight)
                 return (_pivot.Easting + Math.Sin(_pivot.Heading) * d, _pivot.Northing + Math.Cos(_pivot.Heading) * d, _pivot.Heading);
             var (e, n) = Turned(_pivot.Easting, _pivot.Northing, d * _curvature);
             return (e, n, _pivot.Heading + d * _curvature);
+        }
+
+        /// <summary>
+        /// The pivot driven on to <paramref name="d"/> metres along the look-ahead with the wheels turning: in steps of
+        /// <see cref="PivotStep"/> at most, each an arc of the curvature at its middle, and once the wheels are at the
+        /// angle asked the rest in one arc. No more than <see cref="MostPivotSteps"/> steps a call: a look-ahead that
+        /// long (a speed read wrong) is driven in longer steps. A distance that is no number drives nothing.
+        /// </summary>
+        private void DrivePivot(double d)
+        {
+            if (!double.IsFinite(d) || !(d > _pd)) return;
+            double turning = Math.Min(d, _steering.SettledAfter);
+            if (turning > _pd)
+            {
+                int steps = (int)Math.Min(Math.Ceiling((turning - _pd) / PivotStep), MostPivotSteps);
+                double from = _pd, ds = (turning - from) / steps;
+                for (int i = 0; i < steps; i++)
+                {
+                    double at = from + i * ds;
+                    Arc(_steering.CurvatureAt(at + ds / 2), ds);
+                }
+                _pd = turning;
+            }
+            if (d > _pd) { Arc(_steering.CurvatureAt(d), d - _pd); _pd = d; }
+        }
+
+        /// <summary>The pivot on <paramref name="ds"/> metres along an arc of <paramref name="k"/> (1/m, + = right).</summary>
+        private void Arc(double k, double ds)
+        {
+            if (!double.IsFinite(k) || Math.Abs(k) < Straight)
+            {
+                _pe += Math.Sin(_ph) * ds;
+                _pn += Math.Cos(_ph) * ds;
+                return;
+            }
+            double h1 = _ph + k * ds;
+            _pe += (Math.Cos(_ph) - Math.Cos(h1)) / k;
+            _pn += (Math.Sin(h1) - Math.Sin(_ph)) / k;
+            _ph = h1;
         }
 
         /// <summary>A point turned clockwise (a right turn) by <paramref name="a"/> radians about the turning centre.</summary>
@@ -603,6 +804,15 @@ public static class HardFenceGuard
             if (!_trailed)
             {
                 _d = d;
+                if (_varying)
+                {
+                    var (pe, pn, ph) = PivotAt(d);
+                    double sinP = Math.Sin(ph), cosP = Math.Cos(ph);
+                    CentreE = pe + _rigidAlong * sinP + _rigidAcross * cosP;
+                    CentreN = pn + _rigidAlong * cosP - _rigidAcross * sinP;
+                    Heading = ph + _rigidTurn;
+                    return;
+                }
                 if (_straight) { CentreE = _e0 + Math.Sin(_h0) * d; CentreN = _n0 + Math.Cos(_h0) * d; return; }
                 (CentreE, CentreN) = Turned(_e0, _n0, d * _curvature);
                 Heading = _h0 + d * _curvature;
@@ -620,16 +830,26 @@ public static class HardFenceGuard
                     _tankE = hitchE - Math.Sin(_tankH) * _g.TankTrailingHitchLength;
                     _tankN = hitchN - Math.Cos(_tankH) * _g.TankTrailingHitchLength;
                     fromE = _tankE; fromN = _tankN;
-                    Heading = Toward(_toolPivotE, _toolPivotN, fromE, fromN, Heading);
+                    _pulled = Toward(_toolPivotE, _toolPivotN, fromE, fromN, _pulled);
                 }
-                else Heading = RigGeometry.HoldTrailedAngle(Toward(_toolPivotE, _toolPivotN, fromE, fromN, Heading), ph, _g.MaxAngle);
-                double sinH = Math.Sin(Heading), cosH = Math.Cos(Heading);
+                else _pulled = RigGeometry.HoldTrailedAngle(Toward(_toolPivotE, _toolPivotN, fromE, fromN, _pulled), ph, _g.MaxAngle);
+                double sinH = Math.Sin(_pulled), cosH = Math.Cos(_pulled);
                 _toolPivotE = fromE - sinH * _g.TrailingHitchLength;
                 _toolPivotN = fromN - cosH * _g.TrailingHitchLength;
                 double behind = _g.TrailingHitchLength + _g.TrailingToolToPivotLength;
                 CentreE = fromE - sinH * behind + _along * sinH + _across * cosH;
                 CentreN = fromN - cosH * behind + _along * cosH - _across * sinH;
+                Heading = _pulled + _slide;
+                if (_slide != 0) (CentreE, CentreN) = About(CentreE, CentreN, hitchE, hitchN, _slide);
             }
+        }
+
+        /// <summary>The point (<paramref name="e"/>, <paramref name="n"/>) turned clockwise by <paramref name="a"/>
+        /// radians about (<paramref name="aboutE"/>, <paramref name="aboutN"/>).</summary>
+        private static (double E, double N) About(double e, double n, double aboutE, double aboutN, double a)
+        {
+            double c = Math.Cos(a), s = Math.Sin(a), de = e - aboutE, dn = n - aboutN;
+            return (aboutE + de * c + dn * s, aboutN - de * s + dn * c);
         }
 
         /// <summary>The heading from a trailed point to what pulls it; <paramref name="fallback"/> when they meet.</summary>
@@ -670,9 +890,12 @@ public static class HardFenceGuard
     public static double Curvature(double steerAngleDeg, double wheelbase, double maxSteerAngleDeg)
     {
         if (!(wheelbase > 0) || !double.IsFinite(steerAngleDeg)) return 0;
-        double max = Math.Clamp(maxSteerAngleDeg > 0 ? maxSteerAngleDeg : 45, 1, 60);
+        double max = MaxAngle(maxSteerAngleDeg);
         return Math.Tan(Math.Clamp(steerAngleDeg, -max, max) * Math.PI / 180) / wheelbase;
     }
+
+    /// <summary>The lock <see cref="Curvature"/> holds an angle to: Max Steer Angle, 45° when not above 0, within 1 to 60°.</summary>
+    private static double MaxAngle(double maxSteerAngleDeg) => Math.Clamp(maxSteerAngleDeg > 0 ? maxSteerAngleDeg : 45, 1, 60);
 
     /// <summary>Metres outside the polygon, 0 inside.</summary>
     internal static double OutsideBy(BoundaryPolygon outer, double e, double n)

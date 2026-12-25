@@ -53,6 +53,26 @@ public class ChainEstimatorTests
             "its axle travels along the line with its heading turned left by the slip");
     }
 
+    /// <summary>What is towed pulls the hitch at the angle it stands at. On the level the fit has that in the curve's own
+    /// term; going downhill the weight behind pulls less, and the axle ahead of it slides the other way.</summary>
+    [Test]
+    public void Downhill_in_a_curve_the_load_behind_moves_the_axles_slip_and_on_the_level_or_straight_it_does_not()
+    {
+        var both = ChainSlips.For(new ChainGeometry { Kind = ChainKind.TowBetween });
+        foreach (var rear in new[] { both.Tractor, both.Tank })
+        {
+            double joint = 0.2;
+            Assert.That(rear.PullSlip(joint, 0), Is.Zero, "on the level it is in the curve's own term");
+            Assert.That(rear.PullSlip(0, -8), Is.Zero, "in line behind the tractor nothing pulls sideways");
+            Assert.That(rear.PullSlip(joint, -8), Is.LessThan(0), "downhill");
+            Assert.That(rear.PullSlip(joint, 8), Is.EqualTo(-SlipCoefficients.UphillShare * rear.PullSlip(joint, -8)).Within(1e-12), "uphill the other way, less of it");
+            Assert.That(rear.PullSlip(-joint, -8), Is.EqualTo(-rear.PullSlip(joint, -8)).Within(1e-12), "a curve to the left");
+            Assert.That(rear.PullSlip(joint, double.NaN), Is.Zero, "no pitch read is level");
+        }
+        foreach (var kind in new[] { ChainKind.RearMounted, ChainKind.Trailed })
+            Assert.That(ChainSlips.For(new ChainGeometry { Kind = kind }).Tractor.PullSlip(0.2, -8), Is.Zero, $"{kind}: counted, it steered no better");
+    }
+
     [Test]
     public void The_tractor_turns_as_its_wheels_say_times_the_steering_slip()
     {
@@ -97,6 +117,80 @@ public class ChainEstimatorTests
         }
         Assert.That(eta.SecondsRead, Is.GreaterThan(10));
         Assert.That(eta.Eta, Is.EqualTo(0.6).Within(0.01));
+    }
+
+    [Test]
+    public void A_moment_of_a_slow_turn_hardly_moves_the_steering_slip_and_a_real_turn_is_read_at_once()
+    {
+        // coming onto a pass the tractor turns at 2°/s for half a second, the yaw rate read a quarter too high
+        var eta = new SteeringSlipEstimator();
+        double wheel = Math.Atan(2 * Deg * 3 / 3) / Deg, t = 0;
+        for (; t < 0.45; t += 0.1) eta.Add(t, 3, wheel, 2.5, 3);
+        Assert.That(eta.SecondsRead, Is.EqualTo(0.5).Within(0.01));
+        Assert.That(eta.Eta, Is.EqualTo(1).Within(0.08), "read whole it was 1.25");
+        // a turn at 10°/s that turns a fifth less than its wheels, the yaw answering them over the relaxation length
+        wheel = Math.Atan(10 * Deg * 3 / 3) / Deg;
+        double yaw = 2 * 0.8;
+        for (double end = t + 1; t < end; t += 0.1)
+        {
+            yaw += (8 - yaw) * (1 - Math.Exp(-0.1 * 3 / SteeringSlipEstimator.YawLagMetres));
+            eta.Add(t, 3, wheel, yaw, 3);
+        }
+        Assert.That(eta.Eta, Is.EqualTo(0.8).Within(0.03));
+    }
+
+    [Test]
+    public void A_hard_fast_turn_whose_tyres_give_way_is_not_kept_as_the_steering_slip_for_the_pass_after_it()
+    {
+        // a headland turn at 14 km/h: the tyres pushed sideways at 1.7 m/s² turn the tractor a quarter less than its
+        // wheels say, on firm ground too; then the way out of it, the yaw dropping quicker than the lag modelled
+        var eta = new SteeringSlipEstimator();
+        double t = 0, wheel = 25;
+        for (; t < 10; t += 0.1) eta.Add(t, 3.9, wheel, 0.75 * 3.9 * Math.Tan(wheel * Deg) / 3 / Deg, 3);
+        for (; wheel > 0; t += 0.1, wheel -= 1.2) eta.Add(t, 3.9, wheel, 0.7 * 3.9 * Math.Tan(wheel * Deg) / 3 / Deg, 3);
+        Assert.That(eta.Eta, Is.EqualTo(1).Within(0.02), "kept, the wheels were asked a quarter too much on the pass");
+        // the same wheels at a walking pace on loose ground: that is steering slip
+        for (double end = t + 5; t < end; t += 0.1) eta.Add(t, 1.2, 25, 0.75 * 1.2 * Math.Tan(25 * Deg) / 3 / Deg, 3);
+        Assert.That(eta.Eta, Is.EqualTo(0.75).Within(0.01));
+    }
+
+    [Test]
+    public void On_a_fast_curve_that_is_its_line_the_steering_slip_is_read_and_in_a_turn_by_hand_it_is_not()
+    {
+        // a 25 m curve at 12 mph, the tyres pushed sideways at 1.1 m/s² and turning the tractor a tenth less than its
+        // wheels say: the curve goes on, and so does what the wheels must be asked for it
+        double Read(bool planned)
+        {
+            var est = new ChainEstimator(Trailed, NoSlip) { OnPlannedPath = planned };
+            const double v = 5.36, eta = 0.9;
+            double yaw = v / 25, wheel = Math.Atan(yaw / eta * 3 / v) / Deg;
+            for (double t = 0; t < 5; t += 0.1)
+                est.AddTractor(new TractorReading(t, 25 * (1 - Math.Cos(yaw * t)), 25 * Math.Sin(yaw * t), v, yaw * t / Deg, 0, 0, yaw / Deg, wheel));
+            return est.SteeringSlip.Eta;
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(planned: false), Is.EqualTo(0.9).Within(0.01), "steered on its line");
+            Assert.That(Read(planned: true), Is.EqualTo(1), "a turn by hand or a U-turn");
+        });
+    }
+
+    [Test]
+    public void The_first_moments_of_a_curve_that_is_its_line_are_read_whole_and_those_of_a_way_onto_a_line_with_care()
+    {
+        // two tenths of a second of a turn at 6 degrees a second that turns the tractor a fifth less than its wheels say
+        double Read(bool onLine)
+        {
+            var eta = new SteeringSlipEstimator { OnLine = onLine };
+            for (int i = 0; i < 3; i++)
+                eta.Add(i * 0.1, 4, Math.Atan(6 * Deg * 3 / 4) / Deg, 0.8 * 6, 3);
+            return eta.Eta;
+        }
+        Assert.Multiple(() =>
+        {
+            Assert.That(Read(onLine: true), Is.EqualTo(0.8).Within(0.001), "a terrace curve starts: the wheels are asked for it at once");
+            Assert.That(Read(onLine: false), Is.InRange(0.82, 0.99), "joining a pass such a moment says little of it");
+        });
     }
 
     [Test]
@@ -217,7 +311,7 @@ public class ChainEstimatorTests
         TestContext.Out.WriteLine($"{sw.Elapsed.TotalMilliseconds * 1000 / (n / 2):0.0} µs a fix (estimate and a 1 s prediction) {predict:0}");
     }
 
-    // Phase 9: on a path planned for the tractor (a U-turn, a way onto a pass) and for 30 m after it, the receivers'
+    // Not steered along its line (a U-turn, a way onto a pass, driven by hand) and for 30 m after it, the receivers'
     // wander and the biases are held (a Schmidt update: still weighed, never moved). Never on a line or a curve, however
     // tight the tractor turns there: the estimate is the same as with no hold at all, to the last digit.
     private static ChainEstimator DriveCircle(double radius, ChainTuning tuning, bool planned)

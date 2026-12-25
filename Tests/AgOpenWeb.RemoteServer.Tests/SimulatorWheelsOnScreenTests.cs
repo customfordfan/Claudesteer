@@ -23,14 +23,14 @@ namespace AgOpenWeb.RemoteServer.Tests;
 [TestFixture]
 public class SimulatorWheelsOnScreenTests
 {
-    private static (SceneProjector Projector, ApplicationState State, ConfigurationStore Config) Make()
+    private static (SceneProjector Projector, ApplicationState State, ConfigurationStore Config) Make(double sensor = 3.0)
     {
         var state = new ApplicationState();
         var config = new ConfigurationStore();
         var settings = Substitute.For<ISettingsService>();
         settings.Settings.Returns(new AppSettings { FieldsDirectory = "" });
         var autoSteer = Substitute.For<IAutoSteerService>();
-        autoSteer.LastSteerData.Returns(new SteerModuleData(3.0, 0, 0, false, false, false, false, 0));
+        autoSteer.LastSteerData.Returns(new SteerModuleData(sensor, 0, 0, false, false, false, false, 0));
         var projector = new SceneProjector(state, Substitute.For<ISectionControlService>(),
             Substitute.For<IToolPositionService>(), config, Substitute.For<ICoverageMapService>(),
             Substitute.For<IJobService>(), Substitute.For<IConfigurationService>(), autoSteer,
@@ -78,10 +78,10 @@ public class SimulatorWheelsOnScreenTests
     [Test]
     public void Without_the_simulator_the_wheels_drawn_are_the_modules_sensor()
     {
-        var (projector, state, config) = Make();
-        config.Vehicle.MaxSteerAngle = 2;            // the lock is the simulator's: a sensor reading is shown as read
+        var (projector, state, config) = Make(sensor: 15.0);
+        config.Vehicle.MaxSteerAngle = 10;           // the lock is the simulator's: a sensor reading is shown as read
         state.Simulator.SteerAngle = -40;
 
-        Assert.That(projector.BuildTick(1).VehicleSteerAngle, Is.EqualTo(3.0));
+        Assert.That(projector.BuildTick(1).VehicleSteerAngle, Is.EqualTo(15.0));
     }
 }

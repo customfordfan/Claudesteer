@@ -49,6 +49,8 @@ public class GroundAheadGateTests
     private sealed class MapScore(TerrainSurface map, TractorSpec tractor) : ISimObserver
     {
         public int Fixes, WithData, Within1, Over2;
+        /// <summary>Each fix with a map: how sure the map said it was (degrees), and how far off it was.</summary>
+        public readonly List<(double SigmaDeg, double OffDeg)> Said = new();
         public readonly List<double> RollDiff = new(), PitchDiff = new();
 
         public void OnFrame(in SimFrame frame)
@@ -63,6 +65,7 @@ public class GroundAheadGateTests
             WithData++;
             double dr = at.RollDeg - f.RollDeg, dp = at.PitchDeg - f.PitchDeg;
             RollDiff.Add(dr); PitchDiff.Add(dp);
+            Said.Add((at.SlopeSigmaDeg, Math.Max(Math.Abs(dr), Math.Abs(dp))));
             if (Math.Abs(dr) <= 1 && Math.Abs(dp) <= 1) Within1++;
             if (Math.Abs(dr) > 2 || Math.Abs(dp) > 2) Over2++;
         }
@@ -119,6 +122,7 @@ public class GroundAheadGateTests
         int fixes = 0, withData = 0, within = 0, over2 = 0, seed = 1;
         var awayFromTerraces = new List<double>();
         var rolls = new List<double>(); var pitches = new List<double>();
+        var said = new List<(double SigmaDeg, double OffDeg)>();
         foreach (double r in CheckPasses)
         {
             var course = new Course($"check {r}", field, field.ContourPass(r));
@@ -130,15 +134,27 @@ public class GroundAheadGateTests
             fixes += score.Fixes; withData += score.WithData; within += score.Within1; over2 += score.Over2;
             if (Math.Abs(r - 59.3) > 10 && Math.Abs(r - 22.7) > 6) awayFromTerraces.Add((double)score.WithData / score.Fixes);
             rolls.AddRange(score.RollDiff); pitches.AddRange(score.PitchDiff);
+            said.AddRange(score.Said);
         }
         double share = (double)within / withData;
+        // as the planner takes it: a slope worked out across a wide gap between two passes counts for less
+        double counted = said.Where(x => x.OffDeg <= 1).Sum(x => TerrainSurface.Weight(x.SigmaDeg)) / said.Sum(x => TerrainSurface.Weight(x.SigmaDeg));
+        var sure = said.Where(x => x.SigmaDeg <= TerrainSurfaceBuilder.SureSigmaDeg).ToList();
+        var unsure = said.Where(x => x.SigmaDeg > TerrainSurfaceBuilder.SureSigmaDeg).ToList();
+        double sureWithin = (double)sure.Count(x => x.OffDeg <= 1) / sure.Count;
+        double asSaid = (double)unsure.Count(x => x.OffDeg <= x.SigmaDeg) / unsure.Count;
+        TestContext.Out.WriteLine($"within 1°, each fix counted as the planner counts it: {100 * counted:0.0} %; where the map is sure ({sure.Count} fixes) " +
+            $"{100 * sureWithin:0.0} %; where it is not ({unsure.Count}), as near as it says on {100 * asSaid:0.0} %");
         TestContext.Out.WriteLine($"{builder.PointCount} points, {map.DataCells} cells with data; checked on {fixes} fixes " +
             $"of passes never mapped, map there on {100.0 * withData / fixes:0.0} %; within 1° on {100 * share:0.0} %; " +
             $"roll diff p95 {rolls.P95Abs():0.00}°, pitch diff p95 {pitches.P95Abs():0.00}°");
         Assert.Multiple(() =>
         {
-            Assert.That(share, Is.GreaterThanOrEqualTo(0.9), "the gate: within 1° of the IMU on 90 % of the mapped field");
-            // where the map is, it is not wrong: a terrace ridge between the passes logged is no data, not a wrong slope
+            Assert.That(counted, Is.GreaterThanOrEqualTo(0.9), "the gate: within 1° of the IMU on 90 % of the mapped field, as the planner counts it");
+            Assert.That(sureWithin, Is.GreaterThanOrEqualTo(0.99), "where the map says it is sure, it is right");
+            Assert.That(sure.Count, Is.GreaterThan(0.25 * fixes), "and it is sure of a good part of the field");
+            Assert.That(asSaid, Is.GreaterThanOrEqualTo(0.9), "across a gap it is no further off than it says");
+            // a terrace ridge in a gap between the passes logged is an estimate that says so, or no data, not a wrong slope
             Assert.That((double)over2 / withData, Is.LessThan(0.03), "more than 2° off (the live check's limit) almost nowhere");
             Assert.That(awayFromTerraces.Min(), Is.GreaterThan(0.95), "away from the terraces the map covers this season's passes");
             Assert.That((double)withData / fixes, Is.GreaterThan(0.55), "and most of the field");

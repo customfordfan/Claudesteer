@@ -4,6 +4,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using AgOpenWeb.Models;
 using AgOpenWeb.Models.Configuration;
@@ -14,7 +15,8 @@ namespace AgOpenWeb.Services.Profile;
 
 /// <summary>
 /// The Vehicle &amp; Tool picker (the web client's profile hub): load a vehicle and tool pair,
-/// New (the live settings under a new name, which becomes the one in use), Delete, Rename and
+/// New (the live settings under a new name, which becomes the one in use; a tool can be made for
+/// an implement of the picker's list, with its picture and its type), Delete, Rename and
 /// Reset. Every refusal says why: the picker used to drop a delete of the profile in use, a
 /// rename onto another profile or a load of a missing one without a word, write
 /// <c>Puma 180/CVX</c> into a sub-folder and <c>../x</c> outside the Vehicles folder, and New
@@ -91,15 +93,40 @@ public static class ProfilePicker
         {
             case "profile.load": // <vehicle>\t<tool> — save the outgoing pair, then load
                 return a.Length == 2 ? Load(a[0], a[1]) : null;
-            case "profile.new": // <kind>\t<name> — the live settings under a new name, which becomes the active one
+            // <kind>\t<name>: the live settings under a new name, which becomes the active one. A tool made for an
+            // implement chosen in the picker's list has two more, <picture>\t<type> (fork only): the implement's
+            // picture (ToolPicture) and the tool type it is drawn for.
+            case "profile.new":
             {
-                if (a.Length != 2) return null;
+                bool ofImplement = kind == "tool" && a.Length == 4;
+                if (a.Length != 2 && !ofImplement) return null;
                 string name = a[1].Trim();
                 if (ProfileNames.WhyNot(name) is { } bad) return bad;
                 if (ProfileNames.Twin(Existing(kind), name) is { } twin)
                     return $"There is already a {kind} profile named '{twin}'";
+                var picture = ToolPicture.None;
+                if (ofImplement)
+                {
+                    if (!int.TryParse(a[2], NumberStyles.None, CultureInfo.InvariantCulture, out int id)
+                        || !Enum.IsDefined((ToolPicture)id) || (ToolPicture)id == ToolPicture.None)
+                        return "There is no such implement";
+                    if (VehicleToolLimits.Check("tool.type", a[3], store) is { } notAType) return notAType;
+                    if (store.Vehicle.Type == VehicleType.Harvester && !a[3].Equals("front", StringComparison.OrdinalIgnoreCase))
+                        return "A combine takes only a front implement (its header)";
+                    picture = (ToolPicture)id;
+                }
                 if (kind == "vehicle") cfg.SaveProfilesAs(name, store.ActiveToolProfileName);
-                else cfg.SaveProfilesAs(store.ActiveVehicleProfileName, name);
+                else
+                {
+                    // A new tool profile is another implement: it keeps the measures in use as a start, but
+                    // not the picture drawn for the one before (fork only). A manure spreader made new with
+                    // the seed drill in use was drawn as the seed drill, both being trailed (12-21). Made for an
+                    // implement chosen in the list, it has that one's picture, and its type.
+                    if (ofImplement) store.Tool.SetToolType(a[3]);
+                    store.Tool.Picture = picture;
+                    store.Tool.ImportedPicture = "";
+                    cfg.SaveProfilesAs(store.ActiveVehicleProfileName, name);
+                }
                 return null;
             }
             case "profile.delete": // <kind>\t<name>

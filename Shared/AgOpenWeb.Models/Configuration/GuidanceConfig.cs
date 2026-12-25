@@ -13,7 +13,7 @@ namespace AgOpenWeb.Models.Configuration;
 /// Guidance and steering algorithm configuration.
 /// Replaces: steering parts of VehicleConfiguration.cs + YouTurnConfiguration.cs
 /// </summary>
-public class GuidanceConfig : ObservableObject
+public class GuidanceConfig : SettingsObject
 {
     // Algorithm selection
     private bool _isPurePursuit = true;
@@ -58,28 +58,28 @@ public class GuidanceConfig : ObservableObject
     public double GoalPointLookAheadHold
     {
         get => _goalPointLookAheadHold;
-        set => SetProperty(ref _goalPointLookAheadHold, value);
+        set => Set(ref _goalPointLookAheadHold, value);
     }
 
     private double _goalPointLookAheadMult = 1.5; // AgOpenGPS setVehicle_goalPointLookAheadMult
     public double GoalPointLookAheadMult
     {
         get => _goalPointLookAheadMult;
-        set => SetProperty(ref _goalPointLookAheadMult, value);
+        set => Set(ref _goalPointLookAheadMult, value);
     }
 
     private double _goalPointAcquireFactor = 0.9; // AgOpenGPS setVehicle_goalPointAcquireFactor (#110)
     public double GoalPointAcquireFactor
     {
         get => _goalPointAcquireFactor;
-        set => SetProperty(ref _goalPointAcquireFactor, value);
+        set => Set(ref _goalPointAcquireFactor, value);
     }
 
     private double _minLookAheadDistance = 2.0;
     public double MinLookAheadDistance
     {
         get => _minLookAheadDistance;
-        set => SetProperty(ref _minLookAheadDistance, value);
+        set => Set(ref _minLookAheadDistance, value);
     }
 
     // Pure Pursuit specific
@@ -87,7 +87,7 @@ public class GuidanceConfig : ObservableObject
     public double PurePursuitIntegralGain
     {
         get => _purePursuitIntegralGain;
-        set => SetProperty(ref _purePursuitIntegralGain, value);
+        set => Set(ref _purePursuitIntegralGain, value);
     }
 
     // Stanley specific
@@ -95,28 +95,28 @@ public class GuidanceConfig : ObservableObject
     public double StanleyDistanceErrorGain
     {
         get => _stanleyDistanceErrorGain;
-        set => SetProperty(ref _stanleyDistanceErrorGain, value);
+        set => Set(ref _stanleyDistanceErrorGain, value);
     }
 
     private double _stanleyHeadingErrorGain = 1.0;
     public double StanleyHeadingErrorGain
     {
         get => _stanleyHeadingErrorGain;
-        set => SetProperty(ref _stanleyHeadingErrorGain, value);
+        set => Set(ref _stanleyHeadingErrorGain, value);
     }
 
     private double _stanleyIntegralGainAB = 0.0;
     public double StanleyIntegralGainAB
     {
         get => _stanleyIntegralGainAB;
-        set => SetProperty(ref _stanleyIntegralGainAB, value);
+        set => Set(ref _stanleyIntegralGainAB, value);
     }
 
     private double _stanleyIntegralDistanceAwayTriggerAB = 0.3;
     public double StanleyIntegralDistanceAwayTriggerAB
     {
         get => _stanleyIntegralDistanceAwayTriggerAB;
-        set => SetProperty(ref _stanleyIntegralDistanceAwayTriggerAB, value);
+        set => Set(ref _stanleyIntegralDistanceAwayTriggerAB, value);
     }
 
     // U-Turn settings (merged from YouTurnConfiguration)
@@ -124,25 +124,24 @@ public class GuidanceConfig : ObservableObject
     public double UTurnRadius
     {
         get => _uTurnRadius;
-        set => SetProperty(ref _uTurnRadius, value);
+        set => Set(ref _uTurnRadius, value);
     }
 
     private double _uTurnExtension = 20.0;
     public double UTurnExtension
     {
         get => _uTurnExtension;
-        set => SetProperty(ref _uTurnExtension, value);
+        set => Set(ref _uTurnExtension, value);
     }
 
     // A distance in from the fence, never out: a negative one (the settings box takes it) put the
-    // turn line outside the field, and every turn with it. No number at all is the default.
+    // turn line outside the field, and every turn with it (refused: SettingRules).
     public const double DefaultUTurnDistanceFromBoundary = 2.0;
     private double _uTurnDistanceFromBoundary = DefaultUTurnDistanceFromBoundary;
     public double UTurnDistanceFromBoundary
     {
         get => _uTurnDistanceFromBoundary;
-        set => SetProperty(ref _uTurnDistanceFromBoundary,
-            double.IsFinite(value) ? Math.Max(0.0, value) : DefaultUTurnDistanceFromBoundary);
+        set => Set(ref _uTurnDistanceFromBoundary, value);
     }
 
     // Going around obstacles chosen as Go around (ObstacleDetour): the tightest the pass bends
@@ -152,27 +151,28 @@ public class GuidanceConfig : ObservableObject
     public double GoAroundRadius
     {
         get => _goAroundRadius;
-        set => SetProperty(ref _goAroundRadius, value);
+        set => Set(ref _goAroundRadius, value);
     }
 
     private double _goAroundMargin = 1.0;
     public double GoAroundMargin
     {
         get => _goAroundMargin;
-        set => SetProperty(ref _goAroundMargin, value);
+        set => Set(ref _goAroundMargin, value);
     }
 
     // Where a pass leaves the turn area and comes back within this many metres, across the
     // headland only (inside the field, outside the headland line and every obstacle), the
     // U-turn is planned beyond that gap and the pass is driven on through it with the sections
     // off: a narrow tip of the field, a notch in its edge. 0 turns at the first crossing.
-    // A value that is no length (not a number, infinite, negative) is 0: every "longer than the
-    // setting" test is false for one that is not a number, so a gap of any length was crossed.
+    // A value that is no length (not a number, infinite, negative) is refused (its rule in
+    // SettingRules): every "longer than the setting" test is false for one that is not a number,
+    // so a gap of any length was crossed.
     private double _uTurnCrossGap = 0.0;
     public double UTurnCrossGap
     {
         get => _uTurnCrossGap;
-        set => SetProperty(ref _uTurnCrossGap, double.IsFinite(value) && value > 0 ? value : 0.0);
+        set => Set(ref _uTurnCrossGap, value);
     }
 
     // How AutoSteer joins a new line (engaged, the line moved a pass or another track chosen)
@@ -182,7 +182,7 @@ public class GuidanceConfig : ObservableObject
     public LineEntryMode LineEntryMode
     {
         get => _lineEntryMode;
-        set => SetProperty(ref _lineEntryMode, value);
+        set => Set(ref _lineEntryMode, value);
     }
 
     // How far the implement runs straight on the new pass before it reaches the headland line
@@ -192,7 +192,7 @@ public class GuidanceConfig : ObservableObject
     public double LineEntryStraight
     {
         get => _lineEntryStraight;
-        set => SetProperty(ref _lineEntryStraight, Math.Max(0.0, value));
+        set => Set(ref _lineEntryStraight, value);
     }
 
     public const double DefaultLineEntryStraight = 3.0;
@@ -205,7 +205,7 @@ public class GuidanceConfig : ObservableObject
     public DeadEndWayMode DeadEndWay
     {
         get => _deadEndWay;
-        set => SetProperty(ref _deadEndWay, Enum.IsDefined(value) ? value : DefaultDeadEndWay);
+        set => Set(ref _deadEndWay, value);
     }
 
     // With a front implement (a combine's header too), U-turns and the way onto a pass are planned
@@ -289,20 +289,13 @@ public class GuidanceConfig : ObservableObject
         set => SetProperty(ref _uTurnNearCrop, value);
     }
 
-    // The ranges the settings page keeps these to, kept when a profile is read too: a profile
-    // written by hand with a huge straight or bend radius held up the GPS cycle (the way onto the
-    // pass and the bend round an obstacle are built a point every 0.25 m).
+    // The ranges of these (their rules in SettingRules), whoever writes them: a profile written by
+    // hand with a huge straight or bend radius held up the GPS cycle (the way onto the pass and the
+    // bend round an obstacle are built a point every 0.25 m).
     public const double MaxLineEntryStraight = 50.0;
     public const double MinGoAroundRadius = 1.0, MaxGoAroundRadius = 50.0;
     public const double MinGoAroundMargin = 0.3, MaxGoAroundMargin = 10.0;
-
-    /// <summary>
-    /// A value read from a profile, kept to its range. One that is no number (NaN or an infinity:
-    /// the profile files may hold them, and <see cref="Math.Clamp(double, double, double)"/> lets
-    /// NaN through) is read as <paramref name="fallback"/>.
-    /// </summary>
-    public static double InRange(double value, double fallback, double min, double max)
-        => double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
+    public const double MaxUTurnCrossGap = 500.0;
 
     // Sagitta (offset-semicircle) by default — matches Twol, which dropped Dubins
     // for U-turns because the shortest-path solution loops ("np" shape) whenever the
@@ -313,33 +306,33 @@ public class GuidanceConfig : ObservableObject
     public int UTurnStyle
     {
         get => _uTurnStyle;
-        set => SetProperty(ref _uTurnStyle, value);
+        set => Set(ref _uTurnStyle, value);
     }
 
     private double _uTurnCompensation = 1.0;
     public double UTurnCompensation
     {
         get => _uTurnCompensation;
-        set => SetProperty(ref _uTurnCompensation, value);
+        set => Set(ref _uTurnCompensation, value);
     }
 
     /// <summary>The longest U-turn the search planner makes, the whole turn in metres, as the operator sees it on
     /// the map (Plans/UTURN_PLANNER_BUILD_PLAN.md: 400 m refuses nothing of the corpus's 181,000 turns; the
     /// operator lowers it). A longer turn is refused with the length it needs and this setting. Read only with the
-    /// planner switched on. No number at all is the default.</summary>
+    /// planner switched on.</summary>
     public const double DefaultMaxTurnLength = 400.0;
     private double _maxTurnLength = DefaultMaxTurnLength;
     public double MaxTurnLength
     {
         get => _maxTurnLength;
-        set => SetProperty(ref _maxTurnLength, double.IsFinite(value) && value > 0 ? value : DefaultMaxTurnLength);
+        set => Set(ref _maxTurnLength, value);
     }
 
     private int _uTurnSmoothing = 14;
     public int UTurnSmoothing
     {
         get => _uTurnSmoothing;
-        set => SetProperty(ref _uTurnSmoothing, Math.Clamp(value, 1, 50));
+        set => Set(ref _uTurnSmoothing, value);
     }
 
     // Tram Lines
@@ -347,7 +340,7 @@ public class GuidanceConfig : ObservableObject
     public int TramPasses
     {
         get => _tramPasses;
-        set => SetProperty(ref _tramPasses, Math.Max(1, value));
+        set => Set(ref _tramPasses, value);
     }
 
     private bool _tramDisplay = true;
@@ -361,6 +354,38 @@ public class GuidanceConfig : ObservableObject
     public int TramLine
     {
         get => _tramLine;
-        set => SetProperty(ref _tramLine, Math.Max(1, value));
+        set => Set(ref _tramLine, value);
+    }
+
+    // Individual finite row paths (PR #292 / Issue #954)
+    public const double DefaultRowCaptureDistance = 1.5;
+    public const double DefaultRowCaptureHeadingDegrees = 30.0;
+
+    private bool _isAutoSelectRowEnabled = true; // always the closest line: no setting on the screen
+    /// <summary>When enabled, engaging AutoSteer automatically selects the nearest qualifying
+    /// finite row track within <see cref="RowCaptureDistance"/> and <see cref="RowCaptureHeadingDegrees"/>.
+    /// Never engages AutoSteer by itself.</summary>
+    public bool IsAutoSelectRowEnabled
+    {
+        get => _isAutoSelectRowEnabled;
+        set => SetProperty(ref _isAutoSelectRowEnabled, value);
+    }
+
+    private double _rowCaptureDistance = DefaultRowCaptureDistance;
+    /// <summary>Maximum lateral capture distance (metres) for automatic nearest-row acquisition
+    /// and capture-loss disengagement while steering in nearest-row mode.</summary>
+    public double RowCaptureDistance
+    {
+        get => _rowCaptureDistance;
+        set => Set(ref _rowCaptureDistance, value);
+    }
+
+    private double _rowCaptureHeadingDegrees = DefaultRowCaptureHeadingDegrees;
+    /// <summary>Maximum heading difference (degrees, either direction along the row) for
+    /// automatic nearest-row acquisition.</summary>
+    public double RowCaptureHeadingDegrees
+    {
+        get => _rowCaptureHeadingDegrees;
+        set => Set(ref _rowCaptureHeadingDegrees, value);
     }
 }

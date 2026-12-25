@@ -90,6 +90,22 @@ public static class BackendServices
 
         // Guidance algorithm services
         services.AddSingleton<ITrackGuidanceService, TrackGuidanceService>();
+        services.AddSingleton<IRowSelectionService, RowSelectionService>();
+        services.AddSingleton<IImplementPoseSource, ToolPositionImplementPoseSource>();
+        services.AddSingleton<ISureTrackRecorderService, SureTrackRecorderService>();
+        services.AddSingleton<ISureTrackGuidanceService, SureTrackGuidanceService>();
+        services.AddSingleton<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(); // SureTrack's commands, beside the view model (started by WebBackend)
+        // SureTrack on by itself with a trusted implement receiver: ImplementGpsService.IsReceiverTrusted (started by WebBackend)
+        services.AddSingleton(sp => new AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord(
+            sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(),
+            sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field,
+            sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().UI,
+            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<IUiTimerFactory>(),
+            () => sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementGpsService>()
+                .IsReceiverTrusted(System.Environment.TickCount64),
+            sp.GetService<Microsoft.Extensions.Logging.ILogger<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>>()));
 
         // AutoSteer pipeline service (zero-copy GPS→PGN path)
         services.AddSingleton<IAutoSteerService, AutoSteerService>();
@@ -150,8 +166,7 @@ public static class BackendServices
 
         // The ground ahead (fork only; phase 3 of the passive implement plan): the open field's ground slope map and the
         // tractor's track, given the open field only (ThreadingModelTests).
-        services.AddSingleton(sp => ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Fields.TerrainSurfaceService>(
-            sp, sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field));
+        services.AddSingleton(sp => Terrain(sp));
 
         // The ground left to paint and the job's pace (fork only): given the three parts of the state it reads, not the
         // whole application state (ThreadingModelTests).
@@ -191,9 +206,9 @@ public static class BackendServices
 
         // Configuration service (single source of truth)
         services.AddSingleton<IConfigurationService, ConfigurationService>();
+        services.AddSingleton<AgOpenWeb.Services.SettingRefusalReporter>(); // what the store refuses (#1098)
 
         // Elevation log service (#120)
-        services.AddSingleton<IElevationLogService, ElevationLogService>();
 
         // GPS processing pipeline (background-thread orchestration)
         // Singleton: UI commands and the cycle worker must share one intent instance.
@@ -221,6 +236,13 @@ public static class BackendServices
             sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<IUiTimerFactory>(),
             sp.GetRequiredService<IGpsPipelineService>(),
             sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+        // TEMPORARY (Docs/TEMPORARY_TUNING.md): the tuning page's numbers and the live feed.
+        services.AddSingleton(sp => new AgOpenWeb.Services.Implement.TemporaryTuningService(
+            sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementSteerService>(),
+            sp.GetRequiredService<IUiDispatcher>(), sp.GetRequiredService<IUiTimerFactory>(),
+            sp.GetRequiredService<IGpsPipelineService>(),
+            sp.GetService<AgOpenWeb.Services.Implement.ImplementGpsService>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
         // Its stronger learning's training, on a thread of its own below normal priority (fork only, phase 11): joined to
         // the steering's link by WebBackend.WireCrossServices, started and stopped by WebBackend.
         services.AddSingleton(sp => new AgOpenWeb.Services.Implement.ImplementModelTrainer(
@@ -228,6 +250,9 @@ public static class BackendServices
         // ... and the turn it gives a trailed implement's sections and painted area, set by that service and read by the
         // control tick (fork only; Sections and painting where it really is, off by default).
         services.AddSingleton<AgOpenWeb.Services.Implement.ImplementSectionHeading>();
+        // The base of corrections that come by radio, heard on UDP 2233 from the steer module (fork only; started and
+        // stopped by WebBackend, the port only opened while the positions come from a module on another address).
+        services.AddSingleton<AgOpenWeb.Services.Gps.RadioCorrectionsService>();
         // The tractor's roll zero by turning round, in the steer wizard's Roll step and on the Tractor Roll Zero card
         // (fork only; started and stopped by WebBackend, the wizard given it as it opens, the card's commands routed to it
         // by RemoteServerWiring).
@@ -254,9 +279,33 @@ public static class BackendServices
         // files (Windows launcher only; fork only).
         services.AddSingleton(sp => new AgOpenWeb.Services.Update.UpdateService(
             logs: sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+        // Machine pictures users draw themselves, imported from a screen and drawn on the map in place of the app's own
+        // (fork only; started by WebBackend, its routes in RemoteServerHost, its delete command in RemoteServerWiring).
+        services.AddSingleton<IPictureRecoder, AgOpenWeb.RemoteServer.SkiaPictureRecoder>();
+        services.AddSingleton(sp => new AgOpenWeb.Services.MachinePictures.MachinePictureService(
+            sp.GetRequiredService<IPictureRecoder>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
 
         // The Fork Extras page's switches: saved per computer, put in force at the start (fork only).
         services.AddSingleton<AgOpenWeb.Services.Extras.ForkExtrasService>();
+
+        // The installer lock: a PIN that locks the parts the installer chose (fork only; started by WebBackend, its
+        // commands and its gate at RemoteServerWiring's command door).
+        services.AddSingleton(sp => new AgOpenWeb.Services.InstallerLock.InstallerLockService(
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
+
+        // Restore points: copies of the settings and profiles, made before the Steer Wizard, a reset and once a day, by
+        // hand, and the installer's own setup kept with the lock's PIN (fork only; started and stopped by WebBackend,
+        // its commands at RemoteServerWiring's command door).
+        services.AddSingleton(sp => new AgOpenWeb.Services.RestorePoints.RestorePointService(
+            sp.GetRequiredService<IUiDispatcher>(),
+            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
+            sp.GetRequiredService<IConfigurationService>(),
+            sp.GetService<INtripProfileService>(),
+            sp.GetService<AgOpenWeb.Services.InstallerLock.InstallerLockService>(),
+            sp.GetService<IUiTimerFactory>(),
+            sp.GetService<Microsoft.Extensions.Logging.ILoggerFactory>()));
 
         // Each vehicle profile's calibration history: every value a calibration measured, with the date (fork only).
         services.AddSingleton(sp => new AgOpenWeb.Services.Calibration.CalibrationHistoryService(
@@ -275,6 +324,11 @@ public static class BackendServices
 
         return services;
     }
+
+    /// <summary>The ground under the tractor, given the open field only, not the whole state (ThreadingModelTests).</summary>
+    public static AgOpenWeb.Services.Fields.TerrainSurfaceService Terrain(System.IServiceProvider sp) =>
+        ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Fields.TerrainSurfaceService>(
+            sp, sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field);
 
     /// <summary>The field progress service, given the parts of the application's state it reads (the field, the
     /// vehicle, the area selected on the map), not the whole state: a service takes none (ThreadingModelTests).</summary>

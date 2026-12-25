@@ -59,7 +59,10 @@ public class DebugDumpService
         string? handTestsReport = null,
         string? calibrationsReport = null,
         string? implementGpsCsv = null,
-        ISteerMachineLoopService? controlLoop = null)
+        ISteerMachineLoopService? controlLoop = null,
+        string? machinePicturesReport = null,
+        string? installerLockReport = null,
+        string? restorePointsReport = null)
     {
         string? profileName = null;
         try { profileName = configStore.ActiveVehicleProfileName; } catch { }
@@ -74,10 +77,12 @@ public class DebugDumpService
         try
         {
             forkExtras = ForkExtras.Describe(configStore.ForkExtras.Off)
-                + "; bar buttons hidden: " + BarButtons.Describe(configStore.ForkExtras.HiddenButtons);
+                + "; bar buttons hidden: " + BarButtons.Describe(configStore.ForkExtras.HiddenButtons)
+                + "; quick buttons: " + QuickButtons.Describe(configStore.ForkExtras.QuickButtons);
         }
         catch { }
-        entries.Add(("system_info.txt", BuildSystemInfo(ntripSummary, browsersSummary, quality, secondLinks, dataQualityReport, forkExtras, controlLoop)));
+        entries.Add(("system_info.txt", BuildSystemInfo(ntripSummary, browsersSummary, quality, secondLinks, dataQualityReport, forkExtras, controlLoop,
+            machinePicturesReport, installerLockReport, restorePointsReport)));
 
         // The guided hand tests (fork only): the pack, the test being done and the last results.
         if (handTestsReport is not null)
@@ -484,7 +489,9 @@ public class DebugDumpService
 
     private static string BuildSystemInfo(string? ntripSummary, string? browsersSummary = null, double? displayQuality = null,
         IReadOnlyList<AgOpenWeb.Models.State.SecondLink>? secondLinks = null,
-        string? dataQualityReport = null, string? forkExtras = null, ISteerMachineLoopService? controlLoop = null)
+        string? dataQualityReport = null, string? forkExtras = null,
+        ISteerMachineLoopService? controlLoop = null, string? machinePictures = null, string? installerLock = null,
+        string? restorePoints = null)
     {
         var sb = new StringBuilder();
 
@@ -530,6 +537,12 @@ public class DebugDumpService
         // No line before the first second has been measured: nothing to report yet, not a fault.
         if (!string.IsNullOrEmpty(ntripSummary)) sb.AppendLine(inv, $"NTRIP: {ntripSummary}");
         if (!string.IsNullOrEmpty(forkExtras)) sb.AppendLine(inv, $"Fork extras: {forkExtras}");
+        // The machine pictures users imported (fork only): name, author, kind and size of each, never the pictures.
+        if (!string.IsNullOrEmpty(machinePictures)) sb.AppendLine(inv, $"Machine pictures: {machinePictures}");
+        // The installer lock (fork only): whether a PIN is set and what it locks, never the PIN.
+        if (!string.IsNullOrEmpty(installerLock)) sb.AppendLine(inv, $"Installer lock: {installerLock}");
+        // The restore points (fork only): how many, the installer's setup, the newest; never their settings.
+        if (!string.IsNullOrEmpty(restorePoints)) sb.AppendLine(restorePoints);
         // A module found on two network links: nothing from it was used while it was.
         foreach (var link in secondLinks ?? Array.Empty<AgOpenWeb.Models.State.SecondLink>())
             sb.AppendLine(inv, $"Two network links: {link}");
@@ -600,7 +613,8 @@ public class DebugDumpService
                 store.Tool.IsWorkSwitchActiveLow,
                 store.Tool.IsWorkSwitchManualSections,
                 // The steer angle the implement needs in work, added while the work switch says in work (fork only).
-                store.Tool.SteerTrimInWork
+                store.Tool.SteerTrimInWork,
+                store.Tool.RowsPerSection
             },
             Guidance = new
             {

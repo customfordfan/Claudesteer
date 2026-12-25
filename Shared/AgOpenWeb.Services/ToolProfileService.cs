@@ -111,6 +111,7 @@ public class ToolProfileService : IToolProfileService
         store.Tool.Offset = 0.0;
         store.Tool.Picture = Models.Configuration.ToolPicture.None;
         store.Tool.PictureColor = Models.Configuration.ToolConfig.DefaultPictureColor;
+        store.Tool.ImportedPicture = ""; // the app's own picture (fork only)
         store.Tool.PaintedArea = Models.Configuration.PaintedAreaLook.WorkTexture;
         store.Tool.PassesOverLowObstacles = false; // a new implement keeps out of a ditch (fork only)
         store.Tool.TrailingMaxAngle = 0; // no limit until it is measured (fork only)
@@ -173,6 +174,8 @@ public class ToolProfileService : IToolProfileService
         store.Guidance.TramDisplay = dg.TramDisplay;
         store.Guidance.TramLine = dg.TramLine;
         store.Tram.IsOuterInverted = false;
+        store.Tram.HighlightPasses = false;
+        store.Tram.HighlightFirstPass = new TramConfig().HighlightFirstPass;
 
         store.ActiveToolProfileName = profileName;
         store.ActiveToolProfilePath = Path.Combine(ToolsDirectory, $"{profileName}.json");

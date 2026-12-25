@@ -67,7 +67,7 @@ public class ConfigurationServiceMappingTests
         d.StartFullscreen = true;
         d.ImageryVisible = false; // default on
         d.RollingWheels = false; // default on
-        d.ElevationLogEnabled = true;
+        d.ElevationLogEnabled = false; // default on
         d.FieldTextureVisible = false;
         d.FieldTextureMoveable = true;
         d.ExtraGuidelines = true;
@@ -106,7 +106,7 @@ public class ConfigurationServiceMappingTests
             Assert.That(r.StartFullscreen, Is.True);
             Assert.That(r.ImageryVisible, Is.False);
             Assert.That(r.RollingWheels, Is.False);
-            Assert.That(r.ElevationLogEnabled, Is.True);
+            Assert.That(r.ElevationLogEnabled, Is.False);
             Assert.That(r.FieldTextureVisible, Is.False);
             Assert.That(r.FieldTextureMoveable, Is.True);
             Assert.That(r.ExtraGuidelines, Is.True);
@@ -156,10 +156,11 @@ public class ConfigurationServiceMappingTests
     }
 
     [Test]
-    public void FieldCardOpacity_SolidByDefault_LoadAndSave_HeldToItsRange()
+    public void FieldCardOpacity_SolidByDefault_LoadAndSave_RefusedOutOfItsRange()
     {
         // Screen & Alerts › Field Card Background (fork): 100 % (solid, as before) for a new install and for an
-        // AppSettings file written before it; a value out of range is held to 10-100.
+        // AppSettings file written before it; a value out of 10-100 is refused and the one before kept (official
+        // #1099; it was held to the range before).
         var old = System.Text.Json.JsonSerializer.Deserialize<AppSettings>("{\"ImageryVisible\":true}");
         Assert.Multiple(() =>
         {
@@ -175,36 +176,41 @@ public class ConfigurationServiceMappingTests
         _service.SaveAppSettings();
         Assert.That(_settings.FieldCardOpacity, Is.EqualTo(50), "save");
 
-        var d = new DisplayConfig { FieldCardOpacity = 0 };
-        Assert.That(d.FieldCardOpacity, Is.EqualTo(DisplayConfig.FieldCardOpacityMin), "never invisible");
-        d.FieldCardOpacity = 250;
-        Assert.That(d.FieldCardOpacity, Is.EqualTo(100));
+        _settings.FieldCardOpacity = 0;
+        _service.LoadAppSettings();
+        Assert.That(_service.Store.Display.FieldCardOpacity, Is.EqualTo(50), "never invisible: refused, 50 kept");
+        _settings.FieldCardOpacity = 250;
+        _service.LoadAppSettings();
+        Assert.That(_service.Store.Display.FieldCardOpacity, Is.EqualTo(50), "refused, 50 kept");
     }
 
     [Test]
     public void ForkExtras_LoadAndSave_NameOnlyTheExtrasSwitchedAwayFromTheirDefault()
     {
         // The Fork Extras page (fork): this computer's choice, in AppSettings by key: the extras on by default switched
-        // off, and those off by default (the diagnostics line) switched on.
+        // off, and those off by default (the diagnostics line, the XTE display filter) switched on.
         _settings.ForkExtrasOff = new System.Collections.Generic.List<string> { "kmh", "vt" };
         _service.LoadAppSettings();
         Assert.That(_service.Store.ForkExtras.Off,
-            Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal | ForkExtra.DiagnosticsLine),
-            "load: the diagnostics line off, as by default, and the U-turn planner on");
+            Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter
+                | ForkExtra.SteerResponseColours | ForkExtra.DayLogs),
+            "load: the diagnostics line and the XTE filter off, as by default, and the U-turn planner on");
 
         _settings.ForkExtrasOn = new System.Collections.Generic.List<string> { "diagLine", "uTurnPlanner" };
         _service.LoadAppSettings();
-        Assert.That(_service.Store.ForkExtras.Off, Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal),
+        Assert.That(_service.Store.ForkExtras.Off, Is.EqualTo(ForkExtra.KmPerHour | ForkExtra.VirtualTerminal | ForkExtra.XteDisplayFilter
+            | ForkExtra.SteerResponseColours | ForkExtra.DayLogs),
             "load: switched on (the planner named on, from when it was off by default, stays on)");
 
-        _service.Store.ForkExtras.Off = ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine;
+        _service.Store.ForkExtras.Off = ForkExtra.RateBySectionsOn | ForkExtra.DiagnosticsLine | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours
+            | ForkExtra.DayLogs;
         _service.SaveAppSettings();
         Assert.Multiple(() =>
         {
             Assert.That(_settings.ForkExtrasOff, Is.EqualTo(new[] { "rate" }), "save");
-            Assert.That(_settings.ForkExtrasOn, Is.Empty, "save: the diagnostics line as by default");
+            Assert.That(_settings.ForkExtrasOn, Is.Empty, "save: the diagnostics line and the XTE filter as by default");
         });
-        _service.Store.ForkExtras.Off = ForkExtra.UTurnPlanner;
+        _service.Store.ForkExtras.Off = ForkExtra.UTurnPlanner | ForkExtra.XteDisplayFilter | ForkExtra.SteerResponseColours | ForkExtra.DayLogs;
         _service.SaveAppSettings();
         Assert.Multiple(() =>
         {
@@ -224,6 +230,27 @@ public class ConfigurationServiceMappingTests
         _service.Store.ForkExtras.HiddenButtons = BarButton.Contour | BarButton.TramLines;
         _service.SaveAppSettings();
         Assert.That(_settings.BarButtonsHidden, Is.EqualTo(new[] { "tramLines", "contour" }), "save, in the page's order");
+    }
+
+    [Test]
+    public void QuickButtons_LoadAndSave_NameTheButtonsOnTheBar()
+    {
+        // The quick buttons on the bottom bar (fork): this computer's choice, in AppSettings by key, in the bar's order; a
+        // key no quick button has is left out, and so are those past the fifth (a file written by hand).
+        _settings.QuickButtons = new System.Collections.Generic.List<string> { "tracks", "driveAB", "aPlus", "gone" };
+        _service.LoadAppSettings();
+        Assert.That(_service.Store.ForkExtras.QuickButtons, Is.EqualTo(QuickButton.DriveAB | QuickButton.Tracks), "load");
+
+        _settings.QuickButtons = new System.Collections.Generic.List<string>
+            { "tracks", "drawCurve", "drawStraight", "boundaryEdge", "boundaryCurve", "recordCurve", "driveAB" };
+        _service.LoadAppSettings();
+        Assert.That(QuickButtons.Count(_service.Store.ForkExtras.QuickButtons), Is.EqualTo(QuickButtons.MostShown), "five at most");
+        Assert.That(_service.Store.ForkExtras.QuickButtons & QuickButton.Tracks, Is.EqualTo(QuickButton.None),
+            "the first five in the bar's order");
+
+        _service.Store.ForkExtras.QuickButtons = QuickButton.Tracks | QuickButton.BoundaryCurve;
+        _service.SaveAppSettings();
+        Assert.That(_settings.QuickButtons, Is.EqualTo(new[] { "boundaryCurve", "tracks" }), "save, in the bar's order");
     }
 
     [Test]
@@ -311,7 +338,10 @@ public class ConfigurationServiceMappingTests
         // (Empty today — all DisplayConfig members are config preferences that
         // map to AppSettings; view/window STATE was moved to PersistentAppState
         // and is no longer part of DisplayConfig.)
-        var notPersistedViaAppSettings = new System.Collections.Generic.HashSet<string>();
+        var notPersistedViaAppSettings = new System.Collections.Generic.HashSet<string>
+        {
+            "ElevationLogEnabled", // kept as GroundLogEnabled: on in a settings file from when it was off by default
+        };
 
         var displayProps = typeof(DisplayConfig)
             .GetProperties(BindingFlags.Public | BindingFlags.Instance)

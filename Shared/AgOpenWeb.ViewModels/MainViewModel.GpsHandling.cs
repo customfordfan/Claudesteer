@@ -201,19 +201,6 @@ public partial class MainViewModel
             AddContourPoint(pivotE, pivotN, pivotHeading);
         }
 
-        // Log elevation data if enabled (#120)
-        if (_configStore.Display.ElevationLogEnabled && IsFieldOpen)
-        {
-            _elevationLogService.IsEnabled = true;
-            var config = _configStore;
-            _elevationLogService.LogPoint(
-                data.CurrentPosition.Latitude, data.CurrentPosition.Longitude,
-                data.CurrentPosition.Altitude, config.Vehicle.AntennaHeight,
-                data.FixQuality,
-                posEasting, posNorthing, data.CurrentPosition.Heading,
-                RollDegrees, data.ImuPitch, pivotHeading);
-        }
-
         // Add recorded path point if path recording is active
         if (IsRecordingPath)
         {

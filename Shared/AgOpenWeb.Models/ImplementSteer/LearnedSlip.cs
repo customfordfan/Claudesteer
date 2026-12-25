@@ -80,11 +80,23 @@ public sealed class LearnedSlip
     public const double PromoteSeconds = 120;
     /// <summary>The scores weigh the last this many replays most.</summary>
     public const int ScoreMemory = 200;
-    /// <summary>On trial in a part of the field, the model steers for this many seconds of driving and then not for as
-    /// many, in turn ...</summary>
-    public const double TrialPeriod = 10;
-    /// <summary>... the first this many seconds of each turn left out (the steering still answering the change) ...</summary>
+    /// <summary>On trial in a part of the field, the model steers one time the implement comes to such a part and not
+    /// another, a whole bend at a time: with and without it are then compared over the same places. (Turns of 10 seconds
+    /// compared one half of a bend with the other: the implement is furthest off where a bend starts and ends, so what
+    /// was judged was where the turn fell, and a model that steered 2 cm better lost three trials of three.) The turns go
+    /// off, on, on, off, on, off, off, on ...: with two bends to a pass, turn about would give one bend always to the
+    /// model. A stay longer than this many seconds is several turns ...</summary>
+    public const double TrialPeriod = 30;
+    /// <summary>... the first this many seconds after a change within a stay left out (the steering still answering it) ...</summary>
     public const double TrialSettle = 4;
+    /// <summary>... out of that part of the field for this many seconds, the stay is over (a flicker of the slope or the
+    /// curve is not) ...</summary>
+    public const double TrialAway = 2;
+    /// <summary>... the implement further than this from its line (metres: coming onto a pass, brought round by hand) left
+    /// out ...</summary>
+    public const double TrialFarM = 0.3;
+    /// <summary>... at least this many turns before anything is judged ...</summary>
+    public const int TrialTurns = 4;
     /// <summary>A trial's turn comes in and goes out over this many seconds, not at once: a step in the plan is a jolt of
     /// its own.</summary>
     public const double TrialRamp = 2;
@@ -97,15 +109,21 @@ public sealed class LearnedSlip
     /// line with the model by more than <see cref="TrialEarlyWorse"/> times (mean squares; Simulator-only values).</summary>
     public const double TrialEarlySeconds = 20;
     /// <summary>In a turn with the model, the implement further from its line than this many times its usual distance
-    /// there without it (root mean square) for <see cref="TrialHarmSeconds"/> in all ends the trial at once, lost.</summary>
+    /// there without it (root mean square), and than <see cref="TrialHarmPeak"/> times the furthest it was there without
+    /// it, for <see cref="TrialHarmSeconds"/> in all ends the trial at once, lost.</summary>
     public const double TrialHarm = 2;
     public const double TrialHarmSeconds = 0.5;
+    /// <summary>See <see cref="TrialHarm"/>: where a bend starts the implement is as far off without the model too.</summary>
+    public const double TrialHarmPeak = 1.2;
     /// <summary>After a trial lost in a part of the field, another model is tried there only when its score is under this
     /// share of the linear model's ...</summary>
     public const double RetryShare = 0.6;
     /// <summary>... and none after this many lost there.</summary>
     public const int MaxLost = 2;
     public const double TrialEarlyWorse = 1.3;
+
+    /// <summary>The numbers as set (TEMPORARY, TemporaryTuning); by default the constants.</summary>
+    public TemporaryTuning Set { get; set; } = TemporaryTuning.Default;
 
     private const int D = SlipFeatures.Count, Row = (Blocks + 1) * D;
     private readonly double[] _miss = new double[Capacity], _sens = new double[Capacity * Blocks], _x = new double[Capacity * Row];
@@ -125,7 +143,10 @@ public sealed class LearnedSlip
     private readonly double[] _onSq = new double[SlipFeatures.Regions], _onT = new double[SlipFeatures.Regions],
         _offSq = new double[SlipFeatures.Regions], _offT = new double[SlipFeatures.Regions], _harm = new double[SlipFeatures.Regions];
     private readonly int[] _lost = new int[SlipFeatures.Regions];
-    private double _clock, _lastSteeredT = double.NaN, _trialStrength;
+    private readonly double[] _strength = new double[SlipFeatures.Regions], _stay = new double[SlipFeatures.Regions],
+        _away = new double[SlipFeatures.Regions], _peakSq = new double[SlipFeatures.Regions], _settle = new double[SlipFeatures.Regions];
+    private readonly int[] _turn = new int[SlipFeatures.Regions];
+    private double _lastSteeredT = double.NaN;
 
     private sealed record Arrival(SparseGp? Model, int Generation);
     private int _generation;
@@ -140,10 +161,18 @@ public sealed class LearnedSlip
     /// <summary>On trial in a part of the field (<see cref="TrialPeriod"/>).</summary>
     public bool OnTrialIn(int region) => _trialIn[region];
     /// <summary>Steering somewhere now: used there, or on trial there and in its turn to steer.</summary>
-    public bool SteersAnywhere => _inUse is not null
-        && (Array.IndexOf(_usedIn, true) >= 0 || (_trialStrength > 0 && Array.IndexOf(_trialIn, true) >= 0));
-    /// <summary>The trial's turn now: true the model steers where it is on trial.</summary>
-    public bool TrialTurn => ((long)Math.Floor(_clock / TrialPeriod) & 1) == 0;
+    public bool SteersAnywhere
+    {
+        get
+        {
+            if (_inUse is null) return false;
+            for (int r = 0; r < SlipFeatures.Regions; r++) if (_usedIn[r] || (_trialIn[r] && _strength[r] > 0)) return true;
+            return false;
+        }
+    }
+    /// <summary>The turn of a trial in a part of the field, now or the next time the implement comes to one: true, the
+    /// model steers there.</summary>
+    public bool TrialTurn(int region) => (System.Numerics.BitOperations.PopCount((uint)_turn[region]) & 1) != 0;
     /// <summary>Parts of the field where the trial found the steering no better with the model (until another model).</summary>
     public bool RefusedIn(int region) => _refused[region];
     public int TrialsWon { get; private set; }
@@ -202,7 +231,7 @@ public sealed class LearnedSlip
         _head = (_head + 1) % Capacity;
         if (_count < Capacity) _count++;
         _sinceTraining++;
-        if (!_training && _count >= MinReplays && (Trainings == 0 || _sinceTraining >= RetrainEvery)) StartTraining();
+        if (!_training && _count >= Set.MinReplays && (Trainings == 0 || _sinceTraining >= Set.MinReplays * (RetrainEvery / MinReplays))) StartTraining();
     }
 
     private void StartTraining()
@@ -272,47 +301,79 @@ public sealed class LearnedSlip
         if (_inUse is not { } g) return 0;
         int r = SlipFeatures.Region(x);
         if (_usedIn[r]) return Change(g, x, referenceMean);
-        if (!_trialIn[r] || _trialStrength <= 0) return 0;
-        return _trialStrength * Change(g, x, referenceMean);
+        if (!_trialIn[r] || _strength[r] <= 0) return 0;
+        return _strength[r] * Change(g, x, referenceMean);
     }
 
     /// <summary>The implement's distance from its line (metres) at <paramref name="t"/> (seconds), the implement in
-    /// <paramref name="region"/>: the trial's measure (<see cref="TrialPeriod"/>). Its clock runs while driving on a
-    /// line with the implement steering on.</summary>
+    /// <paramref name="region"/>: the trial's measure (<see cref="TrialPeriod"/>), only while driving on a line with the
+    /// implement steering on.</summary>
     public void Steered(double t, int region, double lateral)
     {
         double dt = t - _lastSteeredT;
         _lastSteeredT = t;
         if (!(dt > 0 && dt < 1) || !double.IsFinite(lateral)) return;
-        bool on = TrialTurn;
-        _clock += dt;
-        _trialStrength = Math.Clamp(_trialStrength + (on ? dt : -dt) / TrialRamp, 0, 1);
-        if (TrialTurn != on || Array.IndexOf(_trialIn, true) < 0) return;
-        if (_clock - Math.Floor(_clock / TrialPeriod) * TrialPeriod < TrialSettle) return;
-        if (region < 0 || region >= SlipFeatures.Regions || !_trialIn[region]) return;
-        if (on)
+        for (int r = 0; r < SlipFeatures.Regions; r++)
         {
-            _onSq[region] += lateral * lateral * dt; _onT[region] += dt;
-            // the implement well outside what it does without the model there: the trial ends at once, lost
-            if (_offT[region] >= TrialEarlySeconds / 2
-                && lateral * lateral > TrialHarm * TrialHarm * (_offSq[region] / _offT[region]))
+            if (!_trialIn[r]) continue;
+            // in and out gradually: most of it while the implement is elsewhere, before the bend it is for
+            _strength[r] = Math.Clamp(_strength[r] + (TrialTurn(r) ? dt : -dt) / TrialRamp, 0, 1);
+            if (r == region || _stay[r] <= 0) continue;
+            _away[r] += dt;
+            if (_away[r] < TrialAway) continue;
+            bool counts = _stay[r] >= TrialSettle;
+            _stay[r] = _away[r] = _settle[r] = 0;
+            if (counts) NextTurn(r);
+        }
+        if (region < 0 || region >= SlipFeatures.Regions || !_trialIn[region]) return;
+        bool on = TrialTurn(region);
+        _away[region] = 0;
+        _stay[region] += dt;
+        _settle[region] -= dt;
+        if (_settle[region] <= 0 && _strength[region] == (on ? 1 : 0))
+        {
+            double sq = lateral * lateral;
+            bool far = Math.Abs(lateral) > TrialFarM;
+            if (on)
             {
-                _harm[region] += dt;
-                if (_harm[region] >= TrialHarmSeconds) { EndTrial(region, false); return; }
+                if (!far) { _onSq[region] += sq * dt; _onT[region] += dt; }
+                // the implement well outside what it does without the model there: the trial ends at once, lost
+                if (_offT[region] >= TrialEarlySeconds / 2 && sq > TrialHarmPeak * TrialHarmPeak * _peakSq[region]
+                    && sq > Set.TrialHarm * Set.TrialHarm * (_offSq[region] / _offT[region]))
+                {
+                    _harm[region] += dt;
+                    if (_harm[region] >= TrialHarmSeconds) { EndTrial(region, false); return; }
+                }
+            }
+            else
+            {
+                if (!far) { _offSq[region] += sq * dt; _offT[region] += dt; }
+                _peakSq[region] = Math.Max(_peakSq[region], sq);
             }
         }
-        else { _offSq[region] += lateral * lateral * dt; _offT[region] += dt; }
+        if (_stay[region] < TrialPeriod) return;
+        _stay[region] = 0;
+        _settle[region] = TrialSettle;
+        NextTurn(region);
+    }
+
+    /// <summary>A turn of a trial is over; judged after as many turns with the model as without.</summary>
+    private void NextTurn(int region)
+    {
+        int turns = ++_turn[region];
+        if (turns < TrialTurns || (turns & 1) != 0) return;
         if (_onT[region] < TrialEarlySeconds || _offT[region] < TrialEarlySeconds) return;
         double ratio = _onSq[region] / _onT[region] / Math.Max(1e-9, _offSq[region] / _offT[region]);
-        // clearly worse with it: the trial is stopped early, so trying costs little
-        if (ratio < TrialEarlyWorse && (_onT[region] < TrialSeconds || _offT[region] < TrialSeconds)) return;
+        // clearly worse with it, the trial is stopped early, so trying costs little; clearly better, by the same measure, it
+        // is won early
+        if (ratio < TrialEarlyWorse && ratio > 1 / TrialEarlyWorse && (_onT[region] < Set.TrialSeconds || _offT[region] < Set.TrialSeconds)) return;
         EndTrial(region, ratio < TrialShare);
     }
 
     private void EndTrial(int region, bool won)
     {
         _trialIn[region] = false;
-        _onSq[region] = _onT[region] = _offSq[region] = _offT[region] = _harm[region] = 0;
+        ClearTrial(region);
         if (won) { _usedIn[region] = true; TrialsWon++; }
         else { _refused[region] = true; _lost[region]++; TrialsLost++; }
     }
@@ -321,12 +382,19 @@ public sealed class LearnedSlip
     /// trial lost there, only for a model that forecasts far better (<see cref="RetryShare"/>), and never after
     /// <see cref="MaxLost"/> lost.</summary>
     private bool MayTry(int region, double score) =>
-        _lost[region] < MaxLost && score < (_lost[region] == 0 ? BeatShare : RetryShare) * _linear[region];
+        _lost[region] < MaxLost && score < (_lost[region] == 0 ? Set.BeatShare : RetryShare) * _linear[region];
 
     private void ClearTrials()
     {
         Array.Clear(_trialIn); Array.Clear(_refused);  // _lost is kept: it is the pair's, not the model's
-        Array.Clear(_onSq); Array.Clear(_onT); Array.Clear(_offSq); Array.Clear(_offT); Array.Clear(_harm);
+        for (int r = 0; r < SlipFeatures.Regions; r++) ClearTrial(r);
+    }
+
+    private void ClearTrial(int r)
+    {
+        _onSq[r] = _onT[r] = _offSq[r] = _offT[r] = _harm[r] = _peakSq[r] = 0;
+        _strength[r] = _stay[r] = _away[r] = _settle[r] = 0;
+        _turn[r] = 0;
     }
 
     /// <summary>A replay scored (<see cref="MemoryGainLearner"/>): the part of the field it started in, and the square of
@@ -341,7 +409,7 @@ public sealed class LearnedSlip
         if (_inUse is not null && double.IsFinite(inUse))
         {
             _inUseScore[region] += (inUse - _inUseScore[region]) * w;
-            if (_inUseScore[region] < BeatShare * _linear[region])
+            if (_inUseScore[region] < Set.BeatShare * _linear[region])
             {
                 _notBeat[region] = 0;
                 _beat[region] += MemoryGainLearner.Every;
@@ -361,7 +429,7 @@ public sealed class LearnedSlip
                     {
                         _usedIn[region] = false;
                         _trialIn[region] = false;
-                        _onSq[region] = _onT[region] = _offSq[region] = _offT[region] = _harm[region] = 0;
+                        ClearTrial(region);
                     }
                 }
             }
@@ -375,7 +443,9 @@ public sealed class LearnedSlip
             double wa = 1.0 / Math.Min(all, ScoreMemory);
             _inUseAll += (inUse - _inUseAll) * wa;
             _candidateAll += (candidate - _candidateAll) * wa;
-            if (_candidateAll < PromoteShare * _inUseAll)
+            // one that won its trial on the line gives way only to one that forecasts far better: a better forecast
+            // steers worse as often as better, and the newer one has its own trial to win
+            if (_candidateAll < (Array.IndexOf(_usedIn, true) >= 0 ? RetryShare : PromoteShare) * _inUseAll)
             {
                 _promote += MemoryGainLearner.Every;
                 if (_promote >= PromoteSeconds) Promote();
@@ -412,6 +482,6 @@ public sealed class LearnedSlip
         _promote = 0; _inUseAll = 0; _candidateAll = 0; _allReplays = 0;
         ClearTrials();
         Array.Clear(_lost);
-        _clock = 0; _lastSteeredT = double.NaN; _trialStrength = 0;
+        _lastSteeredT = double.NaN;
     }
 }

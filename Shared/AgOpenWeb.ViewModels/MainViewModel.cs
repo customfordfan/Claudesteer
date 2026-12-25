@@ -61,7 +61,6 @@ public partial class MainViewModel : ObservableObject
     private readonly ISectionControlService _sectionControlService;
     private readonly INtripProfileService _ntripProfileService;
     private readonly IAudioService _audioService;
-    private readonly IElevationLogService _elevationLogService;
     private readonly IJobService _jobService;
     // What the open field session owns: replaced, not cleared, when a session starts.
     private FieldSessionData _sessionData;
@@ -183,7 +182,6 @@ public partial class MainViewModel : ObservableObject
         ISectionControlService sectionControlService,
         INtripProfileService ntripProfileService,
         IAudioService audioService,
-        IElevationLogService elevationLogService,
         IJobService jobService,
         ITramLineService tramLineService,
         IGpsPipelineService gpsPipelineService,
@@ -327,7 +325,6 @@ public partial class MainViewModel : ObservableObject
         _sectionControlService = sectionControlService;
         _ntripProfileService = ntripProfileService;
         _audioService = audioService;
-        _elevationLogService = elevationLogService;
         _jobService = jobService;
         // Refresh the field/job pill + status strip whenever the active job
         // changes (created, resumed, suspended).
@@ -973,7 +970,7 @@ public partial class MainViewModel : ObservableObject
         {
             if (SetProperty(ref _isAutoSteerEngaged, value))
             {
-                State.Operation.IsAutoSteerEngaged = value; // mirror for web-UI projection
+                State.Operation.IsAutoSteerEngaged = _isAutoSteerEngaged; // mirror for web-UI projection (as it is after a listener's change)
                 OnPropertyChanged(nameof(IsManualUTurnVisible));
             }
         }
@@ -1468,7 +1465,6 @@ public partial class MainViewModel : ObservableObject
         }
         Services.Tram.TramConfigFileService.Save(field.DirectoryPath, ConfigStore.Tram);
         SaveUTurnSkipToField(field); // written at each change too; again here in case that failed
-        _elevationLogService.Flush(field.DirectoryPath);
         SaveTracksToFile();
         _fieldService.SaveField(field);
     }
@@ -1578,7 +1574,6 @@ public partial class MainViewModel : ObservableObject
             }
 
             SaveFieldFiles(ActiveField);
-            _elevationLogService.Clear();
 
             // Suspend rather than close. M2 has no explicit "Close Job"
             // operator action — closing a field should leave the job
@@ -2208,16 +2203,11 @@ public partial class MainViewModel : ObservableObject
         StatusMessage = $"Active track: {track.Name}";
     }
 
-    /// <summary>Replace the contour strips with the field's (none when null) (#110).</summary>
-    private void LoadContoursFromField(string? fieldPath)
+    /// <summary>The field's contour strips (#110), none when the file does not read. Any thread.</summary>
+    private List<List<Vec3>> ReadContours(string fieldPath)
     {
-        var strips = new List<List<Vec3>>();
-        if (!string.IsNullOrEmpty(fieldPath))
-        {
-            try { strips = Services.GeoJson.GeoJsonFieldService.LoadContours(fieldPath); }
-            catch (Exception ex) { _logger.LogWarning(ex, "[Contour] Failed to load contours"); }
-        }
-        _gpsPipelineService.LoadContours(strips);
+        try { return Services.GeoJson.GeoJsonFieldService.LoadContours(fieldPath); }
+        catch (Exception ex) { _logger.LogWarning(ex, "[Contour] Failed to load contours"); return new(); }
     }
 
     /// <summary>Append contour strips finished since the last save to the field's contours (#110).</summary>
@@ -2312,7 +2302,7 @@ public partial class MainViewModel : ObservableObject
     /// line, and a delete or rename of one left its tram system on the other. A+ and drawn
     /// tracks are named after the time or the heading, so two in one minute shared a name.
     /// </summary>
-    private void AddSavedTrack(Track track)
+    internal void AddSavedTrack(Track track)
     {
         track.Name = UniqueTrackName(track.Name);
         SavedTracks.Add(track);

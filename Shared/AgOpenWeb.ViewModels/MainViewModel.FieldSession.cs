@@ -89,7 +89,6 @@ public partial class MainViewModel
         new("field progress", "the ground left to paint and the job's pace, once coverage is loaded (fork)", OpenFieldProgress),
         new("tram lines", "built from the systems and the track loaded above (checklist 6.10)", OpenTram),
         new("NTRIP", "the field's own profile, when it has one", OpenNtrip),
-        new("elevation log", "on or off as set", OpenElevationLog),
         new("last field", "remembered for the next start", OpenRememberField),
         new("simulator", "moved to the field's origin", OpenSimulator),
         new("settle", "GPS events through before the field is announced", OpenSettle),

@@ -76,6 +76,40 @@ public class FenceInTurnWatchTests
     }
 
     [Test]
+    public void The_implements_GPS_coming_and_going_gives_no_new_start()
+    {
+        // The implement goes out 0.1 m a look; every other look its place is its own GPS's, 0.2 m further out. Each
+        // source's start is kept, and the second one starts with what the first had gone over already.
+        var fence = Square();
+        var watch = new FenceInTurnWatch();
+        double e = 46, stoppedAt = double.NaN;
+        for (int i = 0; i < 40 && double.IsNaN(stoppedAt); i++, e += 0.1)
+        {
+            bool gps = i % 2 == 1;
+            if (watch.Look(fence, new Vec3(e + (gps ? 0.2 : 0), 0, 0), 0, Reach, On, byReceiver: gps) != FenceInTurnWatch.Verdict.Fine)
+                stoppedAt = e;
+        }
+        Assert.That(stoppedAt, Is.EqualTo(46.5).Within(0.15), "stopped half a metre further over by either source");
+    }
+
+    [Test]
+    public void The_implements_GPS_heard_for_the_first_time_in_a_turn_keeps_what_was_gone_over_already()
+    {
+        var fence = Square();
+        var watch = new FenceInTurnWatch();
+        Assert.Multiple(() =>
+        {
+            Assert.That(watch.Look(fence, new Vec3(46, 0, 0), 0, Reach, On), Is.EqualTo(FenceInTurnWatch.Verdict.Fine));
+            Assert.That(watch.Look(fence, new Vec3(46.4, 0, 0), 0, Reach, On), Is.EqualTo(FenceInTurnWatch.Verdict.Fine), "0.4 m over");
+            Assert.That(watch.Look(fence, new Vec3(47.4, 0, 0), 0, Reach, On, byReceiver: true), Is.EqualTo(FenceInTurnWatch.Verdict.Fine),
+                "its GPS puts it 1 m further out: no way driven");
+            Assert.That(watch.Look(fence, new Vec3(47.6, 0, 0), 0, Reach, On, byReceiver: true), Is.EqualTo(FenceInTurnWatch.Verdict.FurtherOver),
+                "0.2 m more, 0.6 m in all");
+            Assert.That(watch.OverNow, Is.EqualTo(1.6).Within(1e-9));
+        });
+    }
+
+    [Test]
     public void Each_point_is_held_to_its_own_start()
     {
         // The turn starts with the left end 1 m over the west fence and the right end 8 m inside. Turned round on

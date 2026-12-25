@@ -50,7 +50,7 @@ public class ProfileChainTests
     [Test]
     public void A_tow_between_has_its_cart()
     {
-        _t.IsToolTrailing = false; _t.IsToolTBT = true; _t.TankTrailingHitchLength = 0;
+        _t.IsToolTrailing = false; _t.IsToolTBT = true; _t.TankTrailingHitchLength = 0.2;
         Assert.That(ProfileChain.WhyNot(_v, _t, _c, _g), Does.Contain("cart"));
         _t.TankTrailingHitchLength = 3.5;
         var p = ProfileChain.From(_v, _t, _c, _g, _a);
@@ -83,7 +83,7 @@ public class ProfileChainTests
         _c.ImplementGpsAntennaBehindHitch = 0;
         Assert.That(ProfileChain.WhyNot(_v, _t, _c, _g), Does.Contain("antenna"));
         _c.ImplementGpsAntennaBehindHitch = 3;
-        _t.TrailingHitchLength = 0;
+        _t.TrailingHitchLength = 0.2;
         Assert.That(ProfileChain.WhyNot(_v, _t, _c, _g), Does.Contain("Tool > Hitch"));
         _t.TrailingHitchLength = 4;
         _v.HitchLength = 0;

@@ -33,6 +33,9 @@ public sealed class TerrainMapCheck
 {
     /// <summary>Simulator-only.</summary>
     public const double MaxDiffDeg = 2.0;
+    /// <summary>Where the map is less sure (the middle between two passes) it is let stray this many times its own
+    /// sureness.</summary>
+    public const double UnsureTimes = 2.0;
     /// <summary>Simulator-only.</summary>
     public const double Seconds = 3.0;
     public const double MarkRadiusM = 3.0;
@@ -48,6 +51,9 @@ public sealed class TerrainMapCheck
     /// <summary>The last look's map roll and pitch, as read for the tractor's heading.</summary>
     public double LastMapRollDeg { get; private set; } = double.NaN;
     public double LastMapPitchDeg { get; private set; } = double.NaN;
+    /// <summary>The map's roll where the last look agreed with it on a slope steep enough to tell the roll's sign
+    /// (<see cref="MapHealing"/>); NaN otherwise.</summary>
+    public double ProofRollDeg { get; private set; } = double.NaN;
     /// <summary>How long the spell has lasted, seconds (0 with none).</summary>
     public double SpellSeconds { get; private set; }
     /// <summary>Spells that took cells out.</summary>
@@ -64,7 +70,7 @@ public sealed class TerrainMapCheck
     public TerrainCheckOutcome Look(TerrainSurface map, double timeS, double e, double n, double headingRad,
         double rollDeg, double pitchDeg, double speed, ISet<long> takeOut)
     {
-        LastDiffDeg = LastMapRollDeg = LastMapPitchDeg = double.NaN;
+        LastDiffDeg = LastMapRollDeg = LastMapPitchDeg = ProofRollDeg = double.NaN;
         if (!(Math.Abs(speed) >= MinSpeed) || !double.IsFinite(rollDeg) || !double.IsFinite(timeS)
             || !map.TryAttitude(e, n, headingRad, out var at))
         {
@@ -75,9 +81,12 @@ public sealed class TerrainMapCheck
         double diff = Math.Abs(at.RollDeg - rollDeg);
         if (double.IsFinite(pitchDeg)) diff = Math.Max(diff, Math.Abs(at.PitchDeg - pitchDeg));
         LastDiffDeg = diff;
-        if (diff <= MaxDiffDeg)
+        double may = Math.Max(MaxDiffDeg, UnsureTimes * at.SlopeSigmaDeg);
+        if (diff <= may)
         {
             Reset();
+            // a roll the wrong way round would be off by twice the map's
+            if (Math.Abs(at.RollDeg) >= 0.75 * may) ProofRollDeg = at.RollDeg;
             return TerrainCheckOutcome.Agrees;
         }
         if (double.IsNaN(_spellStart)) _spellStart = timeS;
@@ -101,7 +110,12 @@ public sealed class TerrainMapCheck
         return TerrainCheckOutcome.TakeOut;
     }
 
-    private static void Mark(double e, double n, ISet<long> into)
+    private static void Mark(double e, double n, ISet<long> into) => Cells(e, n, into, add: true);
+
+    /// <summary>The cells taken out round the point are used again: the map there was put right.</summary>
+    public static void Unmark(double e, double n, ISet<long> from) => Cells(e, n, from, add: false);
+
+    private static void Cells(double e, double n, ISet<long> set, bool add)
     {
         int r = (int)Math.Ceiling(MarkRadiusM / TerrainSurfaceBuilder.CellSize);
         int ci = TerrainSurface.CellIndex(e), cj = TerrainSurface.CellIndex(n);
@@ -110,7 +124,8 @@ public sealed class TerrainMapCheck
             for (int i = ci - r; i <= ci + r; i++)
             {
                 double de = (i + 0.5) * TerrainSurfaceBuilder.CellSize - e, dn = (j + 0.5) * TerrainSurfaceBuilder.CellSize - n;
-                if (de * de + dn * dn <= r2) into.Add(TerrainSurface.CellKey(i, j));
+                if (!(de * de + dn * dn <= r2)) continue;
+                if (add) set.Add(TerrainSurface.CellKey(i, j)); else set.Remove(TerrainSurface.CellKey(i, j));
             }
     }
 }

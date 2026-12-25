@@ -205,19 +205,24 @@ document.getElementById('nio-impl-zero').addEventListener('pointerdown', e => {
 // The roll zero by turning round (ImplementGpsService.RollZeroTurn) has its own card (#rollturn, below): this button
 // opens it, any screen (one that only looks sees the checks and the turn too).
 document.getElementById('nio-impl-turn').addEventListener('pointerdown', e => { e.stopPropagation(); openRollTurn(); });
-// The button's words and the hint under it, for each step.
+// The button's words and the hint under it, for each step. With one antenna (no antennas' heading on the last fix, the
+// checks' RT_BYDRIVE bit) the hints say to drive the last 3 m straight onto the spot: that drive gives each way's heading.
 function implGpsTurnTexts(g) {
   const num = (v, d) => Number.isFinite(v) ? v.toFixed(d) : '—';
   const left = Math.ceil(g.turnLeft || 0);
+  const one = ((g.turnChecks || 0) & RT_BYDRIVE) !== 0;
   switch (g.turnStep) {
     case 1: return { button: tr('Measuring the first way… {s} s', { s: left }),
       hint: tr('Keep still. The implement\'s GPS must stay RTK fixed.') };
     case 2: return { button: tr('Turned round: measure the second way'),
-      hint: tr('First way: roll {r}° as sent. Turn round on the same spot until the turn and the spot are green, stand still and press.', { r: num(g.turnFirst, 2) }) };
+      hint: one
+        ? tr('First way: roll {r}° as sent. Turn round and drive the last 3 m straight forwards onto the same spot until the turn and the spot are green, stand still and press.', { r: num(g.turnFirst, 2) })
+        : tr('First way: roll {r}° as sent. Turn round on the same spot until the turn and the spot are green, stand still and press.', { r: num(g.turnFirst, 2) }) };
     case 3: return { button: tr('Measuring the second way… {s} s', { s: left }),
       hint: tr('Keep still. First way: roll {r}° as sent.', { r: num(g.turnFirst, 2) }) };
     default: return { button: tr('Zero by turning round'),
-      hint: tr('No level ground: lift the implement and stand still with the checks above green, then press. Turn it round on the same spot, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.') };
+      hint: tr('No level ground: lift the implement and stand still with the checks above green, then press. Turn it round on the same spot, stand still and press again. The roll is averaged 10 s each way and the zero is the mean of the two ways, so the ground\'s own roll cancels.')
+        + (one ? ' ' + tr('With one antenna, drive the last 3 m straight forwards onto the spot each way: that drive gives the heading, and the IMU shows the implement did not turn.') : '') };
   }
 }
 // ---- The implement's roll zero by turning round: its own card (fork only; a tester asked for one, 8 Dec 2026: with no
@@ -225,7 +230,7 @@ function implGpsTurnTexts(g) {
 // map shows while the implement is turned round: the checks every fix of a way must pass, then the turn and the spot
 // against the first way as they are made (the Status frame's implementGps.turn*, RollTurnZero.Checks), one
 // button for both ways and Cancel. The host runs it; the limits are the host's (it sends whether each is met). ----
-const RT_HEARD = 1, RT_RTK = 2, RT_HEADING = 4, RT_STILL = 8, RT_ROUND = 16, RT_SPOT = 32, RT_ROLL = 64;
+const RT_HEARD = 1, RT_RTK = 2, RT_HEADING = 4, RT_STILL = 8, RT_ROUND = 16, RT_SPOT = 32, RT_ROLL = 64, RT_BYDRIVE = 128;
 const RT_BAR_DEG = 20;   // the bar's half width: 20° either side of turned round exactly
 const rtPanel = document.getElementById('rollturn');
 function openRollTurn() { lnOpen('rollturn', 'ln-network', () => renderRollTurn(statusBar)); }
@@ -252,7 +257,9 @@ function renderRollTurn(s) {
   drawRollTurnBox('rt-', g && {
     checks: g.turnChecks || 0, off: g.turnOff, across: g.turnAcross, along: g.turnAlong,
     notHeard: tr('The implement\'s GPS is not heard'),
-    spot: (a, l) => tr('From the first spot: {a} cm across (50 at most), {l} m along (5 at most)', { a, l }),
+    spot: (a, l) => tr('From the first spot: {a} cm across (15 at most), {l} m along (5 at most)', { a: rtCm(a), l: rtM(l) }),
+    maxAlong: 5, wheels: null,   // RollTurnZero.MaxApartAlongM; its point on the centre line, no wheels drawn
+    toSpot: (along, across) => tr('The first spot: {along}, {across}', { along, across }),
   });
   // one button for both ways; Cancel while it is under way
   const go = document.getElementById('rt-go');
@@ -263,6 +270,48 @@ function renderRollTurn(s) {
   cancel.classList.toggle('disabled', !iHoldControl);
   set('rt-hint', turn ? turn.hint : '');
   set('rt-zero', g ? tr('Roll zero in use: {z}°', { z: Number.isFinite(g.rollZero) ? g.rollZero.toFixed(2) : '—' }) : '');
+}
+// The spot in a top view (fork only; Renato, 22 Dec 2026: the turn has its bar, the spot had only numbers). The view is
+// the driver's own: up is where the vehicle points now. The first way's spot is drawn where it lies from the point
+// compared (a tractor's rear axle, an implement's centre line), with the room the host takes as the same spot round it
+// (RollTurnZero.MaxApartAcrossM either side and the rule's along) and a tractor's wheel marks at its track, all turned as
+// the first way lies against the vehicle now. off, across and along as the box's (across and along in the first way's
+// frame, + right and + ahead); maxAlong the rule's along; wheels a tractor's ({ track, wheelbase, nose, w, d, fw, fd },
+// metres: the nose ahead of the rear axle, the rear tyres w by d, the front ones fw by fd) or null. The view frames the
+// vehicle, a tractor from behind its rear tyres to its nose, and the spot with its room and marks: the point compared is
+// drawn at cy, below the middle when the tractor's length asks for it. Zoomed in steps (past the widest, the vehicle
+// stays in the view and the spot is drawn at the edge it lies beyond); grid lines 1, 5 or 10 m apart. Null when a
+// number is missing.
+const RT_VIEW_W = 300, RT_VIEW_H = 240, RT_SAME_ACROSS = 0.15;   // RollTurnZero.MaxApartAcrossM
+// a distance in the spot's row, whole centimetres or metres to a decimal ('—' with none)
+const rtCm = m => Number.isFinite(m) ? Math.round(Math.abs(m) * 100) : '—', rtM = m => Number.isFinite(m) ? Math.abs(m).toFixed(1) : '—';
+function rollTurnSpotView(off, across, along, maxAlong, wheels) {
+  if (![off, across, along, maxAlong].every(Number.isFinite)) return null;
+  const r = off * Math.PI / 180, sin = Math.sin(r), cos = Math.cos(r);
+  // turned round, the vehicle's ahead is the first way's back turned by off (+ clockwise), its right the first way's left
+  const ahead = across * sin + along * cos, right = across * cos - along * sin;
+  const halfW = RT_VIEW_W / 2, halfH = RT_VIEW_H / 2, edge = 0.15;
+  const sideRoom = wheels ? wheels.track / 2 + wheels.w + 0.3 : RT_SAME_ACROSS + 0.3;
+  // what must show along, metres ahead of the point compared: the vehicle, and the spot with its room and its marks
+  const back = (wheels ? wheels.d / 2 : 0.5) + edge, front = (wheels ? wheels.nose : 2) + edge;
+  const room = Math.max(maxAlong, wheels ? wheels.d / 2 : 0) + edge;
+  const lo = Math.min(-back, ahead - room), hi = Math.max(front, ahead + room);
+  const steps = maxAlong > 2 ? [8, 15, 30, 60] : [2.75, 4, 6, 10, 15, 30];
+  let half = 0, mid = (lo + hi) / 2;
+  for (const h of steps) {
+    if (hi - lo <= 2 * h && (Math.abs(right) + sideRoom) * halfH / h <= halfW * 0.95) { half = h; break; }
+  }
+  if (!half) {   // past the widest: the vehicle kept in the view
+    half = steps[steps.length - 1];
+    mid = Math.max(front - half, Math.min(half - back, mid));
+  }
+  const ppm = halfH / half, cy = halfH + mid * ppm;
+  return {
+    ahead, right, ppm, half, grid: half <= 6 ? 1 : half <= 15 ? 5 : 10, cy,
+    x: Math.max(0, Math.min(RT_VIEW_W, halfW + right * ppm)),
+    y: Math.max(0, Math.min(RT_VIEW_H, cy - ahead * ppm)),
+    turn: -off,   // the first way's lines on the screen, degrees clockwise: pointing right of turned round turns them left
+  };
 }
 // The checks, the turn and the spot of a roll zero by turning round (RollTurnZero.Checks and Live, the host's limits),
 // drawn into the elements whose ids start with p: the implement's card ('rt-', above) and the steer wizard's Roll step
@@ -282,7 +331,10 @@ function drawRollTurnBox(p, t) {
     // a fix with no roll in it is refused, RTK fixed or not (RollTurnZero.NoRoll): its row is red then too
     if ((c & RT_RTK) && !(c & RT_ROLL)) row('c1', 0, tr('RTK fixed, but no roll in its sentences'));
     else row('c1', RT_RTK, tr('RTK fixed'));
-    row('c2', RT_HEADING, tr('The antennas\' heading ($PAOGI, a dual receiver)'));
+    // one antenna (RollTurnChecks.ByDrive): the heading is that of the last 3 m driven straight onto the spot, the
+    // IMU's only showing it did not turn
+    if (c & RT_BYDRIVE) row('c2', RT_HEADING, tr('One antenna: the last 3 m driven straight onto the spot, with the IMU\'s heading'));
+    else row('c2', RT_HEADING, tr('The antennas\' heading ($PAOGI, a dual receiver)'));
     row('c3', RT_STILL, tr('Standing still'));
   }
   // the turn and the spot against the first way, once it is measured
@@ -299,9 +351,53 @@ function drawRollTurnBox(p, t) {
   const pin = el('pin');
   pin.style.left = pos.toFixed(1) + '%';
   pin.classList.toggle('rt-bad', !(c & RT_ROUND));
-  set('spot', t.spot(Number.isFinite(t.across) ? Math.round(Math.abs(t.across) * 100) : '—',
-    Number.isFinite(t.along) ? Math.abs(t.along).toFixed(1) : '—'));
+  set('spot', t.spot(t.across, t.along));
   mark('spot', c & RT_SPOT);
+  // the spot in a top view, the vehicle pointing up (rollTurnSpotView), and where it lies in words
+  const v = rollTurnSpotView(off, t.across, t.along, t.maxAlong, t.wheels || null);
+  el('view').hidden = !v;
+  if (!v) { set('dir', ''); return; }
+  const cm = m => Math.round(Math.abs(m) * 100);
+  const aheadText = Math.abs(v.ahead) < 1
+    ? (v.ahead >= 0 ? tr('{n} cm ahead', { n: cm(v.ahead) }) : tr('{n} cm behind', { n: cm(v.ahead) }))
+    : (v.ahead > 0 ? tr('{n} m ahead', { n: Math.abs(v.ahead).toFixed(1) }) : tr('{n} m behind', { n: Math.abs(v.ahead).toFixed(1) }));
+  const sideText = cm(v.right) === 0 ? tr('centred') : v.right > 0 ? tr('{n} cm right', { n: cm(v.right) }) : tr('{n} cm left', { n: cm(v.right) });
+  set('dir', t.toSpot(aheadText, sideText));
+  const px = n => n.toFixed(1) + 'px';
+  const place = (id, left, top, w, h) => {
+    const s = el(id).style;
+    s.left = px(left); s.top = px(top); s.width = px(Math.max(2, w)); s.height = px(Math.max(2, h));
+  };
+  const ppm = v.ppm, ok = !!(c & RT_SPOT), wh = t.wheels;
+  const gpx = v.grid * ppm;
+  const view = el('view').style;
+  view.backgroundSize = px(gpx) + ' ' + px(gpx);
+  view.backgroundPosition = px((RT_VIEW_W / 2) % gpx) + ' ' + px(v.cy % gpx);
+  set('vscale', tr('Grid {n} m', { n: v.grid }));
+  // the spot's room, turned as the first way lies, with the marks at the track (a tractor) and its middle
+  const zw = 2 * RT_SAME_ACROSS * ppm, zh = 2 * t.maxAlong * ppm;
+  place('vzone', v.x - zw / 2, v.y - zh / 2, zw, zh);
+  el('vzone').style.transform = 'rotate(' + v.turn.toFixed(1) + 'deg)';
+  for (const [id, side] of [['vm1', -1], ['vm2', 1]]) {
+    el(id).hidden = !wh;
+    if (wh) place(id, zw / 2 + side * wh.track / 2 * ppm - wh.w * ppm / 2, zh / 2 - wh.d * ppm / 2, wh.w * ppm, wh.d * ppm);
+    mark(id, ok);
+  }
+  // the vehicle now, its point compared at cy: a tractor's body from behind its rear axle to its nose, with its rear and
+  // front wheels; an implement's point and which way it points
+  el('vveh').style.top = px(v.cy);
+  el('vdot').style.top = px(v.cy - 5);
+  for (const [id, side] of [['vw1', -1], ['vw2', 1]]) {
+    el(id).hidden = !wh;
+    if (wh) place(id, side * wh.track / 2 * ppm - wh.w * ppm / 2, -wh.d * ppm / 2, wh.w * ppm, wh.d * ppm);
+  }
+  for (const [id, side] of [['vf1', -1], ['vf2', 1]]) {
+    el(id).hidden = !wh;
+    if (wh) place(id, side * wh.track / 2 * ppm - wh.fw * ppm / 2, -(wh.wheelbase + wh.fd / 2) * ppm, wh.fw * ppm, wh.fd * ppm);
+  }
+  const bodyW = wh ? wh.track * 0.55 * ppm : 3, back = wh ? 0.5 : 0, front = wh ? wh.nose : 2;
+  place('vbody', -bodyW / 2, -front * ppm, bodyW, (front + back) * ppm);
+  mark('vdot', ok);
 }
 function implGpsFixName(q) {
   return q === 4 ? tr('RTK fixed') : q === 5 ? tr('RTK float') : q === 2 ? tr('DGPS') : q === 1 ? tr('GPS, no corrections') : tr('no fix');
@@ -670,6 +766,16 @@ function rtcmDescribe(t) {
     default: return '';
   }
 }
+// How far the base of the corrections is (System Data and the GPS card), or a dash while it is not known: no corrections
+// heard, or the base has not said where it is. A virtual one is worked out by the network near the tractor, so it is
+// said, as is one heard by radio.
+function baseDistanceText(s) {
+  const m = s.baseDistanceM;
+  if (!Number.isFinite(m)) return '—';
+  const far = m >= 1000, text = far ? fmtUnit(m / 1000, 'km', m < 100000 ? 1 : 0) : fmtUnit(m, 'm', 0);
+  if (s.baseIsVirtual) return tr('{distance} (virtual)', { distance: text });
+  return s.baseByRadio ? tr('{distance} (radio)', { distance: text }) : text;
+}
 // The one thing wrong with the stream that the operator should know about, or ''.
 function ntripRtcmWarning(r) {
   if (r.unframed) return tr('This mount point does not send RTCM 3. Its data is forwarded as it comes.');
@@ -720,7 +826,7 @@ document.getElementById('nio-rtcm').addEventListener('toggle', () => { if (statu
 // (~2 Hz) while open.
 const sdPanel = document.getElementById('systemdata');
 const SD = {};
-for (const id of ['lat', 'lon', 'e', 'n', 'alt', 'fix', 'sats', 'hdop', 'age', 'hz', 'missed', 'rej', 'joined', 'dropped', 'src', 'incomplete',
+for (const id of ['lat', 'lon', 'e', 'n', 'alt', 'fix', 'sats', 'hdop', 'age', 'base', 'hz', 'missed', 'rej', 'joined', 'dropped', 'src', 'incomplete',
   'speed', 'roll', 'pitch', 'yaw', 'hdual', 'himu', 'hf2f', 'hused', 'sentences'])
   SD[id] = document.getElementById('sd-' + id);
 document.getElementById('nio-gps-more').addEventListener('pointerdown', e => { e.stopPropagation(); lnOpen('systemdata', 'ln-network', renderSystemData); });
@@ -740,6 +846,10 @@ function dataStreamName(name) {
     case 'Machine module data (PGN 237)': return tr('Machine module (PGN 237)');
     case 'IMU data (PGN 211)': return tr('IMU (PGN 211)');
     case 'ISOBUS task controller data (PGN 240)': return tr('Task controller (PGN 240)');
+    case 'Implement GPS positions': return tr('Implement GPS positions');
+    case 'Implement GPS position times': return tr('Implement GPS position times');
+    case 'Implement GPS position rate': return tr('Implement GPS position rate');
+    case 'Implement GPS sentences': return tr('Implement GPS sentences');
     default: return name;
   }
 }
@@ -758,7 +868,9 @@ function dataStreamText(q) {
 }
 let dataStreamsShown = '';
 function renderDataStreams(streams) {
-  const rows = streams.map(q => [dataStreamName(q.name), dataStreamText(q), q.faulty]);
+  // the implement's rows only while a board is heard: most rigs have none
+  const rows = streams.filter(q => q.finding || !q.name.startsWith('Implement '))
+    .map(q => [dataStreamName(q.name), dataStreamText(q), q.faulty]);
   const key = JSON.stringify(rows);
   if (key === dataStreamsShown) return;
   dataStreamsShown = key;
@@ -786,6 +898,7 @@ function renderSystemData() {
   set(SD.hdop, num(s.hdop, 2));
   set(SD.age, num(s.age, 1, ' s'));
   SD.age.classList.toggle('sd-bad', s.age > 5);
+  set(SD.base, baseDistanceText(s));
   set(SD.speed, t ? toDisplayUnit(t.speed * 3.6, 'kmh').toFixed(1) + ' ' + unitLabel('kmh') : '—');
   set(SD.roll, tick && typeof tick.roll === 'number' ? tick.roll.toFixed(1) + '°' : '—');
   set(SD.hused, t ? deg(t.heading * 180 / Math.PI) : '—');

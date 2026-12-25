@@ -67,10 +67,10 @@ public class TractorRollTurnFrameTests
             show('no roll', { step: 0, checks: 1 | 2 | 4 | 8, off: NaN, across: NaN, along: NaN });
             show('first way', { step: 1, left: 6.2, checks: 1 | 2 | 4 | 8 | 64, off: NaN, across: NaN, along: NaN });
             show('not yet turned', { step: 2, first: 1.234, checks: 1 | 2 | 4 | 8 | 64, off: 171.5, across: 0.3, along: -6.2 });
-            show('turned', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 });
-            show('second way', { step: 3, left: 0.4, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 });
+            show('turned', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 });
+            show('second way', { step: 3, left: 0.4, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 });
             iHoldControl = false;
-            show('looking', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 });
+            show('looking', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 });
             """);
         Assert.That(drawn.Split('\n', StringSplitOptions.RemoveEmptyEntries), Is.EqualTo(new[]
         {
@@ -80,13 +80,13 @@ public class TractorRollTurnFrameTests
             "no roll: [Not started] go=Zero by turning round act=TurnRoundStart | c1-bad=RTK fixed, but no roll in its sentences c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still",
             "first way: [Measuring the first way] go=Measuring the first way… 7 s act= disabled cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still",
             "not yet turned: [First way measured: turn round] go=Turned round: measure the second way act=TurnRoundSecond cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still"
-                + " | turned-bad=Turned 8.5° pin=100.0% side=Pointing 171.5° right of turned round (5° at most) spot-bad=Rear axle from the first spot: 30 cm across (50 at most), 6.2 m along (1 at most)",
+                + " | turned-bad=Turned 8.5° pin=100.0% side=Pointing 171.5° right of turned round (5° at most) spot-bad=Rear axle from the first spot: 30 cm across (15 at most), 620 cm along (25 at most)",
             "turned: [First way measured: turn round] go=Turned round: measure the second way act=TurnRoundSecond cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still"
-                + " | turned-ok=Turned 177.6° pin=44.0% side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (50 at most), 0.5 m along (1 at most)",
+                + " | turned-ok=Turned 177.6° pin=44.0% side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (15 at most), 12 cm along (25 at most)",
             "second way: [Measuring the second way] go=Measuring the second way… 1 s act= disabled cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still"
-                + " | turned-ok=Turned 177.6° pin=44.0% side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (50 at most), 0.5 m along (1 at most)",
+                + " | turned-ok=Turned 177.6° pin=44.0% side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (15 at most), 12 cm along (25 at most)",
             "looking: [First way measured: turn round] go=Turned round: measure the second way act=TurnRoundSecond disabled cancel | c1-ok=RTK fixed c2-ok=The antennas' heading ($PAOGI, a dual receiver) c3-ok=Standing still"
-                + " | turned-ok=Turned 177.6° pin=44.0% side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (50 at most), 0.5 m along (1 at most)",
+                + " | turned-ok=Turned 177.6° pin=44.0% side=Pointing 2.4° left of turned round (5° at most) spot-ok=Rear axle from the first spot: 12 cm across (15 at most), 12 cm along (25 at most)",
         }).AsCollection);
     }
 
@@ -103,6 +103,26 @@ public class TractorRollTurnFrameTests
             "Keep still. The tractor's GPS must stay RTK fixed.",
             "First way: roll -0.46° as sent. Turn round and put the rear wheels on the marks, swapped (each wheel on the other's mark), until the turn and the spot are green, stand still and press.",
         }).AsCollection);
+    }
+
+    [Test]
+    public void With_one_antenna_the_box_and_the_hint_say_the_heading_is_the_drive_onto_the_marks()
+    {
+        // one antenna and an IMU (21 Dec 2026): bit 128, the checks without the antennas' heading
+        string drawn = RunBox("""
+            show('one antenna, no drive yet', { step: 0, checks: 1 | 2 | 8 | 64 | 128, off: NaN, across: NaN, along: NaN });
+            show('one antenna, driven', { step: 0, checks: 1 | 2 | 4 | 8 | 64 | 128, off: NaN, across: NaN, along: NaN });
+            for (const t of [{ step: 0 }, { step: 2, first: -0.456 }])
+              { wzRenderRollTurn({ checks: 1 | 2 | 8 | 64 | 128, off: NaN, across: NaN, along: NaN, ...t }); out(text('wz-rt-hint') + '\n'); }
+            """);
+        var lines = drawn.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+        Assert.Multiple(() =>
+        {
+            Assert.That(lines[0], Does.Contain("c2-bad=One antenna: the last 3 m driven straight onto the spot, with the IMU's heading"));
+            Assert.That(lines[1], Does.Contain("c2-ok=One antenna: the last 3 m driven straight onto the spot, with the IMU's heading"));
+            Assert.That(lines[2], Does.EndWith("With one antenna, drive the last 3 m straight forwards onto the marks each way: that drive gives the heading, and the IMU shows the tractor did not turn."));
+            Assert.That(lines[3], Does.StartWith("First way: roll -0.46° as sent. Turn round and drive the last 3 m straight forwards onto the marks"));
+        });
     }
 
     [Test]
@@ -148,9 +168,9 @@ public class TractorRollTurnFrameTests
             const ready = { checks: 1 | 2 | 4 | 8 | 64, off: NaN, across: NaN, along: NaN };
             frame('ready', { step: 0, ...ready });
             frame('first way', { step: 1, left: 6.2, ...ready });
-            frame('turned', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 });
+            frame('turned', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 });
             iHoldControl = false;
-            frame('looking', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.5 });
+            frame('looking', { step: 2, first: 1.234, checks: 127, off: -2.4, across: 0.12, along: -0.12 });
             iHoldControl = true;
             els['wz-rt'].hidden = true;
             frame('another step', undefined, 'was');
@@ -217,6 +237,7 @@ public class TractorRollTurnFrameTests
             """);
         script.AppendLine(Function(network, "const RT_HEARD = ", ";\n"));
         script.AppendLine(Function(network, "const RT_BAR_DEG = ", ";"));
+        script.AppendLine(Function(network, "const RT_VIEW_W = ", "\n}\n"));
         script.AppendLine(Function(network, "function drawRollTurnBox(", "\n}\n"));
         script.AppendLine(Function(wizards, "function wzRollTurn(", "\n}\n"));
         script.AppendLine(Function(wizards, "function wzRenderRollTurn(", "\n}\n"));

@@ -173,6 +173,11 @@ public record GpsCycleResult
     public double DriftEasting { get; init; }
     public double DriftNorthing { get; init; }
 
+    /// <summary>The fix is the simulator's, not a receiver's: its ground is made up, and the field's own ground map
+    /// is never written from it (fork only, <c>TerrainSurfaceService</c>). The app's simulator, not the label on a fix:
+    /// a receiver's fixes fed under the simulator's sentence name with the simulator off are a receiver's.</summary>
+    public bool Simulated { get; init; }
+
     /// <summary>The tractor's antenna on the field's plane, the Offset Fix added (as <see cref="Easting"/> has it): the
     /// terrain map takes the ground under it from here (fork only, <c>TerrainSurfaceService</c>).</summary>
     public double AntennaEasting { get; init; } = double.NaN;

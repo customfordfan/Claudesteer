@@ -66,7 +66,10 @@ public static partial class RemoteServerWiring
     /// (show step n, from 0), <c>handtest.mark|n|ok|not|none</c>, <c>handtest.note|text</c>,
     /// <c>handtest.finish|passed|failed</c> and <c>handtest.stop</c>; for a test with a setup, <c>handtest.prepare</c>
     /// (the app prepares it) and <c>handtest.byHand</c> (the operator does); <c>handtest.putBack</c> and
-    /// <c>handtest.leave</c> for the profiles a test the app stopped during had loaded over. A refusal is a toast.
+    /// <c>handtest.leave</c> for the profiles a test the app stopped during had loaded over; for the shared folder (a
+    /// cloud drive's folder the pack is read from and the results written to), <c>handtest.sync</c> (look at it now),
+    /// <c>handtest.findFolder</c> (look for it in this computer's cloud drives) and <c>handtest.folder|path</c> (use
+    /// that folder, "" for none). A refusal is a toast.
     /// </summary>
     internal static void HandTestCommand(HandTestService tests, HandTestSetupRunner? setup,
         AgOpenWeb.RemoteServer.RemoteServerHost server, string cmd, string arg)
@@ -118,6 +121,15 @@ public static partial class RemoteServerWiring
                 return;
             case "handtest.leave":
                 tests.ForgetStranded();
+                return;
+            case "handtest.sync":
+                tests.Sync();
+                return;
+            case "handtest.findFolder":
+                tests.FindSyncFolder();
+                return;
+            case "handtest.folder":
+                if (tests.SetSyncFolder(arg) is { } notUsed) server.ShowToast("Shared folder not used: " + notUsed);
                 return;
         }
     }

@@ -21,6 +21,9 @@ public readonly record struct TractorReading(
 public readonly record struct ImplementReading(double T, double AntennaE, double AntennaN, double RollDeg,
     double HeadingDeg = double.NaN);
 
+/// <summary>How far the biases of <see cref="ChainState"/> were moved, each in its own unit.</summary>
+public readonly record struct BiasShift(double Curve, double Rear, double Tank, double Implement);
+
 /// <summary>The estimator's noises. Simulator-only values (the slide simulator's receivers and IMU).</summary>
 public sealed record ChainTuning
 {
@@ -91,7 +94,10 @@ public sealed class ChainEstimator
     private const int MaxStates = 16;
     private readonly ChainGeometry _g;
     private ChainSlips _k;
-    private readonly ChainTuning _tune;
+    private ChainTuning _tune;
+
+    /// <summary>TEMPORARY (TemporaryTuning): the noises changed between drives.</summary>
+    public void Retune(ChainTuning tuning) => _tune = tuning;
     private readonly int _n, _iPsi1, _iPsi2, _iCurve, _iRear, _iTank, _iImpl, _iHdg, _iWt, _iWi;
     // each receiver's wander, east and north (not part of the chain: the model never moves it)
     private double _wtE, _wtN, _wiE, _wiN;
@@ -108,16 +114,28 @@ public sealed class ChainEstimator
     private double _sincePlanned = double.PositiveInfinity;
 
     /// <summary>
-    /// The tractor drives a path planned for it (a U-turn, a way onto a pass, an S: phase 9), set by the steering each
-    /// fix. There, and for <see cref="ChainTuning.HoldWanderAfterMetres"/> after, the receivers' wander and the biases are
-    /// held as they were (a Schmidt update: still weighed, never moved), taken back to what they were
-    /// <see cref="EntrySeconds"/> before: in a U-turn the model's slips are furthest from the ground's, and the filter
-    /// put what it could not explain into the slow wander, which then held the implement 13 cm beside where it was for
-    /// the first 30 m of the next pass (the U-turn rig: the drill 31 cm off its line there, where tractor-only was 8).
-    /// Never on a line or a curve: a hold judged by how tight the tractor turned also caught the gates' 25 m S-curves
-    /// (the tractor, steered for a tow-between seeder, turns tighter than the curve) and moved them by up to 1.9 cm.
+    /// The implement is not steered along its line: the tractor is driven by hand, on a path planned for it (a U-turn, a
+    /// way onto a pass) or onto its line by the app's own steering; set each fix. There, and for
+    /// <see cref="ChainTuning.HoldWanderAfterMetres"/> after, the receivers' wander and the biases are held as they were
+    /// (a Schmidt update: still weighed, never moved), taken back to what they were <see cref="EntrySeconds"/> before: in
+    /// a U-turn the model's slips are furthest from the ground's, and the filter put what it could not explain into the
+    /// slow wander, which then held the implement 13 cm beside where it was for the first 30 m of the next pass (the
+    /// U-turn rig: the drill 31 cm off its line there, where tractor-only was 8). A
+    /// turn driven by hand did the same: AutoSteer put on after it held the drill up to 13 cm beside its pass for 100 m.
+    /// Bringing the implement onto a line from far off is such a turn too, and is held as one: the slips it had read out
+    /// of the tractor's hardest turning, planned with for the next 100 m, wove the implement 5 cm either side at 14 to
+    /// 19 km/h. Never on a line or a curve once joined: a hold judged by how tight the tractor turned also caught the
+    /// gates' 25 m S-curves (the tractor, steered for a tow-between seeder, turns tighter than the curve) and moved them
+    /// by up to 1.9 cm.
+    /// <para>Held, the part of a bias the hill makes (<see cref="SlopeShare"/>) goes with the roll: after a U-turn on a
+    /// side hill the hill leans the other way, and biases held as they were had the drill slide uphill in the plan, 8 to
+    /// 10 cm beside its pass for the first 45 to 90 m of each.</para>
     /// </summary>
     public bool OnPlannedPath { get; set; }
+
+    /// <summary>How far the last tractor fix moved the held biases with the roll (0 while they are not held): the planner's
+    /// means of them move as far.</summary>
+    public BiasShift HeldShift { get; private set; }
 
     /// <summary>Whether the last tractor fix held the receivers' wander and the biases (on a planned path or just after).</summary>
     public bool HoldsWander => _holdWander;
@@ -125,7 +143,7 @@ public sealed class ChainEstimator
     public ChainEstimator(ChainGeometry geometry, ChainSlips? slips = null, ChainTuning? tuning = null)
     {
         _g = geometry;
-        _k = slips ?? ChainSlips.Default;
+        _k = slips ?? ChainSlips.For(geometry);
         _tune = tuning ?? ChainTuning.Default;
         int bodies = geometry.Bodies;
         _iPsi1 = bodies >= 1 ? 3 : -1;
@@ -147,6 +165,7 @@ public sealed class ChainEstimator
         _tmp = new double[_n * _n];
         _h = new double[2 * _n];
         _s.Eta = 1;
+        ResetSlopeShares();
     }
 
     public ChainGeometry Geometry => _g;
@@ -188,6 +207,8 @@ public sealed class ChainEstimator
         _s.Eta = 1;
         _wtE = _wtN = _wiE = _wiN = 0;
         _holdWander = false;
+        HeldShift = default;
+        ResetSlopeShares();
         _ringHead = _ringCount = 0;
         _sincePlanned = double.PositiveInfinity;
         SteeringSlip.Reset();
@@ -201,6 +222,10 @@ public sealed class ChainEstimator
         _s.TankMemory = double.IsFinite(tank) ? tank : 0;
         _s.ImplementMemory = double.IsFinite(implement) ? implement : 0;
     }
+
+    /// <summary>How far the tractor's rear bias walks quicker (0 as tuned, 1 <see cref="SoftSpots.QuickWalk"/> times):
+    /// beside a soft spot.</summary>
+    public double QuickShare { get; set; }
 
     /// <summary>The slips with their memory gains replaced (phase 7, the gains learned on the job).</summary>
     public void SetMemoryGains(double tractor, double tank, double implement) =>
@@ -217,6 +242,7 @@ public sealed class ChainEstimator
         var (de, dn, _) = GroundPoint.FromAntenna(heading, r.RollDeg, r.PitchDeg, _g.AntennaHeight);
         double ge = r.AntennaE + de, gn = r.AntennaN + dn;
 
+        SteeringSlip.OnLine = !OnPlannedPath && !_holdWander;
         SteeringSlip.Add(r.T, r.SpeedMs, r.WheelDeg, r.YawRateDegS, _g.Wheelbase);
         if (!_started) { Start(r, heading, ge, gn); return; }
 
@@ -225,9 +251,11 @@ public sealed class ChainEstimator
         _t = r.T;
         SetInputs(r);
         bool hold = HoldingAfterPath(r, dtFix);
+        SmoothRolls(dtFix);
         if (hold && !_holdWander) TakeBackTurnEntry();
         _holdWander = hold;
-        if (!hold) KeepForTurnEntry(r.T);
+        if (hold) MoveHeldWithTheRoll();
+        else { HeldShift = default; ReadSlopeShares(dtFix); KeepForTurnEntry(r.T); }
         // the antenna's place, then the heading
         UpdatePosition(ge, gn, tractor: true, dtFix);
         UpdateHeading(heading);
@@ -439,7 +467,7 @@ public sealed class ChainEstimator
         if (_iPsi1 >= 0) AddQ(_iPsi1, _tune.BodyWalkDeg * deg, dt);
         if (_iPsi2 >= 0) AddQ(_iPsi2, _tune.BodyWalkDeg * deg, dt);
         AddQ(_iCurve, _tune.CurveBiasWalk, dt);
-        AddQ(_iRear, _tune.RearBiasWalkDeg * deg, dt);
+        AddQ(_iRear, _tune.RearBiasWalkDeg * (1 + QuickShare * (SoftSpots.QuickWalk - 1)) * deg, dt);
         if (_iTank >= 0) AddQ(_iTank, _tune.TankBiasWalkDeg * deg, dt);
         if (_iImpl >= 0) AddQ(_iImpl, _tune.ImplementBiasWalkDeg * deg, dt);
         if (_iHdg >= 0) AddQ(_iHdg, _tune.ImplementHeadingDriftDeg * deg, dt);
@@ -474,16 +502,18 @@ public sealed class ChainEstimator
     /// entry, before the curvature smoothed over half a second reached the radius). Simulator-only value.</summary>
     private const double EntrySeconds = 2.0;
     private readonly double[] _ringT = new double[EntryRing];
-    private readonly double[] _ringV = new double[EntryRing * 8];
+    private const int RingWidth = 10;
+    private readonly double[] _ringV = new double[EntryRing * RingWidth];
     private int _ringHead, _ringCount;
 
     private void KeepForTurnEntry(double t)
     {
         int i = _ringHead;
         _ringT[i] = t;
-        int o = i * 8;
+        int o = i * RingWidth;
         _ringV[o] = _s.CurveBias; _ringV[o + 1] = _s.RearBias; _ringV[o + 2] = _s.TankBias; _ringV[o + 3] = _s.ImplementBias;
         _ringV[o + 4] = _wtE; _ringV[o + 5] = _wtN; _ringV[o + 6] = _wiE; _ringV[o + 7] = _wiN;
+        _ringV[o + 8] = _tractorRoll; _ringV[o + 9] = _implementRoll;
         _ringHead = (i + 1) % EntryRing;
         if (_ringCount < EntryRing) _ringCount++;
     }
@@ -499,12 +529,57 @@ public sealed class ChainEstimator
             pick = i;
             if (_t - _ringT[i] >= EntrySeconds) break;
         }
-        int o = pick * 8;
+        int o = pick * RingWidth;
         _s.CurveBias = _ringV[o]; _s.RearBias = _ringV[o + 1];
         if (_iTank >= 0) _s.TankBias = _ringV[o + 2];
         if (_iImpl >= 0) _s.ImplementBias = _ringV[o + 3];
         if (_iWt >= 0) { _wtE = _ringV[o + 4]; _wtN = _ringV[o + 5]; }
         if (_iWi >= 0) { _wiE = _ringV[o + 6]; _wiN = _ringV[o + 7]; }
+        _heldTractorRoll = _ringV[o + 8]; _heldImplementRoll = _ringV[o + 9];
+    }
+
+    // The part of each bias the hill makes, and the rolls it goes by: the ground's lean without its bumps.
+    private const double RollSeconds = 2;
+    private SlopeShare _curveShare, _rearShare, _tankShare, _implShare;
+    private double _tractorRoll = double.NaN, _implementRoll = double.NaN;
+    // the rolls the held biases are for
+    private double _heldTractorRoll = double.NaN, _heldImplementRoll = double.NaN;
+
+    private void ResetSlopeShares()
+    {
+        const double deg = Math.PI / 180;
+        // a degree of slip between the axles turns the tractor this much, 1/m
+        _curveShare.Reset(deg / Math.Max(1, _g.Wheelbase));
+        _rearShare.Reset(deg); _tankShare.Reset(deg); _implShare.Reset(deg);
+        _tractorRoll = _implementRoll = _heldTractorRoll = _heldImplementRoll = double.NaN;
+    }
+
+    private void SmoothRolls(double dt)
+    {
+        double a = 1 - Math.Exp(-Math.Max(0, dt) / RollSeconds);
+        _tractorRoll = double.IsFinite(_tractorRoll) ? _tractorRoll + (_s.TractorRoll - _tractorRoll) * a : _s.TractorRoll;
+        _implementRoll = double.IsFinite(_implementRoll) ? _implementRoll + (_s.ImplementRoll - _implementRoll) * a : _s.ImplementRoll;
+    }
+
+    private void ReadSlopeShares(double dt)
+    {
+        _curveShare.Add(_s.CurveBias, _tractorRoll, dt);
+        _rearShare.Add(_s.RearBias, _tractorRoll, dt);
+        if (_iTank >= 0) _tankShare.Add(_s.TankBias, (_tractorRoll + _implementRoll) / 2, dt);
+        if (_iImpl >= 0) _implShare.Add(_s.ImplementBias, _implementRoll, dt);
+    }
+
+    private void MoveHeldWithTheRoll()
+    {
+        // held from the start: nothing read yet, so nothing to move
+        double tractor = double.IsFinite(_heldTractorRoll) ? _tractorRoll - _heldTractorRoll : 0;
+        double implement = double.IsFinite(_heldImplementRoll) ? _implementRoll - _heldImplementRoll : 0;
+        _heldTractorRoll = _tractorRoll; _heldImplementRoll = _implementRoll;
+        var by = new BiasShift(_curveShare.PerDegree * tractor, _rearShare.PerDegree * tractor,
+            _iTank >= 0 ? _tankShare.PerDegree * (tractor + implement) / 2 : 0,
+            _iImpl >= 0 ? _implShare.PerDegree * implement : 0);
+        _s.CurveBias += by.Curve; _s.RearBias += by.Rear; _s.TankBias += by.Tank; _s.ImplementBias += by.Implement;
+        HeldShift = by;
     }
 
     // a state the update leaves as it is: the wander while turning tight

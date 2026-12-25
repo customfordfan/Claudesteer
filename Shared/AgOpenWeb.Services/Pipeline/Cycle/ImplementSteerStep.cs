@@ -26,12 +26,53 @@ public interface IImplementLineSteering
     /// in the same cycle, <see cref="ImplementSteerStep.StopNow"/>).</summary>
     bool TrySteer(IReadOnlyList<Vec3> line, bool closed, bool sameWay, out double steerDeg);
 
-    /// <summary>Phase 9: the angle that keeps the implement where <paramref name="path"/> puts it.
-    /// <paramref name="planned"/>: a path planned for the tractor's rear axle (a U-turn, a way onto a pass, an S beside
-    /// a fence, the way to a recorded path), driven in its points' order: the working point is held on the path it draws
-    /// behind the tractor driving that path (<see cref="PlannedPathTarget"/>). Not planned: a line for the working point
-    /// itself (a recorded path, the contour pass), as <see cref="TrySteer(IReadOnlyList{Vec3}, bool, bool, out double)"/>.</summary>
-    bool TrySteerPath(IReadOnlyList<Vec3> path, bool planned, bool sameWay, out double steerDeg);
+    /// <summary>This cycle the wheels are the app's own steering's, <paramref name="steerDeg"/>: on a path planned for the
+    /// tractor (a U-turn, a way onto a pass), or on a line <see cref="TrySteer"/> left to it while the tractor comes onto
+    /// it.</summary>
+    void DrivenByTheApp(double steerDeg);
+}
+
+/// <summary>
+/// What <see cref="ImplementSteerStep"/> is given of a cycle: the fix, the pose the steps before it worked out, and the
+/// settings of the moment. Nothing else of the cycle reaches the step (the implement's fixes and the operator's settings
+/// come through <see cref="ImplementSteerLink"/>).
+/// </summary>
+public readonly record struct ImplementSteerInput
+{
+    /// <summary>With the defaults of what a cycle may not have (<see cref="DualHeadingDeg"/>, <see cref="WheelDeg"/>).</summary>
+    public ImplementSteerInput() { }
+
+    public required GpsData Data { get; init; }
+    /// <summary>The fix's position with the fused heading.</summary>
+    public required Position Position { get; init; }
+    /// <summary>The antenna in the cycle's plane, the Offset Fix and the RTK hold added.</summary>
+    public required double AntennaE { get; init; }
+    /// <inheritdoc cref="AntennaE"/>
+    public required double AntennaN { get; init; }
+    /// <summary>The Offset Fix and the RTK hold, taken back out: the implement's fixes have neither.</summary>
+    public double DriftE { get; init; }
+    /// <inheritdoc cref="DriftE"/>
+    public double DriftN { get; init; }
+    /// <summary>The tractor's roll as the app uses it, degrees, + right side down.</summary>
+    public double RollDeg { get; init; }
+    /// <summary>The cycle's plane (the implement's fixes are placed on it); null: none yet.</summary>
+    public required LocalPlane? Plane { get; init; }
+    public bool AutoSteerEngaged { get; init; }
+    public bool IsReverse { get; init; }
+    /// <summary>The front wheels' angle, degrees (NaN: none, or not fresh).</summary>
+    public double WheelDeg { get; init; } = double.NaN;
+    /// <summary>The position is held over an RTK loss.</summary>
+    public bool RtkHeld { get; init; }
+    /// <summary>The dual antennas' heading with its offset (NaN: no dual heading). The heading given to the model is the
+    /// body's (<see cref="BodyHeading"/>): this one, else the IMU's with an offset learned from the antenna's travel with
+    /// the turn taken out, else the fused one.</summary>
+    public double DualHeadingDeg { get; init; } = double.NaN;
+    /// <summary>With <see cref="WorkSwitchActiveLow"/>, whether the implement is in its working position
+    /// (<see cref="ImplementSteerStep.InWorkingPosition"/>): nothing is learned while it is lifted.</summary>
+    public bool AnySectionOn { get; init; } = true;
+    public bool WorkSwitchActiveLow { get; init; }
+    /// <summary>The app's simulator is the GPS source: only then are its implement's fixes taken, and only those.</summary>
+    public bool SimulatorIsSource { get; init; }
 }
 
 /// <summary>
@@ -43,10 +84,11 @@ public interface IImplementLineSteering
 /// it; after the guidance <see cref="StopNow"/> says whether AutoSteer must go off and why (every stop of the plan: the
 /// implement fix lost or not RTK fixed, the tractor's roll correction or a fitted implement roll sensor lost, the solver
 /// failing twice, the wheels not following). Never a fallback to plain line guidance:
-/// what it can't steer turns AutoSteer off. Not in reverse. Phase 9: everywhere else AutoSteer steers forward too, on
-/// a U-turn, a way onto a pass, an S beside a fence and the way to a recorded path (<see cref="TrySteerPath"/>: the
-/// working point held where the path planned for the tractor puts it, <see cref="PlannedPathTarget"/>), and on a
-/// recorded path and the contour pass (the working point on them, as on a line).
+/// what it can't steer turns AutoSteer off. Not in reverse. A recorded path and the contour pass are steered as a line
+/// is. A path planned for the tractor (a U-turn, a way onto a pass, an S beside a fence, the way to a recorded path) is
+/// driven with the app's own steering, so the fence, the headland and the turn's settings hold as they do without this
+/// (T, 23 Dec 2026). A way onto a pass ends once the tractor is on the pass (<see cref="JoinWithinM"/>,
+/// <see cref="JoinWithinDeg"/>). A line is joined for the implement from wherever the tractor is.
 ///
 /// <para>Works in the field's plane less the Offset Fix (the ground map's frame): the line is moved by the drift and
 /// the angle, which depends on no translation, is the same.</para>
@@ -72,16 +114,19 @@ public sealed class ImplementSteerStep : IImplementLineSteering
     private int _resetsSeen;
     private string _pair = "";
     private ImplementSteerSettings? _settingsUsed;
+    private TemporaryTuning? _tune;
+    private double _lastFeedT = double.NegativeInfinity;
     private readonly LinePreview _line = new();
     private readonly LineWindow _window = new();
     private readonly WheelFollowWatch _wheels = new();
-    private readonly PlannedPathTarget _target = new();
 
     // this cycle
     private SteerTractorFix _fix;
     private bool _haveFix, _engaged, _reverse, _onLine, _tractorRoll, _tractorRtk, _steered;
-    // this cycle's path is one planned for the tractor (phase 9)
-    private bool _planned;
+    // the line is still to be taken over from the app's own steering
+    private bool _joining = true;
+    // the way driven since the estimator started, metres
+    private double _drivenM, _drivenT = double.NaN;
     private double _driftE, _driftN, _arrived, _wheelDeg;
     private SteerStop _stop;
     private string? _stopDetail;
@@ -101,8 +146,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
     private int _workHint;
     private double _measured = double.NaN, _predicted = double.NaN, _lastCmd;
     // the implement's average distance from its line, as the light bar's "avg" for the tractor (AgOpenGPS: 98 % of the
-    // last and 2 % of this fix's, about 5 s at 10 Hz); on a line only, not on a planned path (a U-turn, a way onto a
-    // pass); NaN: none yet. Started afresh with the steering.
+    // last and 2 % of this fix's, about 5 s at 10 Hz); on a line only; NaN: none yet. Started afresh with the steering.
     internal const double AverageKeep = 0.98;
     private double _averageAbs = double.NaN;
 
@@ -123,32 +167,28 @@ public sealed class ImplementSteerStep : IImplementLineSteering
 
     public bool Wants => _engaged && !_reverse && _core is not null && _haveFix;
 
-    /// <summary>
-    /// One fix, before the guidance. <paramref name="antennaE"/>, <paramref name="antennaN"/>: the antenna in the
-    /// cycle's plane with the Offset Fix (<paramref name="driftE"/>, <paramref name="driftN"/>) added.
-    /// <paramref name="plane"/>: the cycle's plane (implement fixes are placed on it). <paramref name="wheelDeg"/>: the
-    /// wheel angle sensor's reading (NaN: none, or not fresh). <paramref name="rtkHeld"/>: the position is held over an
-    /// RTK loss. <paramref name="dualHeadingDeg"/>: the dual antennas' heading with its offset (NaN: no dual heading).
-    /// The tractor's heading given to the model is the body's (<see cref="BodyHeading"/>): the dual heading, else the
-    /// IMU's with an offset learned from the antenna's travel with the turn taken out, else the fused one.
-    /// <paramref name="anySectionOn"/> and <paramref name="workSwitchActiveLow"/> say whether the implement is in its
-    /// working position (<see cref="InWorkingPosition"/>): nothing is learned while it is lifted.
-    /// </summary>
-    public void OnFix(GpsData data, Position pos, double antennaE, double antennaN, double driftE, double driftN,
-        double rollDeg, LocalPlane? plane, bool autoSteerEngaged, bool isReverse, double wheelDeg, bool rtkHeld,
-        double dualHeadingDeg = double.NaN, bool anySectionOn = true, bool workSwitchActiveLow = false)
+    /// <summary>One fix, before the guidance: everything it is given is <paramref name="given"/>.</summary>
+    public void OnFix(in ImplementSteerInput given)
     {
+        var data = given.Data;
+        var pos = given.Position;
+        var plane = given.Plane;
+        bool isReverse = given.IsReverse;
+        double antennaE = given.AntennaE, antennaN = given.AntennaN, driftE = given.DriftE, driftN = given.DriftN;
         _stop = SteerStop.None; _stopDetail = null;
-        bool steeredLine = _steered && !_planned;
-        _onLine = false; _steered = false; _planned = false;
+        bool steeredLine = _steered;
+        _onLine = false; _steered = false;
         _haveFix = false;
         // the count before the settings: the host loop replaces the settings, then moves the count on, so a count
         // seen here always comes with settings that no longer hold what was reset
         int resets = _link.Resets;
+        // the GPS source changed between the simulator and a receiver: nothing of the one is the other's
+        if (_simulatorIsSource != given.SimulatorIsSource) { _simulatorIsSource = given.SimulatorIsSource; Restart(); }
         var s = _link.Settings;
         _link.SawTractorFix(data.ImuValid || data.HasDualHeading, data.FixQuality == 4);
-        _engaged = autoSteerEngaged;
+        _engaged = given.AutoSteerEngaged;
         _reverse = isReverse;
+        if (!given.AutoSteerEngaged || isReverse) _joining = true;
         if (!s.On)
         {
             if (_core is not null) { _core = null; _settingsUsed = null; _link.View = ImplementSteerView.Off; }
@@ -166,20 +206,28 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
         if (_core is null || s.Stamp != _coreStamp || s.Pair != _pair || resets != _resetsSeen) Build(s, resets);
         _settingsUsed = s;
+        // TEMPORARY (the tuning page): a number changed, taken at once; the steering starts again from what it measures
+        if (!ReferenceEquals(s.Tune, _tune))
+        {
+            _tune = s.Tune;
+            _core!.Retune(_tune);
+            _line.LearnedSeconds = _tune.LookAheadSeconds;
+            Restart();
+        }
         if (!ReferenceEquals(plane, _plane)) { _plane = plane; Restart(); }
         if (plane is null) return;
 
         _driftE = driftE; _driftN = driftN;
         _tractorRoll = data.ImuValid || data.HasDualHeading;
-        _tractorRtk = data.FixQuality == 4 && !rtkHeld;
-        _wheelDeg = wheelDeg;
+        _tractorRtk = data.FixQuality == 4 && !given.RtkHeld;
+        _wheelDeg = given.WheelDeg;
 
         // the clock: the receivers' own time when both carry it
         bool tractorTimed = data.FixTimeCentiseconds >= 0;
         double motionS = (data.MotionTimestamp != 0 ? data.MotionTimestamp : Models.Timing.MotionClock.GetTimestamp())
             / (double)Models.Timing.Clock.Current.Frequency;
         // the implement's next fix tells whether its board sends its receiver's time (an older firmware does not)
-        if (!_hasPending && _link.TryTakeFix(out _pending)) _hasPending = true;
+        if (!_hasPending && TakeHeard(out _pending)) _hasPending = true;
         bool implementTimed = _hasPending ? _pending.Fix.TimeCentiseconds >= 0 : _lastImplementCs >= 0;
         bool useReceiver = tractorTimed && implementTimed;
         if (_receiverTime is bool was && was != useReceiver)
@@ -208,13 +256,13 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             _arrived = t;
         }
 
-        double roll = _tractorRoll ? rollDeg : double.NaN;
+        double roll = _tractorRoll ? given.RollDeg : double.NaN;
         double pitch = data.ImuValid ? data.ImuPitch : double.NaN;
         double yawRate = data.ImuValid && double.IsFinite(data.ImuYawRate) ? data.ImuYawRate : double.NaN;
         var g = s.Chain.Geometry;
         double fromImu = _bodyHeading.Update(t, antennaE - driftE, antennaN - driftN,
             data.ImuValid ? data.ImuHeading : double.NaN, !isReverse, pos.Speed, g.AntennaAhead, g.AntennaRight, pos.Heading);
-        // the body's heading where a line steered for the implement bends (not on a planned path, where the model is held),
+        // the body's heading where a line steered for the implement bends (not just after a turn, where the model is held),
         // the fused one on a straight and elsewhere, as before; eased from one to the other over BodyHeadingEaseSeconds
         bool bodyHeading = steeredLine && _core is { } bc && !bc.Estimator.HoldsWander && bc.BendNear >= BodyHeadingBend;
         double since = double.IsFinite(_bodyShareT) ? Math.Max(0, t - _bodyShareT) : 0;
@@ -223,10 +271,10 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         double eased = double.IsFinite(fromImu) && double.IsFinite(pos.Heading)
             ? pos.Heading + _bodyShare * ChainModel.Wrap((fromImu - pos.Heading) * Math.PI / 180) * 180 / Math.PI
             : pos.Heading;
-        double heading = double.IsFinite(dualHeadingDeg) ? dualHeadingDeg : eased;
+        double heading = double.IsFinite(given.DualHeadingDeg) ? given.DualHeadingDeg : eased;
         _fix = new SteerTractorFix(t, antennaE - driftE, antennaN - driftN, pos.Altitude, Math.Abs(pos.Speed) * (isReverse ? -1 : 1),
-            heading, roll, pitch, yawRate, wheelDeg, data.FixQuality == 4,
-            InWorkingPosition(t, _workInput, _workInputT, anySectionOn, workSwitchActiveLow));
+            heading, roll, pitch, yawRate, given.WheelDeg, data.FixQuality == 4,
+            InWorkingPosition(t, _workInput, _workInputT, given.AnySectionOn, given.WorkSwitchActiveLow));
 
         var core = _core!;
         if (_link.Map is { } map) core.Map = map();
@@ -236,6 +284,8 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         if (!core.HasTractor) core.SettleFrom = t;
         core.AddTractor(_fix);
         TakeImplementFixes(core, plane, s, upTo: double.PositiveInfinity);
+        if (_fix.T - _drivenT is > 0 and < 1 && core.Estimator.Started) _drivenM += Math.Abs(_fix.SpeedMs) * (_fix.T - _drivenT);
+        _drivenT = _fix.T;
         _haveFix = double.IsFinite(_fix.HeadingDeg);
         _lastCmd = core.LastCommand;
     }
@@ -256,6 +306,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
 
     private HeardImplementFix _pending;
     private bool _hasPending;
+    private bool _simulatorIsSource;
     private readonly BodyHeading _bodyHeading = new();
     private double _bodyShare, _bodyShareT = double.NaN;
     /// <summary>How long the heading given to the model takes to go from the fused one to the body's, or back.</summary>
@@ -264,9 +315,17 @@ public sealed class ImplementSteerStep : IImplementLineSteering
     /// antenna's course a fifth of a degree off the body's with the antenna 1.5 m ahead.</summary>
     public const double BodyHeadingBend = 1.0 / 400;
 
+    // the simulator's implement with the simulator the GPS source, the board's with a receiver: any other is let go
+    private bool TakeHeard(out HeardImplementFix fix)
+    {
+        while (_link.TryTakeFix(out fix))
+            if (fix.Simulated == _simulatorIsSource) return true;
+        return false;
+    }
+
     private void TakeImplementFixes(ImplementSteerCore core, LocalPlane plane, ImplementSteerSettings s, double upTo)
     {
-        while (_hasPending || _link.TryTakeFix(out _pending))
+        while (_hasPending || TakeHeard(out _pending))
         {
             _hasPending = true;
             var f = _pending.Fix;
@@ -302,41 +361,57 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
     }
 
-    public bool TrySteer(IReadOnlyList<Vec3> line, bool closed, bool sameWay, out double steerDeg) =>
-        Steer(line, closed, sameWay, planned: false, out steerDeg);
+    /// <summary>The tractor is on a line with its rear axle this near it and heading along it within
+    /// <see cref="JoinWithinDeg"/>: a way onto a pass, driven with the app's own steering, ends there
+    /// (<see cref="GuidanceStep"/>), and a line moved under the tractor by less is steered onto as it is. From further
+    /// off a line is joined (<see cref="ImplementSteerCore.StartJoining"/>), however far (T, 23 Dec 2026).</summary>
+    public const double JoinWithinM = 0.5;
+    /// <inheritdoc cref="JoinWithinM"/>
+    public const double JoinWithinDeg = 15;
+    /// <summary>No line is taken over before this far has been driven since the receivers were first heard: standing, the
+    /// estimator can't tell the implement's slide from its angle, and the first plans went by a slide it did not
+    /// have.</summary>
+    public const double JoinAfterMetres = 10;
 
-    public bool TrySteerPath(IReadOnlyList<Vec3> path, bool planned, bool sameWay, out double steerDeg) =>
-        Steer(path, closed: false, sameWay, planned, out steerDeg);
+    /// <inheritdoc/>
+    public void DrivenByTheApp(double steerDeg)
+    {
+        if (!Wants || _onLine && !_joining) return;
+        _joining = true;
+        _core!.SteeredByOthers(_arrived, steerDeg);
+        _lastCmd = steerDeg;
+    }
 
-    private bool Steer(IReadOnlyList<Vec3> line, bool closed, bool sameWay, bool planned, out double steerDeg)
+    public bool TrySteer(IReadOnlyList<Vec3> line, bool closed, bool sameWay, out double steerDeg)
     {
         steerDeg = 0;
         _onLine = true;
-        _planned = planned;
         var core = _core;
         if (!Wants || core is null) return false;
-        var (pe, pn, _) = core.Pivot(_fix);
+        var (pe, pn, heading) = core.Pivot(_fix);
         if (!_window.Fill(line, closed, sameWay, -_driftE, -_driftN, pe, pn, _line, out bool moved)) return false;
-        if (planned)
+        // another line within reach (a nudge, the contour's line made again each fix) is steered onto as it is
+        if (moved && !OnTheLine(heading)) _joining = true;
+        if (_joining)
         {
-            // the working point's path behind the tractor driving this path, made once for it (a cut of it keeps it)
-            if (!_target.Matches(line, -_driftE, -_driftN))
-            {
-                var now = core.Estimator.Started ? core.Estimator.State : new ChainState { Psi1 = double.NaN, Psi2 = double.NaN };
-                if (!core.Estimator.Started) { now.E = pe; now.N = pn; }
-                _target.Build(line, -_driftE, -_driftN, now, core.Planner.Machine.Geometry);
-            }
-            _target.Fill(_line);
+            if (_drivenM < JoinAfterMetres) return false;
+            _joining = false;
+            core.StartJoining();
         }
-        // after a path planned for the tractor, on the line it ends on: the working point's settling onto it, the path's
-        // run-on (never on a line not after such a path: phase 8's lines are read as before)
-        else if (_target.Ready && !_target.FillOnto(_line)) _target.Forget();
         double cmd = core.Steer(_fix, _arrived, _line, moved);
         if (core.LastOutcome == SteerOutcome.Failed) return false;
         steerDeg = cmd;
         _steered = true;
         _lastCmd = cmd;
         return true;
+    }
+
+    /// <summary>The tractor is on the line as read into the window (<see cref="JoinWithinM"/>, <see cref="JoinWithinDeg"/>).</summary>
+    private bool OnTheLine(double heading)
+    {
+        _line.PointAt(_window.PivotStation, out _, out _, out double along);
+        return Math.Abs(_window.PivotLateral) <= JoinWithinM
+            && Math.Abs(ChainModel.Wrap(heading - along)) <= JoinWithinDeg * Math.PI / 180;
     }
 
     /// <summary>After the guidance: the stop this cycle (None: steering on). Only while AutoSteer steers a line for the
@@ -369,8 +444,10 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             }
         }
         if (!(_onLine && _engaged && _steered)) _wheels.Reset();
-        // the estimator holds the receivers' wander on a path planned for the tractor and just after (phase 9)
-        core.Estimator.OnPlannedPath = _planned && _onLine && _engaged && _steered;
+        // the estimator holds the receivers' wander and the biases wherever the implement is not steered along its line (a
+        // U-turn, a way onto a line, driven by hand), while it is brought onto the line, and just after: what a turn
+        // teaches it is the model's error there
+        core.Estimator.OnPlannedPath = !_steered || core.Joining;
         Keep(core);
         if (t - _lastLearnedT >= LearnedEvery && core.Ground?.Learner is { } learner)
         {
@@ -378,6 +455,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             _link.TryKeepLearned(_pair, learner.Save(), _resetsSeen);
         }
         Publish(t, s, force: _stop != SteerStop.None);
+        if (!(t - _lastFeedT < 1 && t >= _lastFeedT)) { _lastFeedT = t; _link.LearningNow = Learning(core); }
         if (_stop != SteerStop.None && _stop != SteerStop.NotSetUp)
         {
             Report(_stop, s);
@@ -385,6 +463,34 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         }
         else if (_stop == SteerStop.NotSetUp) Report(_stop, s);
         return Take(out detail);
+    }
+
+    /// <summary>TEMPORARY (the live feed): what the learning has worked out, as JSON.</summary>
+    private string Learning(ImplementSteerCore core)
+    {
+        var inv = CultureInfo.InvariantCulture;
+        var b = new StringBuilder(400);
+        static string F(double v) => double.IsFinite(v) ? v.ToString("0.#####", CultureInfo.InvariantCulture) : "null";
+        const double deg = 180 / Math.PI;
+        b.Append(inv, $"{{\"steering\":{(_steered ? "true" : "false")},\"outcome\":\"{core.LastOutcome}\",\"errorM\":{F(_measured)},\"predictedM\":{F(_predicted)},\"avgM\":{F(_averageAbs)},\"planShare\":{F(core.Planner.Biases.PlanShare)},\"mapTrust\":{F(core.LastMapTrust)},\"solveMs\":{F(core.LastSolveMs)}");
+        if (core.Estimator.Started)
+        {
+            var st = core.Estimator.State;
+            b.Append(inv, $",\"slipRearDeg\":{F(st.RearBias * deg)},\"slipTankDeg\":{F(st.TankBias * deg)},\"slipImplDeg\":{F(st.ImplementBias * deg)}");
+        }
+        if (core.Ground is { } g)
+        {
+            b.Append(inv, $",\"groundTaken\":{g.Taken},\"groundRefused\":{g.Refused},\"tractorBaselineDeg\":{F(g.Baseline * deg)}");
+            b.Append(inv, $",\"trainings\":{g.Slip.Trainings},\"trialsWon\":{g.Slip.TrialsWon},\"trialsLost\":{g.Slip.TrialsLost},\"modelSteers\":{(g.Slip.SteersAnywhere ? "true" : "false")}");
+            if (g.Learner is { } l)
+            {
+                b.Append(inv, $",\"gain\":{F(l.Gain)},\"gainChanges\":{l.Changes},\"replays\":{l.Replays},\"scoresCm\":[");
+                for (int i = 0; i < MemoryGainLearner.Candidates.Length; i++)
+                    b.Append(i == 0 ? "" : ",").Append(F(Math.Sqrt(Math.Max(0, l.Score(i))) * 100));
+                b.Append(']');
+            }
+        }
+        return b.Append('}').ToString();
     }
 
     private SteerStop Take(out string? detail)
@@ -404,6 +510,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             // the stronger learning (phase 11) trains on the link's trainer, away from the cycle
             Ground = new GroundLearning { StartFrom = s.Learned, Slip = new LearnedSlip { Trainer = _link.Trainer } },
         };
+        _tune = null;   // the new core takes the numbers in force
         _coreStamp = s.Stamp;
         _pair = s.Pair;
         _resetsSeen = resets;
@@ -413,6 +520,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
     private void Restart()
     {
         _core?.Restart();
+        _drivenM = 0; _drivenT = double.NaN;
         _bodyHeading.Reset();
         _bodyShare = 0; _bodyShareT = double.NaN;
         _receiverTime = null;
@@ -424,7 +532,6 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         _wheels.Reset();
         _measured = double.NaN; _predicted = double.NaN; _averageAbs = double.NaN;
         _workHint = 0;
-        _target.Forget();
     }
 
     private void UpdateMeasures(ImplementSteerCore core)
@@ -433,9 +540,8 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         if (!_steered || !core.Estimator.Started || _line.Count < 4) return;
         var w = core.Estimator.WorkingPoint;
         _workHint = _line.AnchorHint;
-        double ws = _line.Project(w.E, w.N, ref _workHint, out double lateral);
-        _measured = lateral - _line.TargetAt(ws);
-        if (!_planned && double.IsFinite(_measured))
+        _line.Project(w.E, w.N, ref _workHint, out _measured);
+        if (double.IsFinite(_measured))
             _averageAbs = double.IsFinite(_averageAbs)
                 ? _averageAbs * AverageKeep + Math.Abs(_measured) * (1 - AverageKeep)
                 : Math.Abs(_measured);
@@ -500,7 +606,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
                 int i = Math.Min(p.PredictedCount - 1, k * 5);
                 double st = ws + Math.Max(0, _fix.SpeedMs) * ImplementLinePlanner.CostStep * i;
                 _line.PointAt(st, out double e, out double no, out double h);
-                double off = p.PredictedOff(i) + _line.TargetAt(st);
+                double off = p.PredictedOff(i);
                 pe[k] = (float)(e + Math.Cos(h) * off + _driftE);
                 pn[k] = (float)(no - Math.Sin(h) * off + _driftN);
             }
@@ -508,7 +614,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         double gain = core.Ground?.Learner?.Gain ?? 0;
         _link.View = new ImplementSteerView(true, _steered && core.LastOutcome != SteerOutcome.Settling, s.WhyNot,
             core.Estimator.Started && core.LastOutcome != SteerOutcome.Settling,
-            core.LastMapTrust >= 0.5, gain > 0, _rollBorrowed, _tractorRoll, _measured, _predicted,
+            core.LastMapTrust >= 0.5, core.Ground?.Learner?.Learned ?? false, _rollBorrowed, _tractorRoll, _measured, _predicted,
             p.Biases.PlanShare, core.LastMapTrust, gain, core.LastSolveMs, pe, pn, _averageAbs,
             _rollBorrowed ? core.LastImplementRollDeg : double.NaN);
     }

@@ -205,9 +205,11 @@ namespace AgOpenWeb.Models.Tool
             Width: width,
             Offset: tool.Offset,
             AttachX: AttachX(vehicle, tool),
-            TrailingHitchLength: tool.TrailingHitchLength,
-            TrailingToolToPivotLength: tool.TrailingToolToPivotLength,
-            TankTrailingHitchLength: tool.TankTrailingHitchLength,
+            // A part the mount has not is 0 (as JobRig): a fixed tool's trailing settings keep their
+            // values (the store takes no 0 for them, #1098) but are not the rig's.
+            TrailingHitchLength: IsRigid(Mount(tool)) ? 0 : tool.TrailingHitchLength,
+            TrailingToolToPivotLength: IsRigid(Mount(tool)) ? 0 : tool.TrailingToolToPivotLength,
+            TankTrailingHitchLength: Mount(tool) == ToolMount.TBT ? tool.TankTrailingHitchLength : 0,
             Length: tool.Length,
             MaxAngle: TrailedMaxAngle(tool));
 
@@ -215,7 +217,8 @@ namespace AgOpenWeb.Models.Tool
         /// The largest angle a trailed implement (a TBT tool's tank) makes with the tractor, radians; 0 for none
         /// (<see cref="ToolConfig.TrailingMaxAngle"/>).
         /// </summary>
-        public static double TrailedMaxAngle(ToolConfig tool) => tool.TrailingMaxAngle * Math.PI / 180.0;
+        public static double TrailedMaxAngle(ToolConfig tool) =>
+            tool.TrailingMaxAngle <= 0 ? 0 : Math.Max(tool.TrailingMaxAngle, ToolConfig.MinTrailingMaxAngle) * Math.PI / 180.0;
 
         /// <summary>
         /// <paramref name="heading"/>, a trailed implement's, held to <paramref name="maxAngle"/> (radians) either side of

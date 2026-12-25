@@ -10,7 +10,7 @@ namespace AgOpenWeb.Models.Configuration;
 /// Tool/implement configuration.
 /// Consolidates tool-related settings from ToolConfiguration.
 /// </summary>
-public class ToolConfig : ObservableObject
+public class ToolConfig : SettingsObject
 {
     /// <summary>
     /// Maximum number of sections supported across the app. Section on/off
@@ -26,8 +26,8 @@ public class ToolConfig : ObservableObject
         get => _width;
         set
         {
-            SetProperty(ref _width, value);
-            OnPropertyChanged(nameof(HalfWidth));
+            if (Set(ref _width, value))
+                OnPropertyChanged(nameof(HalfWidth));
         }
     }
 
@@ -37,27 +37,14 @@ public class ToolConfig : ObservableObject
     public double Overlap
     {
         get => _overlap;
-        set => SetProperty(ref _overlap, value);
+        set => Set(ref _overlap, value);
     }
 
-    /// <summary>The furthest the implement's working centre may be to either side of the tractor's centre line
-    /// (<see cref="Offset"/>), the settings page's range. Fork only.</summary>
-    public const double MaxOffset = 25;
-
     private double _offset;
-    /// <summary>
-    /// How far the implement's working centre is to the side of the tractor's centre line, + right. Always a
-    /// number within ±<see cref="MaxOffset"/>: one that is not a number (NaN, an infinity) is 0, and one further
-    /// is held there. The guards and the guidance read it many times a second, and one that was no number made
-    /// every GPS cycle throw (an offset curve's bend test, <c>Math.Sign</c>), while one that is no number or a
-    /// huge one held the hard obstacle guard in a loop of int.MaxValue points; only a profile edited by hand could
-    /// give one, as a screen sends numbers within the range only, but any code that sets it is held the same.
-    /// Fork only.
-    /// </summary>
     public double Offset
     {
         get => _offset;
-        set => SetProperty(ref _offset, double.IsFinite(value) ? Math.Clamp(value, -MaxOffset, MaxOffset) : 0.0);
+        set => Set(ref _offset, value);
     }
 
     // Rigid (front/rear fixed) tool: its working point (e.g. a tiller's rotor, a boom) from the
@@ -71,7 +58,7 @@ public class ToolConfig : ObservableObject
     public double WorkingPointFromHitch
     {
         get => _workingPointFromHitch;
-        set => SetProperty(ref _workingPointFromHitch, value);
+        set => Set(ref _workingPointFromHitch, value);
     }
 
     // Fore-aft length of the implement body, from its attachment (hitch for rigid
@@ -83,7 +70,7 @@ public class ToolConfig : ObservableObject
     public double Length
     {
         get => _length;
-        set => SetProperty(ref _length, Math.Max(0, value));
+        set => Set(ref _length, value);
     }
 
     // Distance from hitch to trailing tool, measured behind the hitch.
@@ -94,14 +81,14 @@ public class ToolConfig : ObservableObject
     public double TrailingHitchLength
     {
         get => _trailingHitchLength;
-        set => SetProperty(ref _trailingHitchLength, value);
+        set => Set(ref _trailingHitchLength, value);
     }
 
     private double _tankTrailingHitchLength = 3.0;
     public double TankTrailingHitchLength
     {
         get => _tankTrailingHitchLength;
-        set => SetProperty(ref _tankTrailingHitchLength, value);
+        set => Set(ref _tankTrailingHitchLength, value);
     }
 
     private double _trailingToolToPivotLength;
@@ -111,7 +98,7 @@ public class ToolConfig : ObservableObject
     public double TrailingToolToPivotLength
     {
         get => _trailingToolToPivotLength;
-        set => SetProperty(ref _trailingToolToPivotLength, value);
+        set => Set(ref _trailingToolToPivotLength, value);
     }
 
     // ISO 11783 hitch/coupling type code (-1 = not available, 0 = unknown/default,
@@ -121,7 +108,7 @@ public class ToolConfig : ObservableObject
     public int HitchType
     {
         get => _hitchType;
-        set => SetProperty(ref _hitchType, value);
+        set => Set(ref _hitchType, value);
     }
 
     // Tool type flags
@@ -164,21 +151,21 @@ public class ToolConfig : ObservableObject
     public double LookAheadOnSetting
     {
         get => _lookAheadOnSetting;
-        set => SetProperty(ref _lookAheadOnSetting, value);
+        set => Set(ref _lookAheadOnSetting, value);
     }
 
     private double _lookAheadOffSetting = DefaultLookAheadOff;
     public double LookAheadOffSetting
     {
         get => _lookAheadOffSetting;
-        set => SetProperty(ref _lookAheadOffSetting, value);
+        set => Set(ref _lookAheadOffSetting, value);
     }
 
     private double _turnOffDelay;
     public double TurnOffDelay
     {
         get => _turnOffDelay;
-        set => SetProperty(ref _turnOffDelay, value);
+        set => Set(ref _turnOffDelay, value);
     }
 
     // Section configuration
@@ -186,7 +173,7 @@ public class ToolConfig : ObservableObject
     public int MinCoverage
     {
         get => _minCoverage;
-        set => SetProperty(ref _minCoverage, value);
+        set => Set(ref _minCoverage, value);
     }
 
     private bool _isMultiColoredSections;
@@ -235,7 +222,7 @@ public class ToolConfig : ObservableObject
     public uint[] SectionColors
     {
         get => _sectionColors;
-        set => SetProperty(ref _sectionColors, value);
+        set => Set(ref _sectionColors, value);
     }
 
     /// <summary>
@@ -252,7 +239,7 @@ public class ToolConfig : ObservableObject
     /// </summary>
     public void SetSectionColor(int index, uint color)
     {
-        if (index < 0 || index >= MaxSections) return;
+        if (index < 0 || index >= MaxSections || !Good(nameof(SectionColors), color)) return;
         _sectionColors[index] = color;
         OnPropertyChanged(nameof(SectionColors));
     }
@@ -265,7 +252,7 @@ public class ToolConfig : ObservableObject
     public uint SingleCoverageColor
     {
         get => _singleCoverageColor;
-        set => SetProperty(ref _singleCoverageColor, value);
+        set => Set(ref _singleCoverageColor, value);
     }
 
     // On by default, as AgOpenGPS (ToolSettings setTool_isSectionOffWhenOut = true) and as a
@@ -302,7 +289,7 @@ public class ToolConfig : ObservableObject
     {
         get => _defaultSectionWidth;
         // No number (a profile may hold "NaN"): the initial 100 cm, not the last tool's width.
-        set => SetProperty(ref _defaultSectionWidth, double.IsFinite(value) ? value : InitialSectionWidthCm);
+        set => Set(ref _defaultSectionWidth, value);
     }
 
     // Cutoff is stored and edited in km/h to match the UI label and user
@@ -312,7 +299,7 @@ public class ToolConfig : ObservableObject
     public double SlowSpeedCutoff
     {
         get => _slowSpeedCutoff;
-        set => SetProperty(ref _slowSpeedCutoff, value);
+        set => Set(ref _slowSpeedCutoff, value);
     }
 
     /// <summary>
@@ -324,7 +311,7 @@ public class ToolConfig : ObservableObject
     public double CoverageMargin
     {
         get => _coverageMargin;
-        set => SetProperty(ref _coverageMargin, value);
+        set => Set(ref _coverageMargin, value);
     }
 
     /// <summary>
@@ -349,7 +336,7 @@ public class ToolConfig : ObservableObject
     public double[] SectionWidths
     {
         get => _sectionWidths;
-        set => SetProperty(ref _sectionWidths, value);
+        set => Set(ref _sectionWidths, value);
     }
 
     /// <summary>
@@ -367,7 +354,7 @@ public class ToolConfig : ObservableObject
     /// </summary>
     public void SetAllSectionWidths(double cm)
     {
-        if (!double.IsFinite(cm)) cm = DefaultSectionWidth; // as SetSectionWidth
+        if (!Good(nameof(SectionWidths), cm)) return;
         var widths = new double[MaxSections];
         Array.Fill(widths, cm);
         SectionWidths = widths;
@@ -379,12 +366,9 @@ public class ToolConfig : ObservableObject
     /// </summary>
     public void SetSectionWidth(int index, double value)
     {
-        // A width that is no number is not taken, wherever it comes from (a screen, a profile):
-        // the implement's width, the pass spacing and every section's place are sums of these.
-        // The default width takes its place, so a profile loaded with one does not keep the
-        // last tool's width for that section.
-        if (index < 0 || index >= MaxSections) return;
-        _sectionWidths[index] = double.IsFinite(value) ? value : DefaultSectionWidth;
+        // The implement's width, the pass spacing and every section's place are sums of these.
+        if (index < 0 || index >= MaxSections || !Good(nameof(SectionWidths), value)) return;
+        _sectionWidths[index] = value;
         OnPropertyChanged(nameof(SectionWidths));
         OnPropertyChanged(nameof(TotalSectionWidth));
     }
@@ -410,7 +394,7 @@ public class ToolConfig : ObservableObject
     public int Zones
     {
         get => _zones;
-        set => SetProperty(ref _zones, value);
+        set => Set(ref _zones, value);
     }
 
     // Zone end sections - which section each zone ends at (up to 8 zones)
@@ -423,7 +407,7 @@ public class ToolConfig : ObservableObject
     public int[] ZoneRanges
     {
         get => _zoneRanges;
-        set => SetProperty(ref _zoneRanges, value);
+        set => Set(ref _zoneRanges, value);
     }
 
     /// <summary>
@@ -440,7 +424,7 @@ public class ToolConfig : ObservableObject
     /// </summary>
     public void SetZoneEndSection(int zoneIndex, int endSection)
     {
-        if (zoneIndex < 1 || zoneIndex > 8) return;
+        if (zoneIndex < 1 || zoneIndex > 8 || !Good(nameof(ZoneRanges), endSection)) return;
         _zoneRanges[zoneIndex] = endSection;
         OnPropertyChanged(nameof(ZoneRanges));
     }
@@ -488,7 +472,20 @@ public class ToolConfig : ObservableObject
     public ToolPicture Picture
     {
         get => _picture;
-        set => SetProperty(ref _picture, Enum.IsDefined(value) ? value : ToolPicture.None);
+        set => Set(ref _picture, value);
+    }
+
+    private string _importedPicture = "";
+    /// <summary>
+    /// The machine picture a user drew and imported that the map draws for this implement in place of the app's own
+    /// (Tool › Type › Imported drawing; the pack's id, <c>MachinePictureService</c>), saved with the tool profile. "" (the
+    /// default) draws the app's own picture or the section bars; anything that is not a pack's id is "". Drawing only
+    /// (fork only).
+    /// </summary>
+    public string ImportedPicture
+    {
+        get => _importedPicture;
+        set => SetProperty(ref _importedPicture, MachinePictures.MachinePictureInfo.IsPackId(value) ? value : "");
     }
 
     /// <summary><see cref="PictureColor"/> of a new tool profile, and of one saved without it: red.</summary>
@@ -496,25 +493,25 @@ public class ToolConfig : ObservableObject
     private int _pictureColor = DefaultPictureColor;
     /// <summary>
     /// The implement's colour on the map (0xRRGGBB), saved with the tool profile: the paint of every picture drawn
-    /// from shapes is drawn in it, a combine's header too. Anything that is not a colour is
-    /// <see cref="DefaultPictureColor"/>. Drawing only; fork only.
+    /// from shapes is drawn in it, a combine's header too. A profile saved with no colour, or with the old "own
+    /// colours" (-1), is read as <see cref="DefaultPictureColor"/>. Drawing only; fork only.
     /// </summary>
     public int PictureColor
     {
         get => _pictureColor;
-        set => SetProperty(ref _pictureColor, value is >= 0 and <= 0xFFFFFF ? value : DefaultPictureColor);
+        set => Set(ref _pictureColor, value);
     }
 
     private PaintedAreaLook _paintedArea = PaintedAreaLook.WorkTexture;
     /// <summary>
     /// How the painted area looks with an implement's picture chosen, saved with the tool profile: the texture of the
     /// picture's work (ploughed, mown, sprayed...; the default), the coverage colour with the work's pattern over it,
-    /// or the plain coverage colour, as without a picture. Anything else is the texture. Drawing only; fork only.
+    /// or the plain coverage colour, as without a picture. Drawing only; fork only.
     /// </summary>
     public PaintedAreaLook PaintedArea
     {
         get => _paintedArea;
-        set => SetProperty(ref _paintedArea, Enum.IsDefined(value) ? value : PaintedAreaLook.WorkTexture);
+        set => Set(ref _paintedArea, value);
     }
 
     private bool _passesOverLowObstacles;
@@ -550,14 +547,15 @@ public class ToolConfig : ObservableObject
     /// The largest angle a trailed implement makes with the tractor, degrees, saved with the tool profile: where its
     /// drawbar touches a rear tyre (a TBT tool: its tank). The tool's position holds it there, as the tyre pushes the
     /// real one round (<c>RigGeometry.HoldTrailedAngle</c>); without it a tractor on full lock folded the drawn drill
-    /// over itself (a tester, 1 Dec 2026). 0, the default, is no limit, as AgOpenGPS; anything above 0 is held to
-    /// <see cref="MinTrailingMaxAngle"/> to <see cref="MaxTrailingMaxAngle"/>. Fork only.
+    /// over itself (a tester, 1 Dec 2026). 0, the default, is no limit, as AgOpenGPS; up to
+    /// <see cref="MaxTrailingMaxAngle"/> (its rule in <c>SettingRules</c>). An operator's edit above 0 and under
+    /// <see cref="MinTrailingMaxAngle"/> is refused (<c>VehicleToolLimits</c>), and one read from a file is taken as
+    /// <see cref="MinTrailingMaxAngle"/> (<c>RigGeometry.TrailedMaxAngle</c>). Fork only.
     /// </summary>
     public double TrailingMaxAngle
     {
         get => _trailingMaxAngle;
-        set => SetProperty(ref _trailingMaxAngle,
-            double.IsFinite(value) && value > 0 ? Math.Clamp(value, MinTrailingMaxAngle, MaxTrailingMaxAngle) : 0);
+        set => Set(ref _trailingMaxAngle, value);
     }
 
     /// <summary>The largest <see cref="SteerTrimInWork"/> either way, degrees.</summary>
@@ -570,13 +568,78 @@ public class ToolConfig : ObservableObject
     /// straight was 0.15° with the drill lifted and 1.4° sowing, so one WAS zero left the tractor 9 cm beside its line
     /// one way or the other (9 Dec 2026). The steering adds it to the angle asked while the work switch says in work
     /// (<c>SteerTrimService</c>), and Smart WAS learns it from the readings taken in work. 0, the default, adds nothing;
-    /// held to ±<see cref="MaxSteerTrimInWork"/>, and a value that is no number is 0. Fork only.
+    /// up to ±<see cref="MaxSteerTrimInWork"/> (its rule in <c>SettingRules</c>). Fork only.
     /// </summary>
     public double SteerTrimInWork
     {
         get => _steerTrimInWork;
-        set => SetProperty(ref _steerTrimInWork,
-            double.IsFinite(value) ? Math.Clamp(value, -MaxSteerTrimInWork, MaxSteerTrimInWork) : 0);
+        set => Set(ref _steerTrimInWork, value);
+    }
+
+    /// <summary>The most rows a section can have (<see cref="RowsPerSection"/>).</summary>
+    public const int MaxRowsPerSection = 48;
+
+    private int _rowsPerSection = 1;
+    /// <summary>
+    /// Crop rows in each section (Tool › Sections), 1 by default: a planter with a clutch on every row. With the
+    /// sections' count and widths it is all SureTrack needs to know where the implement's rows are
+    /// (<see cref="Tool.ImplementRows"/>).
+    /// </summary>
+    public int RowsPerSection
+    {
+        get => _rowsPerSection;
+        set => Set(ref _rowsPerSection, value);
+    }
+
+    // SureTrack row-unit geometry (Phase 3 of PR #292 / Issue #954)
+    private double _sureTrackRowLateralOffset;
+    /// <summary>Lateral offset (y_0, metres, + = right) of the rows from the places the sections give them.</summary>
+    public double SureTrackRowLateralOffset
+    {
+        get => _sureTrackRowLateralOffset;
+        set => Set(ref _sureTrackRowLateralOffset, value);
+    }
+
+    private double _sureTrackRowLongitudinalOffset;
+    /// <summary>Longitudinal offset (x_0, metres, + = forward) of the row units from the implement working point.</summary>
+    public double SureTrackRowLongitudinalOffset
+    {
+        get => _sureTrackRowLongitudinalOffset;
+        set => Set(ref _sureTrackRowLongitudinalOffset, value);
+    }
+
+    // SureTrack downstream cross-width guidance (Phase 4 of PR #292 / Issue #954)
+    private int _sureTrackAlignmentMode; // SureTrackAlignmentMode: 0 Auto, 1 BetweenRows, 2 OnRow
+    /// <summary>How the downstream implement's centreline aligns to crop rows (0 Auto, 1 BetweenRows, 2 OnRow).</summary>
+    public int SureTrackAlignmentMode
+    {
+        get => _sureTrackAlignmentMode;
+        set => Set(ref _sureTrackAlignmentMode, value);
+    }
+
+    private bool _sureTrackAvoidGuessRows;
+    /// <summary>When true, downstream passes stay strictly within each source planter pass
+    /// instead of straddling guess rows between adjacent planter passes (ideal for corn heads).</summary>
+    public bool SureTrackAvoidGuessRows
+    {
+        get => _sureTrackAvoidGuessRows;
+        set => SetProperty(ref _sureTrackAvoidGuessRows, value);
+    }
+
+    private int _sureTrackRowPhaseShift;
+    /// <summary>Whole-row lateral shift applied to continuous cross-width pass tiling.</summary>
+    public int SureTrackRowPhaseShift
+    {
+        get => _sureTrackRowPhaseShift;
+        set => Set(ref _sureTrackRowPhaseShift, value);
+    }
+
+    private bool _sureTrackShowGuessRows = true;
+    /// <summary>When true, highlights guess-row seams between adjacent source planter passes on the map.</summary>
+    public bool SureTrackShowGuessRows
+    {
+        get => _sureTrackShowGuessRows;
+        set => SetProperty(ref _sureTrackShowGuessRows, value);
     }
 
     /// <summary>
@@ -707,7 +770,23 @@ public enum ToolPicture
     /// <summary>A wide trailed precision planter (trailing tool), its tanks on the centre frame; on a tractor or an
     /// articulated tractor.</summary>
     PlanterTrailed = 24,
-    /// <summary>An NH3 (anhydrous ammonia) toolbar (trailing tool): a frame with a knife every 76 cm or so, the
-    /// two-tank cart pulled behind it; on a tractor or an articulated tractor.</summary>
-    Nh3Toolbar = 25,
+    /// <summary>A power harrow on the rear 3-point hitch: its rotors on the working line, a packer roller
+    /// behind.</summary>
+    PowerHarrow = 25,
+    /// <summary>A power harrow with a seed drill on it (rear 3-point hitch): the harrow, the packer roller, the hopper
+    /// and the coulters, the coulters on the working line.</summary>
+    PowerHarrowDrill = 26,
+    /// <summary>A sprayer on the rear 3-point hitch: its tank on the links, the boom on the working line.</summary>
+    MountedSprayer = 27,
+    /// <summary>A disc mower on the front linkage (front fixed), its cutter bar on the working line.</summary>
+    FrontMower = 28,
+    /// <summary>A triple mower: two disc mowers on the rear 3-point hitch spread out either side (their cutter bars on
+    /// the working line, the tool's width over both) and a third on the front linkage.</summary>
+    TripleMower = 29,
+    /// <summary>A rotary tedder on the rear 3-point hitch: a rotor every 1.3 m or so of the width on the working
+    /// line.</summary>
+    Tedder = 30,
+    /// <summary>A subsoiler on the rear 3-point hitch: a leg every 60 cm or so, the points on the working line, a
+    /// packer roller behind.</summary>
+    Subsoiler = 31,
 }

@@ -286,7 +286,8 @@ public partial class MainViewModel
             OnPropertyChanged(nameof(ABCreationInstructions));
         });
 
-        FinishCurveRecordingCommand = new RelayCommand(() =>
+        // A row (SureTrack) is finished with its maker as the parameter: its points as driven go there.
+        FinishCurveRecordingCommand = new RelayCommand<Action<List<Vec3>>?>(rowDone =>
         {
             if (CurrentABCreationMode != ABCreationMode.Curve)
             {
@@ -303,23 +304,20 @@ public partial class MainViewModel
                     _recordedCurvePoints.Add(new Vec3(end.Easting, end.Northing, end.HeadingDeg * Math.PI / 180.0));
             }
 
-            // Need at least 3 points for a valid curve
-            if (_recordedCurvePoints.Count < 3)
+            // Need at least 3 points for a valid curve (2 for a row, which is a line as driven)
+            if (_recordedCurvePoints.Count < (rowDone != null ? 2 : 3))
             {
-                ReportFailure($"Need at least 3 points for a curve (have {_recordedCurvePoints.Count})");
+                ReportFailure($"Need at least {(rowDone != null ? 2 : 3)} points (have {_recordedCurvePoints.Count})");
                 return;
             }
+
+            // A row (SureTrack): its points as driven go to SureTrackController, which makes the track.
+            if (rowDone != null) { var rowPoints = new List<Vec3>(_recordedCurvePoints); EndCurveRecording(); rowDone(rowPoints); return; }
 
             if (_recordingPivot)
             {
                 AddPivotFromRecording(); // reports a failure; the recording ends either way, as the map's does
-                _mapService.ClearRecordingPoints();
-                _recordingPivot = false;
-                CurrentABCreationMode = ABCreationMode.None;
-                _recordedCurvePoints.Clear();
-                _lastCurvePoint = null;
-                OnPropertyChanged(nameof(IsRecordingCurve));
-                OnPropertyChanged(nameof(RecordedCurvePointCount));
+                EndCurveRecording();
                 return;
             }
 
@@ -362,15 +360,7 @@ public partial class MainViewModel
             StatusMessage = $"Created curve with {_recordedCurvePoints.Count} points: {newTrack.Name}";
             _logger.LogDebug($"[Curve] Created curve track: {newTrack.Name} with {_recordedCurvePoints.Count} points");
 
-            // Clear recording display from map
-            _mapService.ClearRecordingPoints();
-
-            // Reset state
-            CurrentABCreationMode = ABCreationMode.None;
-            _recordedCurvePoints.Clear();
-            _lastCurvePoint = null;
-            OnPropertyChanged(nameof(IsRecordingCurve));
-            OnPropertyChanged(nameof(RecordedCurvePointCount));
+            EndCurveRecording(); // the recording display cleared from the map, the state reset
         });
 
         StartDrawABModeCommand = new RelayCommand(() =>
@@ -619,15 +609,9 @@ public partial class MainViewModel
 
         CancelABCreationCommand = new RelayCommand(() =>
         {
-            // Clean up curve recording state if active
+            // Clean up curve recording state if active (its display cleared from the map)
             if (CurrentABCreationMode == ABCreationMode.Curve)
-            {
-                _mapService.ClearRecordingPoints(); // Clear recording display from map
-                _recordedCurvePoints.Clear();
-                _lastCurvePoint = null;
-                OnPropertyChanged(nameof(IsRecordingCurve));
-                OnPropertyChanged(nameof(RecordedCurvePointCount));
-            }
+                EndCurveRecording();
 
             // Clean up draw curve state if active
             if (CurrentABCreationMode == ABCreationMode.DrawCurve)
@@ -859,7 +843,7 @@ public partial class MainViewModel
             if (IsActiveTrackClosed)
             {
                 SwitchYouTurn(false, "closed track");
-                StatusMessage = "U-turns aren't available on a closed (polygon) track";
+                StatusMessage = SelectedTrack?.IsRow == true ? "U-turns aren't available on a row" : "U-turns aren't available on a closed (polygon) track";
                 return;
             }
 
@@ -1577,6 +1561,15 @@ public partial class MainViewModel
     /// the given point, along <paramref name="headingDeg"/> (degrees true) (#335).
     /// </summary>
     private bool _recordingPivot;
+    private void EndCurveRecording()
+    {
+        _mapService.ClearRecordingPoints();
+        _recordingPivot = false;
+        CurrentABCreationMode = ABCreationMode.None;
+        _recordedCurvePoints.Clear(); _lastCurvePoint = null;
+        OnPropertyChanged(nameof(IsRecordingCurve));
+        OnPropertyChanged(nameof(RecordedCurvePointCount));
+    }
 
     /// <summary>
     /// The drawn points with the fence between each two in a row that lie on it (within a

@@ -62,6 +62,9 @@ public sealed class ImplementSteerService
         _timer.Tick += (_, _) => Tick();
     }
 
+    /// <summary>TEMPORARY (the tuning page): the learning numbers in force, given to the cycle at the next look.</summary>
+    public TemporaryTuning Tune { get; set; } = TemporaryTuning.Default;
+
     /// <summary>The link the GPS cycle steers through (given to it by the backend).</summary>
     public ImplementSteerLink Link { get; } = new();
 
@@ -192,12 +195,13 @@ public sealed class ImplementSteerService
         int stamp = why is null ? ProfileChain.Stamp(v, t, c, g, _store.AutoSteer, _store.Calibrations) : 0;
         var now = Link.Settings;
         if (now.On != on || now.WhyNot != why || now.Stamp != stamp || now.Pair != pair
+            || !ReferenceEquals(now.Tune, Tune)
             || now.RollInvert != c.ImplementGpsRollInvert || now.RollZero != c.ImplementGpsRollZero)
         {
             var learned = now.Pair == pair && now.Learned is not null ? now.Learned : Load(pair);
             var chain = why is null ? ProfileChain.From(v, t, c, g, _store.AutoSteer, _store.Calibrations) : null;
             Link.Settings = new ImplementSteerSettings(on, chain, why, stamp, pair, c.ImplementGpsRollInvert,
-                c.ImplementGpsRollZero, learned);
+                c.ImplementGpsRollZero, learned) { Tune = Tune };
         }
         while (Link.TryTakeStop(out var stop))
         {

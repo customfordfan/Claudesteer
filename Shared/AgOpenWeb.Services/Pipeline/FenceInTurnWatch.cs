@@ -80,7 +80,11 @@ public sealed class FenceInTurnWatch
         Unread,
     }
 
-    private double[] _start = Array.Empty<double>();
+    // The start by each source of the implement's place: 0 the model's, 1 its own GPS's.
+    private readonly double[][] _starts = { Array.Empty<double>(), Array.Empty<double>() };
+    private readonly bool[] _has = new bool[2];
+    // How much further over each point was at the last look than at its start.
+    private double[] _gain = Array.Empty<double>();
     private double[] _now = Array.Empty<double>();
     private readonly HardFenceGuard.OverScratch _scratch = new();
     private readonly int _mostCorners;
@@ -123,6 +127,7 @@ public sealed class FenceInTurnWatch
     public void Forget()
     {
         _points = 0;
+        _has[0] = _has[1] = false;
         // Every copy goes with it: no later start is ever compared with the start's, and a fence no longer in use is not
         // held until the next turn (Sourcery on fork #686).
         _copy = null;
@@ -137,11 +142,15 @@ public sealed class FenceInTurnWatch
     /// come on (<c>GpsPipelineService</c> counts them): another number than the start's is a turn AutoSteer came on
     /// again in, measured from then. <paramref name="rig"/> is a stamp of the settings <paramref name="toolCentre"/> was
     /// worked out with (<see cref="Interfaces.ToolPose.Rig"/> and the offset added to it): another one measures the
-    /// start afresh. A <see cref="Verdict.FurtherOver"/> or <see cref="Verdict.Unread"/> forgets the start: AutoSteer
+    /// start afresh. <paramref name="byReceiver"/> says the place is the implement's own GPS's, not the model's: each
+    /// of the two has its own start, kept while the other is looked at, and the one that comes second in a turn starts
+    /// with what the first had already gone over taken off. One start measured afresh at each change of source let an
+    /// implement whose GPS came and went creep over the fence with AutoSteer on (1.6 m, GPS in and out every 0.2 s).
+    /// A <see cref="Verdict.FurtherOver"/> or <see cref="Verdict.Unread"/> forgets the start: AutoSteer
     /// goes off with it.
     /// </summary>
     public Verdict Look(BoundaryPolygon fence, Vec3 toolCentre, double toolHeading, double reach, long engagement,
-        int rig = 0)
+        int rig = 0, bool byReceiver = false)
     {
         if (!double.IsFinite(toolHeading) || !double.IsFinite(toolCentre.Easting) || !double.IsFinite(toolCentre.Northing)
             || !(reach >= 0 && reach <= MostReach))
@@ -175,10 +184,11 @@ public sealed class FenceInTurnWatch
             && startOutline is not null
             && (ReferenceEquals(outline, startOutline) || ReferenceEquals(outline, _closeOutline)
                 || outline.IsWithin(startOutline, OutlineTolerance));
+        int source = byReceiver ? 1 : 0;
         if (!keep)
         {
-            if (_start.Length < points) _start = new double[points];
-            now.CopyTo(_start);
+            _has[0] = _has[1] = false;
+            KeepStart(source, now, carried: false);
             _points = points;
             _startOutline = outline;
             _closeOutline = null;
@@ -188,12 +198,19 @@ public sealed class FenceInTurnWatch
             return Verdict.Fine;
         }
         if (!ReferenceEquals(outline, startOutline)) _closeOutline = outline;
+        if (!_has[source])
+        {
+            KeepStart(source, now, carried: true);
+            return Verdict.Fine;
+        }
 
+        var start = _starts[source];
         int worst = -1;
         double worstGain = HardFenceGuard.Margin;
         for (int i = 0; i < points; i++)
         {
-            double gain = now[i] - _start[i];
+            double gain = now[i] - start[i];
+            _gain[i] = gain;
             if (gain > worstGain)
             {
                 worstGain = gain;
@@ -203,9 +220,24 @@ public sealed class FenceInTurnWatch
         if (worst < 0) return Verdict.Fine;
 
         OverNow = now[worst];
-        OverAtStart = _start[worst];
+        OverAtStart = start[worst];
         Forget();
         return Verdict.FurtherOver;
+    }
+
+    // The start by this source: where each point is now, less what it had gone over by the other source already
+    // (carried), so a second source adds nothing to the margin.
+    private void KeepStart(int source, ReadOnlySpan<double> now, bool carried)
+    {
+        if (_starts[source].Length < now.Length) _starts[source] = new double[now.Length];
+        if (_gain.Length < now.Length) _gain = new double[now.Length];
+        var start = _starts[source];
+        for (int i = 0; i < now.Length; i++)
+        {
+            if (!carried) _gain[i] = 0;
+            start[i] = Math.Max(0, now[i] - Math.Max(0, _gain[i]));
+        }
+        _has[source] = true;
     }
 
     // The copy of the fence's outline for this look: the last one while the fence still holds its list with the same

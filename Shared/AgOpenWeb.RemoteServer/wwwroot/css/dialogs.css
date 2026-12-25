@@ -143,6 +143,8 @@
   color: var(--text-muted); font: 600 12px system-ui, sans-serif; background: rgba(var(--ov),0.04);
   border-radius: 6px 6px 0 0; }
 .trk-head span:nth-child(2), .trk-head span:nth-child(3) { text-align: center; }
+/* Record and Guide, on the dialog's dark ground (the browser's own button is white). */
+.trk-apbar .dlg-btn, .trk-apgbar .dlg-btn { background: rgba(var(--ov),0.10); color: var(--text); }
 .trk-list { max-height: 300px; min-height: 120px; overflow-y: auto; border: 1px solid var(--border);
   border-top: 0; border-radius: 0 0 6px 6px; }
 .trk-row { display: grid; grid-template-columns: 28px 1fr 90px 60px; align-items: center;

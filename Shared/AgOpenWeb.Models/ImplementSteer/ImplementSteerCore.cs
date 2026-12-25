@@ -72,6 +72,10 @@ public sealed class ImplementSteerCore
 
     /// <summary>The steady miss round a bend taken back (<see cref="AimTrim"/>); null: not.</summary>
     public AimTrim? Trim { get; init; } = new();
+
+    /// <summary>The steady miss on a straight side hill taken back (<see cref="SideHillTrim"/>).</summary>
+    public SideHillTrim SideTrim { get; } = new();
+    private double _lastMiss = double.NaN;
     public ImplementLinePlanner Planner { get; }
     public PurePursuitTuning Tuning => _tuning;
     public PurePursuitMemory FollowerMemory => _memory;
@@ -82,6 +86,15 @@ public sealed class ImplementSteerCore
     public double SettleSeconds { get; set; } = 3;
     /// <summary>The steering's clock when the settling started (0: the clock's own start, as in the simulator).</summary>
     public double SettleFrom { get; set; }
+
+    /// <summary>TEMPORARY (TemporaryTuning): the learning numbers as set. The lines read take
+    /// <see cref="LinePreview.LearnedSeconds"/> from the caller.</summary>
+    public void Retune(TemporaryTuning set)
+    {
+        SettleSeconds = set.SettleSeconds;
+        Estimator.Retune(set.Chain);
+        Ground?.Retune(set);
+    }
 
     /// <summary>How much of <see cref="ImplementLinePlanner.FollowerShift"/> moves the plan Pure Pursuit follows.</summary>
     public double FollowerShiftShare { get; set; } = 1;
@@ -187,6 +200,8 @@ public sealed class ImplementSteerCore
         TakeWork(f);
         Estimator.AddTractor(new TractorReading(f.T, f.AntennaE, f.AntennaN, f.SpeedMs, f.HeadingDeg,
             f.RollDeg, f.PitchDeg, f.YawRateDegS, f.WheelDeg));
+        // every fix, steered for or not: a U-turn is the tractor's own
+        Planner.Biases.Moved(Estimator.HeldShift);
         var (pe, pn, h) = Pivot(f);
         _track.Add(pe, pn, f.AntennaUp, h, f.RollDeg, f.PitchDeg);
         if (Ground is not null && Estimator.Started)
@@ -245,21 +260,31 @@ public sealed class ImplementSteerCore
     {
         if (double.IsFinite(_lastFixT) && fix.T > _lastFixT) _fixInterval = fix.T - _lastFixT;
         _lastFixT = fix.T;
-        if (lineMoved) { _plan.Valid = false; Trim?.Reset(); }
+        if (lineMoved) { _plan.Valid = false; Trim?.Reset(); SideTrim.Reset(); }
         line.Trim = 0;
+        line.SideShift = 0;
         var (e, n, _) = Pivot(fix);
         line.TakeRollFrom(_track);
+        // no map with the ground under the tractor not in it: the planner puts the map ahead right by what the tractor feels
+        // against the map there, and with none there a map tilted as a whole went in with its whole tilt
+        bool mapHere = true;
+        if (Map is not null)
+        {
+            line.TakeGroundFrom(Map);
+            int here = line.AnchorHint;
+            mapHere = line.GroundAt(line.Project(e, n, ref here, out _) + _wheelbase / 2, out _);
+        }
+        else if (TrueGround is not null)
+            for (int i = 0; i < line.Count; i++) line.SetGround(i, TrueGround(line.E(i), line.N(i)));
+        double mapTrust = !mapHere ? 0 : Map is not null ? FixedMapTrust ?? MapTrust.Trust : TrueGround is not null ? FixedMapTrust ?? 1 : 0;
+        LastMapTrust = mapTrust;
+        // after the map: what was learned is read for the pitch ahead, not the pitch now
         if (Ground is not null)
         {
             double pivotStation = line.Project(e, n, ref _memoryHint, out _);
             Ground.Fill(line, pivotStation, fix.T);
-            Ground.FillLearned(line, Estimator, pivotStation, fix.T, MayLearnAt(fix.T));
+            Ground.FillLearned(line, Estimator, pivotStation, fix.T, MayLearnAt(fix.T), mapTrust);
         }
-        if (Map is not null) line.TakeGroundFrom(Map);
-        else if (TrueGround is not null)
-            for (int i = 0; i < line.Count; i++) line.SetGround(i, TrueGround(line.E(i), line.N(i)));
-        double mapTrust = Map is not null ? FixedMapTrust ?? MapTrust.Trust : TrueGround is not null ? FixedMapTrust ?? 1 : 0;
-        LastMapTrust = mapTrust;
         _hint = 0;
         double arrived = double.IsFinite(arrivedAt) ? arrivedAt : fix.T;
 
@@ -284,21 +309,21 @@ public sealed class ImplementSteerCore
             for (double d = -BendBehindMetres; d <= BendAheadMetres; d += 2)
                 BendNear = Math.Max(BendNear, Math.Abs(line.CurvatureAt(bs + d)));
         }
-        // on a line only: a path planned for the tractor (a U-turn) has a target of its own, and keeps what was learned
-        if (Trim is not null && !line.HasTarget)
+        if (Trim is not null)
         {
-            {
-                var w = Estimator.WorkingPoint;
-                int h = line.AnchorHint;
-                double ws = line.Project(w.E, w.N, ref h, out double lateral);
-                // learned only round a steady bend: where it starts or ends the working point swings as the plan expects
-                double k = line.CurvatureAt(ws), steady = AimTrim.SteadyMetres;
-                bool settled = Math.Abs(line.CurvatureAt(ws - steady) - k) <= AimTrim.SteadyShare * Math.Abs(k)
-                    && Math.Abs(line.CurvatureAt(ws + steady) - k) <= AimTrim.SteadyShare * Math.Abs(k);
-                line.Trim = settled && MayLearnAt(fix.T) ? Trim.Update(lateral - line.TargetAt(ws), k, since, fix.SpeedMs) : Trim.Gain;
-                line.TrimMaxM = Trim.MaxM;
-            }
+            var w = Estimator.WorkingPoint;
+            int h = line.AnchorHint;
+            double ws = line.Project(w.E, w.N, ref h, out double lateral);
+            // learned only round a steady bend: where it starts or ends the working point swings as the plan expects
+            double k = line.CurvatureAt(ws), steady = AimTrim.SteadyMetres;
+            bool settled = Math.Abs(line.CurvatureAt(ws - steady) - k) <= AimTrim.SteadyShare * Math.Abs(k)
+                && Math.Abs(line.CurvatureAt(ws + steady) - k) <= AimTrim.SteadyShare * Math.Abs(k);
+            line.Trim = settled && MayLearnAt(fix.T) ? Trim.Update(lateral, k, since, fix.SpeedMs) : Trim.Gain;
+            line.TrimMaxM = Trim.MaxM;
+            SteerSideHill(fix, line, ws, lateral, since);
         }
+        if (_joining) Join(line, double.IsFinite(since) ? Math.Min(since, 1) * Math.Abs(fix.SpeedMs) : 0);
+        Planner.Biases.Held = Estimator.HoldsWander;
         _clock.Restart();
         bool direct = Planner.Machine.SendsWheelAngles;
         bool solved = Planner.Solve(state, line, _memory, direct ? _sent : _lastCommand, _plan, since, _fixInterval, mapTrust);
@@ -327,6 +352,11 @@ public sealed class ImplementSteerCore
             return Sent(arrived, Follow(fix, line, _straight));
         }
         if (direct) return Sent(arrived, Planner.CommandNow);
+        if (_joining && _swungOutFrom < SwingFromM && Planner.TractorOnlyGoesNoFurther)
+        {
+            _straight.Zero(line.Start, 1);
+            return Sent(arrived, Follow(fix, line, _straight));
+        }
         var est = Planner.PlannedFrom;
         double look = _tuning.LookAhead(fix.SpeedMs, _memory.LastOffPath);
         double share = Planner.Biases.PlanShare;
@@ -343,11 +373,82 @@ public sealed class ImplementSteerCore
         return Sent(fix.T, Follow(fix, line, _straight));
     }
 
+    /// <summary>How near its line (metres), now and as far as it is planned, the implement has joined it.</summary>
+    public const double JoinedWithinM = 0.03;
+    /// <summary>Joining a line ends after this far, metres, whatever is left to come in.</summary>
+    public const double JoinMostMetres = 60;
+    /// <summary>Joining, the implement swinging out from nearer its line than this (it has just crossed it as the tractor
+    /// straightens): while the plan would not hold it nearer than tractor-only does, the tractor straightens as
+    /// tractor-only has it, and the plans bring the implement back from there.</summary>
+    public const double SwingFromM = 0.25;
+    private bool _joining;
+    /// <summary>Whether the implement is still being brought onto its line.</summary>
+    public bool Joining => _joining;
+    private double _joinLeft;
+    private double _lastOff = double.NaN;
+    /// <summary>How near its line the implement was when it began to swing out; infinite while it does not.</summary>
+    private double _swungOutFrom = double.PositiveInfinity;
+
+    /// <summary>The steering takes over on a line the implement is still coming onto: until it is on it
+    /// (<see cref="JoinedWithinM"/>) the plans bring it in without swinging it past
+    /// (<see cref="ImplementLinePlanner.JoinSide"/>).</summary>
+    public void StartJoining()
+    {
+        _joining = true;
+        _lastOff = double.NaN;
+        _swungOutFrom = double.PositiveInfinity;
+        _joinLeft = JoinMostMetres;
+        Planner.JoinSide = 0;
+        Planner.JoinCrossed = false;
+    }
+
+    private void Join(LinePreview line, double metres)
+    {
+        var w = Estimator.WorkingPoint;
+        int h = line.AnchorHint;
+        line.Project(w.E, w.N, ref h, out double off);
+        _joinLeft -= metres;
+        bool goingOut = off * _lastOff > 0 && Math.Abs(off) > Math.Abs(_lastOff);
+        if (!goingOut) _swungOutFrom = double.PositiveInfinity;
+        else if (double.IsInfinity(_swungOutFrom)) _swungOutFrom = Math.Abs(_lastOff);
+        _lastOff = off;
+        double worst = _plan.Valid ? 0 : double.PositiveInfinity;
+        if (_plan.Valid)
+            for (int i = 0; i < Planner.PredictedCount; i++) worst = Math.Max(worst, Math.Abs(Planner.PredictedOff(i)));
+        if (_joinLeft < 0 || Math.Abs(off) < JoinedWithinM && worst < JoinedWithinM) StopJoining();
+        else if (Planner.JoinSide == 0) Planner.JoinSide = off >= 0 ? 1 : -1;
+        else if (Planner.JoinSide * off < -JoinedWithinM)
+        {
+            // past the line all the same
+            Planner.JoinSide = -Planner.JoinSide;
+            Planner.JoinCrossed = true;
+        }
+    }
+
+    private void StopJoining()
+    {
+        _joining = false;
+        Planner.JoinSide = 0;
+        Planner.JoinCrossed = false;
+    }
+
+    /// <summary>The wheels were asked for <paramref name="deg"/> by the app's own steering this fix (a U-turn, the way
+    /// onto a line): taken as what was sent, so a plan made next starts from the wheels as they are, and the last
+    /// plan (another path's) is let go.</summary>
+    public void SteeredByOthers(double at, double deg)
+    {
+        _plan.Valid = false;
+        _lastCommand = deg;
+        Sent(at, deg);
+    }
+
     /// <summary>Everything forgotten but what was learnt of the ground: the estimator, the plan, the follower.</summary>
     public void Restart()
     {
         Estimator.Reset();
         Trim?.Reset();
+        SideTrim.Reset();
+        StopJoining();
         _plan.Valid = false;
         _memory = default;
         _lastFollowT = double.NaN; _lastFixT = double.NaN; _lastPlanT = double.NegativeInfinity;
@@ -356,6 +457,20 @@ public sealed class ImplementSteerCore
         MapTrust.Reset();
         _haveTractor = false;
         _workSince = double.NaN; LearnsFrom = double.PositiveInfinity;
+    }
+
+    /// <summary>Learns and applies the side hill's steady miss (<see cref="SideHillTrim"/>) for this fix: the miss
+    /// <paramref name="miss"/> of the working point at station <paramref name="ws"/> on <paramref name="line"/>.</summary>
+    private void SteerSideHill(in SteerTractorFix fix, LinePreview line, double ws, double miss, double since)
+    {
+        double kMax = 0;
+        for (double d = -20; d <= 20; d += 5) kMax = Math.Max(kMax, Math.Abs(line.CurvatureAt(ws + d)));
+        var (tilt, steady) = SideTrim.Follow(Math.Sin(fix.RollDeg * Math.PI / 180), fix.SpeedMs, since);
+        double weight = SideHillTrim.Straightness(kMax) * steady;
+        double rate = double.IsFinite(_lastMiss) && since > 0 ? (miss - _lastMiss) / since : 0;
+        _lastMiss = miss;
+        if (MayLearnAt(fix.T)) SideTrim.Update(miss, tilt, weight, since, fix.SpeedMs, rate);
+        line.SideShift = SideTrim.Shift(tilt, weight);
     }
 
     /// <summary>A tractor fix has come since the last <see cref="Restart"/>.</summary>

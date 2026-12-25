@@ -220,7 +220,8 @@ public sealed class ImplementLineSteerer : ISteerer
     {
         var tr = _truth; var k = Estimator.Slips.Tractor;
         double kap = tr.Speed > 0.5 ? tr.YawRate / tr.Speed : 0;
-        Ground!.Memory.Add(pe, pn, h, tr.RearSlip - (k.Slip(tr.RollDeg, tr.PitchDeg, tr.Speed, kap) + k.Rate * kap), t);
+        Ground!.Memory.Add(pe, pn, h, tr.RearSlip - (k.Slip(tr.RollDeg, tr.PitchDeg, tr.Speed, kap) + k.Rate * kap
+            + k.PullSlip(Estimator.State.Heading - Estimator.State.Psi1, tr.PitchDeg)), t);
         Ground.ReadsTractor = false;
     }
 

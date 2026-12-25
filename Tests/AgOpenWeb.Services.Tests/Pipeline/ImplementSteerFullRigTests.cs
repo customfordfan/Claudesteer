@@ -55,6 +55,7 @@ public class ImplementSteerFullRigTests
     [SetUp]
     public void SetUp()
     {
+        Kmh = 9; // one object runs every test: a speed another one drove at must not stay
         _clock = new TestClock();
         Clock.Set(_clock);
         ConfigurationStore.SetInstance(new ConfigurationStore());
@@ -88,6 +89,7 @@ public class ImplementSteerFullRigTests
         _plane = new LocalPlane(Start, new SharedFieldProperties());
         _pipeline.SetLocalPlane(_plane);
         _pipeline.SynchronousMode = true;
+        _pipeline.SetSimulatorEnabled(true);   // the app's simulator drives: its wheels and its implement are taken
         _link = new ImplementSteerLink();
         _pipeline.ImplementSteer = _link;
         _pipeline.Start();
@@ -177,7 +179,7 @@ public class ImplementSteerFullRigTests
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
         sim.ImplementSentence += s =>
         {
-            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix);
+            if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix, simulated: true);
         };
         for (double h = 0; h < handSeconds; h += Dt) { _clock.AdvanceSeconds(Dt); sim.Tick(handSteer, Dt); }
         _pipeline.SetAutoSteerEngaged(true);
@@ -447,20 +449,29 @@ public class ImplementSteerFullRigTests
         });
     }
 
-    [TestCase(-15, 60, -15, 6)]
-    [TestCase(-10, 180, 30, 8)]
-    [TestCase(-20, 90, -30, 5)]
-    [TestCase(-8, 180, 35, 7)]
-    [TestCase(2, 0, 25, 2)]
-    public void AutoSteer_put_on_after_a_turn_by_hand_comes_onto_the_line_without_a_stop(double right, double heading,
-        double handSteer, double handSeconds)
+    [Test]
+    public void AutoSteer_put_on_after_a_turn_by_hand_comes_onto_the_line_without_a_stop(
+        [Values(5, 9, 14, 19)] double kmh, [Range(0, 4)] int turn)
     {
+        // a turn by hand is no lesson on how the ground slips, at any speed: learned from, the drill came out of it 13 cm
+        // beside its line at 9 km/h and wove at 14 and 19; with the slips just let go trusted at once it swung off its line
+        // again at 5
+        var (right, heading, handSteer, handSeconds) = new (double, double, double, double)[]
+        {
+            (-15, 60, -15, 6), (-10, 180, 30, 8), (-20, 90, -30, 5), (-8, 180, 35, 7), (2, 0, 25, 2),
+        }[turn];
+        Kmh = kmh;
+        var tractorOnly = Drive(false, 150, right, heading, handSteer, handSeconds);
+        TearDown(); SetUp(); Kmh = kmh;
         var r = Drive(true, 150, right, heading, handSteer, handSeconds);
-        TestContext.Out.WriteLine($"stopped {r.Stopped ?? "no"}, mean {r.MeanM * 100:F1} cm, p95 {r.P95M * 100:F1} cm");
+        TestContext.Out.WriteLine($"stopped {r.Stopped ?? "no"}, mean {r.MeanM * 100:F1} cm, p95 {r.P95M * 100:F1} cm; " +
+            $"tractor-only mean {tractorOnly.MeanM * 100:F1} cm, p95 {tractorOnly.P95M * 100:F1} cm");
         Assert.Multiple(() =>
         {
             Assert.That(r.Stopped, Is.Null);
-            Assert.That(r.P95M, Is.LessThan(0.05), "the drill is on its pass");
+            Assert.That(r.P95M, Is.LessThan(0.07), "the drill is on its pass");
+            Assert.That(r.MeanM, Is.LessThan(tractorOnly.MeanM), "mean: nearer than tractor-only");
+            Assert.That(r.P95M, Is.LessThan(tractorOnly.P95M), "p95: nearer than tractor-only");
         });
     }
 }

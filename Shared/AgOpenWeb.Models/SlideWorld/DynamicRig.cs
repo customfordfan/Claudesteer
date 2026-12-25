@@ -399,13 +399,14 @@ public sealed class DynamicRig : IRig
             var soilR = SoilAt(E, N);
             var soilF = SoilAt(E + f.E * L, N + f.N * L);
 
-            // loads: static with the tongue weight, the drawbar's pull off the front, across each axle with the slope
+            // loads: static with the tongue weight, the drawbar's pull and the grade between the axles, across each axle with the slope
             // and the turn
             double tongue = _specs.Length > 0 ? (1 - _specs[0].WheelShare) * _specs[0].Mass * G : 0;
             double xPin = -PinBehind;
             double w = _mass * G * cosRoll;
+            // going downhill the tractor's weight leans on its front wheels and off its rear ones
             double front = (w * _xCg + tongue * xPin) / L - DrawbarPull * World.DrawbarHeight / L
-                + _mass * G * Math.Sin(pitch * Math.PI / 180) * World.CgHeight / L * 0; // the grade's own transfer is small
+                - _mass * G * Math.Sin(pitch * Math.PI / 180) * World.CgHeight / L;
             double total = w + tongue;
             front = Math.Clamp(front, 0.08 * total, 0.92 * total);
             double rear = total - front;

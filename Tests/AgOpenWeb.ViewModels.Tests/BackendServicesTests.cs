@@ -7,6 +7,7 @@ using AgOpenWeb.RemoteWiring;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.Interfaces;
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 
 namespace AgOpenWeb.ViewModels.Tests;
 
@@ -41,7 +42,7 @@ public class BackendServicesTests
         ConfigurationStore.SetInstance(new ConfigurationStore());
     }
 
-    private static ServiceProvider Build()
+    private static ServiceProvider Build(Action<IServiceCollection>? standIns = null)
     {
         var services = new ServiceCollection();
         services.AddLogging();
@@ -50,6 +51,7 @@ public class BackendServicesTests
         services.AddSingleton<ILocalNetworkInfoProvider, SystemLocalNetworkInfoProvider>();
         services.AddSingleton<AgOpenWeb.Services.Network.INetworkWatcher, AgOpenWeb.Services.Network.NetworkWatcher>();
         services.AddSingleton<IBatteryService, AgOpenWeb.Services.Battery.NullBatteryService>();
+        standIns?.Invoke(services);
         return services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
     }
 
@@ -97,6 +99,25 @@ public class BackendServicesTests
             Assert.That(sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementGpsService>().SectionHeading,
                 Is.SameAs(registered), "the service's");
         });
+    }
+
+    /// <summary>SureTrack's rows are recorded where the sections are placed: by the same turn, from the container.</summary>
+    [Test]
+    public void SureTracks_rows_are_recorded_by_the_turn_the_sections_are_placed_by()
+    {
+        using var sp = Build();
+        var source = (AgOpenWeb.Services.Track.ToolPositionImplementPoseSource)sp.GetRequiredService<IImplementPoseSource>();
+        Assert.That(source.ImplementHeading, Is.SameAs(sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementSectionHeading>()));
+        Assert.That(sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>(), Is.Not.Null);
+    }
+
+    /// <summary>Fork: the listener for the radio's corrections is in the container; left out, the distance to a radio base
+    /// would be a dash with nothing said.</summary>
+    [Test]
+    public void The_radio_corrections_service_is_registered()
+    {
+        using var sp = Build();
+        Assert.That(sp.GetRequiredService<AgOpenWeb.Services.Gps.RadioCorrectionsService>().IsListening, Is.False);
     }
 
     /// <summary>
@@ -148,4 +169,32 @@ public class BackendServicesTests
             AgOpenWeb.Models.FeatureSwitches.Enabled = enabledBefore;
         }
     }
+
+    // #1098: the reporter hears only what the store refuses after it is made. StartAsync has to
+    // make it before appsettings.json is read; made later (WireCrossServices), the bad values are
+    // still kept out, but neither the log nor the operator is told.
+    [Test]
+    public void A_bad_value_in_appsettings_json_is_told_to_the_first_screen()
+    {
+        // The start ends at the persistent state, the step after the settings: no port is opened.
+        var persistent = Substitute.For<IPersistentStateService>();
+        persistent.Load().Returns(_ => throw new StartEndsHere());
+        using var sp = Build(services => services.AddSingleton(persistent));
+        string file = sp.GetRequiredService<ISettingsService>().GetSettingsFilePath();
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, """{ "nightStartHour": 99, "dayStartHour": 5 }""");
+
+        Assert.ThrowsAsync<StartEndsHere>(() => WebBackend.StartAsync(sp, Substitute.For<IBoundaryImageryCapture>()));
+
+        var display = sp.GetRequiredService<ConfigurationStore>().Display;
+        Assert.That(display.DayStartHour, Is.EqualTo(5), "the file was read");
+        Assert.That(display.NightStartHour, Is.EqualTo(new ConfigurationStore().Display.NightStartHour), "the bad value is kept out");
+
+        var told = new List<string>();
+        sp.GetRequiredService<SettingRefusalReporter>().Tell(told.Add); // as the web server does, once it is up
+        Assert.That(told, Has.Count.EqualTo(1), "one notice for the file");
+        Assert.That(told[0], Does.Contain("appsettings.json").And.Contain("Night starts").And.Contain("99"));
+    }
+
+    private sealed class StartEndsHere : Exception;
 }

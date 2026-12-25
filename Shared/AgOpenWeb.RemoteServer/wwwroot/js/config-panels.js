@@ -48,6 +48,54 @@ tcPicCol.addEventListener('change', () => { cfgSend('tool.pictureColor', tcPicCo
 tcSingleColor.addEventListener('change', () => cfgSend('tool.singleCoverageColor', tcSingleColor.value.slice(1)));
 document.getElementById('tc-resetpins').addEventListener('pointerdown', e => { e.stopPropagation(); cfgSend('machine.resetPins', '1'); });
 document.getElementById('tc-save').addEventListener('pointerdown', e => { e.stopPropagation(); saveProfile(); });
+// The tram passes highlighted on the map (Tool > Tram > Highlight tram passes; fork only). The same rule as the host's
+// TramPassRule (Models/Guidance): one pass in every tram width over the pass width to the nearest whole number (none under
+// 2), whole when within 2 % of a pass, a pass numbered as the guidance counts it (0 = 1R, -1 = 1L).
+const TRAM_WHOLE_TOLERANCE = 0.02;
+function tramEvery(tramWidth, passWidth) {
+  if (!(tramWidth > 0) || !(passWidth > 0) || !Number.isFinite(tramWidth) || !Number.isFinite(passWidth)) return 0;
+  const n = Math.round(tramWidth / passWidth);
+  return n >= 2 && n <= 999 ? n : 0;
+}
+function tramPassLabel(q) { return q >= 0 ? (q + 1) + 'R' : (-q) + 'L'; }
+// The first highlighted pass (1 = 1R) that makes pass q (0 = 1R) one: the smallest.
+function tramFirstFor(q, every) { return every < 2 ? 1 : (((q % every) + every) % every) + 1; }
+// What the Tram tab says under the setting: how many passes apart and why, a few of the passes on each side, or why
+// nothing is highlighted.
+function tcTramHint(tramWidth, passWidth, first) {
+  const every = tramEvery(tramWidth, passWidth);
+  if (!every) return { text: tr('Nothing to highlight: the tram width is less than two passes ({tram} ÷ {pass}).',
+    { tram: fmtUnit(tramWidth, 'm', 1), pass: fmtUnit(passWidth, 'm', 2) }), warn: true };
+  const f = (first | 0) - 1, right = [], left = [];
+  for (let q = f, k = 0; k < 3; q += every) if (q >= 0) { right.push(tramPassLabel(q)); k++; }
+  for (let q = f, k = 0; k < 2; q -= every) if (q < 0) { left.push(tramPassLabel(q)); k++; }
+  let text = tr('One pass in {n}: tram width {tram} ÷ pass width {pass}. Highlighted: {right} … {left} …',
+    { n: every, tram: fmtUnit(tramWidth, 'm', 1), pass: fmtUnit(passWidth, 'm', 2), right: right.join(', '), left: left.join(', ') });
+  const whole = Math.abs(tramWidth / passWidth - every) <= TRAM_WHOLE_TOLERANCE;
+  if (!whole) text += ' ' + tr('The tram width is not a whole number of passes: the highlighted passes drift off the tram tracks.');
+  return { text, warn: !whole };
+}
+document.getElementById('tc-tram-here').addEventListener('pointerdown', e => {
+  e.stopPropagation();
+  if (!config || !config.tram || !tick || !tick.op) return;
+  const t = config.tool || {};
+  const every = tramEvery(config.tram.width, (t.totalWidth || 0) - (t.overlap || 0));
+  if (every) cfgSend('tram.highlightFirst', String(tramFirstFor(tick.op.passNumber | 0, every)));
+});
+// The quick button Tram pass here (js/bar-buttons.js; fork only): Use the pass shown in one tap from the map, the
+// highlighting switched on if it is off, saved with the tool profile at once (no page is closed after it to save it), and
+// told which pass it was. With no pass shown, or a tram width of less than two passes, nothing changes and it says why.
+function tramPassHere() {
+  if (!config || !config.tram) return;
+  if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour) { showToast(tr('Choose a line first: no pass is shown')); return; }
+  const t = config.tool || {}, pass = tick.op.passNumber | 0;
+  const every = tramEvery(config.tram.width, (t.totalWidth || 0) - (t.overlap || 0));
+  if (!every) { showToast(tr('The tram width is less than two passes: set it in Tool › Tram')); return; }
+  if (!config.tram.highlight) cfgSend('tram.highlight', '1');
+  cfgSend('tram.highlightFirst', String(tramFirstFor(pass, every)));
+  saveProfile();
+  showToast(tr('Tram pass: {pass}, one pass in {n}', { pass: tramPassLabel(pass), n: every }));
+}
 // PinFunction enum labels (as the host's PinFunction).
 const PIN_FUNCS = ['None', 'Sec1', 'Sec2', 'Sec3', 'Sec4', 'Sec5', 'Sec6', 'Sec7', 'Sec8', 'Sec9', 'Sec10',
   'Sec11', 'Sec12', 'Sec13', 'Sec14', 'Sec15', 'Sec16', 'HydUp', 'HydDown', 'TramRight', 'TramLeft', 'GeoStop'];
@@ -155,6 +203,15 @@ function populateToolCfg(force) {
   tcShow('individual', t.isSectionsNotZones); tcShow('zones', !t.isSectionsNotZones);
   tcShow('multicolor', t.isMultiColoredSections); tcShow('singlecolor', !t.isMultiColoredSections);
   tcShow('worksw', t.isWorkSwitchEnabled); tcShow('steersw', t.isSteerSwitchEnabled);
+  // Tool > Tram: the tram passes highlighted (fork only).
+  const tram = config.tram || {};
+  tcShow('tramhl', !!tram.highlight);
+  if (tram.highlight) {
+    const hint = tcTramHint(tram.width, (t.totalWidth || 0) - (t.overlap || 0), tram.highlightFirst);
+    const el = document.getElementById('tc-tram-hint');
+    if (el.textContent !== hint.text) el.textContent = hint.text;
+    el.classList.toggle('warn', hint.warn);
+  }
   const wsi = document.getElementById('tc-img-worksw');
   wsi.src = '/icons/' + (t.isWorkSwitchActiveLow ? 'SwitchActiveClosed' : 'SwitchActiveOpen') + '.png';
   // Dynamic lists — rebuild on count change, fill values (skip the focused control).
@@ -187,6 +244,13 @@ function populateToolCfg(force) {
   }
   for (const sel of document.querySelectorAll('#tc-pins select')) if (document.activeElement !== sel) sel.value = config.machine.pinAssignments[+sel.dataset.idx];
   document.getElementById('tc-totalwidth').textContent = tr('Total width: {width}', { width: fmtUnit(t.totalWidth || 0, 'm') });
+  document.getElementById('tc-rows').textContent = implementRowsText(config.autosteer);
+}
+
+// The implement's rows as its sections give them (Tool > Sections, and the Tracks dialog's SureTrack bar).
+function implementRowsText(a) {
+  const n = a.sureTrackRowCount;
+  return n > 1 ? tr('{n} rows, {spacing} apart', { n, spacing: fmtUnit((a.sureTrackRowSpacing || 0) * 100, 'cm', 1) }) : tr('1 row');
 }
 
 // ---- AutoSteer config panel — 9 tabs + live Test Mode ----

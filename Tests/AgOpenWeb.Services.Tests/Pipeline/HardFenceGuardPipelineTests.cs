@@ -190,14 +190,14 @@ public class HardFenceGuardPipelineTests
         Assert.That(worstOut, Is.LessThan(HardFenceGuard.Margin));
     }
 
-    // Steered for the implement (phases 8 and 9), the guard reads the angle steered: an implement steering that pulls
+    // Steered for the implement (phase 8), the guard reads the angle steered: an implement steering that pulls
     // the boom towards the fence is stopped as the line's own steering would be.
     [Test]
     public void Steered_for_the_implement_towards_the_fence_the_guard_still_stops_it()
     {
         const double radius = 45;
         Open(radius);
-        _pipeline.ImplementSteeringForTests = new ImplementSteerSpy { LineDeg = -20, PathDeg = -20 };
+        _pipeline.ImplementSteeringForTests = new ImplementSteerSpy { LineDeg = -20 };
         double lap = radius - Reach;
         double rp = Math.Sqrt(lap * lap - Hitch * Hitch);
         double a = Math.PI / 2 - Math.Atan2(Hitch, rp);

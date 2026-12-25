@@ -10,6 +10,7 @@ using AgOpenWeb.Models.Calibration;
 using AgOpenWeb.Services.Interfaces;
 
 using CommunityToolkit.Mvvm.Input;
+using AgOpenWeb.Models.Configuration;
 
 namespace AgOpenWeb.ViewModels.Wizards.SteerWizard;
 
@@ -48,6 +49,7 @@ public class AckermannTestStepViewModel : WizardStepViewModel
 
     private int _ackermann;
     /// <summary>Ackermann value (0-200, 100 = neutral).</summary>
+    [SettingOf(typeof(AutoSteerConfig), nameof(AutoSteerConfig.Ackermann))]
     public int Ackermann
     {
         get => _ackermann;

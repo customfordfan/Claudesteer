@@ -23,14 +23,29 @@ public class SteerSideBalanceTests
         Assert.That((a.SideBalance, a.SideMinExtra), Is.EqualTo((0, 0)));
     }
 
-    [TestCase(33, 33)]
-    [TestCase(-18, -18)]
-    [TestCase(80, 50)]
-    [TestCase(-120, -50)]
-    public void They_are_kept_within_50_either_side(int set, int expected)
+    [TestCase(33)]
+    [TestCase(-18)]
+    [TestCase(50)]
+    [TestCase(-50)]
+    public void Each_within_50_either_side_is_taken(int set)
     {
         var a = new AutoSteerConfig { SideBalance = set, SideMinExtra = set };
-        Assert.That((a.SideBalance, a.SideMinExtra), Is.EqualTo((expected, expected)));
+        Assert.That((a.SideBalance, a.SideMinExtra), Is.EqualTo((set, set)));
+    }
+
+    // Further out, the values keep what they had (#1099's rule; they were held to 50 before).
+    [TestCase(80)]
+    [TestCase(-120)]
+    public void Further_out_both_are_refused_and_kept(int set)
+    {
+        var store = new ConfigurationStore();
+        store.AutoSteer.SideBalance = 12;
+        store.AutoSteer.SideMinExtra = -7;
+        using var sent = SettingSource.Command(store, "test");
+        store.AutoSteer.SideBalance = set;
+        store.AutoSteer.SideMinExtra = set;
+        Assert.That((store.AutoSteer.SideBalance, store.AutoSteer.SideMinExtra), Is.EqualTo((12, -7)));
+        Assert.That(sent.Refused, Has.Count.EqualTo(2));
     }
 
     [Test]
@@ -104,15 +119,19 @@ public class SteerSideBalanceTests
 
     // A Min PWM above what a side can be (written by hand in a profile file; PGN 252 sends 200 at most)
     // gave a lowest value above the highest, and moving either slider threw (Sourcery on the review copy
-    // of official #1007): the other side is taken as 250, the most a side can be.
+    // of official #1007). The store refuses such a Min PWM now (#1099), so a side is always set within a range.
     [TestCase(true)]
     [TestCase(false)]
-    public void A_side_set_beside_a_Min_PWM_above_what_a_side_can_be_is_held_not_thrown(bool right)
+    public void A_Min_PWM_above_what_a_side_can_be_is_refused_and_a_side_is_still_set(bool right)
     {
-        var a = new AutoSteerConfig { MinPwm = 300 };
+        var store = new ConfigurationStore();
+        var a = store.AutoSteer;
+        a.MinPwm = 150;
+        using (SettingSource.File(store, "a hand-edited profile"))
+            a.MinPwm = 300;
+        Assert.That(a.MinPwm, Is.EqualTo(150), "refused, the Min PWM before kept");
         Assert.DoesNotThrow(() => a.SetSideMinPwm(right, 120));
-        Assert.That(a.MinPwm, Is.EqualTo(200), "the lower at most 200, as PGN 252 sends it");
-        Assert.That(right ? (a.MinPwmRight, a.MinPwmLeft) : (a.MinPwmLeft, a.MinPwmRight), Is.EqualTo((200, 250)),
-            "the side set as near as it can be, the other at the most a side can be");
+        Assert.That(right ? (a.MinPwmRight, a.MinPwmLeft) : (a.MinPwmLeft, a.MinPwmRight), Is.EqualTo((120, 150)));
+        Assert.That(a.MinPwm, Is.EqualTo(120));
     }
 }
