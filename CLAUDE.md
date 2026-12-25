@@ -184,8 +184,9 @@ coverage map wait the look-ahead time, so the valve acts at the edge and the map
 the product lands (#707). With look-ahead off at 0 the turn-off delay is a plain overrun of both. Look-ahead
 installs at AgOpenGPS's 1.0 s on / 0.5 s off (`ToolConfig.DefaultLookAheadOn/Off`): the time it
 assumes a sprayer's valves take; saved profiles keep their own.
-The control loop sends the PGNs at 100 Hz, PGN 229 every tick whatever the section count (the
-ISOBUS task controller reads sections from 229 only).
+The control loop sends the PGNs at 100 Hz, PGN 229 every tick with a field open, whatever the section count (the
+ISOBUS task controller reads sections from 229 only, and takes the first one for a field opened: none goes with no field,
+and one with every section off when it closes, official #1164; the field's name goes to it in PGN 243).
 **PGN 229's tip speeds** (fork only): bytes 13 and 14 (Lspeed, Rspeed) are the implement's left and right tips' speed in
 tenths of m/s, as AgOpenGPS's `tool.farLeftSpeed` / `farRightSpeed`, for a rate controller's or planter drive's turn
 compensation. `ControlTick` samples the left edge of section 1 and the right edge of the last section where the tick
@@ -3002,6 +3003,9 @@ the offset. An implement fixed behind the tractor is drawn as planned. Only the 
 tractor, unless its exit is swung for the implement (*The U-turn's exit swung wide for a trailed implement*, below).
 Tests: `TrailedToolPathOnMapTests` (RemoteServer). Fork Extras › *Map drawings* off: both are drawn as planned, for the
 pivot, as official (*The Fork Extras page*, above).
+**A drawbar of no length is refused** (*Trailing hitch*, *Tank trailing hitch*: 0.1 m at least, `SettingRules`, as official):
+0 was taken, and the implement was then placed some 4 m from where it is (the harness round of 24 Dec 2026). Test:
+`SettingRefusalCommandTests` (`A_drawbar_of_no_length_is_refused`).
 **A trailed implement's largest angle to the tractor** (Tool › Hitch › *Largest angle to the tractor*, shown with a
 trailing or TBT tool; `ToolConfig.TrailingMaxAngle`, degrees, `tool.trailingMaxAngle`, saved with the tool profile as
 `trailingMaxAngle`, the Config frame's f64 after *Passes over low obstacles*; 0, the default, is no limit, as before,
@@ -3339,6 +3343,11 @@ Sourcery on fork #318). The neck check (`PassUnfit`) is made on the unbent lap. 
 either side on a lap is a blocked obstacle: AutoSteer goes off 10 m plus 2 s before it, with the toast "No room
 to go around Inner N on this lap: steer round by hand". Tests: `ClosedLapGoAroundTests`, `ObstacleDetourTests`
 (`A_lap_is_bent_as_a_loop...`), `GoAroundPassesTests`.
+The obstacle ahead with no turn before it (`ObstacleAheadWithoutTurn`) looks straight ahead of the tractor, and a lap is a
+bend: what it finds on a lap is looked at again along the lap steered (`GpsPipelineService.ObstacleOnLapAhead`,
+`GuidanceStep.LapNow`, across the lap's seam), and only an obstacle the rig meets there takes AutoSteer off. Moving onto the
+last circle round a water pivot, the pad in the middle, which the circle goes round, took it off with the boom some 2 m clear
+of it (the harness round of 24 Dec 2026). Tests: `ClosedLapGoAroundTests` (`Moving_over_onto_the_last_circle_...`).
 
 **A corner of a hard fence the implement does not fit past** is gone round as a tree is (fork only). A pass that runs
 past a spike or a bay of a hard fence with the rig over it ended there (`PassEnds.RigFits`, *One end of a pass*): the
@@ -4222,7 +4231,9 @@ GitHub Actions workflows, split by purpose:
 
 - **`build-and-release.yml`** ("CI") — on every push / PR to `main`: runs the test suite plus a
   compile-check of the Desktop and Android heads. No packaging, no releases. macOS and iOS are no longer built
-  (official #1161, 23 Dec 2026: GitHub's macOS runners held up checks and releases; the jobs are commented out).
+  (official #1161, 23 Dec 2026: GitHub's macOS runners held up checks and releases; the jobs are commented out; the official
+  repository builds its `.dmg` and checks iOS once a day on a Blacksmith runner, #1173; here those two jobs are skipped, as
+  with no such runner they would hold the beta up).
 - **`build-deploy-bundles.yml`** — the single packaging + release publisher. Runs the
   `deploy/{linux,windows,macos}/package.sh` scripts + builds the signed Android APK on clean runners:
   - on a **`v*` tag** (or manual dispatch with a tag) → publishes one complete Release, marked

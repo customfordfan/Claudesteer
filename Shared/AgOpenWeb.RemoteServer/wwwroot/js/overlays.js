@@ -1009,7 +1009,7 @@ function ensureSectionHandle() {
   if (!sectionBar.querySelector('.sec-handle')) { // the rows are rebuilt when the section count changes
     const h = document.createElement('button');
     h.className = 'sec-handle';
-    sectionBar.prepend(h);
+    sectionBar.append(h); // after the section buttons, so the bar's first button is section 1 (it is placed by the CSS)
   }
   applySectionBarMinimized();
 }
