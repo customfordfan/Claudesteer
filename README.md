@@ -1,6 +1,6 @@
 # AgOpenWeb: passive implement steering fork
 
-This is a fork of [renatorgr/AgOpenWeb](https://github.com/renatorgr/AgOpenWeb) (Renato's fork), which is itself a fork of [AgOpenGPS-Official/AgOpenWeb](https://github.com/AgOpenGPS-Official/AgOpenWeb). It is kept at [customfordfan/claudesteer](https://github.com/customfordfan/claudesteer). Everything in Renato's fork is here too; Renato's changes are described below, and what this fork adds on top of them comes first.
+This is a fork of [renatorgr/AgOpenWeb](https://github.com/renatorgr/AgOpenWeb) (Renato's fork), which is itself a fork of [AgOpenGPS-Official/AgOpenWeb](https://github.com/AgOpenGPS-Official/AgOpenWeb). What this fork adds on top of Renato's fork is described below. 
 
 **Beta build of this fork:** [customfordfan/claudesteer releases › beta](https://github.com/customfordfan/claudesteer/releases/tag/beta)
 
