@@ -51,13 +51,36 @@ public class SureTrackNoAbLettersTests
             Is.EqualTo($"[2,{dots}]"));
     }
 
+    [TestCase(512, "\"none\"")]
+    [TestCase(2, "\"block\"")]
+    public void A_SureTrack_line_has_no_pass_number_under_the_light_bar(int type, string shown)
+    {
+        Assert.That(Run("scene = { tracks: [{ type: " + type + " }] }; updatePassHud(); out(passHud.style.display);"),
+            Is.EqualTo(shown));
+    }
+
+    [TestCase(512, 0)]
+    [TestCase(2, 1)]
+    public void A_SureTrack_line_has_no_goal_dot_on_it(int type, int asked)
+    {
+        Assert.That(Run("scene = { tracks: [{ type: " + type + " }] }; drawGoalSk(null); out(goalsAsked);"),
+            Is.EqualTo(asked.ToString()));
+    }
+
     private static string Run(string body)
     {
         var map = File.ReadAllText(Path.Combine(WwwRoot(), "js", "map-draw.js")).Replace("\r\n", "\n");
         var tracks = File.ReadAllText(Path.Combine(WwwRoot(), "js", "tracks.js")).Replace("\r\n", "\n");
         var script = new StringBuilder("let scene = null, drawPts = [], abFlow = null, recMode = 'curve';\n");
         script.AppendLine(Regex.Match(map, @"^const TRACK_TYPE_ROW = \d+;", RegexOptions.Multiline).Value);
+        script.AppendLine(Definition(map, "sureTrackLine"));
         script.AppendLine(Definition(map, "activeAbPoints"));
+        var overlays = File.ReadAllText(Path.Combine(WwwRoot(), "js", "overlays.js")).Replace("\r\n", "\n");
+        script.AppendLine("let goalsAsked = 0; const renderGoal = () => { goalsAsked++; return null; };");
+        script.AppendLine(Definition(map, "drawGoalSk"));
+        script.AppendLine("const tick = { guidanceActive: true, op: {}, lineLabel: '1R' }, passHud = { style: {} }, passHudLbl = {}, passHudTram = { hidden: true };");
+        script.AppendLine("const isMetric = () => true, unitLabel = u => u;");
+        script.AppendLine(Definition(overlays, "updatePassHud"));
         script.AppendLine("const sent = [], transport = { send: c => sent.push(c) }, tr = t => t, document = { getElementById: () => ({}) };");
         script.AppendLine("const recPose = () => ({ e: 1, n: 2 }), poseEdgePt = recPose, setAbHint = () => {}, setTimeout = () => {};");
         script.AppendLine("let driveStep = 0, _lastCurveMark = null, recImpl = false;");

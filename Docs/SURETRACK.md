@@ -81,6 +81,12 @@ and a press is refused with *Not available while "Guide With SureTrack" is activ
 went on and was taken off at the next fix with nothing said. With another line chosen over the passes it works as always.
 Tests: `SureTrackNoAbLettersTests` (RemoteServer), `SureTrackAutoTrackTests` (ViewModels).
 
+**A SureTrack line is a plain line** (T, 25 Dec 2026: "no dots, no number, no letters. Just a line"). While the line in
+use is a row or a pass made from rows (`sureTrackLine` in `js/map-draw.js`), it is drawn in cyan over black, by day and
+by night, so it is told from an AB line or a curve (magenta). It has no A and B, no goal point, no purple reference
+under it, is not run on past its ends, and there is no pass number under the light bar. The other passes and the
+guess-row seams are plain thin lines, no dashes. Tests: `SureTrackNoAbLettersTests`.
+
 **SureTrack in *Show all lines*** (T, 26 Dec 2026). The view listed every planted row and none of the lines driven.
 `SureTrackLineList` (`ViewModels/SureTrack`) gives it the passes in their place: those guiding now, and for rows not
 guided over, the ones that would be made for the implement in use, with nothing switched on by looking. Rows recorded one

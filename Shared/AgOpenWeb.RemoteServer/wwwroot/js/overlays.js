@@ -297,8 +297,8 @@ const passHud = document.getElementById('pass-hud');
 const passHudLbl = document.getElementById('pass-hud-lbl');
 const passHudTram = document.getElementById('pass-hud-tram'); // the pass shown is a tram pass (fork only)
 function updatePassHud() {
-  // No passes on a contour (#110).
-  if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour) { passHud.style.display = 'none'; return; }
+  // No passes on a contour (#110), and no pass number on a SureTrack line (fork only).
+  if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour || sureTrackLine()) { passHud.style.display = 'none'; return; }
   const pass = tick.op.passNumber | 0;
   const nudgeM = tick.op.nudgeOffset || 0;
   const nudge = Math.round(Math.abs(nudgeM) * (isMetric() ? 100 : 39.3701));
