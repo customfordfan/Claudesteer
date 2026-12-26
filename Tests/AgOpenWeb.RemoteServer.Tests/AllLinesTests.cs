@@ -61,6 +61,29 @@ public class AllLinesTests
     }
 
     [Test]
+    public void SureTracks_passes_come_in_place_of_the_rows_under_them()
+    {
+        var state = new ApplicationState();
+        state.Field.Tracks.Add(Line("Planted 1", TrackType.Row, true, (0, 0), (0, 100)));
+        state.Field.Tracks.Add(Line("AB", TrackType.ABLine, true, (9, 0), (9, 100)));
+        state.Field.Tracks.Add(Line("Row 1", TrackType.Row, true, (20, 0), (20, 100)));
+        using var projector = Make(state);
+        var pass = new AllLineDto(-1, "Corn Pass 1", (int)TrackType.Row, true, false, new[] { new Vec2Dto(0, 0), new Vec2Dto(0, 100) });
+
+        var lines = projector.BuildAllLines(new SureTrackLinesDto(new[] { pass }, new HashSet<int> { 0 }));
+
+        Assert.That(lines.Select(l => l.Index), Is.EqualTo(new[] { 1, 2, -1 }).AsCollection);
+    }
+
+    [Test]
+    public void A_SureTrack_ends_where_its_rows_end_and_a_pass_has_no_Delete()
+    {
+        var js = Read("js", "all-lines.js");
+        Assert.That(js, Does.Contain("l.type === TRACK_TYPE_ROW ? l.points : extendAbLine(l.points)"), "a row of two points is no AB line");
+        Assert.That(js, Does.Contain("alEl('al-delete').style.display = l.index < 0 ? 'none' : ''"));
+    }
+
+    [Test]
     public void The_frame_carries_each_line_in_the_order_the_page_reads_it()
     {
         var lines = new[]

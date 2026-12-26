@@ -78,11 +78,12 @@ public sealed class RemoteServerHost
         _ = _ws?.BroadcastAsync(WireCodec.EncodeToast(message));
     }
 
-    /// <summary>Send every saved line to the screens (fork only, <c>lines.request</c>): the "show all lines" view.</summary>
-    public void SendAllLines()
+    /// <summary>Send every saved line to the screens (fork only, <c>lines.request</c>): the "show all lines" view.
+    /// <paramref name="sureTrack"/>: SureTrack's passes, in place of the rows under them.</summary>
+    public void SendAllLines(SureTrackLinesDto? sureTrack = null)
     {
         if (_broadcaster is null) return;
-        _ = _ws?.BroadcastAsync(WireCodec.EncodeAllLines(_broadcaster.Projector.BuildAllLines()));
+        _ = _ws?.BroadcastAsync(WireCodec.EncodeAllLines(_broadcaster.Projector.BuildAllLines(sureTrack)));
     }
 
     /// <summary>The toast for a screen whose command was dropped as it holds no control, written to the log as it is

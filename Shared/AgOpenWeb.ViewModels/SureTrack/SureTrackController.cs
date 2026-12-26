@@ -41,6 +41,7 @@ public sealed class SureTrackController
     private bool _started;
     private bool _recordingRow;
     private bool _picking;
+    private Track? _pickedPass; // chosen by hand from the map: kept until the tractor is on it
     private bool _offerPending; // a field just opened with rows in it: asked once nothing else is shown
 
     public SureTrackController(
@@ -147,7 +148,7 @@ public sealed class SureTrackController
     {
         _vm.StartCurveRecordingCommand?.Execute(null);
         _recordingRow = _vm.IsRecordingCurve;
-        if (_recordingRow) _vm.StatusMessage = "Row: drive along the row, then Finish";
+        if (_recordingRow) _vm.StatusMessage = "Row: drive along the row, then Stop";
     }
 
     /// <summary>Whether the curve being recorded is a row (its Finish makes a row, not a curve).</summary>
@@ -323,6 +324,18 @@ public sealed class SureTrackController
         _vm.StatusMessage = $"Active pass: {next.Track.Name}";
     }
 
+    /// <summary>A pass the operator picked on the map: chosen, and kept until the tractor gets to it (the nearest pass
+    /// would take its place at the next fix). False when the guidance is off or it is none of its passes.</summary>
+    public bool SelectPass(Track pass)
+    {
+        if (!_guidance.OwnsTrack(pass)) return false;
+        ChangeTrack(pass, "SureTrack pass changed");
+        _vm.IsAutoTrackEnabled = false; // Auto Track picks among the saved tracks, which the passes are not
+        _pickedPass = pass;
+        _vm.StatusMessage = $"Active pass: {pass.Name}";
+        return true;
+    }
+
     /// <summary>An SureTrack setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>
     public void RefreshAfterConfigChange() => PutOnRemadePasses(OwnsSteering, "SureTrack layout updated");
 
@@ -387,6 +400,12 @@ public sealed class SureTrackController
             v.Heading * Math.PI / 180.0,
             Math.Max(_store.Guidance.RowCaptureDistance, _store.ActualToolWidth),
             _store.Guidance.RowCaptureHeadingDegrees);
+        if (_pickedPass != null)
+        {
+            bool waiting = ReferenceEquals(_pickedPass, _vm.SelectedTrack) && !ReferenceEquals(found?.Track, _pickedPass);
+            if (waiting) return;
+            _pickedPass = null; // the tractor is on it, or another was chosen
+        }
         if (found is { } f && !ReferenceEquals(f.Track, _vm.SelectedTrack)) _vm.SelectedTrack = f.Track;
     }
 
@@ -406,6 +425,7 @@ public sealed class SureTrackController
         // The field closed: its rows went with it.
         if (_recorder.IsRecording) _logger?.LogInformation("[SureTrack] Field closed while recording a row set: recording dropped");
         _recorder.Reset();
+        _pickedPass = null;
         _guidance.Reset();
         _rows.Invalidate();
     }

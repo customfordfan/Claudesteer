@@ -27,6 +27,7 @@ public static partial class RemoteServerWiring
         // "UI thread" marshaller: the HostLoopDispatcher (the dedicated host-loop thread).
         var dispatcher = services.GetRequiredService<IUiDispatcher>();
         var sureTrack = services.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(); // SureTrack rows (#292 / #954)
+        var sureTrackLines = services.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackLineList>(); // its passes in the all-lines view
 
         // AgShareRemote marshals its async cloud-op results back to the UI thread via
         // this dispatcher (this backend's; let go when it stops).
@@ -630,12 +631,13 @@ public static partial class RemoteServerWiring
                                     return;
                                 }
                                 case "lines.request": // "show all lines" (fork): every saved line goes to the screens.
-                                    server.SendAllLines(); // looking changes nothing, so also with AutoSteer on
+                                    server.SendAllLines(SureTrackLines(sureTrackLines)); // looking changes nothing, so also with AutoSteer on
                                     return;
                                 case "track.pickAny": // arg = "index,unhide": pick a line from the all-lines view.
                                 {                     // Only with AutoSteer off; a hidden line is shown first when asked.
                                     if (vm.IsAutoSteerEngaged) { server.ShowToast("Turn AutoSteer off to pick a line"); return; }
                                     var pp = arg.Split(',');
+                                    if (int.TryParse(pp[0], out var stPass) && stPass < 0) { sureTrackLines?.Pick(stPass); return; }
                                     if (pp.Length >= 1 && int.TryParse(pp[0], out var pi)
                                         && pi >= 0 && pi < vm.SavedTracks.Count && vm.SavedTracks[pi].IsGuidanceTrack)
                                     {
@@ -666,6 +668,11 @@ public static partial class RemoteServerWiring
                                 case "track.setVisible": // arg = "index,0|1" — show/hide on map.
                                 {
                                     var vp = arg.Split(',');
+                                    if (vp.Length == 2 && int.TryParse(vp[0], out var stShow) && stShow < 0)
+                                    { // a SureTrack pass in the all-lines view: its hidden rows
+                                        if (vp[1] == "1") sureTrackLines?.Show(stShow);
+                                        return;
+                                    }
                                     if (vp.Length == 2 && int.TryParse(vp[0], out var tvi)
                                         && tvi >= 0 && tvi < vm.SavedTracks.Count)
                                     {

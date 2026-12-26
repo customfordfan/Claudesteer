@@ -95,6 +95,11 @@ public static class BackendServices
         services.AddSingleton<ISureTrackRecorderService, SureTrackRecorderService>();
         services.AddSingleton<ISureTrackGuidanceService, SureTrackGuidanceService>();
         services.AddSingleton<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(); // SureTrack's commands, beside the view model (started by WebBackend)
+        services.AddSingleton(sp => new AgOpenWeb.ViewModels.SureTrack.SureTrackLineList( // its passes in the "show all lines" view
+            sp.GetRequiredService<AgOpenWeb.ViewModels.MainViewModel>(),
+            sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(),
+            sp.GetRequiredService<ISureTrackGuidanceService>(),
+            preview: ActivatorUtilities.CreateInstance<SureTrackGuidanceService>(sp)));
         // SureTrack on by itself with a trusted implement receiver: ImplementGpsService.IsReceiverTrusted (started by WebBackend)
         services.AddSingleton(sp => new AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord(
             sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(),

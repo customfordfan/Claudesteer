@@ -11,7 +11,7 @@ namespace AgOpenWeb.RemoteServer.Tests;
 
 /// <summary>
 /// A SureTrack row or pass has no A and B (fork only): the active line's markers (<c>activeAbPoints</c> in
-/// <c>js/map-draw.js</c>) are an AB line's and a curve's, and a row being recorded has Start and Finish. The page's own
+/// <c>js/map-draw.js</c>) are an AB line's and a curve's, and a row being recorded has no named ends. The page's own
 /// functions are run in node.
 /// </summary>
 [TestFixture]
@@ -34,12 +34,21 @@ public class SureTrackNoAbLettersTests
             Is.EqualTo("[0,200]"));
     }
 
-    [TestCase("row", true)]
-    [TestCase("pivot", true)]
-    [TestCase("curve", false)]
-    public void A_row_is_recorded_with_Start_and_Finish(string mode, bool startAndFinish)
+    [TestCase("row", "Record", "Stop")]
+    [TestCase("pivot", "Start", "Finish")]
+    [TestCase("curve", "Set Point A", "Set Point B")]
+    public void The_button_names_no_end_of_a_row(string mode, string first, string second)
     {
-        Assert.That(Run("recMode = '" + mode + "'; out(recordsNoAB());"), Is.EqualTo(startAndFinish ? "true" : "false"));
+        Assert.That(Run("recMode = '" + mode + "'; out([recButtonText(false), recButtonText(true)]);"),
+            Is.EqualTo($"[\"{first}\",\"{second}\"]"));
+    }
+
+    [TestCase("row", 0)]
+    [TestCase("curve", 2)]
+    public void A_row_being_recorded_has_no_end_dots(string mode, int dots)
+    {
+        Assert.That(Run("abFlow = 'recordCurve'; recMode = '" + mode + "'; abSetPoint(); abSetPoint(); out([sent.length, drawPts.length]);"),
+            Is.EqualTo($"[2,{dots}]"));
     }
 
     private static string Run(string body)
@@ -49,7 +58,11 @@ public class SureTrackNoAbLettersTests
         var script = new StringBuilder("let scene = null, drawPts = [], abFlow = null, recMode = 'curve';\n");
         script.AppendLine(Regex.Match(map, @"^const TRACK_TYPE_ROW = \d+;", RegexOptions.Multiline).Value);
         script.AppendLine(Definition(map, "activeAbPoints"));
-        script.AppendLine(Definition(tracks, "recordsNoAB"));
+        script.AppendLine("const sent = [], transport = { send: c => sent.push(c) }, tr = t => t, document = { getElementById: () => ({}) };");
+        script.AppendLine("const recPose = () => ({ e: 1, n: 2 }), poseEdgePt = recPose, setAbHint = () => {}, setTimeout = () => {};");
+        script.AppendLine("let driveStep = 0, _lastCurveMark = null, recImpl = false;");
+        script.AppendLine(Definition(tracks, "recButtonText"));
+        script.AppendLine(Definition(tracks, "abSetPoint"));
         script.AppendLine("const out = v => process.stdout.write(JSON.stringify(v));");
         script.AppendLine(body);
         var file = Path.Combine(Path.GetTempPath(), "aow-suretrack-ab-" + Guid.NewGuid().ToString("N") + ".js");
