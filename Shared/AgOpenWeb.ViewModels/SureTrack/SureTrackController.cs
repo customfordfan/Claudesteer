@@ -406,7 +406,10 @@ public sealed class SureTrackController
         double heading = v.Heading * Math.PI / 180.0;
         var match = _guidance.IsEnabled
             ? _guidance.FindNearestPass(_vm.SavedTracks, pivot, heading,
-                _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees)
+                // Passes lie an implement width apart, so a tractor between two can be further than the row
+                // capture distance from both; the pass-following look in AfterCycle uses the same reach.
+                Math.Max(_store.Guidance.RowCaptureDistance, _store.ActualToolWidth),
+                _store.Guidance.RowCaptureHeadingDegrees)
             : _rows.FindNearestRow(_vm.SavedTracks, pivot, heading,
                 _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees);
         what = _guidance.IsEnabled ? "SureTrack pass" : "row";
