@@ -204,7 +204,7 @@ public sealed class WebBackend
         {
             simulator.IsRealistic = true;
             if (sp.GetService<Models.State.ApplicationState>() is { } state) state.Simulator.IsRealistic = simulator.IsRealistic;
-            simulator.ImplementSentence += implementGps.TakeSimulated;
+            implementGps.AttachSimulator(simulator); // its sentences, stamped with the time-lapse's fix instants
         }
         // The tractor's roll zero by turning round (fork only): it follows the tractor's GPS, and looks at the fixes only
         // while the steer wizard's Roll step or the Tractor Roll Zero card (Tools › Roll Correction, Vehicle › Roll) is
@@ -274,7 +274,7 @@ public sealed class WebBackend
         }
         var implementGps = sp.GetRequiredService<Services.Implement.ImplementGpsService>();
         var simulator = sp.GetService<IGpsSimulationService>();
-        if (simulator != null) simulator.ImplementSentence -= implementGps.TakeSimulated;
+        if (simulator != null) implementGps.DetachSimulator(simulator);
         implementGps.Stop();
         sp.GetService<Services.Gps.RadioCorrectionsService>()?.Stop(); // its port let go (fork only)
         sp.GetService<Services.Fields.FieldProgressService>()?.Stop(); // its 1 s timer (fork only)

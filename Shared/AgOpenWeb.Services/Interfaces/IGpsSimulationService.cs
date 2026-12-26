@@ -110,5 +110,12 @@ namespace AgOpenWeb.Services.Interfaces
         /// Raised on the simulator's thread, after the tractor's fix of the same step.
         /// </summary>
         event Action<string>? ImplementSentence;
+
+        /// <summary>
+        /// The motion-clock instant (ticks) the time-lapse's step in progress stands for, or 0 outside the time-lapse
+        /// (fork only). Set by <see cref="SimulatorTimeLapse"/> around its steps, so a sentence raised by
+        /// <see cref="ImplementSentence"/> can be stamped with the fix's instant and not the one it happens to be heard at.
+        /// </summary>
+        long TimeLapseInstant { get; set; }
     }
 }
