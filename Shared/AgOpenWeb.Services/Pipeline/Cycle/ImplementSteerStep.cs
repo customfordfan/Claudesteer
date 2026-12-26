@@ -127,6 +127,9 @@ public sealed class ImplementSteerStep : IImplementLineSteering
     private bool _joining = true;
     // the way driven since the estimator started, metres
     private double _drivenM, _drivenT = double.NaN;
+    // the time since the tractor's fix before this one: a gap as long as the implement's own limit is the whole system
+    // held up (the host loop, a GC), not the implement's receiver lost (T, 26 Dec 2026: the simulator at 1x)
+    private double _tractorGapS;
     private double _driftE, _driftN, _arrived, _wheelDeg;
     private SteerStop _stop;
     private string? _stopDetail;
@@ -285,6 +288,7 @@ public sealed class ImplementSteerStep : IImplementLineSteering
         core.AddTractor(_fix);
         TakeImplementFixes(core, plane, s, upTo: double.PositiveInfinity);
         if (_fix.T - _drivenT is > 0 and < 1 && core.Estimator.Started) _drivenM += Math.Abs(_fix.SpeedMs) * (_fix.T - _drivenT);
+        _tractorGapS = double.IsFinite(_drivenT) ? _fix.T - _drivenT : 0;
         _drivenT = _fix.T;
         _haveFix = double.IsFinite(_fix.HeadingDeg);
         _lastCmd = core.LastCommand;
@@ -434,7 +438,10 @@ public sealed class ImplementSteerStep : IImplementLineSteering
             else if (!_tractorRoll) _stop = SteerStop.TractorRollLost;
             else if (!_implementRtk) _stop = SteerStop.ImplementNotRtk;
             // never heard yet: the first fixes after AutoSteer went on are given the settling time to come
-            else if (core.Estimator.ImplementLost(t) && (core.Estimator.ImplementAge(t) < double.PositiveInfinity
+            // not judged on the fix that ends a hold-up of the tractor's own fixes: the implement's sentence of the same
+            // moment is heard a little after it, so after a gap it is always still to come (the next fix takes it)
+            else if (_tractorGapS <= ChainEstimator.ImplementLostSeconds
+                && core.Estimator.ImplementLost(t) && (core.Estimator.ImplementAge(t) < double.PositiveInfinity
                 || t - core.SettleFrom >= core.SettleSeconds)) _stop = SteerStop.ImplementFixLost;
             else if (core.LastOutcome == SteerOutcome.Failed) _stop = SteerStop.SolverFailed;
             else if (_steered && core.LastOutcome != SteerOutcome.Settling)

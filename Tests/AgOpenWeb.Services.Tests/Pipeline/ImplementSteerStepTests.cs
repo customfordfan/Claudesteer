@@ -208,6 +208,19 @@ public class ImplementSteerStepTests
     }
 
     [Test]
+    public void A_hold_up_of_the_tractors_own_fixes_is_not_the_implement_lost()
+    {
+        // the simulator at 1x (T, 26 Dec 2026): the host loop stalled for half a second, the tractor's next fix came with
+        // the implement's sentence of the same moment still to be heard, and the steering stopped on a lost implement
+        var rig = new Rig();
+        Assert.That(rig.Run(10), Is.EqualTo(SteerStop.None));
+        rig.SendImplement = false;
+        rig.Cs += 50;   // 0.5 s with no fix of either
+        Assert.That(rig.Cycle(), Is.EqualTo(SteerStop.None), "the fix that ends the hold-up is not judged");
+        Assert.That(rig.Cycle(), Is.EqualTo(SteerStop.ImplementFixLost), "an implement still silent at the next fix is lost");
+    }
+
+    [Test]
     public void The_implements_fix_lost_stops_it()
     {
         var rig = new Rig();
