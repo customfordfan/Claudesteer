@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Globalization;
+using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.Interfaces;
@@ -109,6 +110,35 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
     }
 
     [Test]
+    public void The_pass_the_tractor_is_heading_for_is_chosen_two_tractor_lengths_ahead_and_engaged()
+    {
+        var controller = _sp.GetRequiredService<SureTrackController>();
+        OnHost(controller.Start); // as the backend does: it looks after each fix
+        Press("suretrack.guideEnable");
+        Drive(MiddleOfPass(0));
+        Assert.That(_vm.SelectedTrack!.Points[0].Easting, Is.EqualTo(MiddleOfPass(0)).Within(0.05));
+
+        // Turned 25 degrees towards the next pass, 6 m over: 8.75 m on (two lengths of a 2.5 m wheelbase) it is 3.7 m over.
+        var vehicle = _sp.GetRequiredService<ConfigurationStore>().Vehicle;
+        double wheelbase = vehicle.Wheelbase;
+        try
+        {
+            vehicle.Wheelbase = 2.5;
+            Drive(MiddleOfPass(0), heading: 25);
+            Assert.That(_vm.SelectedTrack!.Points[0].Easting, Is.EqualTo(MiddleOfPass(1)).Within(0.05), "the pass ahead");
+            bool goes = false;
+            OnHost(() => goes = controller.PrepareEngage());
+            Assert.Multiple(() =>
+            {
+                Assert.That(goes, Is.True);
+                Assert.That(_vm.SelectedTrack!.Points[0].Easting, Is.EqualTo(MiddleOfPass(1)).Within(0.05),
+                    "AutoSteer takes the pass shown");
+            });
+        }
+        finally { vehicle.Wheelbase = wheelbase; }
+    }
+
+    [Test]
     public void Hidden_rows_come_as_hidden_passes_and_one_picked_shows_them()
     {
         Press("suretrack.setVisible", "a,0");
@@ -200,12 +230,12 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
         });
     }
 
-    // The tractor at an easting, heading north, and the look the controller takes after a fix.
-    private void Drive(double e) => OnHost(() =>
+    // The tractor at an easting, heading north unless told, and the look the controller takes after a fix.
+    private void Drive(double e, double heading = 0) => OnHost(() =>
     {
         _vm.State.Vehicle.Easting = e;
         _vm.State.Vehicle.Northing = 100;
-        _vm.State.Vehicle.Heading = 0;
+        _vm.State.Vehicle.Heading = heading;
         typeof(SureTrackController).GetMethod("AfterCycle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(_sp.GetRequiredService<SureTrackController>(), null);
     });

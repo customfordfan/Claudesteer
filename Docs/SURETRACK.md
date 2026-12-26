@@ -23,6 +23,16 @@ by `WebBackend`) drives it through the view model's public members, and the fini
 parameter. GeminiSteer's own passive implement steering was not brought. Tests: `SureTrackGuidanceTests`,
 `SureTrackRecorderTests`, `FiniteRowPathTests`, `SureTrackFrameTests` (RemoteServer).
 
+**The next pass is looked for ahead of the tractor** (T, 26 Dec 2026: "a bit of look ahead when searching for new lines as
+I'm driving along. Maybe the tractor length times 2"). While the passes steer and AutoSteer is off, the pass nearest to a
+point two tractor lengths ahead of the rear axle is chosen, not the one nearest the tractor, and AutoSteer goes on onto
+that same pass. There is no setting for the tractor's length: it is taken as 1.75 times the wheelbase, the length the map
+draws it at (`VehicleConfig.ApproximateLength`), so a 3 m wheelbase looks 10.5 m ahead. A pass driven along is judged by
+how far beside it the tractor will be, following the pass's own shape, so the pass does not change to the one beside it
+round a bend or before its end (`RowSelectionService.FindNearestRow`). A pass picked by hand is still kept until the
+tractor itself is on it, and rows steered one by one (narrower than the look would tell apart) are still the one under the
+tractor. Tests: `FiniteRowPathTests`, `SureTrackShowAllLinesTests`.
+
 **Each planted pass has its own line** (T, 23 Dec 2026: "its making a clone beside the original line for me to drive on
 ... every line is its on unique path"). The lines across the width were made by moving the first row of the set sideways,
 so every pass had the first one's shape: beside a pass driven round a bend or a wet spot the line steered was up to 1.5 m

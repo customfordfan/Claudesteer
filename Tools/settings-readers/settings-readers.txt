@@ -3281,6 +3281,7 @@ vehicle.wheelbase
   app      ProfileChain.WhyNot
   app      RealisticSimulation.MachineStamp
   app      RealisticSimulation.Tractor
+  app      SureTrackController.PassLookAheadMeters  (via VehicleConfig.ApproximateLength)
   app      UTurnSpeed.TractorOf
   app      VehicleDimensionsStepViewModel.OnEntering
   app      VehicleDimensionsStepViewModel.ReloadFromStore
