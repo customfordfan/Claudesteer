@@ -56,6 +56,13 @@ body.fold-bottom #bottomnav { position: absolute; bottom: 0;
   right: min(100%, 50% + 50 * var(--vw) - 140px - max(var(--win-sal), var(--win-sar))); }
 body.fold-bottom #fold-bottom { --fold-turn: -135deg; }
 body.fold-bottom #fold-bottom::after { bottom: 7px; }
+/* A narrow screen's bars are as wide as it is (map-hud.css): the button bar takes all but its tab, and there is no room
+   beside the rows, so the folded tab has a low, wide row of its own under them. */
+@media (max-width: 700px) {
+  body.small-screen #bottomnav .bn-bar { flex: 1 1 0; width: auto; min-width: 0; max-width: none; }
+  body.fold-bottom #bottomnav { position: relative; right: auto; justify-content: center; }
+  body.fold-bottom #fold-bottom { width: 120px; height: 40px; }
+}
 /* Lower-right cluster: roll gauge + camera/mode pad. Clock separate. */
 #lowerright { position: fixed; right: calc(14px + var(--sar)); bottom: calc(72px + var(--sab)); display: flex; flex-direction: column;
   align-items: flex-end; gap: 10px; pointer-events: none; }
