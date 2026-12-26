@@ -1236,6 +1236,10 @@ function renderRightNav() {
   RN.allLines.style.display = showPick ? '' : 'none'; // show all lines (fork): js/all-lines.js
   allLinesWatch(op);
   rnIcon(RN.autoTrackI, tick.tools && tick.tools.autoTrack ? 'AutoTrack.png' : 'AutoTrackOff.png');
+  // Dimmed while the SureTrack passes steer: they pick the closest one by themselves, and a press says so (the
+  // host's answer, SureTrackController.RefusesAutoTrack; fork only).
+  const sureTrackSteers = !!scene.sureTrackActiveRowSetId && (scene.sureTrackActivePassNumber > 0 || !(scene.tracks || []).length);
+  RN.autoTrack.classList.toggle('disabled', sureTrackSteers);
   // Name and "n/total" after a cycle tap, like AgOpenGPS's guidance-line label.
   if (activeName !== rnLastTrack) {
     if (rnLastTrack !== null && Date.now() - rnCycleAt < 2000) {

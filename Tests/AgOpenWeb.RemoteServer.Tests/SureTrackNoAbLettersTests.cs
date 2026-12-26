@@ -1,0 +1,95 @@
+// AgOpenWeb
+// Copyright (C) 2026 AgOpenWeb Contributors
+// SPDX-License-Identifier: Apache-2.0
+
+using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+
+namespace AgOpenWeb.RemoteServer.Tests;
+
+/// <summary>
+/// A SureTrack row or pass has no A and B (fork only): the active line's markers (<c>activeAbPoints</c> in
+/// <c>js/map-draw.js</c>) are an AB line's and a curve's, and a row being recorded has Start and Finish. The page's own
+/// functions are run in node.
+/// </summary>
+[TestFixture]
+public class SureTrackNoAbLettersTests
+{
+    private const string Points = "points: [{e:0,n:0},{e:0,n:100},{e:5,n:200}]";
+
+    [Test]
+    public void A_row_or_a_pass_made_from_rows_has_no_A_and_B()
+    {
+        Assert.That((int)Models.Track.TrackType.Row, Is.EqualTo(512), "the page's TRACK_TYPE_ROW");
+        Assert.That(Run("scene = { tracks: [{ type: 512, " + Points + " }] }; out(activeAbPoints());"), Is.EqualTo("null"));
+    }
+
+    [TestCase(Models.Track.TrackType.ABLine)]
+    [TestCase(Models.Track.TrackType.Curve)]
+    public void A_line_and_a_curve_keep_theirs(Models.Track.TrackType type)
+    {
+        Assert.That(Run("scene = { tracks: [{ type: " + (int)type + ", " + Points + " }] }; out(activeAbPoints().map(p => p.n));"),
+            Is.EqualTo("[0,200]"));
+    }
+
+    [TestCase("row", true)]
+    [TestCase("pivot", true)]
+    [TestCase("curve", false)]
+    public void A_row_is_recorded_with_Start_and_Finish(string mode, bool startAndFinish)
+    {
+        Assert.That(Run("recMode = '" + mode + "'; out(recordsNoAB());"), Is.EqualTo(startAndFinish ? "true" : "false"));
+    }
+
+    private static string Run(string body)
+    {
+        var map = File.ReadAllText(Path.Combine(WwwRoot(), "js", "map-draw.js")).Replace("\r\n", "\n");
+        var tracks = File.ReadAllText(Path.Combine(WwwRoot(), "js", "tracks.js")).Replace("\r\n", "\n");
+        var script = new StringBuilder("let scene = null, drawPts = [], abFlow = null, recMode = 'curve';\n");
+        script.AppendLine(Regex.Match(map, @"^const TRACK_TYPE_ROW = \d+;", RegexOptions.Multiline).Value);
+        script.AppendLine(Definition(map, "activeAbPoints"));
+        script.AppendLine(Definition(tracks, "recordsNoAB"));
+        script.AppendLine("const out = v => process.stdout.write(JSON.stringify(v));");
+        script.AppendLine(body);
+        var file = Path.Combine(Path.GetTempPath(), "aow-suretrack-ab-" + Guid.NewGuid().ToString("N") + ".js");
+        File.WriteAllText(file, script.ToString());
+        try
+        {
+            var start = new ProcessStartInfo("node", file) { RedirectStandardOutput = true, RedirectStandardError = true };
+            Process p;
+            try { p = Process.Start(start)!; }
+            catch (System.ComponentModel.Win32Exception) { Assert.Ignore("node is not installed"); throw; }
+            var stdout = p.StandardOutput.ReadToEndAsync();
+            var stderr = p.StandardError.ReadToEnd();
+            Assert.That(p.WaitForExit(30_000), Is.True, "node did not finish");
+            Assert.That(p.ExitCode, Is.Zero, stderr);
+            return stdout.Result;
+        }
+        finally { File.Delete(file); }
+    }
+
+    // A top-level `function name(...) { ... }` or `const name = ...;` of the page, as written.
+    private static string Definition(string js, string name)
+    {
+        var c = Regex.Match(js, @"^const " + Regex.Escape(name) + @" = [^\n]*;$", RegexOptions.Multiline);
+        if (c.Success) return c.Value;
+        var f = Regex.Match(js, @"^function " + Regex.Escape(name) + @"\(", RegexOptions.Multiline);
+        Assert.That(f.Success, Is.True, $"the page has no {name}");
+        int i = js.IndexOf('{', f.Index), depth = 0;
+        for (; i < js.Length; i++)
+        {
+            if (js[i] == '{') depth++;
+            else if (js[i] == '}' && --depth == 0) break;
+        }
+        return js[f.Index..(i + 1)];
+    }
+
+    private static string WwwRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "AgOpenWeb.sln"))) dir = dir.Parent;
+        Assert.That(dir, Is.Not.Null, "Could not locate repo root (AgOpenWeb.sln) from test base dir.");
+        return Path.Combine(dir!.FullName, "Shared", "AgOpenWeb.RemoteServer", "wwwroot");
+    }
+}

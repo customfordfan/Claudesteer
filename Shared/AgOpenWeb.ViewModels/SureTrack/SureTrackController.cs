@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Services.Interfaces;
@@ -287,6 +288,18 @@ public sealed class SureTrackController
 
     /// <summary>Whether the cross-width passes steer now: on, with one of them chosen or none.</summary>
     public bool OwnsSteering => _guidance.IsEnabled && (_vm.SelectedTrack == null || _guidance.OwnsTrack(_vm.SelectedTrack));
+
+    /// <summary>
+    /// The Auto Track button while the passes steer: refused, and the operator told why. Auto Track picks among the
+    /// field's lines, and the closest pass is already chosen by itself. With another line chosen over the passes it
+    /// works as always.
+    /// </summary>
+    public bool RefusesAutoTrack()
+    {
+        if (!OwnsSteering) return false;
+        _vm.ReportFailure(OperatorText.Say("Not available while \"Guide With SureTrack\" is active").Wire);
+        return true;
+    }
 
     /// <summary>
     /// A lateral move or the line cycle button while the passes steer: the next pass that way.

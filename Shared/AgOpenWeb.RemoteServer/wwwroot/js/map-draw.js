@@ -531,10 +531,13 @@ function toolBandEdges(c, w) {
   return _bandEdges = { L, R };
 }
 // The active line's A and B, as AgOpenGPS marks them: a red A and a cyan B at its ends (labels
-// in renderAbDotLabels), so you see which way A→B runs. Not while a line is being made.
+// in renderAbDotLabels), so you see which way A→B runs. Not while a line is being made, nor for a
+// SureTrack row or pass (fork only): recorded at planting and driven as it lies, it has no A and B.
+const TRACK_TYPE_ROW = 512; // Models TrackType.Row
 const ACTIVE_A_COLOR = 'rgb(242,0,0)', ACTIVE_B_COLOR = 'rgb(0,230,242)'; // CABLine pointARed / pointBCyan
 function activeAbPoints() {
   if (drawPts.length || abFlow || !scene || !scene.tracks || !scene.tracks.length) return null;
+  if (scene.tracks[0].type === TRACK_TYPE_ROW) return null;
   const p = scene.tracks[0].points;
   return p && p.length >= 2 ? [p[0], p[p.length - 1]] : null;
 }
