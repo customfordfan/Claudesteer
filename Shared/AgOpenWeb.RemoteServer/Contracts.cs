@@ -416,7 +416,8 @@ public record StatusDto(
     // The tractor's roll zero by turning round for the Tractor Roll Zero card (fork, 12 Dec 2026). The frame's tail, last;
     // null writes TractorRollTurnDto.NoService (255): a host without it. None under way is a DTO with Place 0.
     TractorRollTurnDto? TractorRollTurn = null,
-    // The sim bar's "Add realistic roll, pitch and side draft" is ticked (phase 7b; fork only). In the frame's tail.
+    // The simulator drives with realistic roll, pitch and side draft (phase 7b; fork only): always in the app. In the
+    // frame's tail.
     bool SimRealistic = false,
     // Steering the tractor for the implement (phase 8; fork only); null with the setting off. In the frame's tail.
     ImplementSteerDto? ImplementSteer = null,

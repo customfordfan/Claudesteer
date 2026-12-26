@@ -372,17 +372,9 @@ body.maptap #ck { cursor: crosshair; }
 .sim-drive { display: none; padding: 0 8px; }
 .sim-drive.show { display: inline-block; }
 .sim-drive.on { background: #c0392b; border-color: #ff6b5e; color: #fff; }
-/* Realistic roll, pitch and side draft (phase 7b): a tick box, its words on two short lines. */
-.sim-real { display: flex; align-items: center; gap: 5px; height: 40px; padding: 0 6px; border-radius: 6px;
-  background: rgba(var(--ov),0.06); color: var(--text-muted); font: 600 11px/1.15 system-ui, sans-serif;
-  cursor: pointer; }
-.sim-real span { max-width: 118px; }
-.sim-real input { width: 20px; height: 20px; margin: 0; accent-color: #1f8f3f; cursor: pointer; }
-.sim-real.on { color: var(--text); }
 .sim-sep { width: 1px; height: 28px; background: var(--border); margin: 0 2px; }
 .sim-slider { width: 150px; accent-color: #4A90D9; cursor: pointer; }
 .sim-val { width: 46px; text-align: center; color: var(--text-muted); font: 600 11px ui-monospace, monospace; }
-.sim-speed { width: 78px; text-align: center; color: var(--text); font: 700 12px system-ui, sans-serif; }
 /* Launcher chip — visible only while the sim bar is closed (top stack slot). */
 #sim-launch { display: none; height: 34px; padding: 0 16px; border-radius: 10px;
   border: 1px solid var(--border); background: var(--chip-bg); color: var(--text-2);
@@ -411,12 +403,15 @@ body.maptap #ck { cursor: crosshair; }
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
 /* Folded: each section button shrinks to a bar its own width and colour (the colour is set per button by
    renderSectionBar), so the strip reads as the buttons shrunk to a line. The ISOBUS cells are left out. */
-#sectionbar.minimized { padding: 2px 8px 2px 52px; gap: 0; min-height: 44px; justify-content: center;
+#sectionbar.minimized { padding: 0 8px 0 52px; gap: 0; min-height: 40px; justify-content: center;
   background: none; border-color: transparent; box-shadow: none; }
 #sectionbar.minimized .sec-iso { display: none; }
 #sectionbar.minimized .sec-row { align-items: center; }
 #sectionbar.minimized .sec-btn { height: 5px; min-height: 0; padding: 0; border: 0; border-radius: 0;
   font-size: 0; color: transparent; pointer-events: none; }
+/* Folded, the stack closes up: no gap between the bottom bar, the strip and the simulator bar. */
+#bottomstack:has(#sectionbar.minimized) { gap: 0; }
+#sectionbar.minimized .sec-handle { width: 44px; }
 /* What the ISOBUS implement reports for its own sections, under the buttons (#312). */
 #sectionbar .sec-iso { display: flex; align-items: center; gap: 6px; align-self: stretch; }
 #sectionbar .sec-iso-label { color: var(--text-muted); font: 600 10px system-ui, sans-serif; }
@@ -462,8 +457,12 @@ body.maptap #ck { cursor: crosshair; }
 /* Bar chrome + button look match the left nav (the canonical style). */
 #bottomnav .bn-bar { display: flex; gap: 6px; padding: 8px; border-radius: 10px 10px 0 0;
   background: var(--float-bg); border: 1px solid var(--border-2); border-bottom: 0;
-  box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
-#bottomnav .bn-btn { width: 56px; height: 56px; border: 0; border-radius: 8px; padding: 8px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  /* Too many buttons for the screen: the bar scrolls sideways between the two side bars. */
+  max-width: calc(100 * var(--vw) - 180px - var(--win-sal) - var(--win-sar)); overflow-x: auto; overflow-y: hidden;
+  touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none; }
+#bottomnav .bn-bar::-webkit-scrollbar { display: none; }
+#bottomnav .bn-btn { flex: none; width: 56px; height: 56px; border: 0; border-radius: 8px; padding: 8px;
   background: rgba(var(--ov),0.08); color: var(--text); cursor: pointer; box-sizing: border-box;
   font: 700 16px system-ui, sans-serif; display: flex; align-items: center; justify-content: center; }
 #bottomnav .bn-btn:hover { background: rgba(var(--ov),0.16); }

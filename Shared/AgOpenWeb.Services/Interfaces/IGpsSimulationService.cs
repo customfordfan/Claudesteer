@@ -97,9 +97,10 @@ namespace AgOpenWeb.Services.Interfaces
         void SetHeading(double headingRadians);
 
         /// <summary>
-        /// The sim bar's "Add realistic roll, pitch and side draft" (phase 7b; fork only): the tractor and its implement
-        /// driven by phase 5b's physics on an ordinary field (average side hills, small bumps, tyre slip, the implement
-        /// pulled to one side). Not saved: off at every start. Off, the simulator is as it always was.
+        /// Realistic roll, pitch and side draft (phase 7b; fork only): the tractor and its implement driven by phase 5b's
+        /// physics on an ordinary field (average side hills, small bumps, tyre slip, the implement pulled to one side).
+        /// The app's backend switches it on as it starts and nothing switches it off; a test's own simulator starts with
+        /// it off and is then AgOpenGPS's simulator.
         /// </summary>
         bool IsRealistic { get; set; }
 
