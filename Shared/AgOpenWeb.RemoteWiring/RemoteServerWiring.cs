@@ -697,6 +697,8 @@ public static partial class RemoteServerWiring
                                     return;
                                 case "autosteer.toggle" when sureTrack != null && !vm.IsAutoSteerEngaged && !sureTrack.PrepareEngage():
                                     return; // SureTrack found no row within capture distance and said so
+                                case "track.autoTrack" when sureTrack?.RefusesAutoTrack() == true:
+                                    return; // the SureTrack passes steer, and the operator was told
                                 case "track.finishCurve" when sureTrack is { IsRecordingRow: true }:
                                     sureTrack.FinishRowRecording();
                                     return;

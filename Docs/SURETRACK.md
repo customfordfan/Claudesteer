@@ -70,3 +70,12 @@ recorded rows' own spacing, `ImplementRows.Covered`), so a sprayer or a header n
 recorded one by one carry no spacing, and it is measured between them (`SureTrackGuidanceService.MeasuredSpacing`). The
 page shows the count and the spacing on Tool › Sections, in cm or inches as the units are set (`implementRowsText`). A
 tool profile's `autoPath...` settings from before the rename are left unread.
+
+**No A and B on a SureTrack line, and Auto Track refused while its passes steer** (T, 26 Dec 2026: "SureTracks shouldn't
+show an A and a B. They aren't ab lines"). The active line's red A and cyan B (`activeAbPoints` in `js/map-draw.js`) are
+not drawn for a line of the row type, a pass made from the rows or a row steered by itself; a single row being recorded
+has *Start* and *Finish* and dots with no letter. While the passes steer (`OwnsSteering`) the Auto Track button is dimmed
+and a press is refused with *Not available while "Guide With SureTrack" is active*
+(`SureTrackController.RefusesAutoTrack`): it picks among the field's lines, and the closest pass is chosen by itself. It
+went on and was taken off at the next fix with nothing said. With another line chosen over the passes it works as always.
+Tests: `SureTrackNoAbLettersTests` (RemoteServer), `SureTrackAutoTrackTests` (ViewModels).
