@@ -196,10 +196,16 @@ public sealed class WebBackend
             tuning.Start();
         }
         sp.GetService<Services.Implement.ImplementModelTrainer>()?.Start(); // the stronger learning's training thread (phase 11)
-        // The simulator's implement (the sim bar's realistic roll, pitch and side draft, phase 7b; fork only): its board's
-        // sentences to the implement's GPS, as a board's on UDP 9990. A rig without the simulator has none.
+        // The simulator always drives with realistic roll, pitch and side draft (phase 7b; fork only): it was a tick
+        // box on the simulator bar, off at every start). Its implement's board sends its sentences to the implement's GPS,
+        // as a board on UDP 9990 does. A rig without the simulator has none.
         var simulator = sp.GetService<IGpsSimulationService>();
-        if (simulator != null) simulator.ImplementSentence += implementGps.TakeSimulated;
+        if (simulator != null)
+        {
+            simulator.IsRealistic = true;
+            if (sp.GetService<Models.State.ApplicationState>() is { } state) state.Simulator.IsRealistic = simulator.IsRealistic;
+            simulator.ImplementSentence += implementGps.TakeSimulated;
+        }
         // The tractor's roll zero by turning round (fork only): it follows the tractor's GPS, and looks at the fixes only
         // while the steer wizard's Roll step or the Tractor Roll Zero card (Tools › Roll Correction, Vehicle › Roll) is
         // shown. A rig without it has none.

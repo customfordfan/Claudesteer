@@ -408,9 +408,10 @@ the wheels shown start straight when the simulator is turned on again (`State.Si
 `SimulatorTests` (ViewModels).
 
 ### Realistic roll, pitch and side draft in the simulator
-The sim bar's tick box *Add realistic roll, pitch and side draft* (`sim.realistic|1|0`, `IGpsSimulationService.IsRealistic`,
-`SimulatorState.IsRealistic`, the Status frame's last byte; not saved, no settings; fork only, phase 7b of the passive implement
-steering plan, T asked it be one tick box and average conditions only, 8 Dec 2026). Ticked, `GpsSimulationService.Tick` runs
+Always on in the app (`IGpsSimulationService.IsRealistic`, set by `WebBackend.StartServices`; T, 26 Dec 2026: "should always be
+used". It was a tick box on the sim bar, `sim.realistic`; `SimulatorState.IsRealistic` stays a byte of the Status frame, always 1,
+for a page from before). Off only in a test's own rig. No settings; fork only, phase 7b of the passive implement
+steering plan, average conditions only (T, 8 Dec 2026). `GpsSimulationService.Tick` runs
 `RealisticSimulation` (`Services/Simulation`) instead of CSim: phase 5b's `DynamicRig` (the slide simulator's physics, moved to
 `Models/SlideWorld` with their namespace `AgOpenWeb.SlideSimulator`) built from the vehicle and tool profiles, on an
 `AverageField` (gentle side hills, swells and bumps, 2 to 3° of roll, seeded by the field's place to 0.01°, so the same place has
@@ -418,17 +419,18 @@ the same ground), at 2 ms steps with the time owed carried from tick to tick. Th
 following the ground's height; the IMU roll and pitch are the rig's. A trailed or TBT implement sends its own `$PANDA` (no time,
 `W1`) ten times a second through `ImplementSentence` to `ImplementGpsService.TakeSimulated`, as a board on UDP 9990 from the
 loopback: that opens the listener without Network IO's setting and lets it go 2 s after the last one, and at 10x the sentences
-are spaced 25 ms. Unticked, or with no profile, the simulator is CSim as before. Tests: `RealisticSimulatorTests`,
+are spaced 25 ms. With no profile the simulator is CSim as before. Tests: `RealisticSimulatorTests`,
+`BackendStartStopTests` (`The_simulator_always_drives_...`),
 `ImplementGpsServiceTests` (`The_simulators_implement_...`), `AverageFieldSignatureTests` (SlideSimulator), the frame tests.
 **The simulator's turn and its wheels** (10 Dec 2026): each simulator fix carries the tractor's yaw rate
-(`SimulatedGpsData.YawRateDegS`, the heading's own turn over the step; the rig's with the tick box) as the IMU's
+(`SimulatedGpsData.YawRateDegS`, the heading's own turn over the step; the rig's when realistic) as the IMU's
 (`GpsData.ImuYawRate`), and its front wheels as `GpsData.SimulatorWheelDeg`, which the steering for the implement takes in
 place of the steer module's wheel angle (`GpsPipelineService`, step 10b; a module answering with the simulator on reads a
 parked tractor's wheels). It had a yaw rate of 0 and no wheels, and the implement's model drove every bend as a straight:
 T saw the simulator miss the precision reported, a 6 m drill 15 cm off a 60 m bend against tractor-only's 6, 29 against
 19 on a 25 m one; with both, 0.9 and 3.3 cm. Tests: `ImplementSteerFullRigTests` (`Round_a_bend_...`),
 `RealisticSimulatorTests` (`Each_fix_says_how_fast_the_tractor_turns_...`).
-**The implement's GPS without the tick box** (11 Dec 2026; T: "it says no implement GPS when I try to engage AutoSteer in
+**The implement's GPS with the realistic simulation off** (a test rig's now; 11 Dec 2026; T: "it says no implement GPS when I try to engage AutoSteer in
 the simulator"): only the realistic simulation sent the implement board's sentences, so unticked, steering for the
 implement had no implement fix and took AutoSteer off as it went on. With Network IO › Implement GPS on, CSim's tractor now
 pulls the profiles' implement too (`SimulatedImplementGps`, `Services/Simulation`: the app's own chain, `ChainModel` from

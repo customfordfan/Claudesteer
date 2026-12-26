@@ -48,7 +48,7 @@ public class SectionBarMinimizeTests
         Assert.That(css, Does.Contain("#bottomstack:has(#sectionbar.minimized) { gap: 0; }"));
         var nav = Read("css", "panels.css");
         Assert.That(nav, Does.Contain("html.android-app { --nav-l: var(--map-l); }").And.Contain("left: var(--nav-l, var(--sal));"));
-        Assert.That(Read("js", "overlays.js"), Does.Contain("classList.add('android-app')"));
+        Assert.That(Read("js", "overlays.js"), Does.Contain("classList.toggle('android-app', inAndroidApp)"));
     }
 
     [Test]

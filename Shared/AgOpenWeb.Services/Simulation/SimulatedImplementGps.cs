@@ -11,7 +11,7 @@ using AgOpenWeb.Models.ImplementSteer;
 namespace AgOpenWeb.Services.Simulation;
 
 /// <summary>
-/// The implement's GPS for the simulator without the realistic tick box (fork only; T, 11 Dec 2026: "it says no implement
+/// The implement's GPS for the simulator with the realistic simulation off, as in a test rig (fork only; T, 11 Dec 2026: "it says no implement
 /// GPS when I try to engage AutoSteer in the simulator"). Only the realistic simulation sent the implement board's
 /// sentences, so with the box unticked steering for the implement had no implement fix and took AutoSteer off as soon as it
 /// went on. With Network IO › Implement GPS on, this follows the implement of the profiles behind the simulated tractor

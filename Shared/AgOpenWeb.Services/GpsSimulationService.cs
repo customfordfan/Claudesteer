@@ -128,12 +128,12 @@ namespace AgOpenWeb.Services
         // Realistic roll, pitch and side draft (phase 7b; fork only): the tractor driven by phase 5b's physics.
         private RealisticSimulation? _realistic;
         private bool _isRealistic;
-        // The implement's GPS without the tick box: the profiles' implement followed behind CSim's tractor (fork only).
+        // The implement's GPS with the realistic simulation off (a test rig's): the profiles' implement followed behind CSim's tractor (fork only).
         private SimulatedImplementGps? _implementGps;
 
         /// <inheritdoc/>
         /// <remarks>Only with a configuration (the app's simulator): a simulator built without one, a test's own, stays
-        /// CSim's. Ticked or unticked, the next step starts from where the tractor is.</remarks>
+        /// CSim's. Switched on or off, the next step starts from where the tractor is.</remarks>
         public bool IsRealistic
         {
             get => _isRealistic;
@@ -147,7 +147,7 @@ namespace AgOpenWeb.Services
             }
         }
 
-        /// <summary>The implement's GPS without the tick box (null until it first steps): for the tests that read its truth.</summary>
+        /// <summary>The implement's GPS with the realistic simulation off (a test rig's) (null until it first steps): for the tests that read its truth.</summary>
         public SimulatedImplementGps? ImplementGps => _implementGps;
 
         /// <summary>The realistic simulation (null until it first steps): for the tests that read its truth.</summary>

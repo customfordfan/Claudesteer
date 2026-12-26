@@ -1317,7 +1317,7 @@ public static class WireCodec
         // (Network IO; 0 and 0 with the implement GPS off).
         w.Write((byte)(ig is { TowBetween: true } ? 1 : 0));
         w.Write((float)(ig?.AntennaBehindHitch ?? 0));
-        // u8: the sim bar's "Add realistic roll, pitch and side draft" is ticked (phase 7b).
+        // u8: the simulator drives with realistic roll, pitch and side draft (phase 7b).
         w.Write((byte)(s.SimRealistic ? 1 : 0));
         // Steering the tractor for the implement (phase 8): u8 there; then u8 flags, str why not, f32 the error now,
         // f32 the error predicted, f32 the plan's share, f32 the map's trust, f32 the gain learned, f32 the plan's ms,

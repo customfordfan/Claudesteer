@@ -12,7 +12,7 @@ This fork's goal is the best precision the system can reach when the implement i
 - **Sections and painting follow the implement.** With the implement's GPS trusted, the sections switch and the map paints where the implement really is, and the fence and obstacle safety stops look there too.
 - **Steering the tractor for the implement.** An optional setting (off by default) that steers the tractor so the implement's working point stays on the line, on AB lines, curves, contour passes and U-turns. It learns each tractor and implement pair as it works, and Tool › Type has a *Reset implement learning* button. Every stop it makes takes AutoSteer off with an alarm and a message; it never falls back to plain line guidance.
 - **Which distance is whose.** The light bar shows the tractor's distance from the line and, under it, the implement's.
-- **Realistic simulator.** A tick box on the simulator bar adds roll, pitch and side draft on average ground, and the simulator can send an implement GPS, so this can be tried without a tractor. The simulator never steers a real steer module.
+- **Realistic simulator.** The simulator always drives with roll, pitch and side draft on average ground, and can send an implement GPS, so this can be tried without a tractor. The simulator never steers a real steer module.
 - **Data written for field trials.** The implement GPS day file records how far the implement is from its pass, so trials can be judged afterwards.
 - **Zeroing the roll by turning round**, for the implement and for the tractor.
 - **Show all lines**, **Quick AB** recording from the tractor or the implement, **Check for Updates** (Windows) that installs this fork's beta or stable release.
@@ -74,7 +74,7 @@ Everything below is on top of Renato's fork. Where it lives in the app is given 
 
 ### Trying it without a tractor
 
-**Realistic simulator.** The simulator bar has a tick box "Add realistic roll, pitch and side draft". Ticked, the simulated tractor leans and slips on gentle, average side hills like a real one, and a trailed implement sends its own GPS readings just like a real second board. Without the tick box, the simulator still sends an implement GPS if Implement GPS is on. The simulator also stops turning its wheels at the tractor's own steering lock, uses the real wheelbase and antenna position of the vehicle profile, and never steers a real steer module (a "Bench" button is the one exception, for a steering motor on a desk).
+**Realistic simulator.** The simulated tractor always leans and slips on gentle, average side hills like a real one, and a trailed implement sends its own GPS readings just like a real second board. There is nothing to switch on. The simulator also stops turning its wheels at the tractor's own steering lock, uses the real wheelbase and antenna position of the vehicle profile, and never steers a real steer module (a "Bench" button is the one exception, for a steering motor on a desk).
 
 **The 10x button is a time-lapse.** At 10x the simulator runs time ten times faster at the speed shown, instead of driving the tractor ten times faster, so a whole field can be worked in a tenth of the time with the same U-turns and sections.
 
@@ -113,7 +113,9 @@ This is the biggest feature that is not about the implement GPS. It is brought o
 - *The Windows program tells you why it did not start.* Starting a second copy, or an early crash, now shows a message box instead of doing nothing; crash details go to a file in the temporary folder.
 - *The map no longer stays dark.* If the tablet's graphics surface is taken away (after a lift and turn, for example), the page loads itself again a second later, up to three times in two minutes, and the host's log says so.
 - *Big jobs no longer cut the screen off.* A job with millions of painted cells used to make a connecting screen get too much data at once, so it kept reconnecting ("another screen has control", "no connection"). The painted ground is now sent in compact runs (about 37 KB for a job that was 74 MB).
-- *Tick boxes show the real state.* Network IO › "Steer the tractor for the implement" and the simulator's realistic tick box now show the tap and the host's answer right, instead of staying ticked or flickering back.
+- *Tick boxes show the real state.* Network IO › "Steer the tractor for the implement" now shows the tap and the host's answer right, instead of staying ticked or flickering back.
+- *Room for the map on a small screen.* On a screen smaller than a 10" tablet, the left, right and bottom bars each have a small tab that folds the bar away and brings it back. The AutoSteer button stays when the right bar is folded.
+- *Bars that scroll.* When a bar has more buttons than fit, drag it with a finger. Dragging does not press the button under the finger.
 **Bug reports are saved, not sent.** "Save the Report" writes the dump as a zip that you send to whoever gave you the build; no server is involved.
 
 ### Writing it down

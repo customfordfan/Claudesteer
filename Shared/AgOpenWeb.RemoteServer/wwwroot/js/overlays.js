@@ -491,7 +491,7 @@ const inLauncher = !!(window.external && typeof window.external.sendMessage === 
 // (window.agscreen, WebScreenBridge, from Android 11, where the app hides them).
 const inAndroidApp = !!(window.agscreen && typeof window.agscreen.showBars === 'function');
 // The left bar sits at the screen's edge in the Android app, not beside the camera cut-out (html.android-app, css/panels.css).
-if (inAndroidApp) document.documentElement.classList.add('android-app');
+document.documentElement.classList.toggle('android-app', inAndroidApp);
 document.addEventListener('click', function startFs() {
   document.removeEventListener('click', startFs, true);
   if (inLauncher || inAndroidApp) return;
@@ -923,9 +923,6 @@ function renderSimBar() {
   if (!s || s.simPanelVisible === false) return;
   SIM.enable.classList.toggle('on', !!s.simEnabled);
   SIM.tenx.classList.toggle('on', !!s.sim10x);
-  const real = simRealShown(!!s.simRealistic);
-  SIM.real.checked = real;
-  SIM.real.parentElement.classList.toggle('on', real);
   // Bench test button: only where it can do something (simulator on, a steer module answering).
   // The host drops the choice when either ends, so it is never on while hidden.
   SIM.drive.classList.toggle('show', !!s.simEnabled && !!s.autoSteerOk);
@@ -936,9 +933,6 @@ function renderSimBar() {
     SIM.steer.value = deg;
     SIM.steerVal.textContent = deg.toFixed(1) + '°';
   }
-  // Speed readout, formatted per units (mirrors SimulatorSpeedDisplay). 10x is time-lapse:
-  // the speed shown is the speed driven (fork only); switched off on the Fork Extras page, ten times the speed set.
-  SIM.speedVal.textContent = fmtUnit((s.simSpeedKph || 0) * (s.sim10x && !extraOn(FX.TIME_LAPSE) ? 10 : 1), 'kmh', 1);
   // GPS (teleport) only while sim disabled.
   SIM.gps.disabled = !!s.simEnabled;
   SIM.gps.style.opacity = s.simEnabled ? '0.4' : '1';
@@ -1208,14 +1202,16 @@ const RN = {
   cycle: document.getElementById('rn-cycle'), cycleBack: document.getElementById('rn-cycleback'),
   allLines: document.getElementById('rn-alllines'), autoTrack: document.getElementById('rn-autotrack'), autoTrackI: document.getElementById('rn-autotrack-i'),
   steerI: document.getElementById('rn-steer-i'), readonly: document.getElementById('rn-readonly'),
+  fold: document.getElementById('fold-right'),
 };
 // Swap an icon only when it actually changes (no per-frame churn).
 function rnIcon(img, name) { if (img && !img.src.endsWith(name)) img.src = '/icons/' + name; }
 function renderRightNav() {
   if (!RN.root) return;
   const op = tick && tick.op;
-  if (!op || !scene || !scene.hasField) { RN.root.style.display = 'none'; return; }
+  if (!op || !scene || !scene.hasField) { RN.root.style.display = 'none'; RN.fold.hidden = true; return; }
   RN.root.style.display = 'flex';
+  RN.fold.hidden = false; // shown on a small screen only (js/bar-folds.js)
   // Dim + hint when we don't hold control (buttons are no-ops then; the host also gates).
   RN.root.classList.toggle('locked', !iHoldControl);
   if (RN.readonly) RN.readonly.textContent = iHoldControl ? '' : tr('observing');
