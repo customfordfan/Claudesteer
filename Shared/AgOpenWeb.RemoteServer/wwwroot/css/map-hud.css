@@ -389,21 +389,28 @@ body.maptap #ck { cursor: crosshair; }
 #sectionbar.open { display: flex; }
 #sectionbar.locked { opacity: 0.5; } /* dimmed when this client doesn't hold control */
 #sectionbar .sec-row { display: flex; gap: 3px; }
-/* The collapse button: a small arrow in a gutter at the strip's left edge, out of the flow, so it adds no height
-   (fold / open the section buttons). */
-#sectionbar { position: relative; padding-left: 52px; }
-#sectionbar .sec-handle { position: absolute; left: 4px; top: 0; bottom: 0; width: 44px; padding: 0; margin: 0;
-  background: none; border: 0; cursor: pointer; color: var(--text-muted); font: 700 16px system-ui, sans-serif;
-  display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
-/* The arrow is drawn, not a character: a chevron down while open (fold them), up while folded (bring them back). */
-#sectionbar .sec-handle::before { content: ''; width: 13px; height: 13px; margin-top: -7px;
-  border-right: 3px solid currentColor; border-bottom: 3px solid currentColor; transform: rotate(45deg); }
-#sectionbar.minimized .sec-handle::before { margin-top: 7px; transform: rotate(-135deg); }
-#sectionbar .sec-btn { width: 46px; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
+/* A narrow screen (a phone, a tablet held upright): the strip is never wider than the map, and the section
+   buttons share the width, however many there are. */
+#sectionbar { width: max-content; max-width: calc(100 * var(--vw) - var(--win-sal) - var(--win-sar)); box-sizing: border-box; }
+#sectionbar .sec-row { width: 100%; justify-content: center; }
+/* The collapse button: a tile in a gutter at the strip's left edge, out of the flow, so it adds no height (fold /
+   open the section buttons). Square and edged as a section button, and its mark is made of little sections, so it
+   is not taken for the bar-hiding arrows (js/bar-folds.js). */
+#sectionbar { position: relative; padding-left: 58px; }
+#sectionbar .sec-handle { position: absolute; left: 6px; top: 8px; bottom: 8px; width: 44px; padding: 0; margin: 0;
+  box-sizing: border-box; background: rgba(var(--ov),0.14); border: 2px solid var(--bg-sunken); border-radius: 0;
+  cursor: pointer; color: var(--text); display: flex; align-items: center; justify-content: center;
+  touch-action: manipulation; }
+/* Three little sections: squashed to a line while open (tap: fold them), standing while folded (tap: open them). */
+#sectionbar .sec-handle::before { content: ''; width: 28px; height: 6px;
+  background: linear-gradient(90deg, currentColor 8px, transparent 8px 10px, currentColor 10px 18px,
+    transparent 18px 20px, currentColor 20px); }
+#sectionbar.minimized .sec-handle::before { height: 20px; }
+#sectionbar .sec-btn { width: 46px; min-width: 0; flex-shrink: 1; overflow: hidden; height: 40px; border: 2px solid var(--bg-sunken); border-radius: 0;
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
 /* Folded: each section button shrinks to a bar its own width and colour (the colour is set per button by
    renderSectionBar), so the strip reads as the buttons shrunk to a line. The ISOBUS cells are left out. */
-#sectionbar.minimized { padding: 0 8px 0 52px; gap: 0; min-height: 40px; justify-content: center;
+#sectionbar.minimized { padding: 0 8px 0 58px; gap: 0; min-height: 40px; justify-content: center;
   background: none; border-color: transparent; box-shadow: none; }
 #sectionbar.minimized .sec-iso { display: none; }
 #sectionbar.minimized .sec-row { align-items: center; }
@@ -411,7 +418,7 @@ body.maptap #ck { cursor: crosshair; }
   font-size: 0; color: transparent; pointer-events: none; }
 /* Folded, the stack closes up: no gap between the bottom bar, the strip and the simulator bar. */
 #bottomstack:has(#sectionbar.minimized) { gap: 0; }
-#sectionbar.minimized .sec-handle { width: 44px; }
+#sectionbar.minimized .sec-handle { top: 0; bottom: 0; }
 /* What the ISOBUS implement reports for its own sections, under the buttons (#312). */
 #sectionbar .sec-iso { display: flex; align-items: center; gap: 6px; align-self: stretch; }
 #sectionbar .sec-iso-label { color: var(--text-muted); font: 600 10px system-ui, sans-serif; }
@@ -580,7 +587,11 @@ body.maptap #ck { cursor: crosshair; }
     align-items: stretch; gap: 4px; }
   #simbar { flex-wrap: wrap; justify-content: center; border-radius: 10px 10px 0 0; }
   #simbar .sim-slider { flex: 1 1 120px; min-width: 100px; width: auto; }
-  #sectionbar { max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+  #sectionbar { width: auto; padding-right: 4px; padding-left: 54px; }
+  #sectionbar .sec-handle { left: 4px; }
+  #sectionbar.minimized { padding-right: 4px; padding-left: 54px; }
+  #sectionbar .sec-row { gap: 1px; }
+  #sectionbar .sec-btn { font-size: 10px; border-width: 1px; }
   #bottomnav .bn-bar { box-sizing: border-box; width: 100%; overflow-x: auto; border-radius: 0;
     -webkit-overflow-scrolling: touch; scrollbar-width: none; }
   #bottomnav .bn-bar::-webkit-scrollbar { display: none; }

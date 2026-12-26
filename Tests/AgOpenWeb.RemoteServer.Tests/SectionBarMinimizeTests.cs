@@ -42,6 +42,14 @@ public class SectionBarMinimizeTests
     }
 
     [Test]
+    public void The_section_buttons_squeeze_to_fit_an_upright_screen()
+    {
+        var css = Read("css", "map-hud.css");
+        Assert.That(css, Does.Contain("max-width: calc(100 * var(--vw) - var(--win-sal) - var(--win-sar))"));
+        Assert.That(css, Does.Contain("width: 46px; min-width: 0; flex-shrink: 1;"));
+    }
+
+    [Test]
     public void Folded_the_stack_closes_up_and_the_android_left_bar_keeps_to_the_screens_edge()
     {
         var css = Read("css", "map-hud.css");
