@@ -41,6 +41,16 @@ public class SectionBarMinimizeTests
             Is.GreaterThanOrEqualTo(Px(css, "#sectionbar .sec-handle {", "width") + 4), "clear of the section buttons");
     }
 
+    [Test]
+    public void Folded_the_stack_closes_up_and_the_android_left_bar_keeps_to_the_screens_edge()
+    {
+        var css = Read("css", "map-hud.css");
+        Assert.That(css, Does.Contain("#bottomstack:has(#sectionbar.minimized) { gap: 0; }"));
+        var nav = Read("css", "panels.css");
+        Assert.That(nav, Does.Contain("html.android-app { --nav-l: var(--map-l); }").And.Contain("left: var(--nav-l, var(--sal));"));
+        Assert.That(Read("js", "overlays.js"), Does.Contain("classList.add('android-app')"));
+    }
+
     private static int Px(string css, string rule, string property)
     {
         int at = css.IndexOf(rule, StringComparison.Ordinal);

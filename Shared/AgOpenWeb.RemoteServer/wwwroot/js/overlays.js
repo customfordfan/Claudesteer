@@ -490,6 +490,8 @@ const inLauncher = !!(window.external && typeof window.external.sendMessage === 
 // ignores the Fullscreen API: the button shows and hides Android's bars through the app
 // (window.agscreen, WebScreenBridge, from Android 11, where the app hides them).
 const inAndroidApp = !!(window.agscreen && typeof window.agscreen.showBars === 'function');
+// The left bar sits at the screen's edge in the Android app, not beside the camera cut-out (html.android-app, css/panels.css).
+if (inAndroidApp) document.documentElement.classList.add('android-app');
 document.addEventListener('click', function startFs() {
   document.removeEventListener('click', startFs, true);
   if (inLauncher || inAndroidApp) return;

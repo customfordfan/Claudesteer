@@ -411,12 +411,15 @@ body.maptap #ck { cursor: crosshair; }
   color: #202020; font: 700 13px system-ui, sans-serif; cursor: pointer; padding: 0; }
 /* Folded: each section button shrinks to a bar its own width and colour (the colour is set per button by
    renderSectionBar), so the strip reads as the buttons shrunk to a line. The ISOBUS cells are left out. */
-#sectionbar.minimized { padding: 2px 8px 2px 52px; gap: 0; min-height: 44px; justify-content: center;
+#sectionbar.minimized { padding: 0 8px 0 52px; gap: 0; min-height: 40px; justify-content: center;
   background: none; border-color: transparent; box-shadow: none; }
 #sectionbar.minimized .sec-iso { display: none; }
 #sectionbar.minimized .sec-row { align-items: center; }
 #sectionbar.minimized .sec-btn { height: 5px; min-height: 0; padding: 0; border: 0; border-radius: 0;
   font-size: 0; color: transparent; pointer-events: none; }
+/* Folded, the stack closes up: no gap between the bottom bar, the strip and the simulator bar. */
+#bottomstack:has(#sectionbar.minimized) { gap: 0; }
+#sectionbar.minimized .sec-handle { width: 44px; }
 /* What the ISOBUS implement reports for its own sections, under the buttons (#312). */
 #sectionbar .sec-iso { display: flex; align-items: center; gap: 6px; align-self: stretch; }
 #sectionbar .sec-iso-label { color: var(--text-muted); font: 600 10px system-ui, sans-serif; }
