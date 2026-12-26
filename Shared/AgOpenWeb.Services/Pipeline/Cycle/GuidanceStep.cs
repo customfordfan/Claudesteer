@@ -721,18 +721,6 @@ internal sealed class GuidanceStep
                         : GpsPipelineService.PastEndOfCurveReason;
                     _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
                 }
-                else if (guidanceResult != null && autoSteerEngaged
-                    && track!.IsRow
-                    && _configStore.Guidance.IsAutoSelectRowEnabled
-                    && Math.Abs(guidanceResult.Value.xte) > _configStore.Guidance.RowCaptureDistance)
-                {
-                    // Nearest-row mode: the tractor further from the row than the capture distance
-                    // has lost the row, and AutoSteer goes off.
-                    autoSteerEngaged = false;
-                    autoSteerDisengaged = true;
-                    disengageReason = GpsPipelineService.RowCaptureLostReason;
-                    _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
-                }
                 else if (guidanceResult is { unfitAhead: true })
                 {
                     // A closed track's pass that does not fit ahead: AutoSteer off with the alarm

@@ -160,6 +160,46 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
         });
     }
 
+    [Test]
+    public void AutoSteer_goes_on_from_far_off_with_the_line_shown_kept()
+    {
+        var controller = _sp.GetRequiredService<SureTrackController>();
+        Press("suretrack.guideEnable");
+        Drive(MiddleOfPass(2));
+        var shown = _vm.SelectedTrack;
+        bool goes = false;
+        OnHost(() =>
+        {
+            _vm.State.Vehicle.Easting = -30; // far beyond the capture distance of every pass
+            goes = controller.PrepareEngage();
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(goes, Is.True);
+            Assert.That(_vm.SelectedTrack, Is.SameAs(shown));
+            Assert.That(_told, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void AutoSteer_goes_on_from_far_off_with_no_line_chosen()
+    {
+        var controller = _sp.GetRequiredService<SureTrackController>();
+        bool goes = false;
+        OnHost(() =>
+        {
+            _vm.State.Vehicle.Easting = 130; // 30 m beside the row recorded by hand
+            _vm.State.Vehicle.Northing = 100;
+            _vm.State.Vehicle.Heading = 0;
+            goes = controller.PrepareEngage();
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(goes, Is.True);
+            Assert.That(_vm.SelectedTrack?.Name, Is.EqualTo("Row 1"));
+        });
+    }
+
     // The tractor at an easting, heading north, and the look the controller takes after a fix.
     private void Drive(double e) => OnHost(() =>
     {

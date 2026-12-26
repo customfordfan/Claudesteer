@@ -3403,7 +3403,6 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// <summary>Why AutoSteer went off at the end of an open curve (AgOpenGPS gsGuidanceStopped, gsPastEndOfCurve).</summary>
     public const string PastEndOfCurveReason = "AutoSteer disengaged - past end of curve";
     public const string RowEndReason = "AutoSteer disengaged - end of row";
-    public const string RowCaptureLostReason = "AutoSteer disengaged - lost row capture";
     public const string RowReverseReason = "AutoSteer disengaged - reversing on row";
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
     /// <summary>Why AutoSteer went off before a stretch of a closed track's pass that does not fit

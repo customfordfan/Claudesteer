@@ -10,8 +10,10 @@ buttons (`track.recordRow`) is a curve recording whose Finish makes one row (`tr
 implement while its sections are on (`SureTrackRecorderService`: one row per row of the implement, sampled
 after each GPS cycle). **Chosen**: with *auto-select row* on, the row nearest the tractor within the capture distance and
 heading (`RowSelectionService`, `track.selectNearestRow`), also as AutoSteer goes on (the screen's button,
-`SureTrackController.PrepareEngage`, and any engage by the view model's property change; none in reach takes AutoSteer
-off and says so). **Steered across the width** (`SureTrackGuidanceService`, Phase 4): the row sets are put side by side
+`SureTrackController.PrepareEngage`, and any engage by the view model's property change). **AutoSteer goes on from any
+distance** and steers onto the line, as on an AB line: with none in reach, the row or pass shown is kept, else the
+nearest one within 89° of the heading is taken; only with none at all does AutoSteer stay off and say so. It does not
+go off for being far from the line. **Steered across the width** (`SureTrackGuidanceService`, Phase 4): the row sets are put side by side
 across the field, the seams between two planter passes (the guess rows) are found, and passes centred for the implement
 in use are made (a 12-row combine over 24-row corn), with the alignment, a shift across and stepping pass by pass
 (`suretrack.*`, the lateral and cycle buttons while its passes steer, `OwnsSteering`), drawn on the map
