@@ -125,6 +125,9 @@ namespace AgOpenWeb.Services
         /// <inheritdoc/>
         public event Action<string>? ImplementSentence;
 
+        /// <inheritdoc/>
+        public long TimeLapseInstant { get; set; }
+
         // Realistic roll, pitch and side draft (phase 7b; fork only): the tractor driven by phase 5b's physics.
         private RealisticSimulation? _realistic;
         private bool _isRealistic;

@@ -199,7 +199,7 @@ public sealed class WebBackend
         // The simulator's implement (the sim bar's realistic roll, pitch and side draft, phase 7b; fork only): its board's
         // sentences to the implement's GPS, as a board's on UDP 9990. A rig without the simulator has none.
         var simulator = sp.GetService<IGpsSimulationService>();
-        if (simulator != null) simulator.ImplementSentence += implementGps.TakeSimulated;
+        if (simulator != null) implementGps.AttachSimulator(simulator); // its sentences, stamped with the time-lapse's fix instants
         // The tractor's roll zero by turning round (fork only): it follows the tractor's GPS, and looks at the fixes only
         // while the steer wizard's Roll step or the Tractor Roll Zero card (Tools › Roll Correction, Vehicle › Roll) is
         // shown. A rig without it has none.
@@ -268,7 +268,7 @@ public sealed class WebBackend
         }
         var implementGps = sp.GetRequiredService<Services.Implement.ImplementGpsService>();
         var simulator = sp.GetService<IGpsSimulationService>();
-        if (simulator != null) simulator.ImplementSentence -= implementGps.TakeSimulated;
+        if (simulator != null) implementGps.DetachSimulator(simulator);
         implementGps.Stop();
         sp.GetService<Services.Gps.RadioCorrectionsService>()?.Stop(); // its port let go (fork only)
         sp.GetService<Services.Fields.FieldProgressService>()?.Stop(); // its 1 s timer (fork only)
