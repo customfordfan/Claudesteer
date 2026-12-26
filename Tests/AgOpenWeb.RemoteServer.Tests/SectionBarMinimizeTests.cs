@@ -51,6 +51,13 @@ public class SectionBarMinimizeTests
         Assert.That(Read("js", "overlays.js"), Does.Contain("classList.add('android-app')"));
     }
 
+    [Test]
+    public void The_bottom_bar_and_both_side_bars_scroll_under_a_finger()
+    {
+        Assert.That(Read("css", "map-hud.css"), Does.Contain("overflow-x: auto; overflow-y: hidden;").And.Contain("touch-action: pan-x;"));
+        Assert.That(Read("css", "panels.css"), Does.Contain("#leftnav, #rightnav { touch-action: pan-y;"));
+    }
+
     private static int Px(string css, string rule, string property)
     {
         int at = css.IndexOf(rule, StringComparison.Ordinal);

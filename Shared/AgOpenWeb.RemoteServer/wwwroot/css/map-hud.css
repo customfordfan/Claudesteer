@@ -465,8 +465,12 @@ body.maptap #ck { cursor: crosshair; }
 /* Bar chrome + button look match the left nav (the canonical style). */
 #bottomnav .bn-bar { display: flex; gap: 6px; padding: 8px; border-radius: 10px 10px 0 0;
   background: var(--float-bg); border: 1px solid var(--border-2); border-bottom: 0;
-  box-shadow: 0 6px 20px rgba(0,0,0,0.5); }
-#bottomnav .bn-btn { width: 56px; height: 56px; border: 0; border-radius: 8px; padding: 8px;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.5);
+  /* Too many buttons for the screen: the bar scrolls sideways between the two side bars. */
+  max-width: calc(100 * var(--vw) - 180px - var(--win-sal) - var(--win-sar)); overflow-x: auto; overflow-y: hidden;
+  touch-action: pan-x; overscroll-behavior: contain; scrollbar-width: none; }
+#bottomnav .bn-bar::-webkit-scrollbar { display: none; }
+#bottomnav .bn-btn { flex: none; width: 56px; height: 56px; border: 0; border-radius: 8px; padding: 8px;
   background: rgba(var(--ov),0.08); color: var(--text); cursor: pointer; box-sizing: border-box;
   font: 700 16px system-ui, sans-serif; display: flex; align-items: center; justify-content: center; }
 #bottomnav .bn-btn:hover { background: rgba(var(--ov),0.16); }
