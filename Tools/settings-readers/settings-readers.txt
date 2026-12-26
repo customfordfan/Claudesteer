@@ -1310,7 +1310,6 @@ roll.setZero
 
 row.autoSelect
   writes   GuidanceConfig.IsAutoSelectRowEnabled
-  app      GuidanceStep.Run
   app      SureTrackController.AfterCycle
   app      SureTrackController.BeforeEngage
   page     SceneProjector.BuildAutoSteer -> IsAutoSelectRowEnabled
@@ -1320,7 +1319,6 @@ row.autoSelect
 
 row.captureDistance
   writes   GuidanceConfig.RowCaptureDistance
-  app      GuidanceStep.Run
   app      SureTrackController.AfterCycle
   app      SureTrackController.TryNearest
   page     SceneProjector.BuildAutoSteer -> RowCaptureDistance
@@ -1538,6 +1536,8 @@ tool.defaultSectionWidth
   app      SprayerService.OnUdpDataReceived  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackController.TryNearest  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackController.TryNearest  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -1914,6 +1914,8 @@ tool.numSections
   app      SprayerService.OnUdpDataReceived  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth)
   app      SureTrackController.AfterCycle  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackController.TryNearest  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
+  app      SureTrackController.TryNearest  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.CollectRowSets  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig._sectionWidths > ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ConfigurationStore._numSections > ConfigurationStore.ActualToolWidth)
@@ -2379,6 +2381,7 @@ tool.sectionWidth
   app      SectionControlService.RecalculateSectionPositions  (via ToolConfig.GetSectionWidth)
   app      SprayerService.OnUdpDataReceived  (via ToolConfig.GetSectionWidth)
   app      SureTrackController.AfterCycle  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
+  app      SureTrackController.TryNearest  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.CollectRowSets  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      SureTrackGuidanceService.ComputeInputFingerprint  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
   app      ToolProfilePassWidths.Read  (via ToolConfig.GetSectionWidth > ConfigurationStore.ActualToolWidth)
@@ -3245,7 +3248,7 @@ vehicle.type
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       type: field-builder.js, fields.js, fps-test.js, frame.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
+  js       type: all-lines.js, field-builder.js, fields.js, fps-test.js, frame.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, VehicleProfileJsonService
 
 vehicle.wheelbase
