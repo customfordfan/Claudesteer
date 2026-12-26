@@ -553,7 +553,8 @@ on boot (for an in-cab mini-PC / SBC):
 
 | Device | Download | Install |
 |---|---|---|
-| Android | `agopenweb-android.apk` | sideload |
+| Android, most phones and tablets | `agopenweb-android-small.apk` | sideload |
+| Android, any device | `agopenweb-android.apk` | sideload |
 
 Each download's bundled `README` lists the prerequisites (e.g. the WebView2 Runtime on Windows,
 WebKitGTK on Linux).

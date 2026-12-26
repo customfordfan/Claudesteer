@@ -10,8 +10,10 @@ name: Build Deployment Bundles
 #   - Windows x64: self-contained all-in-one launcher app + Windows Service installer (.zip),
 #     via deploy/windows/package.sh — double-click launcher OR install-service.cmd for a daemon.
 #   - macOS arm64 .dmg, deploy/macos/package.sh, on a Blacksmith macOS runner (below).
-#   - Android: signed APK (the all-in-one launcher / native app), built inline (same steps as
-#     build-and-release.yml's build-android, using the ANDROID_KEYSTORE_BASE64 secret).
+#   - Android: the signed app (the all-in-one launcher / native app), built inline (same steps as
+#     build-and-release.yml's build-android, using the ANDROID_KEYSTORE_BASE64 secret), as two files:
+#     agopenweb-android-small.apk for 64-bit ARM devices only, a third of the size, and
+#     agopenweb-android.apk for any device (the name the app's update check looks for).
 # Each deploy/*/package.sh is the single source of truth; this workflow just runs them on a
 # clean runner (so arm64 / Windows bundles aren't cross-published by hand on a dev Mac). The
 # Windows bundle cross-publishes win-x64 from a Linux runner — no Windows runner needed.
@@ -331,7 +333,7 @@ jobs:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           ARGS=(publish Platforms/AgOpenWeb.Android/AgOpenWeb.Android.csproj
-                -c Release -f net10.0-android -o publish/android)
+                -c Release -f net10.0-android)
           if [ "${{ steps.keystore.outputs.present }}" = "true" ]; then
             ARGS+=(-p:AndroidKeyStore=true
                    "-p:AndroidSigningKeyStore=${{ steps.keystore.outputs.path }}"
@@ -339,20 +341,41 @@ jobs:
                    -p:AndroidSigningStorePass=env:KS_PASS
                    -p:AndroidSigningKeyPass=env:KS_PASS)
           fi
-          dotnet "${ARGS[@]}"
+          dotnet "${ARGS[@]}" -o publish/android
+          # The same app for 64-bit ARM only: nearly every phone and tablet, and a third of the download.
+          dotnet "${ARGS[@]}" -o publish/android-small -p:SmallApk=true
 
-      - name: Collect signed APK
+      - name: Collect signed APKs
         run: |
           mkdir -p dist
-          APK=$(find publish/android -type f -name "*-Signed.apk" | head -1)
-          [ -n "$APK" ] || { echo "No signed APK found!"; exit 1; }
-          cp "$APK" dist/agopenweb-android.apk
+          collect() {
+            APK=$(find "$1" -type f -name "*-Signed.apk" | head -1)
+            [ -n "$APK" ] || { echo "::error::No signed APK in $1"; exit 1; }
+            cp "$APK" "$2"
+          }
+          collect publish/android dist/agopenweb-android.apk
+          collect publish/android-small dist/agopenweb-android-small.apk
+
+      # The download page tells people to start with the small file, so it must be the same app with the
+      # same key (one installs over the other), and each file must hold the processors its name promises.
+      - name: Check the two APKs
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          app() { "$BT/aapt2" dump badging "$1" | grep '^package:'; }
+          abis() { unzip -Z1 "$1" 'lib/*' | cut -d/ -f2 | sort -u | xargs; }
+          signer() { "$BT/apksigner" verify --print-certs "$1" | grep 'certificate SHA-256'; }
+          BIG=dist/agopenweb-android.apk; SMALL=dist/agopenweb-android-small.apk
+          for f in "$BIG" "$SMALL"; do ls -l "$f"; app "$f"; abis "$f"; signer "$f"; done
+          [ "$(abis "$BIG")" = "arm64-v8a armeabi-v7a x86_64" ] || { echo "::error::The any-device APK lacks a processor"; exit 1; }
+          [ "$(abis "$SMALL")" = "arm64-v8a" ] || { echo "::error::The small APK is not for arm64 only"; exit 1; }
+          [ "$(app "$BIG")" = "$(app "$SMALL")" ] || { echo "::error::The two APKs are not the same app and version"; exit 1; }
+          [ "$(signer "$BIG")" = "$(signer "$SMALL")" ] || { echo "::error::The two APKs are signed with different keys"; exit 1; }
 
       - name: Upload bundle artifact
         uses: actions/upload-artifact@v7
         with:
           name: agopenweb-android
-          path: dist/agopenweb-android.apk
+          path: dist/agopenweb-android*.apk
           retention-days: 30
 
   release:
@@ -517,6 +540,10 @@ jobs:
 
             **Version:** ${{ steps.meta.outputs.version }}
 
+            > 📱 **Android phone or tablet:** download **`agopenweb-android-small.apk`**. It works on almost every
+            > device from the last 8 years or so. If Android says the app isn't compatible, download
+            > **`agopenweb-android.apk`** (any device) instead.
+
             Self-contained — no .NET install needed. Pick the set that matches how you'll run it.
             (In every mode the host also serves `http://<host>:5174` on the LAN, so other devices
             connect in a browser.)
@@ -536,7 +563,8 @@ jobs:
             ### 📱 Mobile — all-in-one (host + UI on the device)
             | Device | Download | Install |
             |---|---|---|
-            | Android | `agopenweb-android.apk` | sideload |
+            | Android, most phones and tablets | `agopenweb-android-small.apk` | open it, tap Install |
+            | Android, any device | `agopenweb-android.apk` | open it, tap Install |
 
             See each download's bundled `README` for full prerequisites and details.
 
