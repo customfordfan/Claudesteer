@@ -3245,7 +3245,7 @@ vehicle.type
   page     SceneProjector.ConfigFingerprint
   report   DebugDumpService.BuildConfigSnapshot
   routing  RemoteServerWiring.ApplyConfigSet
-  js       type: field-builder.js, fields.js, fps-test.js, frame.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
+  js       type: all-lines.js, field-builder.js, fields.js, fps-test.js, frame.js, machine-pictures.js, map-draw.js, map-layers.js, network.js, osk.js, tracks.js, vt.js, wizards.js; shown in cfg-controls.js, config-panels.js, index.html, settings-panels.js
   save     AgOpenGpsSettings, ConfigurationService, ProfileJsonServiceV1, ToolProfileJsonService, VehicleProfileJsonService
 
 vehicle.wheelbase
