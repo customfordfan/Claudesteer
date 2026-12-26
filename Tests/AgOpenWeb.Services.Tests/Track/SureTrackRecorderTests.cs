@@ -14,6 +14,7 @@ using AgOpenWeb.Services.GeoJson;
 using AgOpenWeb.Services.Implement;
 using AgOpenWeb.Services.Interfaces;
 using AgOpenWeb.Services.Track;
+using AgOpenWeb.Services.Tool;
 using NSubstitute;
 using NUnit.Framework;
 using TrackModel = AgOpenWeb.Models.Track.Track;
@@ -183,6 +184,43 @@ public class SureTrackRecorderTests
         Assert.That(p1r5.Points[0].Easting, Is.EqualTo(1.905).Within(0.01));
     }
 
+    /// <summary>Tillage driven with the sections on all the way: out north, a U-turn of <paramref name="radius"/>, back
+    /// south beside it.</summary>
+    [TestCase(6.0)]
+    [TestCase(10.0)]
+    public void Turned_about_with_the_sections_on_is_another_pass_without_the_turn(double radius)
+    {
+        var store = new ConfigurationStore { NumSections = 1 };
+        store.Tool.SetSectionWidth(0, 304);
+        store.Tool.RowsPerSection = 4;
+        var pose = new FakeImplementPoseSource();
+        var recorder = new SureTrackRecorderService(store, pose, CreateMockSections(new[]
+            { new SectionControlState { Index = 0, PositionLeft = -1.52, PositionRight = 1.52, IsOn = true } }));
+        recorder.Start();
+        var rows = new List<TrackModel>();
+        void At(double e, double n, double h)
+        {
+            pose.Current = new ImplementPose(e, n, h, IsReady: true);
+            rows.AddRange(recorder.Sample());
+        }
+        for (double n = 0; n <= 100; n += 0.5) At(0, n, 0);
+        for (double a = 0.5 / radius; a < Math.PI; a += 0.5 / radius)
+            At(radius - radius * Math.Cos(a), 100 + radius * Math.Sin(a), a);
+        for (double n = 100; n >= 0; n -= 0.5) At(2 * radius, n, Math.PI);
+        rows.AddRange(recorder.Stop());
+
+        var first = rows.Where(r => r.RowMeta!.SourcePassIndex == 1).SelectMany(r => r.Points).ToList();
+        var second = rows.Where(r => r.RowMeta!.SourcePassIndex == 2).SelectMany(r => r.Points).ToList();
+        Assert.Multiple(() =>
+        {
+            Assert.That(rows, Has.Count.EqualTo(8), "two passes of four rows");
+            Assert.That(first.Max(p => p.Northing), Is.InRange(99, 102), "cut where the turn began");
+            Assert.That(first.Max(p => Math.Abs(p.Easting)), Is.LessThan(1.14 + 0.25));
+            Assert.That(second.Min(p => Math.Abs(p.Easting - 2 * radius)), Is.EqualTo(0.38).Within(0.05));
+            Assert.That(second.Max(p => p.Northing), Is.InRange(88, 101), "from where it ran straight again");
+        });
+    }
+
     [Test]
     public void ShortClutchChatter_UnderMinLengthIsDiscarded()
     {
@@ -205,6 +243,25 @@ public class SureTrackRecorderTests
         Assert.That(rows, Is.Empty);
     }
 
+    /// <summary>An implement mounted on the tractor has its place from the first update, with no heading to settle; a
+    /// towed one waits for its own. Waited for, a mounted implement's rows were never kept.</summary>
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void A_mounted_implement_has_its_place_at_once_and_a_towed_one_once_its_heading_settles(bool towed, bool readyAtOnce)
+    {
+        var store = new ConfigurationStore();
+        store.Tool.IsToolTrailing = towed;
+        store.Tool.IsToolRearFixed = !towed;
+        var tool = new ToolPositionService(store);
+        var source = new ToolPositionImplementPoseSource(tool, store);
+        Assert.That(source.GetCurrentPose().IsReady, Is.False, "no place yet");
+
+        tool.Update(new Vec3(0, 0, 0), 0);
+        Assert.That(source.GetCurrentPose().IsReady, Is.EqualTo(readyAtOnce));
+        for (int i = 1; i <= 60; i++) tool.Update(new Vec3(0, i * 0.3, 0), 0);
+        Assert.That(source.GetCurrentPose().IsReady, Is.True, "18 m on");
+    }
+
     /// <summary>With the implement's own receiver followed, the rows are recorded where it puts the implement, as the
     /// painted area is; without one, at the model's place.</summary>
     [Test]
@@ -213,10 +270,12 @@ public class SureTrackRecorderTests
         var tool = Substitute.For<IToolPositionService>();
         tool.HitchPosition.Returns(new Vec3(100, 50, 0));
         tool.ToolPosition.Returns(new Vec3(100, 44, 0)); // 6 m behind the pin, going north
-        tool.ToolHeading.Returns(0);
+        tool.Pose.Returns(new ToolPose(new Vec3(100, 44, 0), 0, HasPosition: true));
         tool.IsToolPositionReady.Returns(true);
+        var store = new ConfigurationStore();
+        store.Tool.IsToolTrailing = true;
         var heading = new ImplementSectionHeading();
-        var source = new ToolPositionImplementPoseSource(tool, heading);
+        var source = new ToolPositionImplementPoseSource(tool, store, heading);
 
         var model = source.GetCurrentPose();
         Assert.That((model.Easting, model.Northing, model.HeadingRadians), Is.EqualTo((100.0, 44.0, 0.0)));

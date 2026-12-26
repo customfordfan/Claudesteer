@@ -25,8 +25,7 @@ internal sealed class SureTrackPassLines
     /// <summary>A stretch longer than this with no row is a gap in the pass: the path stops and starts again after it.</summary>
     internal const double MaxGapM = 3.5;
     internal const double MinLengthM = 5.0;
-    /// <summary>The recorded rows are thinned to 2 cm each; their mean is better than that, so it is thinned less.</summary>
-    private const double SimplifyM = 0.005;
+    private const double SimplifyM = SureTrackRecorderService.SimplifyToleranceMeters;
     /// <summary>A row is taken for this pass's only this near its place across the implement.</summary>
     private const double MostOffPlaceM = 1.5;
     /// <summary>The path is looked at this far past its ends for rows that reach further.</summary>

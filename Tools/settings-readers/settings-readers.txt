@@ -1357,7 +1357,7 @@ suretrack.avoidGuessRows
 
 suretrack.lateralOffset
   writes   ToolConfig.SureTrackRowLateralOffset
-  app      SureTrackAutoRecord.RowsNow
+  app      JobStripsService.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildAutoSteer -> SureTrackRowLateralOffset
   page     SceneProjector.ConfigFingerprint
@@ -1366,7 +1366,7 @@ suretrack.lateralOffset
 
 suretrack.longitudinalOffset
   writes   ToolConfig.SureTrackRowLongitudinalOffset
-  app      SureTrackAutoRecord.RowsNow
+  app      JobStripsService.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildAutoSteer -> SureTrackRowLongitudinalOffset
   page     SceneProjector.ConfigFingerprint
@@ -2301,7 +2301,7 @@ tool.rowsPerSection
   app      ImplementRows (initializer)
   app      ImplementRows.Count
   app      ImplementRows.Spacing
-  app      SureTrackAutoRecord.RowsNow
+  app      JobStripsService.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildConfig -> RowsPerSection
   page     SceneProjector.ConfigFingerprint

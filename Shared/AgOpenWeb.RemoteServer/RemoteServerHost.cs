@@ -455,13 +455,6 @@ public sealed class RemoteServerHost
     }
     private Func<bool>? _headlandCanUndoProvider;
 
-    public Func<bool>? SureTrackRecordingProvider
-    {
-        get => _broadcaster?.Projector.SureTrackRecordingProvider;
-        set { _sureTrackRecordingProvider = value; if (_broadcaster is not null) _broadcaster.Projector.SureTrackRecordingProvider = value; }
-    }
-    private Func<bool>? _sureTrackRecordingProvider;
-
     public Func<long>? SureTrackGuidanceFingerprintProvider
     {
         get => _broadcaster?.Projector.SureTrackGuidanceFingerprintProvider;
@@ -562,7 +555,6 @@ public sealed class RemoteServerHost
         _broadcaster.ViewPrefsProvider = _viewPrefsProvider;
         _broadcaster.Projector.HeadlandSegsProvider = _headlandSegsProvider;
         _broadcaster.Projector.HeadlandCanUndoProvider = _headlandCanUndoProvider;
-        _broadcaster.Projector.SureTrackRecordingProvider = _sureTrackRecordingProvider;
         _broadcaster.Projector.SureTrackGuidanceFingerprintProvider = _sureTrackGuidanceFingerprintProvider;
         _broadcaster.Projector.SureTrackGuidanceProvider = _sureTrackGuidanceProvider;
         _broadcaster.Projector.HeadingChartProvider = _headingChartProvider;

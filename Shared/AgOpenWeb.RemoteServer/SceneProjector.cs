@@ -50,11 +50,9 @@ public sealed class SceneProjector : System.IDisposable
 
     /// <summary>The headland builder has an edit to undo (#978): the VM's, supplied by the host.</summary>
     public System.Func<bool>? HeadlandCanUndoProvider { get; set; }
-    /// <summary>SureTrack source-pass recording on: supplied by the host.</summary>
-    public System.Func<bool>? SureTrackRecordingProvider { get; set; }
     /// <summary>A change stamp of the SureTrack cross-width guidance, read without allocating.</summary>
     public System.Func<long>? SureTrackGuidanceFingerprintProvider { get; set; }
-    /// <summary>The SureTrack cross-width guidance's passes, guess rows and row sets for the Scene frame.</summary>
+    /// <summary>The SureTrack cross-width guidance's passes, guess rows and jobs for the Scene frame.</summary>
     public System.Func<SureTrackGuidanceSceneDto>? SureTrackGuidanceProvider { get; set; }
     // Heading chart (AgOpenGPS FormGraphHeading): GPS fix-to-fix and IMU-corrected
     // heading, degrees (IMU NaN when there's none). Host-supplied (#111).
@@ -348,13 +346,12 @@ public sealed class SceneProjector : System.IDisposable
             _state.FieldTools.AreaSelection?.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList(),
             tramPasses, tram?.OnPassShown ?? false, tram?.Every ?? 0,
             rowPaths,
-            SureTrackRecordingProvider?.Invoke() ?? false,
-            apg?.ActiveRowSetId ?? "",
+            apg?.JobInUse ?? "",
             apg?.PassCount ?? 0,
             apg?.ActivePassNumber ?? 0,
             apg?.Passes,
             apg?.GuessRowLines,
-            apg?.RowSets);
+            apg?.Jobs);
     }
 
     /// <summary>The simulator's wheel angle as it is driven: held to the tractor's lock (Vehicle &gt; Max Steer
@@ -1344,7 +1341,6 @@ public sealed class SceneProjector : System.IDisposable
         }
         // Undo can become possible, or not, with the list unchanged (the first rename back).
         h = h * 31 + ((HeadlandCanUndoProvider?.Invoke() ?? false) ? 1 : 0);
-        h = h * 31 + ((SureTrackRecordingProvider?.Invoke() ?? false) ? 1 : 0);
         h = h * 31 + (SureTrackGuidanceFingerprintProvider?.Invoke() ?? 0);
         h = h * 31 + (f.ActiveTrack?.Name?.GetHashCode() ?? 0);
 

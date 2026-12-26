@@ -95,17 +95,7 @@ public static class BackendServices
         services.AddSingleton<ISureTrackRecorderService, SureTrackRecorderService>();
         services.AddSingleton<ISureTrackGuidanceService, SureTrackGuidanceService>();
         services.AddSingleton<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(); // SureTrack's commands, beside the view model (started by WebBackend)
-        // SureTrack on by itself with a trusted implement receiver: ImplementGpsService.IsReceiverTrusted (started by WebBackend)
-        services.AddSingleton(sp => new AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord(
-            sp.GetRequiredService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(),
-            sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field,
-            sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().UI,
-            sp.GetRequiredService<AgOpenWeb.Models.Configuration.ConfigurationStore>(),
-            sp.GetRequiredService<IUiDispatcher>(),
-            sp.GetRequiredService<IUiTimerFactory>(),
-            () => sp.GetRequiredService<AgOpenWeb.Services.Implement.ImplementGpsService>()
-                .IsReceiverTrusted(System.Environment.TickCount64),
-            sp.GetService<Microsoft.Extensions.Logging.ILogger<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>>()));
+        services.AddSingleton(JobStrips); // the rows' paths kept by job, for SureTrack (started by WebBackend)
 
         // AutoSteer pipeline service (zero-copy GPS→PGN path)
         services.AddSingleton<IAutoSteerService, AutoSteerService>();
@@ -329,6 +319,13 @@ public static class BackendServices
     public static AgOpenWeb.Services.Fields.TerrainSurfaceService Terrain(System.IServiceProvider sp) =>
         ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Fields.TerrainSurfaceService>(
             sp, sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field);
+
+    /// <summary>The job strips service, given the field and the vehicle, not the whole state.</summary>
+    public static AgOpenWeb.Services.Track.JobStripsService JobStrips(System.IServiceProvider sp)
+    {
+        var state = sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>();
+        return ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Track.JobStripsService>(sp, state.Field, state.Vehicle);
+    }
 
     /// <summary>The field progress service, given the parts of the application's state it reads (the field, the
     /// vehicle, the area selected on the map), not the whole state: a service takes none (ThreadingModelTests).</summary>

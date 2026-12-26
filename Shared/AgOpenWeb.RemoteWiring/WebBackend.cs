@@ -167,17 +167,9 @@ public sealed class WebBackend
             if (vm.ResetNudgeCommand is { } resetNudge) lineNudge.ResetNudge += resetNudge.Execute;
             lineNudge.Start();
         }
-        // SureTrack rows (#292 / #954): picks the row under the tractor as AutoSteer goes on, follows the GPS cycle
-        if (sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>() is { } sureTrack)
-        {   // saved rows in a field that opens: "SureTrack Lines Available - Use Them?" in the view model's dialog
-            sureTrack.Ask += vm.ShowConfirmationDialog;
-            sureTrack.Start();
-        }
-        if (sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>() is { } autoRecord)
-        {   // recording by itself with a trusted implement receiver, told as a toast
-            autoRecord.Notice += vm.ReportFailure;
-            autoRecord.Start();
-        }
+        // Where the implement's rows ran, kept by job, and SureTrack, which makes its lines from them
+        sp.GetService<Services.Track.JobStripsService>()?.Start();
+        sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>()?.Start();
         // The implement's GPS (fork only): its 5 Hz look at its setting, after the pipeline whose fixes it is put
         // beside and before the view model's own start, as when the view model's status tick did it.
         var implementGps = sp.GetRequiredService<Services.Implement.ImplementGpsService>();
@@ -272,12 +264,8 @@ public sealed class WebBackend
         implementGps.Stop();
         sp.GetService<Services.Gps.RadioCorrectionsService>()?.Stop(); // its port let go (fork only)
         sp.GetService<Services.Fields.FieldProgressService>()?.Stop(); // its 1 s timer (fork only)
-        if (sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackAutoRecord>() is { } autoRecord)
-        {   // its 1 s timer stopped and its notice let go of this view model
-            autoRecord.Stop();
-            autoRecord.Notice -= vm.ReportFailure;
-        }
         sp.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>()?.Stop(); // lets go of this view model and the GPS cycle
+        sp.GetService<Services.Track.JobStripsService>()?.Stop(); // the rows under way written to the job
         if (sp.GetService<Services.Track.LineNudgeQuestionService>() is { } lineNudge)
         {   // let go of this view model, which StartServices joined it to
             lineNudge.Stop();
