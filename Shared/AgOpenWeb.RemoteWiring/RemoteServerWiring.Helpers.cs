@@ -226,6 +226,16 @@ public static partial class RemoteServerWiring
     // settings (vehicle dims) take live effect only — the client persists them with a
     // profile.save. Grows as later sub-phases expose more of ConfigurationStore. Runs
     // on the UI thread.
+    /// <summary>SureTrack's passes as the "show all lines" view takes them; none without SureTrack.</summary>
+    private static AgOpenWeb.RemoteServer.SureTrackLinesDto? SureTrackLines(AgOpenWeb.ViewModels.SureTrack.SureTrackLineList? source)
+    {
+        if (source?.Build() is not { } made) return null;
+        var passes = made.Passes.Select(l => new AgOpenWeb.RemoteServer.AllLineDto(l.Index, l.Track.Name, (int)l.Track.Type,
+            l.Visible, l.Active,
+            l.Track.Points.Select(p => new AgOpenWeb.RemoteServer.Vec2Dto(p.Easting, p.Northing)).ToList())).ToList();
+        return new AgOpenWeb.RemoteServer.SureTrackLinesDto(passes, made.RowsCovered);
+    }
+
     private static void ApplyConfigSet(AgOpenWeb.Models.Configuration.ConfigurationStore store,
         AgOpenWeb.Services.Interfaces.IConfigurationService cfg, string key, string val)
     {
