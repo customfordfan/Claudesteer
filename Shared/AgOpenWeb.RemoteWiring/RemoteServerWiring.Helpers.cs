@@ -233,7 +233,7 @@ public static partial class RemoteServerWiring
         var passes = made.Passes.Select(l => new AgOpenWeb.RemoteServer.AllLineDto(l.Index, l.Track.Name, (int)l.Track.Type,
             l.Visible, l.Active,
             l.Track.Points.Select(p => new AgOpenWeb.RemoteServer.Vec2Dto(p.Easting, p.Northing)).ToList())).ToList();
-        return new AgOpenWeb.RemoteServer.SureTrackLinesDto(passes, made.RowsCovered);
+        return new AgOpenWeb.RemoteServer.SureTrackLinesDto(passes, made.RowsCovered, made.Only);
     }
 
     private static void ApplyConfigSet(AgOpenWeb.Models.Configuration.ConfigurationStore store,

@@ -39,7 +39,7 @@ public record AllLineDto(int Index, string Name, int Type, bool Visible, bool Ac
 
 /// <summary>SureTrack's passes for the "show all lines" view (fork only; an index below 0, as they are in no list of the
 /// field's) and the places in the field's track list of the rows they stand for.</summary>
-public record SureTrackLinesDto(IReadOnlyList<AllLineDto> Passes, IReadOnlySet<int> RowsCovered);
+public record SureTrackLinesDto(IReadOnlyList<AllLineDto> Passes, IReadOnlySet<int> RowsCovered, bool Only = false);
 
 /// <summary>One row in the Field Builder Headland tab: index into the VM's HeadlandSegments
 /// list, name, a type label (Line/Curve/Boundary/AlongPasses), the inward offset (m), and Effective

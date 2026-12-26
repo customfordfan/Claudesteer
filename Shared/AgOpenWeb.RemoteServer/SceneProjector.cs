@@ -944,7 +944,8 @@ public sealed class SceneProjector : System.IDisposable
 
     /// <summary>Every saved line to guide on, hidden ones too, each as recorded (fork only: the "show all lines"
     /// view). The index is the line's place in the field's track list, as <see cref="TrackInfoDto"/>'s.
-    /// SureTrack's passes come in place of the rows under them. Called on the host loop, like the other builders.</summary>
+    /// SureTrack's passes come in place of the rows under them, and while they steer only SureTrack lines are
+    /// listed. Called on the host loop, like the other builders.</summary>
     public IReadOnlyList<AllLineDto> BuildAllLines(SureTrackLinesDto? sureTrack = null)
     {
         var list = new List<AllLineDto>();
@@ -953,6 +954,7 @@ public sealed class SceneProjector : System.IDisposable
         {
             var t = all[i];
             if (!t.IsGuidanceTrack || t.Points.Count < 2 || sureTrack?.RowsCovered.Contains(i) == true) continue;
+            if (sureTrack?.Only == true && !t.IsRow) continue;
             list.Add(new AllLineDto(i, t.Name, (int)t.Type, t.IsVisible, t.IsActive,
                 t.Points.Select(p => new Vec2Dto(p.Easting, p.Northing)).ToList()));
         }

@@ -96,4 +96,5 @@ the guidance on if need be and chooses that pass, which is kept until the tracto
 (`SureTrackController.SelectPass`; the nearest took its place at the next fix); engaging AutoSteer still takes the pass
 under the tractor, so it never swings across to another. A hidden set comes grey, *Unhide* shows its rows. No *Delete
 line* on a pass: its rows are deleted on the Tracks screen. A SureTrack is drawn to where its rows end, not run on as an
-AB line. Tests: `SureTrackShowAllLinesTests` (ViewModels), `AllLinesTests` (RemoteServer).
+AB line. While the passes steer (`OwnsSteering`, *Guide With SureTrack*) the view has no AB line or curve, only
+SureTrack's lines (T, 25 Dec 2026). Tests: `SureTrackShowAllLinesTests` (ViewModels), `AllLinesTests` (RemoteServer).

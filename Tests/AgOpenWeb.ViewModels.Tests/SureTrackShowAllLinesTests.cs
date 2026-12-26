@@ -71,6 +71,7 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
             Assert.That(lines.Passes.All(l => l.Index < 0 && l.Visible && !l.Active), Is.True);
             Assert.That(lines.RowsCovered.OrderBy(i => i), Is.EqualTo(Enumerable.Range(1, 24)), "the row recorded by hand is a line of its own");
             Assert.That(Guidance.IsEnabled, Is.False, "looking turns nothing on");
+            Assert.That(lines.Only, Is.False, "AB lines and curves are still listed");
             Assert.That(_vm.SelectedTrack, Is.Null);
         });
     }
@@ -95,6 +96,7 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
         Press("suretrack.guideEnable");
         var lines = Build();
         Assert.That(lines.RowsCovered.OrderBy(i => i), Is.EqualTo(Enumerable.Range(1, 25)), "every row shown is guided over");
+        Assert.That(lines.Only, Is.True, "while the passes steer only SureTrack lines are listed");
         var far = At(lines, MiddleOfPass(2));
 
         Drive(MiddleOfPass(0));

@@ -76,6 +76,21 @@ public class AllLinesTests
     }
 
     [Test]
+    public void While_SureTracks_passes_steer_no_AB_line_or_curve_is_listed()
+    {
+        var state = new ApplicationState();
+        state.Field.Tracks.Add(Line("AB", TrackType.ABLine, true, (9, 0), (9, 100)));
+        state.Field.Tracks.Add(Line("Curve", TrackType.Curve, true, (12, 0), (13, 50), (12, 100)));
+        state.Field.Tracks.Add(Line("Row 1", TrackType.Row, true, (20, 0), (20, 100)));
+        using var projector = Make(state);
+        var pass = new AllLineDto(-1, "Corn Pass 1", (int)TrackType.Row, true, true, new[] { new Vec2Dto(0, 0), new Vec2Dto(0, 100) });
+
+        var lines = projector.BuildAllLines(new SureTrackLinesDto(new[] { pass }, new HashSet<int>(), Only: true));
+
+        Assert.That(lines.Select(l => l.Index), Is.EqualTo(new[] { 2, -1 }).AsCollection);
+    }
+
+    [Test]
     public void A_SureTrack_ends_where_its_rows_end_and_a_pass_has_no_Delete()
     {
         var js = Read("js", "all-lines.js");
