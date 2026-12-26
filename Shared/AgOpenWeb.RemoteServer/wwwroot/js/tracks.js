@@ -192,7 +192,7 @@ function abHint() {
     case 'recordCurve': return recMode === 'pivot'
       ? (driveStep === 0 ? tr('Drive onto the pivot track, then Start') : tr('Drive part of the way round the pivot, then Finish'))
       : recMode === 'row'
-      ? (driveStep === 0 ? tr('Drive to row start, then Set Point A') : tr('Drive along the row to its end, then Set Point B'))
+      ? (driveStep === 0 ? tr('Drive onto the row, then Record') : tr('Drive along the row, then Stop'))
       : (driveStep === 0 ? tr('Drive to A, then Set Point A') : tr('Drive the curve to B, then Set Point B'));
   }
   return '';
@@ -261,15 +261,22 @@ function startDriveAB() {                  // GPS: set A then B at the vehicle
   document.getElementById('draw-setpoint').textContent = tr('Set Point A');
   hintEl.classList.add('show'); setAbHint();
 }
-// A water pivot or finite row is recorded the same way: Start/Point A, drive, Finish/Point B.
+// A water pivot or finite row is recorded the same way: one press, drive, one press.
 let recMode = 'curve'; // 'curve' | 'pivot' | 'row'
+// The set-point button's words for its first and second press. A SureTrack row is only a line: no A and B, no start and
+// finish, on the button or on the map (fork only).
+function recButtonText(second) {
+  if (recMode === 'row') return second ? tr('Stop') : tr('Record');
+  if (recMode === 'pivot') return second ? tr('Finish') : tr('Start');
+  return second ? tr('Set Point B') : tr('Set Point A');
+}
 function startRecordCurve(mode = 'curve') { // GPS: record by driving — Set Start → Set End
   abFlow = 'recordCurve'; driveStep = 0; curveMarks = []; _lastCurveMark = null;
   recMode = mode === true ? 'pivot' : (mode || 'curve');
   // Recording doesn't begin until "Set Start" (deferred track.recordCurve/Pivot/Row), so the operator
   // can position at the start first. The set-point button drives the two-step.
   showAbBar(true, false, false);
-  document.getElementById('draw-setpoint').textContent = recMode === 'pivot' ? tr('Start') : tr('Set Point A');
+  document.getElementById('draw-setpoint').textContent = recButtonText(false);
   hintEl.classList.add('show'); setAbHint();
 }
 // "Bnd. Curve" — tap point A then point B on the boundary, then pick which way round the
@@ -460,17 +467,17 @@ function abSetPoint() {                     // Set-point button — drives Drive
       const recCmd = recMode === 'pivot' ? 'track.recordPivot'
         : recMode === 'row' ? 'track.recordRow' : 'track.recordCurve';
       transport.send(recCmd);
-      driveStep = 1; btn.textContent = recMode === 'pivot' ? tr('Finish') : tr('Set Point B');
+      driveStep = 1; btn.textContent = recButtonText(true);
       const rpA = recPose();
       if (rpA) {
-        drawPts.push(recMode === 'row' ? { e: rpA.e, n: rpA.n } : poseEdgePt()); // labeled "A" endpoint dot (orange)
+        if (recMode !== 'row') drawPts.push(poseEdgePt());   // labeled "A" endpoint dot (orange); a row has none
         _lastCurveMark = { e: rpA.e, n: rpA.n };             // seed green-dot spacing; no dot at A itself
       }
       setAbHint();
     } else {                                // Set Point B → drop the B endpoint + finish
       driveStep = 2;
       const rpB = recPose();
-      if (rpB) drawPts.push(recMode === 'row' ? { e: rpB.e, n: rpB.n } : poseEdgePt()); // labeled "B" endpoint dot (blue)
+      if (rpB && recMode !== 'row') drawPts.push(poseEdgePt()); // labeled "B" endpoint dot (blue); a row has none
       transport.send('track.finishCurve');  // host builds the curve/row/pivot from its recorded points
       setTimeout(() => { if (abFlow === 'recordCurve') endAbFlow(); }, 700);   // show B a beat, then clear
     }

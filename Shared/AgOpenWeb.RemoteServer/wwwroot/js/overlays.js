@@ -297,8 +297,8 @@ const passHud = document.getElementById('pass-hud');
 const passHudLbl = document.getElementById('pass-hud-lbl');
 const passHudTram = document.getElementById('pass-hud-tram'); // the pass shown is a tram pass (fork only)
 function updatePassHud() {
-  // No passes on a contour (#110).
-  if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour) { passHud.style.display = 'none'; return; }
+  // No passes on a contour (#110), and no pass number on a SureTrack line (fork only).
+  if (!tick || !tick.guidanceActive || !tick.op || tick.op.contour || sureTrackLine()) { passHud.style.display = 'none'; return; }
   const pass = tick.op.passNumber | 0;
   const nudgeM = tick.op.nudgeOffset || 0;
   const nudge = Math.round(Math.abs(nudgeM) * (isMetric() ? 100 : 39.3701));
@@ -1236,6 +1236,10 @@ function renderRightNav() {
   RN.allLines.style.display = showPick ? '' : 'none'; // show all lines (fork): js/all-lines.js
   allLinesWatch(op);
   rnIcon(RN.autoTrackI, tick.tools && tick.tools.autoTrack ? 'AutoTrack.png' : 'AutoTrackOff.png');
+  // Dimmed while the SureTrack passes steer: they pick the closest one by themselves, and a press says so (the
+  // host's answer, SureTrackController.RefusesAutoTrack; fork only).
+  const sureTrackSteers = !!scene.sureTrackActiveRowSetId && (scene.sureTrackActivePassNumber > 0 || !(scene.tracks || []).length);
+  RN.autoTrack.classList.toggle('disabled', sureTrackSteers);
   // Name and "n/total" after a cycle tap, like AgOpenGPS's guidance-line label.
   if (activeName !== rnLastTrack) {
     if (rnLastTrack !== null && Date.now() - rnCycleAt < 2000) {

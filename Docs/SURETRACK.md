@@ -70,3 +70,30 @@ recorded rows' own spacing, `ImplementRows.Covered`), so a sprayer or a header n
 recorded one by one carry no spacing, and it is measured between them (`SureTrackGuidanceService.MeasuredSpacing`). The
 page shows the count and the spacing on Tool › Sections, in cm or inches as the units are set (`implementRowsText`). A
 tool profile's `autoPath...` settings from before the rename are left unread.
+
+**No A and B on a SureTrack line, and Auto Track refused while its passes steer** (T, 26 Dec 2026: "SureTracks shouldn't
+show an A and a B. They aren't ab lines"). The active line's red A and cyan B (`activeAbPoints` in `js/map-draw.js`) are
+not drawn for a line of the row type, a pass made from the rows or a row steered by itself; a single row being recorded
+has no end dots and no letters, only its trail, and its button says *Record*, then *Stop* (`recButtonText` in
+`js/tracks.js`). While the passes steer (`OwnsSteering`) the Auto Track button is dimmed
+and a press is refused with *Not available while "Guide With SureTrack" is active*
+(`SureTrackController.RefusesAutoTrack`): it picks among the field's lines, and the closest pass is chosen by itself. It
+went on and was taken off at the next fix with nothing said. With another line chosen over the passes it works as always.
+Tests: `SureTrackNoAbLettersTests` (RemoteServer), `SureTrackAutoTrackTests` (ViewModels).
+
+**A SureTrack line is a plain line** (T, 25 Dec 2026: "no dots, no number, no letters. Just a line"). While the line in
+use is a row or a pass made from rows (`sureTrackLine` in `js/map-draw.js`), it is drawn in cyan over black, by day and
+by night, so it is told from an AB line or a curve (magenta). It has no A and B, no goal point, no purple reference
+under it, is not run on past its ends, and there is no pass number under the light bar. The other passes and the
+guess-row seams are plain thin lines, no dashes. Tests: `SureTrackNoAbLettersTests`.
+
+**SureTrack in *Show all lines*** (T, 26 Dec 2026). The view listed every planted row and none of the lines driven.
+`SureTrackLineList` (`ViewModels/SureTrack`) gives it the passes in their place: those guiding now, and for rows not
+guided over, the ones that would be made for the implement in use, with nothing switched on by looking. Rows recorded one
+by one stay lines of their own while the guidance is off. A pass goes to the page with an index below 0, as it is in no
+list of the field's (`track.pickAny|-3`, `track.setVisible|-3,1`; the last list sent says which it is). *Use line* turns
+the guidance on if need be and chooses that pass, which is kept until the tractor is on it
+(`SureTrackController.SelectPass`; the nearest took its place at the next fix); engaging AutoSteer still takes the pass
+under the tractor, so it never swings across to another. A hidden set comes grey, *Unhide* shows its rows. No *Delete
+line* on a pass: its rows are deleted on the Tracks screen. A SureTrack is drawn to where its rows end, not run on as an
+AB line. Tests: `SureTrackShowAllLinesTests` (ViewModels), `AllLinesTests` (RemoteServer).

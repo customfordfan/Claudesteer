@@ -840,6 +840,19 @@ internal sealed class GuidanceStep
             _guidanceWorking.HowManyPathsAway = nearestPass;
             passNumber = nearestPass;
         }
+        else if (!contourOn && recordedPath == null && !autoSteerEngaged && noPassOffset && hasTrack
+            && displayTrack is { Points.Count: >= 2 })
+        {
+            // A line with no passes beside it (a SureTrack row or pass, a boundary-follow line): the light bar shows
+            // the distance to it with AutoSteer off too, as to any other line (fork only). No pass is picked.
+            double xte = CalculatePerpendicularDistance(displayTrack, driftedEasting, driftedNorthing);
+            if (!_guidanceWorking.IsHeadingSameWay) xte = -xte;
+            crossTrackError = xte;
+            _xteToPass = true;
+            _lastLineXte = xte;
+            _lastLineHeadingOffDeg = double.NaN;
+            _autoSteerService.UpdateGuidanceResults(0, xte);
+        }
 
         // Phase D D2: write cycle-local guidance outputs into _guidanceWorking
         // so BuildGuidanceSnapshot can read them uniformly. D3 will make the

@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Services.Interfaces;
@@ -40,6 +41,7 @@ public sealed class SureTrackController
     private bool _started;
     private bool _recordingRow;
     private bool _picking;
+    private Track? _pickedPass; // chosen by hand from the map: kept until the tractor is on it
     private bool _offerPending; // a field just opened with rows in it: asked once nothing else is shown
 
     public SureTrackController(
@@ -146,7 +148,7 @@ public sealed class SureTrackController
     {
         _vm.StartCurveRecordingCommand?.Execute(null);
         _recordingRow = _vm.IsRecordingCurve;
-        if (_recordingRow) _vm.StatusMessage = "Row: drive along the row, then Finish";
+        if (_recordingRow) _vm.StatusMessage = "Row: drive along the row, then Stop";
     }
 
     /// <summary>Whether the curve being recorded is a row (its Finish makes a row, not a curve).</summary>
@@ -289,6 +291,18 @@ public sealed class SureTrackController
     public bool OwnsSteering => _guidance.IsEnabled && (_vm.SelectedTrack == null || _guidance.OwnsTrack(_vm.SelectedTrack));
 
     /// <summary>
+    /// The Auto Track button while the passes steer: refused, and the operator told why. Auto Track picks among the
+    /// field's lines, and the closest pass is already chosen by itself. With another line chosen over the passes it
+    /// works as always.
+    /// </summary>
+    public bool RefusesAutoTrack()
+    {
+        if (!OwnsSteering) return false;
+        _vm.ReportFailure(OperatorText.Say("Not available while \"Guide With SureTrack\" is active").Wire);
+        return true;
+    }
+
+    /// <summary>
     /// A lateral move or the line cycle button while the passes steer: the next pass that way.
     /// <paramref name="right"/> is the driver's right (the pass order runs along the row set, so
     /// driving it the other way round the sides change).
@@ -308,6 +322,18 @@ public sealed class SureTrackController
         if (ReferenceEquals(next.Track, _vm.SelectedTrack)) return;
         ChangeTrack(next.Track, "SureTrack pass changed");
         _vm.StatusMessage = $"Active pass: {next.Track.Name}";
+    }
+
+    /// <summary>A pass the operator picked on the map: chosen, and kept until the tractor gets to it (the nearest pass
+    /// would take its place at the next fix). False when the guidance is off or it is none of its passes.</summary>
+    public bool SelectPass(Track pass)
+    {
+        if (!_guidance.OwnsTrack(pass)) return false;
+        ChangeTrack(pass, "SureTrack pass changed");
+        _vm.IsAutoTrackEnabled = false; // Auto Track picks among the saved tracks, which the passes are not
+        _pickedPass = pass;
+        _vm.StatusMessage = $"Active pass: {pass.Name}";
+        return true;
     }
 
     /// <summary>An SureTrack setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>
@@ -374,6 +400,12 @@ public sealed class SureTrackController
             v.Heading * Math.PI / 180.0,
             Math.Max(_store.Guidance.RowCaptureDistance, _store.ActualToolWidth),
             _store.Guidance.RowCaptureHeadingDegrees);
+        if (_pickedPass != null)
+        {
+            bool waiting = ReferenceEquals(_pickedPass, _vm.SelectedTrack) && !ReferenceEquals(found?.Track, _pickedPass);
+            if (waiting) return;
+            _pickedPass = null; // the tractor is on it, or another was chosen
+        }
         if (found is { } f && !ReferenceEquals(f.Track, _vm.SelectedTrack)) _vm.SelectedTrack = f.Track;
     }
 
@@ -393,6 +425,7 @@ public sealed class SureTrackController
         // The field closed: its rows went with it.
         if (_recorder.IsRecording) _logger?.LogInformation("[SureTrack] Field closed while recording a row set: recording dropped");
         _recorder.Reset();
+        _pickedPass = null;
         _guidance.Reset();
         _rows.Invalidate();
     }
