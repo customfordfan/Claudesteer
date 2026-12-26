@@ -573,3 +573,17 @@ body.maptap #ck { cursor: crosshair; }
 #rn-alllines.on { box-shadow: 0 0 0 3px rgb(255,226,60); }
 #dlgc-ok.danger { background: #b02a2a !important; border-color: #e66e6e !important; color: #fff !important; }
 #al-use.al-off, #al-delete.al-off { opacity: 0.4; }
+
+/* Phones (narrow screens): the bottom bars use the whole width, and what does not fit scrolls or wraps
+   instead of running off the screen. Layout only; wider screens are untouched. */
+@media (max-width: 700px) {
+  #bottomstack { left: var(--map-l, 0px); right: var(--map-r, 0px); transform: none;
+    align-items: stretch; gap: 4px; }
+  #simbar { flex-wrap: wrap; justify-content: center; border-radius: 10px 10px 0 0; }
+  #simbar .sim-slider { flex: 1 1 120px; min-width: 100px; width: auto; }
+  #sectionbar { max-width: 100%; box-sizing: border-box; overflow-x: auto; }
+  #bottomnav .bn-bar { box-sizing: border-box; width: 100%; overflow-x: auto; border-radius: 0;
+    -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  #bottomnav .bn-bar::-webkit-scrollbar { display: none; }
+  #bottomnav .bn-btn { flex: 0 0 auto; width: 52px; height: 52px; padding: 6px; }
+}
