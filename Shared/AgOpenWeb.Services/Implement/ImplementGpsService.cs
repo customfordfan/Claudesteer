@@ -189,6 +189,13 @@ public sealed class ImplementGpsService : IDisposable
     private readonly ISectionControlService? _sectionControl;   // its work side's shift, for the place told (fork #654)
     private double _sectionsLastE = double.NaN, _sectionsLastN = double.NaN;
     private bool _sectionsFollowing;              // at the last step: for the log, which says each change
+    private readonly IAudioService? _audio;
+    private readonly ImplementReceiverSensor _receiverSensor;
+    private readonly IReadOnlyList<DataQuality.IDataSensor> _dataSensors;
+    private int _receiverDrops;                   // times the sections stopped following it, the option still on
+    private long _lastCycleMs;                    // the last tractor fix (OnCycle)
+    private bool _forgetting;                     // the measures are being let go: not the receiver's drop-out
+    private long _receiverGraceUntilMs;
     // why the newest fix of the implement's looked at was not followed (None: taken), for Network IO and the log, and
     // that fix's receiver time (ms of the day; -1 none yet): an older one drained after it (a copy come late by a second
     // link) does not give its reason (Sourcery on fork #654)
@@ -213,10 +220,14 @@ public sealed class ImplementGpsService : IDisposable
         IConfigurationService? configService = null,
         ImplementSectionHeading? sectionHeading = null,
         ISectionControlService? sectionControl = null,
-        IGpsPipelineService? pipeline = null)
+        IGpsPipelineService? pipeline = null,
+        IAudioService? audio = null)
     {
+        _audio = audio;
         _pipeline = pipeline;
         _sensors = new ImplementGpsSensors(() => configStore.Connections.GpsUpdateRate);
+        _receiverSensor = new ImplementReceiverSensor(ReceiverLook, SoundReceiverAlarm);
+        _dataSensors = new List<DataQuality.IDataSensor>(_sensors.Sensors) { _receiverSensor };
         _configStore = configStore;
         _configService = configService;
         _sectionHeading = sectionHeading;
@@ -487,7 +498,33 @@ public sealed class ImplementGpsService : IDisposable
         simulated && _steerLink is { } link ? fix => link.Heard(fix, simulated: true) : _steerHeard;
 
     /// <summary>The sensors on the board's data, for the data quality monitor (silent, not judged, with no board heard).</summary>
-    public IReadOnlyList<DataQuality.IDataSensor> DataSensors => _sensors.Sensors;
+    public IReadOnlyList<DataQuality.IDataSensor> DataSensors => _dataSensors;
+
+    // For the receiver sensor (host loop, once a second). A trailed implement's position is used when the sections follow
+    // it; with no plane or no tractor fix to pair it with there is nothing to follow, and only hearing it is judged.
+    private ImplementReceiverLook ReceiverLook()
+    {
+        long now = Environment.TickCount64;
+        bool trailed = RigGeometry.Mount(_configStore.Tool) == ToolMount.Trailing;
+        if (!_configStore.Connections.ImplementGpsEnabled || _stopping)
+            return new ImplementReceiverLook(false, false, _receiverDrops, null, trailed);
+        string? problem = null;
+        if (_receiver?.Error is { } error) problem = error;
+        else if (_liveFixMs == 0 || now - _liveFixMs >= HeardForMs) problem = "no position from it";
+        else if (SectionsOn() && now >= _receiverGraceUntilMs && _plane != null && _lastCycleMs != 0
+            && now - _lastCycleMs < HeardForMs && !_sections.Following)
+            problem = SectionsWhyText(SectionsWhyNow(true, false));
+        return new ImplementReceiverLook(true, problem == null, _receiverDrops, problem, trailed);
+    }
+
+    private const long HeardForMs = 2000;
+
+    private void SoundReceiverAlarm()
+    {
+        _logger.LogWarning("[ImplementGps] The implement receiver's position is not used");
+        try { _audio?.Play(SoundEffect.RtkLost); }
+        catch (Exception ex) { _logger.LogWarning(ex, "[ImplementGps] The alarm could not be played"); }
+    }
 
     // The simulator is no longer the GPS source: everything of its implement goes at the first look, whichever comes
     // first (the tractor's fix, the work switch's, the 5 Hz one), and the port is the real board's again.
@@ -591,12 +628,22 @@ public sealed class ImplementGpsService : IDisposable
         _view = ImplementGpsView.Off;
     }
 
+    // Another field, implement or session let go of the measures, not the receiver: no drop-out, and time to follow it
+    // again before it is called one.
+    private void PublishLetGo(long now)
+    {
+        _receiverGraceUntilMs = now + HeardForMs;
+        _forgetting = true;
+        PublishSections(now);
+        _forgetting = false;
+    }
+
     private void ForgetSectionMeasures(long now)
     {
         bool shown = _sections.Following || _sections.HasTaken || !double.IsNaN(_sections.MeasuredDeg);
         _sections.ForgetMeasures();
         ForgetSectionsWhy();
-        if (shown) PublishSections(now);
+        if (shown) PublishLetGo(now);
     }
     /// <summary>The board's WORK input now: what its last sentence said, with a position or without one (a board whose
     /// receiver sees no satellites still says whether the implement is in work), and not known once nothing was heard
@@ -706,6 +753,7 @@ public sealed class ImplementGpsService : IDisposable
     /// file (<c>tractor_fix</c>), so a reader can leave such rows out.</remarks>
     public void OnCycle(GpsCycleResult result)
     {
+        _lastCycleMs = Environment.TickCount64;
         OwnerThread.Assert(_dispatcher, "The implement GPS's tractor fixes");
         LeaveTheSimulator();
         // A cycle that started before another field's plane was pushed (SetLocalPlane) finishes in the last plane's
@@ -938,7 +986,7 @@ public sealed class ImplementGpsService : IDisposable
         _sections.Reset();
         ForgetSectionsWhy();
         _sectionHeading.Forget();
-        if (shown) PublishSections(Environment.TickCount64);
+        if (shown) PublishLetGo(Environment.TickCount64);
     }
 
     /// <summary>The turn handed to the control tick and the view for Network IO. <i>On</i> only with the option and
@@ -973,6 +1021,7 @@ public sealed class ImplementGpsService : IDisposable
         _sectionsView = new ImplementSectionsView(on, following, diffDeg, across, now, why,
             _configStore.ActiveToolProfileName ?? "");
         if (following == _sectionsFollowing) return;
+        if (!following && on && !_forgetting) _receiverDrops++;
         _sectionsFollowing = following;
         if (following)
             _logger.LogInformation("[ImplementGps] Sections and painting by the implement's GPS (measured {Diff:0.0} deg off the model)",

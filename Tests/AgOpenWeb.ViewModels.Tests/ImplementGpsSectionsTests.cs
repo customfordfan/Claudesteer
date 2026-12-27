@@ -9,6 +9,7 @@ using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.GPS;
 using AgOpenWeb.Models.State;
+using AgOpenWeb.Services.DataQuality;
 using AgOpenWeb.Services;
 using AgOpenWeb.Services.Implement;
 using AgOpenWeb.Services.Interfaces;
@@ -142,6 +143,26 @@ public class ImplementGpsSectionsTests
             Assert.That(v.DiffDeg, Is.EqualTo(LeftEightCmDeg).Within(0.01));
             Assert.That(v.AcrossM, Is.EqualTo(-0.08).Within(0.001), "8 cm left of the model, as its GPS says");
         });
+    }
+
+    // T: "If the implement receiver drops out warn the user. Never silently accept a fault"
+    [Test]
+    public void The_implements_receiver_dropping_out_is_a_fault_the_monitor_tells()
+    {
+        var monitor = new DataQualityMonitor();
+        foreach (var sensor in _service.DataSensors) monitor.Add(sensor);
+        var told = new List<string>();
+        monitor.Changed += (sensor, _, change) => { if (sensor.Name == "Implement receiver") told.Add($"{change}: {sensor.Describe()}"); };
+        long At(double s) => (long)((100 + s) * System.Diagnostics.Stopwatch.Frequency);
+
+        for (int t = 0; t < 10; t++) DriveNow(t, -0.08, 4);
+        monitor.Judge(At(0));
+        Assert.That(told, Is.Empty);
+
+        for (int t = 10; t < 25; t++) DriveNow(t, -0.08, 1);   // the board on plain GPS
+        monitor.Judge(At(1));
+
+        Assert.That(told, Is.EqualTo(new[] { "FaultBegan: a receiver is not RTK fixed" }));
     }
 
     [Test]

@@ -43,7 +43,7 @@ with a trailed implement's own receiver followed, the rows are where it measures
 across the tractor's pivot and heading by the sections, which carry the implement's sideways offset, and the rows'
 ahead or behind setting is not added. So without a receiver a towed implement's cut inside a bend or slide down a slope
 is not in its strips. A receiver lost part way goes on from the tractor, the smoothing below easing the change over 5 m
-either side. Once the receiver has been RTK fixed only RTK fixes are
+either side, and the operator is warned with an alarm (GPS_RECEIVERS.md, *A receiver that drops out*). Once the receiver has been RTK fixed only RTK fixes are
 recorded; a poor fix leaves a gap and does not begin another pass. A turn driven with the sections on ends the pass where
 the turn began. A job gone on with adds to its own strips; *Delete Applied Area* deletes them with the painted area.
 **Chosen**: the last button of the Tracks window's row (`#trk-suretrack`) opens *SureTrack Lines* in the place of the AB

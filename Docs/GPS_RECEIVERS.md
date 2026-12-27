@@ -146,6 +146,13 @@ position times* (is each newer than the last), *Implement GPS position rate* (as
 second at most) and *Implement GPS sentences* (do they arrive whole). A fault is told once, is in System Data, the log
 (`[Data] ...`) and a bug report. They only warn: what the steering can't use stops it by its own rules (below).
 
+**A receiver that drops out is never passed over** (T, 27 Dec 2026). With Implement GPS on, a fifth sensor, *Implement
+receiver* (`ImplementReceiverSensor`), asks whether the board's position is heard and, for a trailed implement in an open
+field, followed. When it stops (silent for 2 s, not RTK fixed, no fix at the tractor's instant, the port not open) the
+operator is told why, once, with the RTK lost alarm, and told again when it has been back for 3 s. A drop-out that
+ends before anyone looks is told too, and so is a receiver not usable 10 s after it was meant to be. Another field or
+implement letting go of the measures is not a drop-out.
+
 **The measures** (the three antenna measures are in Tool › Hitch › *Implement GPS antenna*, with the implement's other settings, shown with Implement GPS on, in the units the app is set to (only that system is shown: one box in metres, or a feet box and an inches box) and kept in metres; the rest are in Network IO › Implement GPS). Switching Implement GPS on in Network IO shows a reminder to set the antenna measures, with a button that opens Tool › Hitch:
 
 | Setting | What |
