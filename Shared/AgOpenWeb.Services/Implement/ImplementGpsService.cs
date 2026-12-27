@@ -952,7 +952,8 @@ public sealed class ImplementGpsService : IDisposable
     /// for a switch back on: the tick eases from where it is to that, never a step.</remarks>
     private void PublishSections(long now)
     {
-        _sectionHeading!.Set(SectionsOn() ? _sections.DiffDeg * Math.PI / 180.0 : 0, now);
+        bool followed = SectionsOn() && _sections.Following;
+        _sectionHeading!.Set(followed ? _sections.DiffDeg * Math.PI / 180.0 : 0, now, followed);
         PublishSectionsView(now);
     }
 

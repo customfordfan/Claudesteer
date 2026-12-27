@@ -243,42 +243,46 @@ public class SureTrackRecorderTests
         Assert.That(rows, Is.Empty);
     }
 
-    /// <summary>An implement mounted on the tractor has its place from the first update, with no heading to settle; a
-    /// towed one waits for its own. Waited for, a mounted implement's rows were never kept.</summary>
-    [TestCase(false, true)]
-    [TestCase(true, false)]
-    public void A_mounted_implement_has_its_place_at_once_and_a_towed_one_once_its_heading_settles(bool towed, bool readyAtOnce)
+    /// <summary>With no implement receiver the strips are recorded from the tractor, as contour strips were: its pivot
+    /// and heading from the first update, whatever hangs behind it, and never the place calculated for the implement.</summary>
+    [TestCase(false)]
+    [TestCase(true)]
+    public void With_no_implement_receiver_the_place_is_the_tractors(bool towed)
     {
         var store = new ConfigurationStore();
         store.Tool.IsToolTrailing = towed;
         store.Tool.IsToolRearFixed = !towed;
         var tool = new ToolPositionService(store);
-        var source = new ToolPositionImplementPoseSource(tool, store);
+        var source = new ToolPositionImplementPoseSource(tool, new ImplementSectionHeading(store));
         Assert.That(source.GetCurrentPose().IsReady, Is.False, "no place yet");
 
-        tool.Update(new Vec3(0, 0, 0), 0);
-        Assert.That(source.GetCurrentPose().IsReady, Is.EqualTo(readyAtOnce));
-        for (int i = 1; i <= 60; i++) tool.Update(new Vec3(0, i * 0.3, 0), 0);
-        Assert.That(source.GetCurrentPose().IsReady, Is.True, "18 m on");
+        tool.Update(new Vec3(3, 4, 0), 0.5);
+        var first = source.GetCurrentPose();
+        Assert.That(first, Is.EqualTo(new ImplementPose(3, 4, 0.5, true, FromTractor: true)));
+
+        // Round a bend the implement trails inside the tractor: the strip stays on the tractor's way.
+        for (int i = 1; i <= 60; i++) tool.Update(new Vec3(10 * Math.Sin(i * 0.03), 10 * Math.Cos(i * 0.03), 0), Math.PI / 2 + i * 0.03);
+        var bend = source.GetCurrentPose();
+        Assert.That(new[] { bend.Easting, bend.Northing }, Is.EqualTo(new[] { 10 * Math.Sin(1.8), 10 * Math.Cos(1.8) }).Within(1e-9));
     }
 
     /// <summary>With the implement's own receiver followed, the rows are recorded where it puts the implement, as the
-    /// painted area is; without one, at the model's place.</summary>
+    /// painted area is, even measured dead in line with the model; lost, they are recorded from the tractor.</summary>
     [Test]
     public void The_rows_are_recorded_where_the_implements_receiver_puts_them()
     {
         var tool = Substitute.For<IToolPositionService>();
         tool.HitchPosition.Returns(new Vec3(100, 50, 0));
         tool.ToolPosition.Returns(new Vec3(100, 44, 0)); // 6 m behind the pin, going north
-        tool.Pose.Returns(new ToolPose(new Vec3(100, 44, 0), 0, HasPosition: true));
+        tool.Pose.Returns(new ToolPose(new Vec3(100, 44, 0), 0, HasPosition: true) { Pivot = new Vec3(100, 51, 0) });
         tool.IsToolPositionReady.Returns(true);
         var store = new ConfigurationStore();
         store.Tool.IsToolTrailing = true;
         var heading = new ImplementSectionHeading();
-        var source = new ToolPositionImplementPoseSource(tool, store, heading);
+        var source = new ToolPositionImplementPoseSource(tool, heading);
 
-        var model = source.GetCurrentPose();
-        Assert.That((model.Easting, model.Northing, model.HeadingRadians), Is.EqualTo((100.0, 44.0, 0.0)));
+        var none = source.GetCurrentPose();
+        Assert.That((none.Easting, none.Northing, none.FromTractor), Is.EqualTo((100.0, 51.0, true)));
 
         // Slid downhill to the left: the implement's receiver has it turned 2 degrees about the pin.
         long now = Environment.TickCount64;
@@ -290,8 +294,38 @@ public class SureTrackRecorderTests
             Assert.That(real.Easting, Is.EqualTo(100 - 6 * Math.Sin(2.0 * Math.PI / 180)).Within(1e-9), "21 cm to the left");
             Assert.That(real.Northing, Is.EqualTo(50 - 6 * Math.Cos(2.0 * Math.PI / 180)).Within(1e-9));
             Assert.That(real.HeadingRadians, Is.EqualTo(2.0 * Math.PI / 180).Within(1e-9));
-            Assert.That(real.IsReady, Is.True);
+            Assert.That(real.IsReady && !real.FromTractor, Is.True);
         });
+
+        heading.Set(0, now, followed: true); // measured in line with the model: still the implement's
+        heading.Place(tool.HitchPosition, tool.ToolPosition, 0, 2, now);
+        Assert.That(source.GetCurrentPose(), Is.EqualTo(new ImplementPose(100, 44, 0, true)));
+
+        heading.Set(0, now); // the receiver lost
+        heading.Place(tool.HitchPosition, tool.ToolPosition, 0, 2, now);
+        Assert.That(source.GetCurrentPose().FromTractor, Is.True);
+        heading.Set(0.03, now);
+        heading.Place(tool.HitchPosition, tool.ToolPosition, 0, 2, now + ImplementSectionHeading.StaleMs + 1);
+        Assert.That(source.GetCurrentPose().FromTractor, Is.True, "a turn gone stale");
+    }
+
+    /// <summary>The rows' ahead or behind is measured from the implement: from the tractor's place it is not added.</summary>
+    [TestCase(false, 12.0)]
+    [TestCase(true, 10.0)]
+    public void Ahead_or_behind_is_added_to_the_implements_place_only(bool fromTractor, double firstNorthing)
+    {
+        var store = new ConfigurationStore { NumSections = 1 };
+        store.Tool.SureTrackRowLongitudinalOffset = 2;
+        var pose = new FakeImplementPoseSource();
+        var sections = CreateMockSections(new[] { new SectionControlState { Index = 0, PositionLeft = -1, PositionRight = 1, IsOn = true } });
+        var recorder = new SureTrackRecorderService(store, pose, sections);
+        recorder.Start();
+        for (int i = 0; i <= 20; i++)
+        {
+            pose.Current = new ImplementPose(0, 10 + i, 0, true, fromTractor);
+            recorder.Sample();
+        }
+        Assert.That(recorder.Stop()[0].Points[0].Northing, Is.EqualTo(firstNorthing).Within(0.01));
     }
 
     [Test]

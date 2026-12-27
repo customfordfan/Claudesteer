@@ -36,7 +36,7 @@ A field is a folder named after the field, under the user's Fields folder (defau
 | `agshare.txt` | The AgShare field GUID this folder came from or was uploaded to | Text, one GUID | Write on download |
 | `jobs/<task>/job.json` | One job (work session) on the field | JSON | Parse and carry |
 | `jobs/<task>/coverage/` | That job's worked area | Tiles (section 5) | Carry; decode to display |
-| `jobs/<task>/strips.geojsonl` | Where each row of that job's implement ran (fork only; section 5) | GeoJSON, a feature a line | Parse or carry |
+| `jobs/<task>/strips.geojsonl` | Where each row of that job's implement worked (fork only; section 5) | GeoJSON, a feature a line | Parse or carry |
 
 A folder may still contain AgOpenGPS files (`Field.txt`, `Boundary.txt`, `TrackLines.txt` and so on) until AgOpenWeb next opens it, at which point they are imported and deleted. AgShare should never write them into an AgOpenWeb field folder.
 
@@ -184,7 +184,7 @@ A job's worked area is stored as square binary tiles on the field's plane grid: 
 ```text
 <field>/jobs/<task>/
   job.json
-  strips.geojsonl         where each row ran (fork only)
+  strips.geojsonl         where each row worked (fork only)
   coverage/
     manifest.json         written last; switches the display folder
     d/<tx>_<ty>.tile      detection: 1024 x 1024 cells at 0.1 m (102.4 m square)
@@ -206,7 +206,7 @@ AgOpenWeb works with one tool and writes a chain of one; a reader should accept 
 
 ### strips.geojsonl
 
-Fork only. The lines a later implement is steered along (SureTrack). One GeoJSON `Feature` a line, only ever added to as passes are finished: a `LineString` (longitude, latitude, 9 decimals) for each row of the implement on one pass, in the order it was driven, while that row's section was on. The points are not evenly spaced: those a straight line passes within 1 mm of are left out. `properties`: `run` (one opening of the job, unique) and `pass` (its number in that run, from 1), `row` (its place on the implement from the left, from 0), `rows` (the implement's), `spacing` (metres between rows), `rowsPerSection`, `right` and `ahead` (metres: how far the rows were set right of, and ahead of, the places the sections give them). A row broken by a section switched off is several lines with the same `run`, `pass` and `row`. A line that does not read (cut by a power cut) is left out. A job without the file was worked before it was kept, or has nothing worked; deleting the applied area deletes it.
+Fork only. The lines a later implement is steered along (SureTrack). One GeoJSON `Feature` a line, only ever added to as passes are finished: a `LineString` (longitude, latitude, 9 decimals) for each row of the implement on one pass, in the order it was driven, while that row's section was on. A row is placed where the implement's own receiver measured it, or, with none followed, beside the tractor's pivot by the section's sideways place (never a calculated implement position). The points are not evenly spaced: those a straight line passes within 1 mm of are left out. `properties`: `run` (one opening of the job, unique) and `pass` (its number in that run, from 1), `row` (its place on the implement from the left, from 0), `rows` (the implement's), `spacing` (metres between rows), `rowsPerSection`, `right` and `ahead` (metres: how far the rows were set right of, and ahead of, the places the sections give them). A row broken by a section switched off is several lines with the same `run`, `pass` and `row`. A line that does not read (cut by a power cut) is left out. A job without the file was worked before it was kept, or has nothing worked; deleting the applied area deletes it.
 
 ### manifest.json
 

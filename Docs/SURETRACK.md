@@ -37,8 +37,13 @@ switch on beforehand and no question when a field opens. `JobStripsService` (`Se
 `BackendServices`, started and stopped by `WebBackend`; host loop, its class comment states its thread) runs
 `SureTrackRecorderService` for the job in use whenever a job is open and writes the rows of each pass, as it is finished,
 to the job's own `jobs/<task>/strips.geojsonl` (`GeoJsonFieldService.JobStrips`, Docs/FIELD_FILE_FORMATS.md): one row for
-each row of the implement, while its section is on, where the implement's receiver puts it when that is followed
-(`ToolPositionImplementPoseSource`), else at the model's place. Once the receiver has been RTK fixed only RTK fixes are
+each row of the implement, while its section is on. **A calculated implement position is never recorded** (T, 26 Dec
+2026: "If there is no implement receiver, record like the old contour strips did"; `ToolPositionImplementPoseSource`):
+with a trailed implement's own receiver followed, the rows are where it measures the implement; otherwise they are laid
+across the tractor's pivot and heading by the sections, which carry the implement's sideways offset, and the rows'
+ahead or behind setting is not added. So without a receiver a towed implement's cut inside a bend or slide down a slope
+is not in its strips. A receiver lost part way goes on from the tractor, the smoothing below easing the change over 5 m
+either side. Once the receiver has been RTK fixed only RTK fixes are
 recorded; a poor fix leaves a gap and does not begin another pass. A turn driven with the sections on ends the pass where
 the turn began. A job gone on with adds to its own strips; *Delete Applied Area* deletes them with the painted area.
 **Chosen**: the last button of the Tracks window's row (`#trk-suretrack`) opens *SureTrack Lines* in the place of the AB
@@ -46,14 +51,14 @@ lines, with the field's jobs that have strips (`suretrack.jobs`, `openSureTrackL
 (`suretrack.useJob|name`, `SureTrackController.UseJob`) has its strips read on a worker and steered along
 (`SureTrackGuidanceService`), the closest pass chosen. *Stop SureTrack Lines* ends it, *AB Lines* goes back. A job's rows
 are not put in the field's line list. The painted area is never used: it says what ground was worked, in cells, not where
-the implement's middle ran. So a job worked before this has no strips and is not listed. Tests: `JobStripsServiceTests`,
+the tractor or implement ran. So a job worked before this has no strips and is not listed. Tests: `JobStripsServiceTests`,
 `SureTrackFromJobTests` (ViewModels), `SureTrackRecorderTests`, `SureTrackFrameTests`.
 
 **As accurate as an A/B curve** (T, 26 Dec 2026). A row was a point every 0.75 m, not smoothed, thinned to 2 cm. Now every
 fix 0.1 m or more on is kept, the row is smoothed over 5 m either side by a parabola through the points
 (`CurveProcessing.SmoothAsDriven`), which does not pull a bend to its inside as the A/B curve's moving average does, and
 thinned to 1 mm, as is the line steered. On the same simulated drives, a receiver's noise of about 1 cm on both
-(`StripAccuracyTests`, the root mean square from where the implement really ran, 6, 12 and 18 km/h):
+(`StripAccuracyTests`, the root mean square from the true path of the point recorded, 6, 12 and 18 km/h):
 
 | Drive | Before | Strips now | A/B curve |
 |---|---|---|---|

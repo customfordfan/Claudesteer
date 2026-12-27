@@ -17,43 +17,39 @@ using TrackModel = AgOpenWeb.Models.Track.Track;
 namespace AgOpenWeb.Services.Track;
 
 /// <summary>
-/// Default <see cref="IImplementPoseSource"/>: the implement's place from <see cref="IToolPositionService"/>'s lock-free
-/// snapshot, turned about the pin by the turn the control tick places the sections by
-/// (<see cref="Implement.ImplementSectionHeading.PlacedRad"/>), so with a trailed implement's own receiver followed the
-/// rows are recorded where the implement really ran, as the coverage is painted; without one, the model's place.
-/// Any thread; nothing kept.
+/// Default <see cref="IImplementPoseSource"/>. With a trailed implement's own receiver followed
+/// (<see cref="Implement.ImplementSectionHeading.ReceiverTurnRad"/>), the implement's measured place: turned about the pin
+/// as the control tick places the sections, so the rows are recorded where the coverage is painted. Without one, the
+/// tractor's pivot and heading, as contour strips were recorded (the rows are then laid across it by the sections, which
+/// carry the implement's sideways offset). A trailed implement's calculated place is never recorded. Any thread; nothing
+/// kept.
 /// </summary>
 public sealed class ToolPositionImplementPoseSource : IImplementPoseSource
 {
     private readonly IToolPositionService _toolPositionService;
-    private readonly ConfigurationStore _configStore;
     private readonly Implement.ImplementSectionHeading? _implementHeading;
 
-    public ToolPositionImplementPoseSource(IToolPositionService toolPositionService, ConfigurationStore configStore,
+    public ToolPositionImplementPoseSource(IToolPositionService toolPositionService,
         Implement.ImplementSectionHeading? implementHeading = null)
     {
         _toolPositionService = toolPositionService;
-        _configStore = configStore;
         _implementHeading = implementHeading;
     }
 
-    /// <summary>The turn the rows are placed by, null for the model's place always.</summary>
+    /// <summary>The receiver's turn the rows are placed by, null for the tractor's place always.</summary>
     public Implement.ImplementSectionHeading? ImplementHeading => _implementHeading;
 
     public ImplementPose GetCurrentPose()
     {
-        var tool = _toolPositionService.Pose; // place and heading of one update
-        var (pos, heading) = (tool.Position, tool.Heading);
-        // A towed implement's heading settles over the first metres; one mounted on the tractor is right at once, and
-        // never counts as settled.
-        bool towed = RigGeometry.Mount(_configStore.Tool) is ToolMount.Trailing or ToolMount.TBT;
-        bool ready = towed ? _toolPositionService.IsToolPositionReady : tool.HasPosition;
-        double turn = _implementHeading?.PlacedRad ?? 0;
-        if (turn == 0) return new ImplementPose(pos.Easting, pos.Northing, heading, ready);
+        var tool = _toolPositionService.Pose; // the tool and the tractor of one update
+        if (_implementHeading?.ReceiverTurnRad is not { } turn)
+            return new ImplementPose(tool.Pivot.Easting, tool.Pivot.Northing, tool.Pivot.Heading, tool.HasPosition,
+                FromTractor: true);
         var pin = _toolPositionService.HitchPosition;
         var (e, n, h) = Models.GPS.ImplementSectionPlacement.TurnAboutPin(pin.Easting, pin.Northing,
-            pos.Easting, pos.Northing, heading, turn);
-        return new ImplementPose(e, n, h, ready);
+            tool.Position.Easting, tool.Position.Northing, tool.Heading, turn);
+        // Turned about the pin from the model's heading, which settles over the first metres.
+        return new ImplementPose(e, n, h, _toolPositionService.IsToolPositionReady);
     }
 }
 
@@ -218,8 +214,10 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
                 anyActiveNow = true;
                 double yi = workSide + _lateralOffset
                     + ImplementRows.Across(sections[s].PositionLeft, sections[s].PositionRight, i % _rowsPerSection, _rowsPerSection);
-                double e = pose.Easting + _longitudinalOffset * sinH + yi * cosH;
-                double n = pose.Northing + _longitudinalOffset * cosH - yi * sinH;
+                // The rows' ahead or behind is measured from the implement, so it has no place on the tractor's own.
+                double ahead = pose.FromTractor ? 0 : _longitudinalOffset;
+                double e = pose.Easting + ahead * sinH + yi * cosH;
+                double n = pose.Northing + ahead * cosH - yi * sinH;
 
                 if (buf.Count == 0)
                 {
