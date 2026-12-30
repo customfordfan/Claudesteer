@@ -13,7 +13,8 @@ public readonly record struct ImplementPose(
     double Northing,
     double HeadingRadians,
     bool IsReady,
-    bool FromTractor = false);
+    bool FromTractor = false,
+    bool SourceLost = false);
 
 /// <summary>
 /// Decoupled read-only source of the current implement pose for SureTrack source-pass recording.

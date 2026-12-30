@@ -39,11 +39,13 @@ switch on beforehand and no question when a field opens. `JobStripsService` (`Se
 to the job's own `jobs/<task>/strips.geojsonl` (`GeoJsonFieldService.JobStrips`, Docs/FIELD_FILE_FORMATS.md): one row for
 each row of the implement, while its section is on. **A calculated implement position is never recorded** (T, 26 Dec
 2026: "If there is no implement receiver, record like the old contour strips did"; `ToolPositionImplementPoseSource`):
-with a trailed implement's own receiver followed, the rows are where it measures the implement; otherwise they are laid
-across the tractor's pivot and heading by the sections, which carry the implement's sideways offset, and the rows'
-ahead or behind setting is not added. So without a receiver a towed implement's cut inside a bend or slide down a slope
-is not in its strips. A receiver lost part way goes on from the tractor, the smoothing below easing the change over 5 m
-either side, and the operator is warned with an alarm (GPS_RECEIVERS.md, *A receiver that drops out*). Once the receiver has been RTK fixed only RTK fixes are
+with Implement GPS off, or a tool that is not trailed, the rows are laid across the tractor's pivot and heading by the
+sections, which carry the implement's sideways offset, and the rows' ahead or behind setting is not added. So without a
+receiver a towed implement's cut inside a bend or slide down a slope is not in its strips. **The source never changes by
+itself** (T, 27 Dec 2026): with Implement GPS on for a trailed implement, the rows are where its receiver measures it,
+and while it is not followed (lost, not RTK fixed, or never come up) the rows under way end, nothing is recorded and
+nothing is painted (GPS_RECEIVERS.md, *A receiver that drops out*). To record from the tractor, the operator switches
+Implement GPS off. Once the receiver has been RTK fixed only RTK fixes are
 recorded; a poor fix leaves a gap and does not begin another pass. A turn driven with the sections on ends the pass where
 the turn began. A job gone on with adds to its own strips; *Delete Applied Area* deletes them with the painted area.
 **Chosen**: the last button of the Tracks window's row (`#trk-suretrack`) opens *SureTrack Lines* in the place of the AB

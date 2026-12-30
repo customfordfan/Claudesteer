@@ -153,6 +153,12 @@ operator is told why, once, with the RTK lost alarm, and told again when it has 
 ends before anyone looks is told too, and so is a receiver not usable 10 s after it was meant to be. Another field or
 implement letting go of the measures is not a drop-out.
 
+**The recording never changes source by itself** (T, 27 Dec 2026). With Implement GPS on for a trailed implement and the
+receiver not followed (lost, not RTK fixed, or never come up), nothing is painted and no SureTrack strips are recorded:
+neither is made from the tractor or from the calculated place instead. The sections keep switching as ever, by the
+calculated place. Ground worked then is not painted, so automatic sections will open over it if it is driven again. To
+record from the tractor, switch Implement GPS off.
+
 **The measures** (the three antenna measures are in Tool › Hitch › *Implement GPS antenna*, with the implement's other settings, shown with Implement GPS on, in the units the app is set to (only that system is shown: one box in metres, or a feet box and an inches box) and kept in metres; the rest are in Network IO › Implement GPS). Switching Implement GPS on in Network IO shows a reminder to set the antenna measures, with a button that opens Tool › Hitch:
 
 | Setting | What |

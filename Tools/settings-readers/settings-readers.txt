@@ -755,9 +755,11 @@ conn.implementGpsEnabled
   writes   ConnectionConfig.ImplementGpsEnabled
   app      ImplementGpsService.OwnsWorkSwitch
   app      ImplementGpsService.PublishSectionsView
+  app      ImplementGpsService.ReceiverLook
   app      ImplementGpsService.SectionsOn
   app      ImplementGpsService.SyncListener
   app      ImplementGpsStepViewModel.ShouldSkip
+  app      ImplementSectionHeading.ReceiverMissing
   app      ImplementSteerService.Tick
   app      ProfileChain.WhyNot
   app      RealisticSimulation.MachineStamp

@@ -19,7 +19,9 @@ namespace AgOpenWeb.Services.Track;
 /// <summary>
 /// Default <see cref="IImplementPoseSource"/>. With a trailed implement's own receiver followed
 /// (<see cref="Implement.ImplementSectionHeading.ReceiverTurnRad"/>), the implement's measured place: turned about the pin
-/// as the control tick places the sections, so the rows are recorded where the coverage is painted. Without one, the
+/// as the control tick places the sections, so the rows are recorded where the coverage is painted. With Implement GPS on
+/// for a trailed tool and the receiver not followed, the place is lost and no rows are recorded: the source never changes
+/// by itself. With Implement GPS off, or a tool that is not trailed, the
 /// tractor's pivot and heading, as contour strips were recorded (the rows are then laid across it by the sections, which
 /// carry the implement's sideways offset). A trailed implement's calculated place is never recorded. Any thread; nothing
 /// kept.
@@ -44,7 +46,7 @@ public sealed class ToolPositionImplementPoseSource : IImplementPoseSource
         var tool = _toolPositionService.Pose; // the tool and the tractor of one update
         if (_implementHeading?.ReceiverTurnRad is not { } turn)
             return new ImplementPose(tool.Pivot.Easting, tool.Pivot.Northing, tool.Pivot.Heading, tool.HasPosition,
-                FromTractor: true);
+                FromTractor: true, SourceLost: _implementHeading?.ReceiverMissing == true);
         var pin = _toolPositionService.HitchPosition;
         var (e, n, h) = Models.GPS.ImplementSectionPlacement.TurnAboutPin(pin.Easting, pin.Northing,
             tool.Position.Easting, tool.Position.Northing, tool.Heading, turn);
@@ -182,6 +184,8 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
         if (!pose.IsReady)
             return Array.Empty<TrackModel>();
 
+        if (pose.SourceLost) return EndRows(); // no row bridges the gap to where the receiver comes back
+
         var sections = _sectionControlService.SectionStates;
         int numSections = Math.Min(_sectionControlService.NumSections, sections.Count);
 
@@ -248,6 +252,18 @@ public sealed class SureTrackRecorderService : ISureTrackRecorderService
         _wasAnyRowActive = anyActiveNow || (_wasAnyRowActive && anyOn);
 
         return finalized ?? (IReadOnlyList<TrackModel>)Array.Empty<TrackModel>();
+    }
+
+    // The rows under way ended where they are, the next begun afresh.
+    private IReadOnlyList<TrackModel> EndRows()
+    {
+        bool any = false;
+        foreach (var buffer in _activeBuffers) any |= buffer.Count > 0;
+        ForgetWay();
+        if (!any) return Array.Empty<TrackModel>();
+        var finished = new List<TrackModel>();
+        for (int i = 0; i < _activeBuffers.Length; i++) EndRow(i, finished);
+        return finished;
     }
 
     // The implement's way with a section on. When it has turned about, how far along the turn began; null otherwise.

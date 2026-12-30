@@ -40,6 +40,7 @@ public class SureTrackRecorderTests
         public int NumSections => _states.Length;
         public bool IsReversing { get; set; }
         public bool HoldPainting { get; set; }
+        public bool ImplementPlaceMissing { get; set; }
         public double WorkSideShift { get; set; }
         public event EventHandler<SectionStateChangedEventArgs>? SectionStateChanged { add { } remove { } }
         public void Update(Vec3 toolPosition, double toolHeading, double vehicleHeading, double speed) { }
@@ -267,7 +268,8 @@ public class SureTrackRecorderTests
     }
 
     /// <summary>With the implement's own receiver followed, the rows are recorded where it puts the implement, as the
-    /// painted area is, even measured dead in line with the model; lost, they are recorded from the tractor.</summary>
+    /// painted area is, even measured dead in line with the model. With Implement GPS off they are the tractor's; with it
+    /// on and the receiver lost, or never come up, the place is lost: the source never changes by itself.</summary>
     [Test]
     public void The_rows_are_recorded_where_the_implements_receiver_puts_them()
     {
@@ -278,11 +280,15 @@ public class SureTrackRecorderTests
         tool.IsToolPositionReady.Returns(true);
         var store = new ConfigurationStore();
         store.Tool.IsToolTrailing = true;
-        var heading = new ImplementSectionHeading();
+        store.Tool.IsToolRearFixed = false;
+        var heading = new ImplementSectionHeading(store);
         var source = new ToolPositionImplementPoseSource(tool, heading);
 
         var none = source.GetCurrentPose();
-        Assert.That((none.Easting, none.Northing, none.FromTractor), Is.EqualTo((100.0, 51.0, true)));
+        Assert.That((none.Easting, none.Northing, none.FromTractor, none.SourceLost),
+            Is.EqualTo((100.0, 51.0, true, false)), "Implement GPS off");
+        store.Connections.ImplementGpsEnabled = true;
+        Assert.That(source.GetCurrentPose().SourceLost, Is.True, "on, never come up");
 
         // Slid downhill to the left: the implement's receiver has it turned 2 degrees about the pin.
         long now = Environment.TickCount64;
@@ -303,10 +309,33 @@ public class SureTrackRecorderTests
 
         heading.Set(0, now); // the receiver lost
         heading.Place(tool.HitchPosition, tool.ToolPosition, 0, 2, now);
-        Assert.That(source.GetCurrentPose().FromTractor, Is.True);
+        Assert.That(source.GetCurrentPose().SourceLost, Is.True);
         heading.Set(0.03, now);
         heading.Place(tool.HitchPosition, tool.ToolPosition, 0, 2, now + ImplementSectionHeading.StaleMs + 1);
-        Assert.That(source.GetCurrentPose().FromTractor, Is.True, "a turn gone stale");
+        Assert.That(source.GetCurrentPose().SourceLost, Is.True, "a turn gone stale");
+
+        store.Connections.ImplementGpsEnabled = false; // the operator's own choice of the tractor
+        Assert.That(source.GetCurrentPose().SourceLost, Is.False);
+    }
+
+    [Test]
+    public void With_the_place_lost_the_rows_end_and_none_are_recorded_until_it_is_back()
+    {
+        var store = new ConfigurationStore { NumSections = 1 };
+        var pose = new FakeImplementPoseSource();
+        var sections = CreateMockSections(new[] { new SectionControlState { Index = 0, PositionLeft = -1, PositionRight = 1, IsOn = true } });
+        var recorder = new SureTrackRecorderService(store, pose, sections);
+        recorder.Start();
+        var rows = new List<TrackModel>();
+        for (int i = 0; i <= 60; i++)
+        {
+            bool lost = i is > 20 and < 40;
+            pose.Current = new ImplementPose(0, i, 0, true, lost, SourceLost: lost);
+            rows.AddRange(recorder.Sample());
+        }
+        rows.AddRange(recorder.Stop());
+        Assert.That(rows.Select(r => (r.Points[0].Northing, r.Points[^1].Northing)),
+            Is.EqualTo(new[] { (0.0, 20.0), (40.0, 60.0) }));
     }
 
     /// <summary>The rows' ahead or behind is measured from the implement: from the tractor's place it is not added.</summary>

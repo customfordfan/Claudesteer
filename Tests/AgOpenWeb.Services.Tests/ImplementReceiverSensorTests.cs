@@ -46,7 +46,7 @@ public class ImplementReceiverSensorTests
             Assert.That(_changes, Is.EqualTo(new[] { DataChange.FaultBegan }));
             Assert.That(_alarms, Is.EqualTo(1));
             Assert.That(_sensor.Describe(), Is.EqualTo("no position from it"));
-            Assert.That(_sensor.Advice, Does.Contain("recorded from the tractor"));
+            Assert.That(_sensor.Advice, Does.Contain("switch Implement GPS off"));
         });
     }
 

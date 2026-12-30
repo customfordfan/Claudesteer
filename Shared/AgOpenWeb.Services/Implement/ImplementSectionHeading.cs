@@ -129,6 +129,13 @@ public sealed class ImplementSectionHeading
         }
     }
 
+    /// <summary>Implement GPS is on for a trailed tool, so the implement's receiver is what says where it is, and the
+    /// tick is not following it (not heard, not RTK fixed, or never come up). Nothing is recorded then: the recording
+    /// never changes source by itself (T). The operator switches Implement GPS off to record from the tractor. Any
+    /// thread; no allocation.</summary>
+    public bool ReceiverMissing => _store is { } store && store.Connections.ImplementGpsEnabled
+        && RigGeometry.Mount(store.Tool) == ToolMount.Trailing && ReceiverTurnRad == null;
+
     /// <summary>The turn the host loop asks for at <paramref name="nowMs"/> (radians, + clockwise); 0 with none, or with
     /// one older than <see cref="StaleMs"/>. Any thread; no allocation.</summary>
     public double DiffRadAt(long nowMs) => Asked(_turn, nowMs);
