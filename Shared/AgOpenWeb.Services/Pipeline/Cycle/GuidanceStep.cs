@@ -550,6 +550,7 @@ internal sealed class GuidanceStep
         diagPathAnchorB = 0;
         diagTurnPathCount = 0;
         diagAntiTangentGuardFired = false;
+        bool onRecordedPath = false; // this cycle's distance is to a recorded route
 
         if (contourOn)
         {
@@ -582,6 +583,7 @@ internal sealed class GuidanceStep
             var cfgRp = _configStore.Vehicle;
             if (recordedPath.Follow(driftedEasting, driftedNorthing, headingRad, cfgRp.Wheelbase, cfgRp.MaxSteerAngle) is { } rp)
             {
+                onRecordedPath = true;
                 crossTrackError = rp.CrossTrackError;
                 goalE = rp.GoalE;
                 goalN = rp.GoalN;
@@ -764,7 +766,8 @@ internal sealed class GuidanceStep
             // Stanley has no look-ahead target, so no goal marker (#99).
             hasGoal = hasGuidance && !LineStanley;
         }
-        if (!contourOn && !autoSteerEngaged && hasTrack && !noPassOffset)
+        // Not while a recorded route is followed: the light bar shows the distance to that, not to the nearest pass.
+        if (!contourOn && !onRecordedPath && !autoSteerEngaged && hasTrack && !noPassOffset)
         {
             // Display-only: auto-detect nearest pass and update visualization.
             // Phase D D3: write the detected pass directly into the cycle's
