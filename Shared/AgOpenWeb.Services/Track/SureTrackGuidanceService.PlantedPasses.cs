@@ -45,8 +45,6 @@ public sealed partial class SureTrackGuidanceService
         /// <summary>How many rows the implement that made them has; 0 with a row of no pass among them.</summary>
         public int RowsInPass { get; set; }
         public SortedDictionary<int, SureTrackPassLines> Passes { get; } = new();
-        /// <summary>The rows of each pass, in the order its lines were built from.</summary>
-        public SortedDictionary<int, List<SourceRowEntry>> RowsOfPass { get; } = new();
     }
 
     /// <summary>A stretch of a planted pass, and where it lies among the others.</summary>
@@ -132,7 +130,7 @@ public sealed partial class SureTrackGuidanceService
         foreach (var set in sets)
         {
             if (set.RowsInPass == 0) continue;
-            var byPass = set.RowsOfPass;
+            var byPass = new SortedDictionary<int, List<SourceRowEntry>>();
             foreach (var row in set.Rows)
             {
                 if (!byPass.TryGetValue(row.SourcePassIndex, out var rows)) byPass[row.SourcePassIndex] = rows = new();
@@ -235,24 +233,6 @@ public sealed partial class SureTrackGuidanceService
         return placed;
     }
 
-    /// <summary>The recorded rows of passes lying beside each other, all one way and each at its place.</summary>
-    private static List<OrientedRowSegment> RowsOf(List<PlacedPass> passes)
-    {
-        var rows = new List<OrientedRowSegment>();
-        foreach (var p in passes)
-        {
-            var made = p.Set.RowsOfPass[p.Pass];
-            for (int i = 0; i < made.Count; i++)
-            {
-                if (p.Lines.StretchOf(i) != p.Stretch) continue;
-                double right = p.Lines.OffsetAt(made[i].RowIndexInPass, p.Set.Spacing);
-                rows.Add(new OrientedRowSegment(made[i], p.IsReversed ? ReversePolyline(made[i].Points) : made[i].Points,
-                    p.IsReversed, p.LateralU + (p.IsReversed ? -right : right)));
-            }
-        }
-        return rows;
-    }
-
     private void AddPlantedPasses(List<RowSet> sets, SureTrackAlignmentMode alignMode, List<SureTrackPass> passes)
     {
         foreach (var ordered in PlacePasses(sets))
@@ -290,32 +270,21 @@ public sealed partial class SureTrackGuidanceService
         }
     }
 
-    private static CropRowSlot RowAsPlanted(SureTrackPassLines lines, int firstStretch, int lastStretch, int pass, int row,
-        bool reversed, double lateral)
+    /// <summary>The passes of an implement that fits no whole number of times into the planted ones, side by side over them.</summary>
+    private static void AddPassesSideBySide(RowSet set, SureTrackAlignmentMode alignMode, int phaseShift, List<SureTrackPass> passes)
     {
-        var slot = new CropRowSlot { MeanU = lateral, PrimarySourcePassIndex = pass };
-        for (int k = firstStretch; k <= lastStretch; k++)
-            foreach (var line in lines.LinesAt(k, lines.OffsetAt(row, 0), 0, lines.RowCount - 1))
-            {
-                var points = reversed ? ReversePolyline(line) : line;
-                ComputeBoundsAndLength(points, out double minE, out double maxE, out double minN, out double maxN, out double len);
-                slot.Segments.Add(new OrientedRowSegment(
-                    new SourceRowEntry(null!, points, minE, maxE, minN, maxN, len, pass, row), points, reversed, lateral));
-            }
-        return slot;
-    }
-
-    /// <summary>
-    /// A row carried through where it was not recorded, as the rest of its own planted pass says it would have run, along
-    /// <paramref name="spine"/>; empty for a row of no pass.
-    /// </summary>
-    private static List<ProjectedSegment> ProjectRowAsPlanted(CropRowSlot slot, RowSet set, SpineTable spine)
-    {
-        var row = slot.Segments[0];
-        if (row.Entry.SourcePassIndex <= 0 || !set.Passes.TryGetValue(row.Entry.SourcePassIndex, out var lines))
-            return new List<ProjectedSegment>();
-        return ProjectSlotSegments(RowAsPlanted(lines, 0, lines.StretchCount - 1, row.Entry.SourcePassIndex,
-            row.Entry.RowIndexInPass, row.IsReversedFromSource, slot.MeanU), spine);
+        bool between = alignMode == SureTrackAlignmentMode.BetweenRows
+            || (alignMode != SureTrackAlignmentMode.OnRow && set.ImplementRows % 2 == 0);
+        var planted = new List<SureTrackSideBySide.Planted>(set.Passes.Count);
+        foreach (var (pass, lines) in set.Passes) planted.Add(new(pass, lines));
+        foreach (var line in SureTrackSideBySide.Lay(planted, set.Spacing, set.ImplementRows, between, phaseShift))
+        {
+            int number = passes.Count + 1;
+            string name = string.Create(CultureInfo.InvariantCulture,
+                $"{set.Name} Pass {number} (R{line.FirstRow + 1}-{line.LastRow + 1})");
+            passes.Add(new SureTrackPass(passes.Count, number, TrackModel.FromRow(name, line.Points),
+                line.FirstRow + 1, line.LastRow + 1, line.RowCount, line.Straddles));
+        }
     }
 
     /// <summary>

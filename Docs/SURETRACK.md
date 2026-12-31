@@ -36,12 +36,30 @@ tractor. Tests: `FiniteRowPathTests`, `SureTrackShowAllLinesTests`.
 so every pass had the first one's shape: beside a pass driven round a bend or a wet spot the line steered was up to 1.5 m
 from the pass the tractor was on. Now the line for a pass an implement takes whole is worked out from the rows recorded on
 that pass and from no other (`SureTrackPassLines`: at each metre the mean of where its rows say the implement's middle
-was, `RowMetadata.RowsInPass`, `rowsInPass` in the field file, saying how many rows it had). A narrower implement takes whole parts of a pass, each from its own rows; one that reaches over two passes, a
-different alignment, or rows recorded one by one are laid out across the width as before
-(`SureTrackGuidanceService.PlantedPasses.cs`). A row missing or broken in a pass changes nothing, and a gap of more than
+was, `RowMetadata.RowsInPass`, `rowsInPass` in the field file, saying how many rows it had). A narrower implement takes whole parts of a pass, each from its own rows; one that does not go a whole
+number of times into the passes is laid side by side over them (*12 rows on 16*, below), and rows recorded one by one are
+laid out across the width as before (`SureTrackGuidanceService.PlantedPasses.cs`). A row missing or broken in a pass changes nothing, and a gap of more than
 3.5 m ends the line there. With more than one row set shown all of them are guided together (`AllRowSetsId`), so the
 nearest line is found whichever day it was planted on, and a set hidden or deleted lets go of a line over it, AutoSteer
 off first. Tests: `SureTrackOwnPassLineTests`.
+
+**12 rows on 16** (T, 31 Dec 2026: "Always start your first full 12 rows or whatever your implement width is from that
+edge"). An implement that does not go a whole number of times into the planted passes has its lines worked out by
+`SureTrackSideBySide` (`Services/Track`, pure). They were laid over the field as one block of rows, in the shape of one of
+them, and on a field planted along the terraces (209 passes of 16 rows) ran across it. Now:
+- The first 12 rows start at the outer edge of the first pass planted (50 m or longer, if there is one), on the side away
+  from the pass planted next to it first, and the rest go on side by side from there. The pass's rows say where both its
+  edges are, whether the line it was planted along was at its middle or at its edge. *Shift rows* moves them all.
+- Two passes lie side by side where the joint between them is a row spacing wide to within half of one, over 20 m; it may
+  wander up to a whole one, and further for 30 m. The joint stays as wide as it was planted. Where two passes part, or the
+  rows between them do not come out even (a pass that started or ended there), a line ends and another starts. Ground
+  planted apart starts again at an edge of its own.
+- Each line follows the planted pass its middle is on, from that pass's own rows, so none goes across the field. Where
+  only some of its rows were planted for less than 30 m it goes on over them; further, those have a line of their own, in
+  their middle.
+
+On T's field: 12 rows make 436 lines, their middle half way between two planted rows to 0.1 cm (median). Tests:
+`SureTrackSideBySideTests`.
 
 **Every job keeps its strips, and any job can be steered along** (T, 26 Dec 2026: "instead of choosing to record SureTrack
 lines during the first fieldwork of the season, we just auto steer like normal"). There is no button to record, nothing to
