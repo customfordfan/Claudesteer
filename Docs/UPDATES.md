@@ -28,8 +28,9 @@ and reopen themselves, so the page says to update by hand).
   `Documents\AgOpenWeb\Updates\`. After the download matches its fingerprint and unpacks, it writes the helper and
   starts it, then asks the window to close (`ExitHandler`, set by `WebViewLauncher`).
 - `UpdateScript` (PowerShell, which Windows 10 and 11 have): waits for the program to end; copies the program's whole folder to
-  `<program folder>.previous`; lays the new files over it (nothing else in the folder is deleted); starts the new
-  program and waits up to 40 s for its page on the web port; if anything fails it puts the backup back
+  `<program folder>.previous`; makes the program folder the new version's exactly (a file of yours put in
+  there goes too, and is in the backup); starts the new program, as the normal user even when the helper runs as
+  administrator, and waits up to 40 s for its page on the web port; if anything fails it puts the backup back
   (`robocopy /MIR`) and starts the old program. Its log is `Documents\AgOpenWeb\Updates\update.log`.
 - Fields, jobs, vehicles, tools and settings live in `Documents\AgOpenWeb`, outside the program folder, so they are
   not touched.

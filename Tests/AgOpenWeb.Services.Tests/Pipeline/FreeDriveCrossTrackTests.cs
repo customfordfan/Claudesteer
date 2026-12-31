@@ -142,6 +142,27 @@ public class FreeDriveCrossTrackTests
         });
     }
 
+    // A recorded route playing replaces the line: with AutoSteer off the light bar went back to the nearest AB pass.
+    [Test]
+    public void FreeDrive_on_a_recorded_path_reports_the_distance_to_that_path_not_to_the_AB_pass()
+    {
+        _pipeline.SetAutoSteerEngaged(false);
+        SetNorthLine(easting: 1.0);
+        var route = Enumerable.Range(0, 60).Select(i => new Vec3(-2.0, -10 + i, 0)).ToList();
+        _pipeline.SetRecordedPathGuidance(null, route, 0);
+        _gpsService.UpdateGpsData(FixAtOrigin(heading: 0));
+        var g = Last.Guidance!;
+        Assert.Multiple(() =>
+        {
+            Assert.That(Math.Abs(g.CrossTrackError), Is.EqualTo(2.0).Within(0.01));
+            Assert.That(g.XteToPass, Is.False);
+        });
+
+        _pipeline.SetRecordedPathGuidance(null, null, 0);
+        _gpsService.UpdateGpsData(FixAtOrigin(heading: 0));
+        Assert.That(Math.Abs(Last.Guidance!.CrossTrackError), Is.EqualTo(1.0).Within(0.01), "the pass again once it ends");
+    }
+
     // T, 25 Dec 2026: the light bar read 0 on a SureTrack line with AutoSteer off. A line with no passes beside it (a
     // SureTrack row, a boundary-follow line) is measured to as it lies.
     [TestCase(Models.Track.TrackType.Row, 0.0, 1.0)]
