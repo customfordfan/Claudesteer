@@ -3068,7 +3068,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             SlowDownNotice = _guidance.TakeSlowDownNotice(autoSteerEngaged && IsAutoSteerEngaged),
             RtkHoldNotice = rtkHoldNotice,
             RtkHoldM = _poseStep.RtkHold.OffsetM,
-            FixTimeCentiseconds = data.FixTimeCentiseconds,
+            FixTimeCentiseconds = data.FixTimeCentiseconds >= 0 ? data.FixTimeCentiseconds : data.SimulatorTimeCentiseconds,
             AntennaEasting = antennaE,
             AntennaNorthing = antennaN,
             RollValid = data.ImuValid || data.HasDualHeading,

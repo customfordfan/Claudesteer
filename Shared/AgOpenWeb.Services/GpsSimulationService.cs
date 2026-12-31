@@ -123,7 +123,15 @@ namespace AgOpenWeb.Services
         public event EventHandler<GpsSimulationEventArgs>? GpsDataUpdated;
 
         /// <inheritdoc/>
-        public event Action<string>? ImplementSentence;
+        public event Action<string, int>? ImplementSentence;
+
+        /// <inheritdoc/>
+        public bool IsBetweenFixes { get; set; }
+
+        // The simulator's own clock, seconds driven: the tractor's fix and the implement's of one step carry the same time.
+        private double _clockSeconds;
+        private const int DayCentiseconds = 8_640_000;
+        private int ClockCentiseconds => (int)((long)Math.Round(_clockSeconds * 100) % DayCentiseconds);
 
         // Realistic roll, pitch and side draft (phase 7b; fork only): the tractor driven by phase 5b's physics.
         private RealisticSimulation? _realistic;
@@ -246,6 +254,7 @@ namespace AgOpenWeb.Services
             // still sent. As it was, the wheels took it for no time and the tractor's place for all of it: one
             // such step left a position that is no number, and every fix after it (Sourcery on fork #573).
             if (!double.IsFinite(dtSeconds) || dtSeconds < 0) dtSeconds = 0;
+            _clockSeconds += dtSeconds;
 
             // The wheels stop at the tractor's lock, whoever asks (the sim bar, a key, guidance, a harness).
             _steerAngle = _config == null
@@ -318,6 +327,7 @@ namespace AgOpenWeb.Services
                 SpeedKmh = speedKmh,
                 SteerAngleDegrees = _steerAngleAverage,
                 YawRateDegS = yawRateDegS,
+                TimeCentiseconds = ClockCentiseconds,
                 Hdop = SimulatedHdop,
                 Altitude = altitude,
                 SatellitesTracked = SimulatedSatellites,
@@ -333,8 +343,8 @@ namespace AgOpenWeb.Services
                 _implementGps ??= new SimulatedImplementGps(_config);
                 double speedMs = effectiveStep / Math.Max(1e-6, dtSeconds);
                 string? implement = _implementGps.Step(_currentPosition, _headingRadians, dtSeconds > 0 ? speedMs : 0,
-                    _steerAngleAverage, dtSeconds, altitude);
-                if (implement != null) ImplementSentence?.Invoke(implement);
+                    _steerAngleAverage, dtSeconds, altitude, !IsBetweenFixes);
+                if (implement != null) ImplementSentence?.Invoke(implement, ClockCentiseconds);
             }
         }
 
@@ -344,7 +354,7 @@ namespace AgOpenWeb.Services
         {
             _realistic ??= new RealisticSimulation(_config!);
             double speedMs = _stepDistance / StepSeconds;
-            string? implement = _realistic.Step(_currentPosition, _headingRadians, _steerAngle, speedMs, dtSeconds);
+            string? implement = _realistic.Step(_currentPosition, _headingRadians, _steerAngle, speedMs, dtSeconds, !IsBetweenFixes);
             _currentPosition = _realistic.Pivot;
             _headingRadians = NormalizeHeading(_realistic.HeadingRadians);
             _steerAngleAverage = _realistic.WheelDeg;
@@ -360,6 +370,7 @@ namespace AgOpenWeb.Services
                 SpeedKmh = speedKmh,
                 SteerAngleDegrees = _steerAngleAverage,
                 YawRateDegS = _realistic.YawRateDegS,
+                TimeCentiseconds = ClockCentiseconds,
                 Hdop = SimulatedHdop,
                 Altitude = RealisticAltitudeBase + _realistic.AntennaUp,
                 SatellitesTracked = SimulatedSatellites,
@@ -368,7 +379,7 @@ namespace AgOpenWeb.Services
                 PitchDegrees = _realistic.PitchDeg,
             };
             GpsDataUpdated?.Invoke(this, new GpsSimulationEventArgs(data));
-            if (implement != null) ImplementSentence?.Invoke(implement);
+            if (implement != null) ImplementSentence?.Invoke(implement, ClockCentiseconds);
         }
 
         /// <summary>The fix's height over the sea where the realistic field's datum is, metres (its ground is about 100 m
