@@ -148,6 +148,22 @@ public class RealisticSimulatorTests
         Assert.That(sim.Antenna.E, Is.EqualTo(pivot.Easting).Within(0.01));
     }
 
+    // The plane was made again at every hundredth of a degree crossed: the implement was put straight behind the tractor.
+    [Test]
+    public void The_simulated_implement_does_not_jump_where_the_latitude_rounds_over()
+    {
+        var c = Machine();
+        c.Connections.ImplementGpsEnabled = true;
+        var sim = new SimulatedImplementGps(c);
+        var at = new Wgs84(52.00499, 5.0);   // 0.00001 degree (1.1 m) south of where it rounds to 52.01
+        sim.Step(at, 0, 2, 0, Dt, 100);
+        var plane = sim.Plane;
+        for (int i = 1; i <= 100; i++) sim.Step(new Wgs84(52.00499 + i * 0.0000005, 5.0), 0, 2, 0, Dt, 100);
+        Assert.That(sim.Plane, Is.SameAs(plane), "the same plane, so the implement is followed on and not placed again");
+        sim.Step(new Wgs84(52.10, 5.0), 0, 2, 0, Dt, 100);
+        Assert.That(sim.Plane, Is.Not.SameAs(plane), "far away it is made again");
+    }
+
     // At 10x two of three steps are no fix of the tractor's: a sentence of one of those had no tractor fix of its instant.
     [TestCase(false)]
     [TestCase(true)]
