@@ -431,6 +431,20 @@ function drawSureTrackGuidanceSk(canvas) {
     }
     if (pCmds.length) strokeCmdsSk(canvas, pCmds, [SKP.sureTrackPass]);
   }
+  drawSureTrackSeamsSk(canvas);
+}
+// Where a row broken by a stop was healed back together (fork only): the bridged part in pink, so the operator
+// can see what the app joined and tell it from ground recorded in one go. Drawing only.
+function drawSureTrackSeamsSk(canvas) {
+  const seams = scene && scene.sureTrackSeams;
+  if (!seams || !seams.length) return;
+  const cmds = [], reach = Math.hypot(vw, vh) / pxPerM;
+  for (const s of seams) {
+    if (Math.min(s.fromE, s.toE) > camE + reach || Math.max(s.fromE, s.toE) < camE - reach) continue;
+    if (Math.min(s.fromN, s.toN) > camN + reach || Math.max(s.fromN, s.toN) < camN - reach) continue;
+    lineCmds(drawnPts([{ e: s.fromE, n: s.fromN }, { e: s.toE, n: s.toN }]), false, cmds);
+  }
+  if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.sureTrackSeam]);
 }
 // Live boundary draw-on-map preview — the polygon vertices tapped on the
 // satellite imagery so far. Closed white outline + outlined dots; client-side only.

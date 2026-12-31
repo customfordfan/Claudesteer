@@ -1712,7 +1712,8 @@ public static partial class RemoteServerWiring
                                 snap.Passes.Count,
                                 activePassNum,
                                 passLines,
-                                jobs);
+                                jobs,
+                                snap.Seams);
                         };
                     }
                     server.HeadlandSegsProvider = () =>

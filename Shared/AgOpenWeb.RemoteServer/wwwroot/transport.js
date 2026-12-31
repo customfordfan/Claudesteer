@@ -174,7 +174,7 @@ window.RemoteTransport = {
           // SureTrack cross-width guidance, read only when the frame has it: the job in use, the passes made from
           // it and the one steered, the passes not steered, a list no longer used and the field's jobs with lines.
           let sureTrackJob = '', sureTrackPassCount = 0, sureTrackActivePassNumber = 0;
-          let sureTrackPasses = [], sureTrackJobs = [];
+          let sureTrackPasses = [], sureTrackJobs = [], sureTrackSeams = [];
           if (o + 4 <= dv.byteLength) {
             sureTrackJob = str();
             sureTrackPassCount = i32(); sureTrackActivePassNumber = i32();
@@ -184,13 +184,18 @@ window.RemoteTransport = {
             const jobc = i32(); sureTrackJobs = new Array(jobc);
             for (let k = 0; k < jobc; k++)
               sureTrackJobs[k] = { name: str(), workType: str(), lastWorked: str() };
+            // Where a row broken by a stop was healed back together, read only when the frame has it.
+            if (o + 4 <= dv.byteLength) {
+              const sc = i32(); sureTrackSeams = new Array(sc);
+              for (let k = 0; k < sc; k++) sureTrackSeams[k] = { fromE: f64(), fromN: f64(), toE: f64(), toN: f64() };
+            }
           }
           handlers.onScene && handlers.onScene({
             version, originLat, originLon, fieldName, hasField, boundaries, boundaryInner, boundaryKind, boundaryLow, tracks,
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
             guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery, rowPaths,
-            sureTrackJob, sureTrackPassCount, sureTrackActivePassNumber, sureTrackPasses, sureTrackJobs,
+            sureTrackJob, sureTrackPassCount, sureTrackActivePassNumber, sureTrackPasses, sureTrackJobs, sureTrackSeams,
           });
           break;
         }

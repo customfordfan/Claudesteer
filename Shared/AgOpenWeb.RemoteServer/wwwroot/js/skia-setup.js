@@ -265,6 +265,7 @@ function buildSkPaints() {
     // SureTrack: the passes (sky blue) and, zoomed in, every row of the job (faint white): plain lines, no dashes.
     sureTrackPass: mk('rgba(56,189,248,0.45)', 2),
     sureTrackRow: mk('rgba(255,255,255,0.4)', 1),
+    sureTrackSeam: mk('rgb(255,0,200)', 4), // where a row broken by a stop was healed (fork only)
   };
   // Section footprint bars: one stroke paint per ColorCode (butt cap so adjacent
   // sections abut without rounded overhang), matching the 2D SECTION_COLORS.

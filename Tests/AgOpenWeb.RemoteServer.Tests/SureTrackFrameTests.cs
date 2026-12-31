@@ -21,8 +21,8 @@ public class SureTrackFrameTests
 
     /// <summary>Its bytes at the end of the Scene frame with no rows and no tracks: the row paths' count, the
     /// track list's count, the job in use (empty), the pass count and number, the passes' count, a list no longer used
-    /// and the count of jobs with lines.</summary>
-    public const int SceneTail = 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4;
+    /// the count of jobs with lines and the count of rows healed back together.</summary>
+    public const int SceneTail = 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4;
 
     [Test]
     public void Its_settings_end_the_config_frame()
