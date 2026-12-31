@@ -388,7 +388,6 @@ public static partial class RemoteServerWiring
             case "suretrack.alignment": if (I(out var apal)) { tool.SureTrackAlignmentMode = apal; store.MarkChanged(); } return;
             case "suretrack.avoidGuessRows": tool.SureTrackAvoidGuessRows = B(); store.MarkChanged(); return;
             case "suretrack.rowPhaseShift": if (I(out var apps)) { tool.SureTrackRowPhaseShift = apps; store.MarkChanged(); } return;
-            case "suretrack.showGuessRows": tool.SureTrackShowGuessRows = B(); store.MarkChanged(); return;
             case "tool.slowSpeedCutoff": if (D(out var t11)) tool.SlowSpeedCutoff = t11; return;
             case "tool.coverageMargin": if (D(out var t12)) tool.CoverageMargin = t12; return;
             // The operator's section count and default width set every section (#676).

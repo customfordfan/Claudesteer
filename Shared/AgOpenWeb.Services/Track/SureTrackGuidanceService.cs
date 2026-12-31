@@ -21,7 +21,7 @@ namespace AgOpenWeb.Services.Track;
 /// Where the implement in use takes a planted pass as it was made, or a whole part of it, its line is that pass's own
 /// recorded middle and nothing of the pass beside it (<see cref="SureTrackPassLines"/>, the PlantedPasses part). Where it
 /// reaches across two of them, the service indexes planted/recorded <see cref="TrackType.Row"/> sets laterally across the field,
-/// detects guess-row seams between source passes, and synthesizes centered finite guidance
+/// and synthesizes centered finite guidance
 /// passes for downstream implements of any row count (e.g., 12-row combine or 36-row sprayer
 /// operating over 24-row planted corn).
 ///
@@ -333,7 +333,6 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
         h = h * 31 + rowSetId.GetHashCode(StringComparison.Ordinal);
         h = h * 31 + tool.SureTrackAlignmentMode;
         h = h * 31 + (tool.SureTrackAvoidGuessRows ? 1 : 0);
-        h = h * 31 + (tool.SureTrackShowGuessRows ? 1 : 0);
         h = h * 31 + tool.SureTrackRowPhaseShift;
         h = h * 31 + BitConverter.DoubleToInt64Bits(_configStore.ActualToolWidth);
 
@@ -384,11 +383,9 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
             ? (SureTrackAlignmentMode)tool.SureTrackAlignmentMode
             : SureTrackAlignmentMode.Auto;
         bool avoidGuessRows = tool.SureTrackAvoidGuessRows;
-        bool showGuessRows = tool.SureTrackShowGuessRows;
         int phaseShift = Math.Clamp(tool.SureTrackRowPhaseShift, 0, 95);
 
         var allPasses = new List<SureTrackPass>();
-        var allGuessSeams = new List<GuessRowSeam>();
 
         // Sets of rows are never mixed: each was made by an implement of its own.
         BuildPlantedPassLines(rowSets, fieldTracks);
@@ -396,9 +393,9 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
         var across = new List<RowSet>();
         foreach (var set in rowSets)
             (FollowsPlantedPasses(set, avoidGuessRows, phaseShift) ? asPlanted : across).Add(set);
-        AddPlantedPasses(asPlanted, alignMode, allPasses, allGuessSeams);
+        AddPlantedPasses(asPlanted, alignMode, allPasses);
         foreach (var set in across)
-            AddPassesAcross(set, alignMode, avoidGuessRows, phaseShift, allPasses, allGuessSeams);
+            AddPassesAcross(set, alignMode, avoidGuessRows, phaseShift, allPasses);
         KeepUnchangedTracks(allPasses);
 
         _passTracks = new List<TrackModel>(allPasses.Count);
@@ -422,10 +419,8 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
             GuidanceRowCount: rowSets[0].ImplementRows,
             AlignmentMode: alignMode,
             AvoidGuessRows: avoidGuessRows,
-            ShowGuessRows: showGuessRows,
             RowPhaseShift: phaseShift,
-            Passes: allPasses,
-            GuessRowSeams: allGuessSeams);
+            Passes: allPasses);
 
         Volatile.Write(ref _snapshot, built);
         return built;
@@ -436,7 +431,7 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
     /// planted passes.
     /// </summary>
     private static void AddPassesAcross(RowSet set, SureTrackAlignmentMode alignMode, bool avoidGuessRows, int phaseShift,
-        List<SureTrackPass> allPasses, List<GuessRowSeam> allGuessSeams)
+        List<SureTrackPass> allPasses)
     {
         double nominalSpacing = set.Spacing;
         int mRows = set.ImplementRows;
@@ -454,10 +449,7 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
             if (slots.Count == 0)
                 continue;
 
-            // 4. Detect guess-row seams between adjacent source planter passes.
-            DetectGuessRowSeams(slots, nominalSpacing, allGuessSeams);
-
-            // 5. Partition slots into downstream swaths and synthesize centered finite passes.
+            // 4. Partition slots into downstream swaths and synthesize centered finite passes.
             var slices = PartitionSlotsIntoSwaths(slots, mRows, avoidGuessRows, phaseShift);
             for (int s = 0; s < slices.Count; s++)
                 SynthesizeSwathPasses(slices[s], mRows, alignMode, set, allPasses);
@@ -905,73 +897,7 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
         return false;
     }
 
-    // ── Step 4: Guess-Row Seam Detection ───────────────────────────────────────
-
-    private static void DetectGuessRowSeams(
-        List<CropRowSlot> slots,
-        double nominalSpacing,
-        List<GuessRowSeam> output)
-    {
-        for (int i = 0; i < slots.Count - 1; i++)
-        {
-            int leftPass = slots[i].PrimarySourcePassIndex;
-            int rightPass = slots[i + 1].PrimarySourcePassIndex;
-            if (leftPass <= 0 || rightPass <= 0 || leftPass == rightPass)
-                continue;
-
-            var pairSlots = new List<CropRowSlot>(2) { slots[i], slots[i + 1] };
-            var spine = SelectLongestSegment(pairSlots);
-            if (spine == null) continue;
-
-            var spineTable = BuildSpineTable(spine);
-            var projectedLeft = ProjectSlotSegments(slots[i], spineTable);
-            var projectedRight = ProjectSlotSegments(slots[i + 1], spineTable);
-
-            double minS = Math.Max(MinStartS(projectedLeft), MinStartS(projectedRight));
-            double maxS = Math.Min(MaxEndS(projectedLeft), MaxEndS(projectedRight));
-            if (maxS - minS < MinPassLengthMeters)
-                continue;
-
-            var seamPts = new List<Vec3>();
-            double spacingSum = 0;
-            double maxDev = 0;
-            int count = 0;
-
-            var stations = BuildStations(minS, maxS, null);
-            for (int k = 0; k < stations.Count; k++)
-            {
-                double s = stations[k];
-                if (TryEvalProjectedSlot(projectedLeft, s, out Vec3 pl)
-                    && TryEvalProjectedSlot(projectedRight, s, out Vec3 pr))
-                {
-                    double gap = Math.Sqrt((pr.Easting - pl.Easting) * (pr.Easting - pl.Easting)
-                                         + (pr.Northing - pl.Northing) * (pr.Northing - pl.Northing));
-                    spacingSum += gap;
-                    double dev = Math.Abs(gap - nominalSpacing);
-                    if (dev > maxDev) maxDev = dev;
-                    count++;
-                    seamPts.Add(new Vec3(0.5 * (pl.Easting + pr.Easting), 0.5 * (pl.Northing + pr.Northing), 0));
-                }
-            }
-
-            if (count >= 2)
-            {
-                var simplified = SureTrackRecorderService.SimplifyDouglasPeucker(seamPts, SimplifyToleranceMeters);
-                var vec2Pts = new List<Vec2>(simplified.Count);
-                for (int k = 0; k < simplified.Count; k++)
-                    vec2Pts.Add(new Vec2(simplified[k].Easting, simplified[k].Northing));
-
-                output.Add(new GuessRowSeam(
-                    leftPass,
-                    rightPass,
-                    vec2Pts,
-                    spacingSum / count,
-                    maxDev));
-            }
-        }
-    }
-
-    // ── Step 5: Partition Slots into Downstream Swaths ─────────────────────────
+    // ── Step 4: Partition Slots into Downstream Swaths ─────────────────────────
 
     private static List<SwathSlice> PartitionSlotsIntoSwaths(
         List<CropRowSlot> slots,

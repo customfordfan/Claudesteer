@@ -21,7 +21,7 @@ public interface ISureTrackGuidanceService
     /// <summary>Identifier of the active source row set when enabled, else null.</summary>
     string? ActiveRowSetId { get; }
 
-    /// <summary>Latest immutable snapshot of synthesized passes and guess-row seams.</summary>
+    /// <summary>Latest immutable snapshot of synthesized passes.</summary>
     SureTrackGuidanceSnapshot CurrentSnapshot { get; }
 
     /// <summary>Lists all available source row sets (plus ungrouped recorded rows if present) in <paramref name="fieldTracks"/>.</summary>

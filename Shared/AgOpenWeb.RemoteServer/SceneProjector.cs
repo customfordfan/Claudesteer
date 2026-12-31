@@ -52,7 +52,7 @@ public sealed class SceneProjector : System.IDisposable
     public System.Func<bool>? HeadlandCanUndoProvider { get; set; }
     /// <summary>A change stamp of the SureTrack cross-width guidance, read without allocating.</summary>
     public System.Func<long>? SureTrackGuidanceFingerprintProvider { get; set; }
-    /// <summary>The SureTrack cross-width guidance's passes, guess rows and jobs for the Scene frame.</summary>
+    /// <summary>The SureTrack cross-width guidance's passes and jobs for the Scene frame.</summary>
     public System.Func<SureTrackGuidanceSceneDto>? SureTrackGuidanceProvider { get; set; }
     // Heading chart (AgOpenGPS FormGraphHeading): GPS fix-to-fix and IMU-corrected
     // heading, degrees (IMU NaN when there's none). Host-supplied (#111).
@@ -352,7 +352,6 @@ public sealed class SceneProjector : System.IDisposable
             apg?.PassCount ?? 0,
             apg?.ActivePassNumber ?? 0,
             apg?.Passes,
-            apg?.GuessRowLines,
             apg?.Jobs);
     }
 
@@ -1136,7 +1135,7 @@ public sealed class SceneProjector : System.IDisposable
             ImplementRows.Count(_config), ImplementRows.Spacing(_config),
             _config.Tool.SureTrackRowLateralOffset, _config.Tool.SureTrackRowLongitudinalOffset,
             _config.Tool.SureTrackAlignmentMode, _config.Tool.SureTrackAvoidGuessRows,
-            _config.Tool.SureTrackRowPhaseShift, _config.Tool.SureTrackShowGuessRows);
+            _config.Tool.SureTrackRowPhaseShift);
     }
 
     private DisplayConfigDto BuildDisplay()
@@ -1288,7 +1287,7 @@ public sealed class SceneProjector : System.IDisposable
         h = h * 31 + _config.Tool.RowsPerSection;
         h = h * 31 + _config.Tool.SureTrackAlignmentMode;
         h = h * 31 + _config.Tool.SureTrackRowPhaseShift;
-        h = h * 31 + (_config.Tool.SureTrackAvoidGuessRows ? 1 : 0) + (_config.Tool.SureTrackShowGuessRows ? 2 : 0);
+        h = h * 31 + (_config.Tool.SureTrackAvoidGuessRows ? 1 : 0);
         return h;
     }
 

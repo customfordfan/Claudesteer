@@ -1383,15 +1383,6 @@ suretrack.rowPhaseShift
   js       sureTrackRowPhaseShift: used by no script
   save     ToolProfileJsonService
 
-suretrack.showGuessRows
-  writes   ToolConfig.SureTrackShowGuessRows
-  app      SureTrackGuidanceService.ComputeInputFingerprint
-  app      SureTrackGuidanceService.RebuildLocked
-  page     SceneProjector.BuildAutoSteer -> SureTrackShowGuessRows
-  page     SceneProjector.ConfigFingerprint
-  js       sureTrackShowGuessRows: used by no script
-  save     ToolProfileJsonService
-
 tool.coverageMargin
   writes   ToolConfig.CoverageMargin
   app      CoverageMapService.RasterizeQuadToBitmap  (via ToolConfig._coverageMargin > ToolConfig.CoverageMarginMeters)

@@ -1657,6 +1657,12 @@ public static partial class RemoteServerWiring
 
                     server.HeadlandCanUndoProvider = () => vm.CanUndoHeadland; // #978
                     var sureTrackGuidance = services.GetService<AgOpenWeb.Services.Interfaces.ISureTrackGuidanceService>();
+                    if (sureTrack is not null && services.GetService<AgOpenWeb.Services.Track.SureTrackRowLines>() is { } rowLines)
+                        server.SureTrackRowsProvider = () =>
+                        {
+                            var rows = rowLines.Of(sureTrack.GuidedRows);
+                            return (rows.Version, rows.SpacingMeters, rows.Rows);
+                        };
                     if (sureTrackGuidance is not null && sureTrack is not null && jobStrips is not null)
                     {
                         var appStateForAp = services.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>();
@@ -1684,7 +1690,6 @@ public static partial class RemoteServerWiring
                                     0,
                                     0,
                                     System.Array.Empty<System.Collections.Generic.IReadOnlyList<AgOpenWeb.RemoteServer.Vec2Dto>>(),
-                                    System.Array.Empty<System.Collections.Generic.IReadOnlyList<AgOpenWeb.RemoteServer.Vec2Dto>>(),
                                     jobs);
                             }
 
@@ -1702,26 +1707,11 @@ public static partial class RemoteServerWiring
                                 passLines.Add(pts);
                             }
 
-                            var guessLines = new System.Collections.Generic.List<System.Collections.Generic.IReadOnlyList<AgOpenWeb.RemoteServer.Vec2Dto>>();
-                            if (snap.ShowGuessRows)
-                            {
-                                for (int i = 0; i < snap.GuessRowSeams.Count; i++)
-                                {
-                                    var seam = snap.GuessRowSeams[i].Points;
-                                    if (seam.Count < 2) continue;
-                                    var pts = new System.Collections.Generic.List<AgOpenWeb.RemoteServer.Vec2Dto>(seam.Count);
-                                    for (int k = 0; k < seam.Count; k++)
-                                        pts.Add(new AgOpenWeb.RemoteServer.Vec2Dto(seam[k].Easting, seam[k].Northing));
-                                    guessLines.Add(pts);
-                                }
-                            }
-
                             return new AgOpenWeb.RemoteServer.SureTrackGuidanceSceneDto(
                                 sureTrack.JobInUse,
                                 snap.Passes.Count,
                                 activePassNum,
                                 passLines,
-                                guessLines,
                                 jobs);
                         };
                     }

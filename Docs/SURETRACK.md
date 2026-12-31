@@ -12,7 +12,7 @@ heading (`RowSelectionService`, `track.selectNearestRow`), also as AutoSteer goe
 distance** and steers onto the line, as on an AB line: with none in reach, the row or pass shown is kept, else the
 nearest one within 89° of the heading is taken; only with none at all does AutoSteer stay off and say so. It does not
 go off for being far from the line. **Steered across the width** (`SureTrackGuidanceService`, Phase 4): the row sets are put side by side
-across the field, the seams between two planter passes (the guess rows) are found, and passes centred for the implement
+across the field, and passes centred for the implement
 in use are made (a 12-row combine over 24-row corn), with the alignment, a shift across and stepping pass by pass
 (`suretrack.*`, the lateral and cycle buttons while its passes steer, `OwnsSteering`), drawn on the map
 (`drawSureTrackGuidanceSk`) from the Scene's tail and set from the Config frame's tail (`SureTrackFrameTests`). The view
@@ -110,8 +110,18 @@ Tests: `SureTrackNoAbLettersTests` (RemoteServer), `SureTrackAutoTrackTests` (Vi
 **A SureTrack line is a plain line** (T, 25 Dec 2026: "no dots, no number, no letters. Just a line"). While the line in
 use is a row or a pass made from rows (`sureTrackLine` in `js/map-draw.js`), it is drawn in cyan over black, by day and
 by night, so it is told from an AB line or a curve (magenta). It has no A and B, no goal point, no purple reference
-under it, is not run on past its ends, and there is no pass number under the light bar. The other passes and the
-guess-row seams are plain thin lines, no dashes. Tests: `SureTrackNoAbLettersTests`.
+under it, is not run on past its ends, and there is no pass number under the light bar. The other passes are
+plain thin lines, no dashes. Tests: `SureTrackNoAbLettersTests`.
+
+**Every row of the job is drawn, and nothing guessed** (T, 31 Dec 2026, on a field of 209 passes of 16 rows: "why doesnt it
+show each individual row?"). Zoomed in until two rows stand 7 px apart (`ROWS_APART_PX`), every row of the job in use is a
+thin faint white line under the passes (`drawSureTrackRowsSk` in `js/map-draw.js`, one path, the rows away from the view
+left out). The rows come in a frame of their own (`WireCodec.SureTrackRows`, 105: the spacing, then each row), sent when a
+job is chosen or let go and to a screen that connects, thinned to 3 cm once per job (`SureTrackRowLines` in
+`Services/Track`). Drawing only: the passes are steered from the rows as kept. The orange lines are gone: they were the
+middle between the outer rows of two passes side by side, worked out by the app, never planted and never steered by. Their
+places in the Scene and Config frames stay, written empty. Tests: `SureTrackRowsOnMapTests`, `SureTrackRowLinesTests`,
+`SureTrackRowsWiringTests`.
 
 **SureTrack in *Show all lines*** (T, 25 to 30 Dec 2026). The view shows the kind of line in use and no other: with
 SureTrack lines in use only those (the passes of the job; the rows saved with the field when one of them is the line

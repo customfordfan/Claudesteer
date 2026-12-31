@@ -29,7 +29,6 @@ public record SureTrackGuidanceSceneDto(
     int PassCount,
     int ActivePassNumber,
     IReadOnlyList<IReadOnlyList<Vec2Dto>> Passes,
-    IReadOnlyList<IReadOnlyList<Vec2Dto>> GuessRowLines,
     IReadOnlyList<SureTrackJobDto> Jobs);
 
 /// <summary>One saved line for the "show all lines" view (fork only): its index in the field's track list (the
@@ -98,7 +97,6 @@ public record SceneDto(
     int SureTrackPassCount = 0, // synthesized downstream pass count when on
     int SureTrackActivePassNumber = 0, // 1-based active synthesized pass, else 0
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? SureTrackPasses = null, // inactive synthesized downstream passes
-    IReadOnlyList<IReadOnlyList<Vec2Dto>>? GuessRowLines = null, // guess-row seams between source passes
     IReadOnlyList<SureTrackJobDto>? SureTrackJobs = null); // the field's jobs lines can be made from
 
 /// <summary>A field flag marker: field-local position (m) + display colour hex + name.</summary>
@@ -736,8 +734,7 @@ public record AutoSteerConfigDto(
     double SureTrackRowLongitudinalOffset = 0.0,
     int SureTrackAlignmentMode = 0,
     bool SureTrackAvoidGuessRows = false,
-    int SureTrackRowPhaseShift = 0,
-    bool SureTrackShowGuessRows = true);
+    int SureTrackRowPhaseShift = 0);
 
 /// <summary>Screen &amp; Alerts panel (ConfigStore.Display): display toggles, on-screen
 /// buttons, alert sounds, plus the App-Settings device flags (keyboard / start

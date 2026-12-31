@@ -96,6 +96,7 @@ public static class BackendServices
         services.AddSingleton<ISureTrackGuidanceService, SureTrackGuidanceService>();
         services.AddSingleton<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(); // SureTrack's commands, beside the view model (started by WebBackend)
         services.AddSingleton<AgOpenWeb.ViewModels.SureTrack.SureTrackLineList>(); // its passes in the "show all lines" view
+        services.AddSingleton<AgOpenWeb.Services.Track.SureTrackRowLines>(); // every row of its job, for the map
         services.AddSingleton(JobStrips); // the rows' paths kept by job, for SureTrack (started by WebBackend)
 
         // AutoSteer pipeline service (zero-copy GPS→PGN path)

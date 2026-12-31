@@ -26,6 +26,7 @@ public abstract class SureTrackOnBackend
     protected ServiceProvider _sp = null!;
     private IUiDispatcher _host = null!;
     protected MainViewModel _vm = null!;
+    protected RemoteServerHost _server = null!;
     private Action<string, string> _handler = null!;
     protected readonly List<string> _told = new();
 
@@ -54,7 +55,7 @@ public abstract class SureTrackOnBackend
         WebBackend.WireCrossServices(_sp);
 
         _host = _sp.GetRequiredService<IUiDispatcher>();
-        var server = new RemoteServerHost();
+        var server = _server = new RemoteServerHost();
         _told.Clear();
         OnHost(() =>
         {

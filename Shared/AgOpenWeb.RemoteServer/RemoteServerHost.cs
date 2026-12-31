@@ -268,6 +268,14 @@ public sealed class RemoteServerHost
         set { _restorePointsProvider = value; if (_broadcaster is not null) _broadcaster.RestorePointsProvider = value; }
     }
     private Func<(long Version, string Json)?>? _restorePointsProvider;
+    /// <summary>Every row of the job SureTrack steers along (fork only, <c>SureTrackRowLines</c>). Read every broadcast
+    /// tick, sent when the version changes. Set after StartAsync.</summary>
+    public Func<(long Version, double Spacing, IReadOnlyList<IReadOnlyList<AgOpenWeb.Models.Base.Vec2>> Rows)?>? SureTrackRowsProvider
+    {
+        get => _broadcaster?.SureTrackRowsProvider ?? _sureTrackRowsProvider;
+        set { _sureTrackRowsProvider = value; if (_broadcaster is not null) _broadcaster.SureTrackRowsProvider = value; }
+    }
+    private Func<(long Version, double Spacing, IReadOnlyList<IReadOnlyList<AgOpenWeb.Models.Base.Vec2>> Rows)?>? _sureTrackRowsProvider;
 
     /// <summary>Host-supplied persisted web-camera view (pitch radians, zoom px/m).
     /// Read once per connection and sent in the seed so the client restores its last
@@ -562,6 +570,7 @@ public sealed class RemoteServerHost
         _broadcaster.HandTestsProvider = _handTestsProvider;
         _broadcaster.GpsOutProvider = _gpsOutProvider;
         _broadcaster.RestorePointsProvider = _restorePointsProvider;
+        _broadcaster.SureTrackRowsProvider = _sureTrackRowsProvider;
         _broadcaster.ViewPrefsProvider = _viewPrefsProvider;
         _broadcaster.Projector.HeadlandSegsProvider = _headlandSegsProvider;
         _broadcaster.Projector.HeadlandCanUndoProvider = _headlandCanUndoProvider;

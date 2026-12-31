@@ -400,17 +400,29 @@ function drawRowPathsSk(canvas) {
   }
   if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.rowPath]);
 }
-// Synthesized cross-width SureTrack guidance passes and guess-row seams (Phase 4), batched per style. Plain lines.
+// Every row of the job SureTrack steers along (fork only; the SureTrackRows frame, thinned by the host): thin and faint
+// under the passes, and only zoomed in far enough that rows side by side stand apart on the screen.
+const ROWS_APART_PX = 7;
+let sureTrackRows = null; // { spacing, rows: [{ pts, e0, e1, n0, n1 }] }
+function setSureTrackRows(r) {
+  sureTrackRows = { spacing: r.spacing, rows: r.rows.filter(p => p.length >= 2).map(pts => {
+    let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity;
+    for (const p of pts) { e0 = Math.min(e0, p.e); e1 = Math.max(e1, p.e); n0 = Math.min(n0, p.n); n1 = Math.max(n1, p.n); }
+    return { pts, e0, e1, n0, n1 };
+  }) };
+}
+function drawSureTrackRowsSk(canvas) {
+  if (!sureTrackRows || !scene || !scene.hasField || sureTrackRows.spacing * pxPerM < ROWS_APART_PX) return;
+  const cmds = [], reach = Math.hypot(vw, vh) / pxPerM; // the screen seen from above, with room for a tilted view
+  for (const r of sureTrackRows.rows) {
+    if (r.e1 < camE - reach || r.e0 > camE + reach || r.n1 < camN - reach || r.n0 > camN + reach) continue;
+    lineCmds(r.pts, false, cmds);
+  }
+  strokeCmdsSk(canvas, cmds, SKP.sureTrackRow);
+}
+// SureTrack's guidance passes across the width (Phase 4), in one path. Plain lines.
 function drawSureTrackGuidanceSk(canvas) {
   if (!scene) return;
-  const guess = scene.guessRowLines;
-  if (guess && guess.length) {
-    const gCmds = [];
-    for (const gl of guess) {
-      if (gl && gl.length >= 2) lineCmds(drawnPts(gl), false, gCmds);
-    }
-    if (gCmds.length) strokeCmdsSk(canvas, gCmds, [SKP.guessRow]);
-  }
   const passes = scene.sureTrackPasses;
   if (passes && passes.length) {
     const pCmds = [];
@@ -763,7 +775,6 @@ function updateLineWidths() {
   SKP.recPath.setStrokeWidth(2 * k); SKP.contourStrip.setStrokeWidth(2 * k);
   SKP.rowPath.setStrokeWidth(2 * k);
   SKP.sureTrackPass.setStrokeWidth(2 * k);
-  SKP.guessRow.setStrokeWidth(2 * k);
 }
 // Screen & Alerts › Smoothing (AgOpenGPS isLineSmooth → GL LineSmooth): anti-aliased
 // map lines, or crisp ones when off (#110).
