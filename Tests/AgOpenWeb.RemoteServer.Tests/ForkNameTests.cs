@@ -55,19 +55,14 @@ public class ForkNameTests
     }
 
     [Test]
-    public void Check_for_updates_asks_about_the_forks_own_beta()
+    public void Help_has_no_update_button_of_its_own()
     {
-        // It opened the official releases, whose app is another one: updated from there, the fork's stayed as it was.
-        // What it asks and offers now: UpdateCheckTests.
+        // It opened the official releases, whose app is another one; then it asked the fork's beta by itself. The one
+        // updater is the File menu's (UpdateServiceTests), which picks the fork's place and installs.
         var html = Regex.Replace(File.ReadAllText(Path.Combine(WwwRoot(), "index.html")), "<!--.*?-->", "", RegexOptions.Singleline);
-        // This fork also has the Windows updater's own two buttons (File menu and its page: UpdateServiceTests), so only
-        // the Help panel's is counted here: none of them may open a page by the press alone.
-        var buttons = Regex.Matches(html, "<button ([^>]*id=\"hp-updates\"[^>]*)>Check for Updates</button>");
-        Assert.That(buttons, Has.Count.EqualTo(1), "the Help panel's update button");
         Assert.That(Regex.Matches(html, "<button [^>]*help-link[^>]*>Check for Updates</button>"), Is.Empty, "none that opens the official releases");
-        Assert.That(buttons[0].Groups[1].Value, Is.EqualTo("class=\"fo-btn\" id=\"hp-updates\""), "no page opened by the press alone");
-        Assert.That(File.ReadAllText(Path.Combine(WwwRoot(), "js", "update-check.js")), Does.Contain($"const REPO = '{AgOpenWeb.Services.Update.UpdateService.DefaultRepo}'"),
-            "the same place as the File menu's updater: another fork's beta is another app");
+        Assert.That(html, Does.Not.Contain("id=\"hp-updates\""), "no second updater in Help");
+        Assert.That(html, Does.Contain("id=\"fm-updates\""), "the File menu's updater stays");
     }
 
     [Test]
