@@ -774,25 +774,44 @@ document.getElementById('dlg-qab-cancel').addEventListener('pointerdown', e => {
 // on the highlighted row (#109).
 let trkSel = -1; // index into scene.trackList, or -1
 const expandedRowSets = new Set(); // rowSetIds currently expanded in Tracks Manager
-function renderRowCaptureControls() {
-  // SureTrack keeps to two buttons: the closest line, the rows, the alignment and the guess lines are automatic, and
-  // the rows are the implement's sections' (Tool, Sections; Docs/SURETRACK.md).
-  const apBtn = document.getElementById('trk-ap-toggle');
-  if (apBtn) {
-    const rec = !!(scene && scene.isSureTrackRecording);
-    apBtn.textContent = rec ? tr('Stop SureTrack') : tr('Record SureTrack');
-    apBtn.style.background = rec ? '#b91c1c' : '';
-  }
-  const gBtn = document.getElementById('trk-apg-toggle');
-  const rsets = (scene && scene.rowSets) || [];
-  const guiding = ((scene && scene.sureTrackActiveRowSetId) || '').length > 0;
-  if (gBtn) {
-    gBtn.disabled = !rsets.length && !guiding;
-    gBtn.textContent = guiding ? tr('Stop Guide') : tr('Guide SureTrack');
-    gBtn.style.background = guiding ? '#0284c7' : '';
-  }
+// The SureTrack lines menu, in place of the AB lines': the field's jobs, one tap to drive on the lines its rows were
+// worked on. Every job's rows are kept as it is worked (Docs/SURETRACK.md), so there is nothing to record.
+function renderSureTrackControls() {
+  const inUse = (scene && scene.sureTrackJob) || '';
+  document.getElementById('trk-suretrack').classList.toggle('on', !!inUse);
+  if (!document.getElementById('dlg-suretrack').classList.contains('open')) return;
+  const jobs = (scene && scene.sureTrackJobs) || [];
+  const list = document.getElementById('st-jobs');
+  const key = JSON.stringify([jobs, inUse]);
+  if (list.dataset.key === key) return; // drawn again under a finger, a tap is lost
+  list.dataset.key = key;
+  document.getElementById('st-stop').style.display = inUse ? '' : 'none';
+  document.getElementById('st-msg').textContent = inUse ? tr('Using the lines from {job}', { job: inUse })
+    : jobs.length ? tr('Use the lines from which job?')
+    : tr('No job in this field has lines yet. They are kept by themselves while you work with the sections on.');
+  list.replaceChildren(...jobs.map(j => {
+    const row = document.createElement('button');
+    row.className = 'dlg-btn st-job' + (j.name === inUse ? ' on' : '');
+    row.dataset.t2 = '';
+    const name = document.createElement('b'), when = document.createElement('span');
+    name.textContent = j.name;
+    when.textContent = [j.workType, j.lastWorked].filter(Boolean).join(' · ');
+    row.append(name, when);
+    row.addEventListener('click', () => { // not on touch down: the list scrolls
+      if (!iHoldControl) return;
+      transport.send('suretrack.useJob|' + j.name);
+      closeDialog();
+    });
+    return row;
+  }));
 }
-function openTracksManager() { trkSel = -1; renderTracksList(); renderRowCaptureControls(); openDialog('dlg-tracks'); }
+function openSureTrackLines() {
+  delete document.getElementById('st-jobs').dataset.key;
+  transport.send('suretrack.jobs');
+  openDialog('dlg-suretrack');
+  renderSureTrackControls();
+}
+function openTracksManager() { trkSel = -1; renderTracksList(); renderSureTrackControls(); openDialog('dlg-tracks'); }
 function renderTrackRow(list, t, i, indented) {
   const row = document.createElement('div');
   row.className = 'trk-row' + (t.active ? ' active' : '') + (i === trkSel ? ' sel' : '');
@@ -820,7 +839,7 @@ function renderTrackRow(list, t, i, indented) {
   list.appendChild(row);
 }
 function renderTracksList() {
-  renderRowCaptureControls();
+  renderSureTrackControls();
   // Dim the guidance-affecting actions when we're not the operator. Delete/swap/activate
   // change the active line (every action needs control, #397; these are dimmed).
   for (const id of ['trk-delete', 'trk-swap', 'trk-activate', 'trk-rename'])
@@ -855,8 +874,7 @@ function renderTracksList() {
     }
     const g = entry.group;
     const allVis = g.items.every(x => x.t.visible);
-    const isGuidingSet = !!(scene && scene.sureTrackActiveRowSetId === g.id);
-    const anyActive = isGuidingSet || g.items.some(x => x.t.active);
+    const anyActive = g.items.some(x => x.t.active);
     const expanded = expandedRowSets.has(g.id);
     const hdr = document.createElement('div');
     hdr.className = 'trk-row' + (anyActive ? ' active' : '');
@@ -864,21 +882,14 @@ function renderTracksList() {
     hdr.innerHTML =
       '<input type="checkbox" class="trk-vis"' + (allVis ? ' checked' : '') + '>' +
       '<span class="trk-name"></span>' +
-      '<button class="trk-set-guide" data-t2 title="Synthesize cross-width guidance passes for this row set" style="background:' + (isGuidingSet ? '#0284c7' : 'rgba(255,255,255,0.1)') + ';border:none;border-radius:4px;color:#fff;cursor:pointer;font-size:11px;padding:2px 6px;margin-right:4px;"></button>' +
       '<button class="trk-set-del" data-t2 title="Delete row set" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:14px;padding:0 4px;">×</button>';
     hdr.querySelector('.trk-name').textContent = (expanded ? '▾ ' : '▸ ') + g.name + ' (' + g.items.length + ')';
-    hdr.querySelector('.trk-set-guide').textContent = isGuidingSet ? tr('Guiding') : tr('Guide');
     hdr.addEventListener('pointerdown', e => {
-      if (e.target.classList.contains('trk-vis') || e.target.classList.contains('trk-set-del') || e.target.classList.contains('trk-set-guide')) return;
+      if (e.target.classList.contains('trk-vis') || e.target.classList.contains('trk-set-del')) return;
       e.stopPropagation();
       if (expandedRowSets.has(g.id)) expandedRowSets.delete(g.id);
       else expandedRowSets.add(g.id);
       renderTracksList();
-    });
-    hdr.querySelector('.trk-set-guide').addEventListener('pointerdown', e => {
-      e.preventDefault(); e.stopPropagation();
-      if (!iHoldControl) return;
-      transport.send(isGuidingSet ? 'suretrack.guideDisable' : ('suretrack.guideEnable|' + g.id));
     });
     const cb = hdr.querySelector('.trk-vis');
     cb.addEventListener('change', e => {
@@ -946,15 +957,9 @@ document.getElementById('trk-new').addEventListener('pointerdown', e => {
   closeDialog(); qabHeadingReset(); qabSetSide('right'); openDialog('dlg-quickab');
 });
 document.getElementById('trk-recpaths').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('track.toggleRecPaths'); });
-document.getElementById('trk-ap-toggle').addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation();
-  const rec = !!(scene && scene.isSureTrackRecording);
-  transport.send(rec ? 'suretrack.stop' : 'suretrack.start');
-});
-document.getElementById('trk-apg-toggle').addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation();
-  const activeSetId = (scene && scene.sureTrackActiveRowSetId) || '';
-  transport.send(activeSetId ? 'suretrack.guideDisable' : 'suretrack.guideEnable|');
-});
+document.getElementById('trk-suretrack').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openSureTrackLines(); });
+document.getElementById('st-back').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); openTracksManager(); });
+document.getElementById('st-close').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });
+document.getElementById('st-stop').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); transport.send('suretrack.guideDisable'); });
 document.getElementById('trk-import').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); lnOpen('importtracks'); });
 document.getElementById('dlg-tracks-close').addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); closeDialog(); });

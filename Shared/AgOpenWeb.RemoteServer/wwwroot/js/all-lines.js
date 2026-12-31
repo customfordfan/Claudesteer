@@ -105,7 +105,7 @@ function allLinesPop() {
   alEl('al-hidden').style.display = l.visible ? 'none' : '';
   alEl('al-use').textContent = l.visible ? tr('Use line') : tr('Unhide');
   alEl('al-use').classList.toggle('al-off', alSteering && (l.visible || l.active));
-  alEl('al-delete').style.display = l.index < 0 ? 'none' : ''; // a pass over SureTrack rows, in no list: the Tracks screen deletes its rows
+  alEl('al-delete').style.display = l.index < 0 ? 'none' : ''; // a SureTrack pass is in no list of the field's
   alEl('al-delete').classList.toggle('al-off', alSteering && !!l.active);
 }
 alEl('alllines-pop').addEventListener('pointerdown', e => e.stopPropagation()); // not a map tap or a pan

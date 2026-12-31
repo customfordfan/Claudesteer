@@ -107,9 +107,15 @@ namespace AgOpenWeb.Services.Interfaces
         /// <summary>
         /// The simulated implement's receiver, with <see cref="IsRealistic"/> on and a trailed implement: its board's
         /// <c>$PANDA</c>, at 10 Hz of the simulated time, for the implement GPS to take as it takes a board's on UDP 9990.
-        /// Raised on the simulator's thread, after the tractor's fix of the same step.
+        /// Raised on the simulator's thread, after the tractor's fix of the same step, with that fix's time.
         /// </summary>
-        event Action<string>? ImplementSentence;
+        event Action<string, int>? ImplementSentence;
+
+        /// <summary>
+        /// The next step is one between two fixes (the 10x time-lapse: its tractor position is not used), so an implement
+        /// sentence due waits for the next step that is a fix: sent in between, it had no tractor fix of its instant.
+        /// </summary>
+        bool IsBetweenFixes { get; set; }
 
         /// <summary>
         /// The motion-clock instant (ticks) the time-lapse's step in progress stands for, or 0 outside the time-lapse

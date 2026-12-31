@@ -116,8 +116,11 @@ public sealed class ImplementGpsReceiver : IDisposable
 
     /// <summary>One datagram: one sentence, or several, each on its own line. <paramref name="from"/> is who sent it
     /// (null: not looked at). <paramref name="timestamp"/> is when it came on the data quality sensors' clock
-    /// (<see cref="Stopwatch.GetTimestamp"/>; null: now). Public for tests.</summary>
-    public void Take(ReadOnlySpan<byte> datagram, long nowMs, IPAddress? from = null, long? timestamp = null)
+    /// (<see cref="Stopwatch.GetTimestamp"/>; null: now). <paramref name="simulatorCs"/> is the simulator's clock (its
+    /// sentences carry no time): only the queued fix gets it, to be put beside the tractor's of the same step; the
+    /// steering for the implement times the simulator by itself. Public for tests.</summary>
+    public void Take(ReadOnlySpan<byte> datagram, long nowMs, IPAddress? from = null, long? timestamp = null,
+        int simulatorCs = -1)
     {
         long stamp = timestamp ?? Stopwatch.GetTimestamp();
         while (datagram.Length > 0)
@@ -164,6 +167,7 @@ public sealed class ImplementGpsReceiver : IDisposable
             }
             _lastType = fix.IsPaogi ? "PAOGI" : "PANDA";
             Heard?.Invoke(fix);   // the steering for the implement takes it as it comes (fork only, phase 8)
+            if (fix.TimeCentiseconds < 0 && simulatorCs >= 0) fix = fix with { TimeCentiseconds = simulatorCs };
             // the sender followed when it came, and its place in the order queued: numbered and queued in one step, so
             // a press's mark (Queued) counts only fixes already in the queue (Sourcery on fork #651)
             lock (_queueGate) _queue.Enqueue((fix, nowMs, from == null ? null : _sender, ++_queued));

@@ -233,7 +233,7 @@ public class ImplementGpsServiceTests
         long hz = AgOpenWeb.Models.Timing.Clock.Current.Frequency;
         long first = 5 * hz;
         for (int i = 0; i < 90; i++)   // nearly a real second of 10x: 90 sentences, microseconds apart in real time
-            service.TakeSimulated(SimulatedBoardSentence(), first + i * (hz / 10));
+            service.TakeSimulated(SimulatedBoardSentence(), motionInstant: first + i * (hz / 10));
 
         for (int i = 0; i < 90; i++)
         {

@@ -755,9 +755,12 @@ conn.implementGpsEnabled
   writes   ConnectionConfig.ImplementGpsEnabled
   app      ImplementGpsService.OwnsWorkSwitch
   app      ImplementGpsService.PublishSectionsView
+  app      ImplementGpsService.ReceiverLook
   app      ImplementGpsService.SectionsOn
   app      ImplementGpsService.SyncListener
   app      ImplementGpsStepViewModel.ShouldSkip
+  app      ImplementReceiverHold.UseTractorOnly
+  app      ImplementSectionHeading.ReceiverMissing
   app      ImplementSteerService.Tick
   app      ProfileChain.WhyNot
   app      RealisticSimulation.MachineStamp
@@ -1355,7 +1358,7 @@ suretrack.avoidGuessRows
 
 suretrack.lateralOffset
   writes   ToolConfig.SureTrackRowLateralOffset
-  app      SureTrackAutoRecord.RowsNow
+  app      JobStripsService.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildAutoSteer -> SureTrackRowLateralOffset
   page     SceneProjector.ConfigFingerprint
@@ -1364,7 +1367,7 @@ suretrack.lateralOffset
 
 suretrack.longitudinalOffset
   writes   ToolConfig.SureTrackRowLongitudinalOffset
-  app      SureTrackAutoRecord.RowsNow
+  app      JobStripsService.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildAutoSteer -> SureTrackRowLongitudinalOffset
   page     SceneProjector.ConfigFingerprint
@@ -2303,7 +2306,7 @@ tool.rowsPerSection
   app      ImplementRows (initializer)
   app      ImplementRows.Count
   app      ImplementRows.Spacing
-  app      SureTrackAutoRecord.RowsNow
+  app      JobStripsService.RowsNow
   app      SureTrackRecorderService.Start
   page     SceneProjector.BuildConfig -> RowsPerSection
   page     SceneProjector.ConfigFingerprint

@@ -3,10 +3,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using AgOpenWeb.Models.Configuration;
+using AgOpenWeb.Models.Track;
 using AgOpenWeb.RemoteServer;
 using AgOpenWeb.RemoteWiring;
 using AgOpenWeb.Services;
+using AgOpenWeb.Services.GeoJson;
 using AgOpenWeb.Services.Interfaces;
+using AgOpenWeb.ViewModels.SureTrack;
 using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
@@ -59,7 +62,7 @@ public abstract class SureTrackOnBackend
             RemoteServerWiring.Wire(server, _vm, _sp, _sp.GetRequiredService<IConfigurationService>(),
                 Substitute.For<IBoundaryImageryCapture>());
             _vm.FailureReported += _told.Add;
-            _vm.State.Field.ActiveField = new Models.Field { Name = "Home" };
+            _vm.State.Field.ActiveField = new Models.Field { Name = "Home", DirectoryPath = Path.Combine(_dataRoot, "Fields", "Home") };
             _vm.IsFieldOpen = true;
             AddTracks();
         });
@@ -77,6 +80,20 @@ public abstract class SureTrackOnBackend
         Environment.SetEnvironmentVariable(AppDataRoot.EnvVar, _dataRootBefore);
         try { Directory.Delete(_dataRoot, true); } catch { }
         ConfigurationStore.SetInstance(new ConfigurationStore());
+    }
+
+    /// <summary>SureTrack lines used from a job in which these rows were worked, chosen as the menu does.</summary>
+    protected void UseJob(string job, params Track[] rows)
+    {
+        var dir = _vm.State.Field.ActiveField!.DirectoryPath;
+        Directory.CreateDirectory(Path.Combine(dir, "jobs", job));
+        if (!File.Exists(Path.Combine(dir, "field.geojson"))) GeoJsonFieldService.Save(_vm.State.Field.ActiveField, tracks: null);
+        GeoJsonFieldService.AppendJobStrips(dir, job, rows.Select(r => new JobStrip(r.RowMeta!.RowSetId, r.RowMeta.SourcePassIndex,
+            r.RowMeta.RowIndexInPass, r.RowMeta.RowsInPass, r.RowMeta.RowSpacingMeters, 1, 0, 0, r.Points)).ToArray());
+        Press("suretrack.useJob", job);
+        var controller = _sp.GetRequiredService<SureTrackController>();
+        Assert.That(() => controller.JobInUse, Is.EqualTo(job).After(10_000, 10), "the job's lines are in use");
+        OnHost(() => { }); // the line is chosen in the same step
     }
 
     protected void OnHost(Action a) => Assert.That(_host.InvokeAsync(a).Wait(TimeSpan.FromSeconds(10)), Is.True, "the host loop answers");

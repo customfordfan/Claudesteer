@@ -60,34 +60,29 @@ public class AllLinesTests
             "the line as recorded: no offset pass, no extension");
     }
 
-    [Test]
-    public void SureTracks_passes_come_in_place_of_the_rows_under_them()
-    {
-        var state = new ApplicationState();
-        state.Field.Tracks.Add(Line("Planted 1", TrackType.Row, true, (0, 0), (0, 100)));
-        state.Field.Tracks.Add(Line("AB", TrackType.ABLine, true, (9, 0), (9, 100)));
-        state.Field.Tracks.Add(Line("Row 1", TrackType.Row, true, (20, 0), (20, 100)));
-        using var projector = Make(state);
-        var pass = new AllLineDto(-1, "Corn Pass 1", (int)TrackType.Row, true, false, new[] { new Vec2Dto(0, 0), new Vec2Dto(0, 100) });
+    private static readonly AllLineDto Pass =
+        new(-1, "Corn Pass 1", (int)TrackType.Row, true, true, new[] { new Vec2Dto(0, 0), new Vec2Dto(0, 100) });
 
-        var lines = projector.BuildAllLines(new SureTrackLinesDto(new[] { pass }, new HashSet<int> { 0 }));
-
-        Assert.That(lines.Select(l => l.Index), Is.EqualTo(new[] { 1, 2, -1 }).AsCollection);
-    }
-
-    [Test]
-    public void While_SureTracks_passes_steer_no_AB_line_or_curve_is_listed()
+    // Place 0: an AB line. 1: a curve. 2: a row saved with the field.
+    private static int[] Listed(SureTrackLinesDto? sureTrack)
     {
         var state = new ApplicationState();
         state.Field.Tracks.Add(Line("AB", TrackType.ABLine, true, (9, 0), (9, 100)));
         state.Field.Tracks.Add(Line("Curve", TrackType.Curve, true, (12, 0), (13, 50), (12, 100)));
         state.Field.Tracks.Add(Line("Row 1", TrackType.Row, true, (20, 0), (20, 100)));
         using var projector = Make(state);
-        var pass = new AllLineDto(-1, "Corn Pass 1", (int)TrackType.Row, true, true, new[] { new Vec2Dto(0, 0), new Vec2Dto(0, 100) });
+        return projector.BuildAllLines(sureTrack).Select(l => l.Index).ToArray();
+    }
 
-        var lines = projector.BuildAllLines(new SureTrackLinesDto(new[] { pass }, new HashSet<int>(), Only: true));
-
-        Assert.That(lines.Select(l => l.Index), Is.EqualTo(new[] { 2, -1 }).AsCollection);
+    [Test]
+    public void The_kind_of_line_in_use_is_listed_and_no_other()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(Listed(null), Is.EqualTo(new[] { 0, 1 }), "SureTrack lines not in use: none of them");
+            Assert.That(Listed(new SureTrackLinesDto(new[] { Pass })), Is.EqualTo(new[] { -1 }), "a job's passes in use");
+            Assert.That(Listed(new SureTrackLinesDto(new[] { Pass }, SavedRows: true)), Is.EqualTo(new[] { 2, -1 }), "a saved row in use");
+        });
     }
 
     [Test]

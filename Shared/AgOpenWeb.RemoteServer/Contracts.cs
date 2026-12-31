@@ -20,26 +20,27 @@ public record TrackDto(string Id, string Name, int Type, IReadOnlyList<Vec2Dto> 
 public record TrackInfoDto(int Index, string Name, string Type, bool Active, bool Visible,
     string? RowSetId = null, string? RowSetName = null);
 
-/// <summary>Summary of an available SureTrack row set in the open field.</summary>
-public record RowSetSummaryDto(string Id, string Name, int RowCount, int SourcePassCount, double SpacingMeters);
+/// <summary>A job of the open field SureTrack lines can be made from; the day it was last worked as yyyy-MM-dd.</summary>
+public record SureTrackJobDto(string TaskName, string WorkType, string LastWorked);
 
 /// <summary>Projected cross-width SureTrack guidance overlay for the Scene frame.</summary>
 public record SureTrackGuidanceSceneDto(
-    string ActiveRowSetId,
+    string JobInUse,
     int PassCount,
     int ActivePassNumber,
     IReadOnlyList<IReadOnlyList<Vec2Dto>> Passes,
     IReadOnlyList<IReadOnlyList<Vec2Dto>> GuessRowLines,
-    IReadOnlyList<RowSetSummaryDto> RowSets);
+    IReadOnlyList<SureTrackJobDto> Jobs);
 
 /// <summary>One saved line for the "show all lines" view (fork only): its index in the field's track list (the
 /// one <c>track.select</c> takes), name, type, whether it is shown and in use, and its own points as recorded
 /// (no offset pass).</summary>
 public record AllLineDto(int Index, string Name, int Type, bool Visible, bool Active, IReadOnlyList<Vec2Dto> Points);
 
-/// <summary>SureTrack's passes for the "show all lines" view (fork only; an index below 0, as they are in no list of the
-/// field's) and the places in the field's track list of the rows they stand for.</summary>
-public record SureTrackLinesDto(IReadOnlyList<AllLineDto> Passes, IReadOnlySet<int> RowsCovered, bool Only = false);
+/// <summary>The "show all lines" view while SureTrack lines are in use, in place of the AB lines and curves (fork only):
+/// the passes (an index below 0, as they are in no list of the field's) and, with <paramref name="SavedRows"/>, the
+/// rows saved with the field.</summary>
+public record SureTrackLinesDto(IReadOnlyList<AllLineDto> Passes, bool SavedRows = false);
 
 /// <summary>One row in the Field Builder Headland tab: index into the VM's HeadlandSegments
 /// list, name, a type label (Line/Curve/Boundary/AlongPasses), the inward offset (m), and Effective
@@ -93,13 +94,12 @@ public record SceneDto(
     bool OnTramPass = false, // the pass shown is one of them
     int TramEvery = 0, // one pass in how many is (0: none highlighted)
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? RowPaths = null, // visible inactive finite row paths (SureTrack)
-    bool IsSureTrackRecording = false, // SureTrack source-pass recording on
-    string SureTrackActiveRowSetId = "", // active cross-width SureTrack row set, "" when off
+    string SureTrackJob = "", // the job whose SureTrack lines are used, "" for none
     int SureTrackPassCount = 0, // synthesized downstream pass count when on
     int SureTrackActivePassNumber = 0, // 1-based active synthesized pass, else 0
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? SureTrackPasses = null, // inactive synthesized downstream passes
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? GuessRowLines = null, // guess-row seams between source passes
-    IReadOnlyList<RowSetSummaryDto>? RowSets = null); // row sets in the open field
+    IReadOnlyList<SureTrackJobDto>? SureTrackJobs = null); // the field's jobs lines can be made from
 
 /// <summary>A field flag marker: field-local position (m) + display colour hex + name.</summary>
 public record FlagDto(double E, double N, string ColorHex, string Name);
@@ -440,7 +440,9 @@ public record StatusDto(
     // the control loop's fields.
     InstallerLockDto? InstallerLock = null,
     // The way to the corrections' base (fork only), by NTRIP or by radio; ends the frame's tail.
-    BaseDistanceDto? BaseDistance = null);
+    BaseDistanceDto? BaseDistance = null,
+    // Why AutoSteer and the sections are held off without the implement's receiver (ImplementReceiverHold); null: not.
+    string? ReceiverHold = null);
 
 /// <summary>The installer lock (fork only; File › Installer Lock, <c>InstallerLockService</c>): the Status frame's tail,
 /// last.</summary>
