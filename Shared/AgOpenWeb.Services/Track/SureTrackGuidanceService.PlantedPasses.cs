@@ -253,7 +253,7 @@ public sealed partial class SureTrackGuidanceService
         return rows;
     }
 
-    private void AddPlantedPasses(List<RowSet> sets, SureTrackAlignmentMode alignMode, List<SureTrackPass> passes, List<GuessRowSeam> seams)
+    private void AddPlantedPasses(List<RowSet> sets, SureTrackAlignmentMode alignMode, List<SureTrackPass> passes)
     {
         foreach (var ordered in PlacePasses(sets))
         {
@@ -285,29 +285,9 @@ public sealed partial class SureTrackGuidanceService
                 }
                 rowsBefore += count;
 
-                if (i + 1 < ordered.Count)
-                {
-                    var next = ordered[i + 1];
-                    double apart = next.LateralU - ordered[i].LateralU;
-                    double wide = 0.5 * (count * set.Spacing + next.Lines.RowCount * next.Set.Spacing);
-                    if (ReferenceEquals(set, next.Set) && pass != next.Pass && apart < 1.5 * wide)
-                        DetectGuessRowSeams(new List<CropRowSlot>
-                        {
-                            EdgeRow(lines, stretch, pass, reversed, rightEdge: true, ordered[i].LateralU),
-                            EdgeRow(next.Lines, next.Stretch, next.Pass, next.IsReversed, rightEdge: false, next.LateralU),
-                        }, set.Spacing, seams);
-                }
-
                 double PlaceInPass(double fromLeft) => reversed ? count - 1 - fromLeft : fromLeft;
             }
         }
-    }
-
-    /// <summary>The outer row of a pass on one side, seen along the passes' common way.</summary>
-    private static CropRowSlot EdgeRow(SureTrackPassLines lines, int stretch, int pass, bool reversed, bool rightEdge, double lateral)
-    {
-        int row = rightEdge != reversed ? lines.RowCount - 1 : 0;
-        return RowAsPlanted(lines, stretch, stretch, pass, row, reversed, lateral);
     }
 
     private static CropRowSlot RowAsPlanted(SureTrackPassLines lines, int firstStretch, int lastStretch, int pass, int row,

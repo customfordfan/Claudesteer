@@ -20,7 +20,7 @@ public class SureTrackFrameTests
     public const int ConfigTail = 1 + 8 + 8 + 4 + 8 + 8 + 8 + 4 + 1 + 4 + 1 + 4;
 
     /// <summary>Its bytes at the end of the Scene frame with no rows and no tracks: the row paths' count, the
-    /// track list's count, the job in use (empty), the pass count and number, the passes' count, the guess rows' count
+    /// track list's count, the job in use (empty), the pass count and number, the passes' count, a list no longer used
     /// and the count of jobs with lines.</summary>
     public const int SceneTail = 4 + 4 + 4 + 4 + 4 + 4 + 4 + 4;
 
@@ -92,7 +92,7 @@ public class SureTrackFrameTests
         p.SureTrackGuidanceFingerprintProvider = () => 7;
         Assert.That(p.SceneFingerprint(), Is.Not.EqualTo(before), "a change sends the frame again");
         var none = Array.Empty<IReadOnlyList<Vec2Dto>>();
-        p.SureTrackGuidanceProvider = () => new SureTrackGuidanceSceneDto("Planting", 3, 2, none, none,
+        p.SureTrackGuidanceProvider = () => new SureTrackGuidanceSceneDto("Planting", 3, 2, none,
             new[] { new SureTrackJobDto("Planting", "Seeding", "2026-04-20"), new SureTrackJobDto("Strip till", "", "2026-04-02") });
         Assert.That(TramPassFrameTests.RunTransport(WireCodec.EncodeScene(p.BuildScene(1)), scene: true,
                 show: "[s.sureTrackJob, s.sureTrackPassCount, s.sureTrackActivePassNumber, JSON.stringify(s.sureTrackJobs)].join(' ')"),

@@ -47,16 +47,6 @@ public sealed record SureTrackPass(
     bool StraddlesGuessRow);
 
 /// <summary>
-/// Seam between two adjacent source passes (guess row) with its measured spacing statistics.
-/// </summary>
-public sealed record GuessRowSeam(
-    int LeftSourcePassIndex,
-    int RightSourcePassIndex,
-    IReadOnlyList<Vec2> Points,
-    double MeanSpacingMeters,
-    double MaxDeviationMeters);
-
-/// <summary>
 /// Immutable snapshot of the active cross-width SureTrack downstream guidance state, safe for
 /// lock-free reads from the web scene broadcaster thread.
 /// </summary>
@@ -68,10 +58,8 @@ public sealed record SureTrackGuidanceSnapshot(
     int GuidanceRowCount,
     SureTrackAlignmentMode AlignmentMode,
     bool AvoidGuessRows,
-    bool ShowGuessRows,
     int RowPhaseShift,
-    IReadOnlyList<SureTrackPass> Passes,
-    IReadOnlyList<GuessRowSeam> GuessRowSeams)
+    IReadOnlyList<SureTrackPass> Passes)
 {
     public static readonly SureTrackGuidanceSnapshot Disabled = new(
         Version: 0,
@@ -81,8 +69,6 @@ public sealed record SureTrackGuidanceSnapshot(
         GuidanceRowCount: 0,
         AlignmentMode: SureTrackAlignmentMode.Auto,
         AvoidGuessRows: false,
-        ShowGuessRows: true,
         RowPhaseShift: 0,
-        Passes: System.Array.Empty<SureTrackPass>(),
-        GuessRowSeams: System.Array.Empty<GuessRowSeam>());
+        Passes: System.Array.Empty<SureTrackPass>());
 }

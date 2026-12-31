@@ -634,14 +634,6 @@ public class ToolConfig : SettingsObject
         set => Set(ref _sureTrackRowPhaseShift, value);
     }
 
-    private bool _sureTrackShowGuessRows = true;
-    /// <summary>When true, highlights guess-row seams between adjacent source planter passes on the map.</summary>
-    public bool SureTrackShowGuessRows
-    {
-        get => _sureTrackShowGuessRows;
-        set => SetProperty(ref _sureTrackShowGuessRows, value);
-    }
-
     /// <summary>
     /// Gets the current tool type as a string for display
     /// </summary>

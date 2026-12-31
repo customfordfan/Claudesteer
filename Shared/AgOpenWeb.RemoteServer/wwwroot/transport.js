@@ -83,7 +83,7 @@ window.RemoteTransport = {
     window.addEventListener('offline', () => note('the device is offline'));
     window.addEventListener('online', () => note('the device is online'));
 
-    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, HAND_TESTS: 100 /* fork only */, GPS_OUT: 101 /* fork only */, ALL_LINES: 102 /* fork only */, RESTORE_POINTS: 104 /* fork only */, COVERAGE_RUNS: 30 };
+    const TYPE = { SCENE: 1, TICK: 2, COVERAGE_INIT: 3, COVERAGE_CELLS: 4, STATUS: 5, CONTROL_STATE: 6, HELLO: 7, CONFIG: 8, PROFILES: 9, WIZARD: 10, NTRIP_PROFILES: 11, FIELD_OPS: 12, AGSHARE: 13, APP_INFO: 14, FIELD_TOOLS: 15, RECORDED_PATH: 16, BOUNDARY: 17, SOUND: 18, PONG: 19, COVERAGE_EDGE: 20, VIEW_PREFS: 21, PROMPT: 22, TOAST: 23, DRIVE_PICK: 24, HW_MSG: 25, VT: 26, VT_IMAGE: 27, NTRIP_MOUNTPOINTS: 28, WEB_CARDS: 29, HAND_TESTS: 100 /* fork only */, GPS_OUT: 101 /* fork only */, ALL_LINES: 102 /* fork only */, RESTORE_POINTS: 104 /* fork only */, SURETRACK_ROWS: 105 /* fork only */, COVERAGE_RUNS: 30 };
     const td = new TextDecoder();
 
     function decode(buffer) {
@@ -172,16 +172,15 @@ window.RemoteTransport = {
             }
           }
           // SureTrack cross-width guidance, read only when the frame has it: the job in use, the passes made from
-          // it and the one steered, the passes not steered, the guess-row seams and the field's jobs with lines.
+          // it and the one steered, the passes not steered, a list no longer used and the field's jobs with lines.
           let sureTrackJob = '', sureTrackPassCount = 0, sureTrackActivePassNumber = 0;
-          let sureTrackPasses = [], guessRowLines = [], sureTrackJobs = [];
+          let sureTrackPasses = [], sureTrackJobs = [];
           if (o + 4 <= dv.byteLength) {
             sureTrackJob = str();
             sureTrackPassCount = i32(); sureTrackActivePassNumber = i32();
             const appc = i32(); sureTrackPasses = new Array(appc);
             for (let k = 0; k < appc; k++) sureTrackPasses[k] = pts();
-            const grlc = i32(); guessRowLines = new Array(grlc);
-            for (let k = 0; k < grlc; k++) guessRowLines[k] = pts();
+            for (let k = i32(); k > 0; k--) pts(); // no longer used
             const jobc = i32(); sureTrackJobs = new Array(jobc);
             for (let k = 0; k < jobc; k++)
               sureTrackJobs[k] = { name: str(), workType: str(), lastWorked: str() };
@@ -191,7 +190,7 @@ window.RemoteTransport = {
             headland, guidanceLine, toolSections, uTurnPath, nextTrack, flags, imagery, trackList,
             headlandSegs, tramSystems, tramLines, recordedPaths, contourStrips, contourRef, contourLocked,
             guideLines, toolPass, headlandCanUndo, entryPath, entryOffer, areaSelection, tramPasses, onTramPass, tramEvery, rowPaths,
-            sureTrackJob, sureTrackPassCount, sureTrackActivePassNumber, sureTrackPasses, guessRowLines, sureTrackJobs,
+            sureTrackJob, sureTrackPassCount, sureTrackActivePassNumber, sureTrackPasses, sureTrackJobs,
           });
           break;
         }
@@ -596,6 +595,12 @@ window.RemoteTransport = {
           handlers.onAllLines && handlers.onAllLines(lines);
           break;
         }
+        case TYPE.SURETRACK_ROWS: { // fork only: every row of the job SureTrack steers along
+          const spacing = f32(), n = i32(), rows = new Array(n);
+          for (let k = 0; k < n; k++) rows[k] = pts();
+          handlers.onSureTrackRows && handlers.onSureTrackRows({ spacing, rows });
+          break;
+        }
         case TYPE.RESTORE_POINTS: { // fork only: File › Restore Settings, one JSON object (RestorePointService)
           let rp = null;
           try { rp = JSON.parse(str()); } catch (e) { console.warn('restore points frame', e); }
@@ -777,7 +782,7 @@ window.RemoteTransport = {
             // SureTrack rows (from GeminiSteer): defaults until the frame's tail says otherwise (below)
             isAutoSelectRowEnabled: false, rowCaptureDistance: 1.5, rowCaptureHeadingDegrees: 30,
             sureTrackRowCount: 1, sureTrackRowSpacing: 1, sureTrackRowLateralOffset: 0, sureTrackRowLongitudinalOffset: 0,
-            sureTrackAlignmentMode: 0, sureTrackAvoidGuessRows: false, sureTrackRowPhaseShift: 0, sureTrackShowGuessRows: true,
+            sureTrackAlignmentMode: 0, sureTrackAvoidGuessRows: false, sureTrackRowPhaseShift: 0,
           };
           // fork: the extras switched off on the Fork Extras page (ForkExtra bits), then the buttons hidden on the Bar
           // Buttons page (BarButton bits), the last bytes before the frame's tail
@@ -819,7 +824,7 @@ window.RemoteTransport = {
           }
           if (o + 10 <= dv.byteLength) {
             autosteer.sureTrackAlignmentMode = i32(); autosteer.sureTrackAvoidGuessRows = !!u8();
-            autosteer.sureTrackRowPhaseShift = i32(); autosteer.sureTrackShowGuessRows = !!u8();
+            autosteer.sureTrackRowPhaseShift = i32(); u8(); // no longer used
           }
           // The crop rows in each section (Tool > Sections; one from a host from before them).
           tool.rowsPerSection = o + 4 <= dv.byteLength ? i32() : 1;

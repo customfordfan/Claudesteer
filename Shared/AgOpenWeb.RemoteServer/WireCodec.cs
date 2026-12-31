@@ -29,6 +29,7 @@ public static class WireCodec
         HandTests = 100, // fork only: kept clear of the numbers the official frames take next
         GpsOut = 101, // fork only: GPS_Out started with the app (GpsOutService)
         AllLines = 102, // fork only: every saved line, for the "show all lines" view
+        SureTrackRows = 105, // fork only: every row of the job steered along (SureTrackRowLines)
         RestorePoints = 104; // fork only: File › Restore Settings (103 was our own CoverageRuns, now the official 30)
 
     /// <summary>One-shot alert: tells the client to play sound effect
@@ -312,6 +313,23 @@ public static class WireCodec
         using var w = new BinaryWriter(ms);
         w.Write(RestorePoints);
         WriteStr(w, json);
+        return ms.ToArray();
+    }
+
+    /// <summary>Every row of the job SureTrack steers along (fork only, <c>SureTrackRowLines</c>): [f32 the rows' spacing,
+    /// m][i32 n][ per row: points ]; none with no job in use. Sent in the seed and again when the job changes.</summary>
+    public static byte[] EncodeSureTrackRows(double spacing, IReadOnlyList<IReadOnlyList<AgOpenWeb.Models.Base.Vec2>> rows)
+    {
+        using var ms = new MemoryStream();
+        using var w = new BinaryWriter(ms);
+        w.Write(SureTrackRows);
+        w.Write((float)spacing);
+        w.Write(rows.Count);
+        foreach (var row in rows)
+        {
+            w.Write(row.Count);
+            foreach (var p in row) { w.Write((float)p.Easting); w.Write((float)p.Northing); }
+        }
         return ms.ToArray();
     }
 
@@ -629,11 +647,11 @@ public static class WireCodec
         w.Write(a.SureTrackRowLateralOffset);
         w.Write(a.SureTrackRowLongitudinalOffset);
         // SureTrack cross-width guidance: alignment mode (i32: 0 auto, 1 between rows, 2 on a row), avoid the guess rows
-        // (u8), the phase shift in rows (i32) and show the guess rows (u8).
+        // (u8), the phase shift in rows (i32) and a byte no longer used (u8 0: the lines drawn between the passes).
         w.Write(a.SureTrackAlignmentMode);
         DB(a.SureTrackAvoidGuessRows);
         w.Write(a.SureTrackRowPhaseShift);
-        DB(a.SureTrackShowGuessRows);
+        w.Write((byte)0);
         // The crop rows in each section (i32, Tool > Sections). Last in the frame.
         w.Write(c.Tool.RowsPerSection);
         return ms.ToArray();
@@ -818,8 +836,8 @@ public static class WireCodec
             WriteStr(w, ti.RowSetName ?? "");
         }
         // SureTrack cross-width guidance: the job in use (str, "" off), the passes made from it (i32) and the one
-        // steered (i32, 1-based, 0 none), the passes not steered (i32 count, each its points), the guess-row seams
-        // (the same), then the field's jobs lines can be made from (i32 count; str name, str work type, str day last
+        // steered (i32, 1-based, 0 none), the passes not steered (i32 count, each its points), a list no
+        // longer used (i32 0: the lines drawn between the passes), then the field's jobs lines can be made from (i32 count; str name, str work type, str day last
         // worked each).
         WriteStr(w, s.SureTrackJob);
         w.Write(s.SureTrackPassCount);
@@ -827,9 +845,7 @@ public static class WireCodec
         var apPasses = s.SureTrackPasses ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
         w.Write(apPasses.Count);
         foreach (var line in apPasses) WritePts(w, line);
-        var guess = s.GuessRowLines ?? Array.Empty<IReadOnlyList<Vec2Dto>>();
-        w.Write(guess.Count);
-        foreach (var line in guess) WritePts(w, line);
+        w.Write(0);
         var jobs = s.SureTrackJobs ?? Array.Empty<SureTrackJobDto>();
         w.Write(jobs.Count);
         foreach (var job in jobs)
