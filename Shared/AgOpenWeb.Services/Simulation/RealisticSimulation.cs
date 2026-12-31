@@ -12,7 +12,7 @@ namespace AgOpenWeb.Services.Simulation;
 
 /// <summary>
 /// The app's simulator with realistic roll, pitch and side draft (phase 7b of the plan for steering a passive implement;
-/// the sim bar's one tick box, nothing to set: T, 8 Dec 2026). The tractor and its implement are phase 5b's second world
+/// always on in the app, nothing to set: T, 26 Dec 2026). The tractor and its implement are phase 5b's second world
 /// (<see cref="DynamicRig"/>: masses, tyres that saturate, load transfer, hitch play, openers that pull to one side), the
 /// same physics the planner is tested on, on an ordinary field (<see cref="AverageField"/>: average side hills, small
 /// bumps, soil that pulls a little here and there), so what is seen on the screen is what was tested.

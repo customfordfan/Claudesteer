@@ -496,7 +496,10 @@ public sealed class ImplementGpsService : IDisposable
 
     // The steering's queue, each fix marked with whose it is.
     private Action<ImplementGpsFix>? HeardFor(bool simulated) =>
-        simulated && _steerLink is { } link ? fix => link.Heard(fix, simulated: true) : _steerHeard;
+        simulated && _steerLink is { } link ? fix => link.Heard(fix, simulated: true, _simulatedInstant) : _steerHeard;
+
+    // the time-lapse instant of the sentence being taken (0: heard now); set and read on the host loop around one Take
+    private long _simulatedInstant;
 
     /// <summary>The sensors on the board's data, for the data quality monitor (silent, not judged, with no board heard).</summary>
     public IReadOnlyList<DataQuality.IDataSensor> DataSensors => _dataSensors;
@@ -538,6 +541,24 @@ public sealed class ImplementGpsService : IDisposable
         if (_simulatedSession && !SimulatorIsSource) SyncListener();
     }
 
+    private Action<string, int>? _simulatorSentence;
+
+    /// <summary>Takes the simulator's implement sentences, stamped with its time-lapse instant (the backend's start).</summary>
+    public void AttachSimulator(Interfaces.IGpsSimulationService simulator)
+    {
+        DetachSimulator(simulator);
+        _simulatorSentence = (sentence, timeCs) => TakeSimulated(sentence, timeCs, simulator.TimeLapseInstant);
+        simulator.ImplementSentence += _simulatorSentence;
+    }
+
+    /// <summary>Stops taking them (the backend's stop).</summary>
+    public void DetachSimulator(Interfaces.IGpsSimulationService simulator)
+    {
+        if (_simulatorSentence is null) return;
+        simulator.ImplementSentence -= _simulatorSentence;
+        _simulatorSentence = null;
+    }
+
     /// <summary>
     /// The app's simulator's implement (the sim bar's realistic roll, pitch and side draft, phase 7b; fork only): its
     /// board's sentence, taken as the board's on UDP 9990 is, from the loopback address, by a receiver of its own: the
@@ -546,20 +567,26 @@ public sealed class ImplementGpsService : IDisposable
     /// no longer the GPS source; nothing of it is kept. Refused unless the simulator is the GPS source. On the host loop
     /// (the simulator's thread). <paramref name="timeCs"/> is the simulator's clock, the same as on the tractor's fix of
     /// that step: without it no simulated fix was of the same instant, so the sections never followed the implement, nothing
-    /// was painted and the work was held (<see cref="ImplementReceiverHold"/>).
+    /// was painted and the work was held (<see cref="ImplementReceiverHold"/>). <paramref name="motionInstant"/> is the time-lapse's instant of that
+    /// fix (the motion clock's ticks, 0 outside the time-lapse): the sentence is stamped with it and every one is taken (the
+    /// spacing and the receiver's rate limit are for a board on the network). Heard at "now", a burst of fixes' sentences
+    /// were all later than the fixes, the cycle held them back, and the 25 ms spacing left one a host tick, so the implement
+    /// had no fix for more than 0.3 s and the steering stopped on "the implement's GPS fix was lost" (T, 26 Dec 2026).
     /// </summary>
-    public void TakeSimulated(string sentence, int timeCs = -1)
+    public void TakeSimulated(string sentence, int timeCs = -1, long motionInstant = 0)
     {
         OwnerThread.Assert(_dispatcher, "The simulator's implement");
         if (_stopping || string.IsNullOrEmpty(sentence) || sentence.Length > _simulatorBytes.Length) return;
         if (!SimulatorIsSource) return;
         long now = Environment.TickCount64;
-        if (_simulatorAtMs != 0 && now - _simulatorAtMs < SimulatorSpacingMs) return;
+        if (motionInstant == 0 && _simulatorAtMs != 0 && now - _simulatorAtMs < SimulatorSpacingMs) return;
         _simulatorAtMs = now;
         if (!_simulatedSession) SyncListener();
         if (!_simulatedSession) return;
         int n = System.Text.Encoding.ASCII.GetBytes(sentence, _simulatorBytes);
-        _receiver?.Take(_simulatorBytes.AsSpan(0, n), now, System.Net.IPAddress.Loopback, simulatorCs: timeCs);
+        _simulatedInstant = motionInstant;
+        try { _receiver?.Take(_simulatorBytes.AsSpan(0, n), now, System.Net.IPAddress.Loopback, simulatorCs: timeCs); }
+        finally { _simulatedInstant = 0; }
     }
 
     /// <summary>Opens or closes UDP 9990 with the setting (looked at 5 times a second, so the setting's order of
@@ -579,7 +606,7 @@ public sealed class ImplementGpsService : IDisposable
         }
         if (want && _receiver == null)
         {
-            var r = new ImplementGpsReceiver { Heard = HeardFor(simulated), Sensors = simulated ? null : _sensors };
+            var r = new ImplementGpsReceiver { Heard = HeardFor(simulated), Sensors = simulated ? null : _sensors, RateLimit = simulated ? int.MaxValue : ImplementGpsReceiver.MaxPerSecond };
             bool open = simulated || r.Start();
             _simulatedSession = simulated;
             _receiver = r;

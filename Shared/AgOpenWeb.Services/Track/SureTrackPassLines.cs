@@ -372,7 +372,9 @@ internal sealed class SureTrackPassLines
             var at = path.At(s, out double te, out double tn);
             var pts = row.Line.Points;
             int first = Math.Max(0, segment - 3);
-            double stop = row.Line.Distances[segment] + EndReachM + 2 * MostOffPlaceM + 20.0;
+            // From the end of the piece it was last on: a straight one is as long as the row is straight, and the next
+            // was never looked at past one longer than this reach, so the path ended there.
+            double stop = row.Line.Distances[segment + 1] + EndReachM + 2 * MostOffPlaceM + 20.0;
             double e0 = pts[first].Easting - at.Easting, n0 = pts[first].Northing - at.Northing;
             double a0 = e0 * te + n0 * tn, y0 = e0 * tn - n0 * te;
             for (int g = first; g < pts.Count - 1 && row.Line.Distances[g] <= stop; g++)

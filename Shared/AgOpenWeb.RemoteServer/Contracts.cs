@@ -37,6 +37,11 @@ public record SureTrackGuidanceSceneDto(
 /// (no offset pass).</summary>
 public record AllLineDto(int Index, string Name, int Type, bool Visible, bool Active, IReadOnlyList<Vec2Dto> Points);
 
+/// <summary>The "show all lines" view while SureTrack lines are in use, in place of the AB lines and curves (fork only):
+/// the passes (an index below 0, as they are in no list of the field's) and, with <paramref name="SavedRows"/>, the
+/// rows saved with the field.</summary>
+public record SureTrackLinesDto(IReadOnlyList<AllLineDto> Passes, bool SavedRows = false);
+
 /// <summary>One row in the Field Builder Headland tab: index into the VM's HeadlandSegments
 /// list, name, a type label (Line/Curve/Boundary/AlongPasses), the inward offset (m), and Effective
 /// (false = the segment doesn't reach the boundary on both ends so it has no effect on the
@@ -415,7 +420,8 @@ public record StatusDto(
     // The tractor's roll zero by turning round for the Tractor Roll Zero card (fork, 12 Dec 2026). The frame's tail, last;
     // null writes TractorRollTurnDto.NoService (255): a host without it. None under way is a DTO with Place 0.
     TractorRollTurnDto? TractorRollTurn = null,
-    // The sim bar's "Add realistic roll, pitch and side draft" is ticked (phase 7b; fork only). In the frame's tail.
+    // The simulator drives with realistic roll, pitch and side draft (phase 7b; fork only): always in the app. In the
+    // frame's tail.
     bool SimRealistic = false,
     // Steering the tractor for the implement (phase 8; fork only); null with the setting off. In the frame's tail.
     ImplementSteerDto? ImplementSteer = null,

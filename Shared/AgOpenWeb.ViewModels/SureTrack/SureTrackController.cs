@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Globalization;
 using System.Linq;
+using AgOpenWeb.Models;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Services.Interfaces;
@@ -40,6 +41,7 @@ public sealed class SureTrackController
     private bool _started;
     private bool _recordingRow;
     private bool _picking;
+    private Track? _pickedPass; // chosen by hand from the map: kept until the tractor is on it
     private JobRows? _job; // the job steered by; replaced whole
     private int _asked;    // counts the choices, so one that comes back from the disk after another is let go
 
@@ -98,7 +100,7 @@ public sealed class SureTrackController
     {
         _vm.StartCurveRecordingCommand?.Execute(null);
         _recordingRow = _vm.IsRecordingCurve;
-        if (_recordingRow) _vm.StatusMessage = "Row: drive along the row, then Finish";
+        if (_recordingRow) _vm.StatusMessage = "Row: drive along the row, then Stop";
     }
 
     /// <summary>Whether the curve being recorded is a row (its Finish makes a row, not a curve).</summary>
@@ -227,6 +229,7 @@ public sealed class SureTrackController
 
     private void LetGo()
     {
+        _pickedPass = null;
         _guidance.Reset();
         System.Threading.Volatile.Write(ref _job, null);
         _strips.GuidingBy = null;
@@ -234,6 +237,18 @@ public sealed class SureTrackController
 
     /// <summary>Whether the cross-width passes steer now: on, with one of them chosen or none.</summary>
     public bool OwnsSteering => _guidance.IsEnabled && (_vm.SelectedTrack == null || _guidance.OwnsTrack(_vm.SelectedTrack));
+
+    /// <summary>
+    /// The Auto Track button while the passes steer: refused, and the operator told why. Auto Track picks among the
+    /// field's lines, and the closest pass is already chosen by itself. With another line chosen over the passes it
+    /// works as always.
+    /// </summary>
+    public bool RefusesAutoTrack()
+    {
+        if (!OwnsSteering) return false;
+        _vm.ReportFailure(OperatorText.Say("Not available while SureTrack lines are in use").Wire);
+        return true;
+    }
 
     /// <summary>
     /// A lateral move or the line cycle button while the passes steer: the next pass that way.
@@ -257,6 +272,18 @@ public sealed class SureTrackController
         _vm.StatusMessage = $"Active pass: {next.Track.Name}";
     }
 
+    /// <summary>A pass the operator picked on the map: chosen, and kept until the tractor gets to it (the nearest pass
+    /// would take its place at the next fix). False when the guidance is off or it is none of its passes.</summary>
+    public bool SelectPass(Track pass)
+    {
+        if (!_guidance.OwnsTrack(pass)) return false;
+        ChangeTrack(pass, "SureTrack pass changed");
+        _vm.IsAutoTrackEnabled = false; // Auto Track picks among the saved tracks, which the passes are not
+        _pickedPass = pass;
+        _vm.StatusMessage = $"Active pass: {pass.Name}";
+        return true;
+    }
+
     /// <summary>A SureTrack setting or the tool changed: the passes are made again, and the tractor put on the nearest.</summary>
     public void RefreshAfterConfigChange() => PutOnRemadePasses(OwnsSteering, "SureTrack layout updated");
 
@@ -276,12 +303,8 @@ public sealed class SureTrackController
 
     // ---- Hooks -----------------------------------------------------------------------------
 
-    /// <summary>
-    /// Before AutoSteer goes on, with *Select the nearest row* on: the row (or pass) under the
-    /// tractor is chosen, and with none within the capture distance AutoSteer does not go on.
-    /// </summary>
     /// <summary>The screen's AutoSteer button, before the view model checks there is a line: with rows and
-    /// none chosen yet, the row under the tractor is chosen, or false once the operator is told why not.</summary>
+    /// none chosen yet, one is chosen, or false once the operator is told why not.</summary>
     public bool PrepareEngage() => BeforeEngage();
 
     private bool BeforeEngage()
@@ -292,10 +315,16 @@ public sealed class SureTrackController
             || (selected?.IsRow == true)
             || (selected == null && _vm.SavedTracks.Any(t => t.IsRow && t.IsVisible && t.Points.Count >= 2));
         if (!rowsSteer) return true;
+        // The row (or pass) under the tractor; from further off, the one shown, or else the nearest at any distance
+        // (T, 25 Dec 2026: it engages on the line from anywhere).
         if (!TryNearest(out var track, out _, out var what))
         {
-            _vm.ReportFailure($"AutoSteer not available - no {what} within capture distance");
-            return false;
+            if (selected?.IsRow == true) return true;
+            if (!TryNearest(out track, out _, out what, anywhere: true))
+            {
+                _vm.ReportFailure($"AutoSteer not available - no {what} to steer on");
+                return false;
+            }
         }
         if (!ReferenceEquals(selected, track)) _vm.SelectedTrack = track;
         return true;
@@ -306,16 +335,24 @@ public sealed class SureTrackController
     private void AfterCycle()
     {
         if (!_started) return;
-        // With the passes steering and AutoSteer off, the chosen pass follows the tractor (the
-        // nearest within the capture distance, or the implement's width if that is wider).
+        // With the passes steering and AutoSteer off, the chosen pass follows the tractor (the one nearest
+        // to where it is heading, PassLookAheadMeters on, within the capture distance, or the implement's width if that is wider).
         if (!_guidance.IsEnabled || _vm.IsAutoSteerEngaged || !_guidance.OwnsTrack(_vm.SelectedTrack)
             || !_store.Guidance.IsAutoSelectRowEnabled) return;
         if (_vm.IsAutoTrackEnabled) _vm.IsAutoTrackEnabled = false;
         var v = _vm.State.Vehicle;
+        // A pass picked by hand is waited for until the tractor itself is on it; else the look is ahead.
         var found = _guidance.FindNearestPass(GuidedRows, new Vec2(v.Easting, v.Northing),
             v.Heading * Math.PI / 180.0,
             Math.Max(_store.Guidance.RowCaptureDistance, _store.ActualToolWidth),
-            _store.Guidance.RowCaptureHeadingDegrees);
+            _store.Guidance.RowCaptureHeadingDegrees,
+            _pickedPass != null ? 0 : PassLookAheadMeters);
+        if (_pickedPass != null)
+        {
+            bool waiting = ReferenceEquals(_pickedPass, _vm.SelectedTrack) && !ReferenceEquals(found?.Track, _pickedPass);
+            if (waiting) return;
+            _pickedPass = null; // the tractor is on it, or another was chosen
+        }
         if (found is { } f && !ReferenceEquals(f.Track, _vm.SelectedTrack)) _vm.SelectedTrack = f.Track;
     }
 
@@ -327,7 +364,7 @@ public sealed class SureTrackController
             // AutoSteer just went on (any door: a screen, the steer switch, a hotkey): the row under the tractor
             // is chosen now, before the view model tells the GPS cycle, or AutoSteer goes off again with why.
             _picking = true;
-            try { if (!BeforeEngage()) _vm.ToggleAutoSteerCommand?.Execute("SureTrack: no row within capture distance"); }
+            try { if (!BeforeEngage()) _vm.ToggleAutoSteerCommand?.Execute("SureTrack: no row to steer on"); }
             finally { _picking = false; }
             return;
         }
@@ -337,18 +374,30 @@ public sealed class SureTrackController
         _rows.Invalidate();
     }
 
+    /// <summary>How many tractor lengths ahead the passes are looked for as the tractor drives (T, 26 Dec 2026).</summary>
+    private const double LookAheadTractorLengths = 2;
+
+    /// <summary>How far ahead of the rear axle the next pass is looked for, metres.</summary>
+    private double PassLookAheadMeters => LookAheadTractorLengths * _store.Vehicle.ApproximateLength;
+
     // ---- Helpers ---------------------------------------------------------------------------
 
-    private bool TryNearest(out Track track, out double distance, out string what)
+    private bool TryNearest(out Track track, out double distance, out string what, bool anywhere = false)
     {
         var v = _vm.State.Vehicle;
         var pivot = new Vec2(v.Easting, v.Northing);
         double heading = v.Heading * Math.PI / 180.0;
+        // Anywhere: as far and at as wide an angle as Nearest looks.
+        double headingWindow = anywhere ? 89.0 : _store.Guidance.RowCaptureHeadingDegrees;
         var match = _guidance.IsEnabled
             ? _guidance.FindNearestPass(GuidedRows, pivot, heading,
-                _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees)
+                // Passes lie an implement width apart, so a tractor between two can be further than the row
+                // capture distance from both; the pass-following look in AfterCycle uses the same reach.
+                anywhere ? 1000.0 : Math.Max(_store.Guidance.RowCaptureDistance, _store.ActualToolWidth),
+                // The one the look in AfterCycle shows, so AutoSteer takes the line on the screen.
+                headingWindow, anywhere ? 0 : PassLookAheadMeters)
             : _rows.FindNearestRow(_vm.SavedTracks, pivot, heading,
-                _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees);
+                anywhere ? 1000.0 : _store.Guidance.RowCaptureDistance, headingWindow);
         what = _guidance.IsEnabled ? "SureTrack pass" : "row";
         track = match?.Track!;
         distance = match?.DistanceMeters ?? double.NaN;

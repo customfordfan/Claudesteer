@@ -26,7 +26,8 @@ public static partial class RemoteServerWiring
     {
         // "UI thread" marshaller: the HostLoopDispatcher (the dedicated host-loop thread).
         var dispatcher = services.GetRequiredService<IUiDispatcher>();
-        var sureTrack = services.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>();
+        var sureTrack = services.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackController>(); // SureTrack rows (#292 / #954)
+        var sureTrackLines = services.GetService<AgOpenWeb.ViewModels.SureTrack.SureTrackLineList>(); // its passes in the all-lines view
         var jobStrips = services.GetService<AgOpenWeb.Services.Track.JobStripsService>(); // each job's strips, for SureTrack
 
         // AgShareRemote marshals its async cloud-op results back to the UI thread via
@@ -279,13 +280,6 @@ public static partial class RemoteServerWiring
                                     vm.IsSimulatorEnabled = !vm.IsSimulatorEnabled; return;
                                 case "sim.toggle10x":
                                     vm.IsSimulatorSpeed10x = !vm.IsSimulatorSpeed10x; return;
-                                case "sim.realistic": // arg = 1|0: the sim bar's "Add realistic roll, pitch and side
-                                {                     // draft" (phase 7b; fork only). Not saved; not hardware: the simulator's own.
-                                    var sim = services.GetRequiredService<IGpsSimulationService>();
-                                    sim.IsRealistic = arg == "1";
-                                    services.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Simulator.IsRealistic = sim.IsRealistic;
-                                    return;
-                                }
                                 case "sim.driveSteering": // arg = 1|0: the simulator moves the real
                                     // steering (a bench test). Not hardware-safe: only what is asked.
                                     vm.RequestSimulatorDrivesSteering(arg == "1"); return;
@@ -640,12 +634,13 @@ public static partial class RemoteServerWiring
                                     return;
                                 }
                                 case "lines.request": // "show all lines" (fork): every saved line goes to the screens.
-                                    server.SendAllLines(); // looking changes nothing, so also with AutoSteer on
+                                    server.SendAllLines(SureTrackLines(sureTrackLines)); // looking changes nothing, so also with AutoSteer on
                                     return;
                                 case "track.pickAny": // arg = "index,unhide": pick a line from the all-lines view.
                                 {                     // Only with AutoSteer off; a hidden line is shown first when asked.
                                     if (vm.IsAutoSteerEngaged) { server.ShowToast("Turn AutoSteer off to pick a line"); return; }
                                     var pp = arg.Split(',');
+                                    if (int.TryParse(pp[0], out var stPass) && stPass < 0) { sureTrackLines?.Pick(stPass); return; }
                                     if (pp.Length >= 1 && int.TryParse(pp[0], out var pi)
                                         && pi >= 0 && pi < vm.SavedTracks.Count && vm.SavedTracks[pi].IsGuidanceTrack)
                                     {
@@ -711,6 +706,8 @@ public static partial class RemoteServerWiring
                                     return;
                                 case "autosteer.toggle" when sureTrack != null && !vm.IsAutoSteerEngaged && !sureTrack.PrepareEngage():
                                     return; // SureTrack found no row within capture distance and said so
+                                case "track.autoTrack" when sureTrack?.RefusesAutoTrack() == true:
+                                    return; // the SureTrack passes steer, and the operator was told
                                 case "track.finishCurve" when sureTrack is { IsRecordingRow: true }:
                                     sureTrack.FinishRowRecording();
                                     return;
