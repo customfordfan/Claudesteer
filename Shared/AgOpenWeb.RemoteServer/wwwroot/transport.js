@@ -530,6 +530,8 @@ window.RemoteTransport = {
             baseDistanceM = f32(); baseIsVirtual = !!u8();
             if (o < dv.byteLength) baseByRadio = !!u8(); // ... and whether the corrections come by radio
           }
+          // Why AutoSteer and the sections are held off without the implement's receiver, '' while they are not (last).
+          const receiverHold = installerLock && o < dv.byteLength ? str() : '';
           handlers.onStatusBar && handlers.onStatusBar({
             fixQuality, fixText, age, sats, isMetric,
             gpsOk, imuOk, autoSteerOk, machineOk, imuIp, autoSteerIp, machineIp,
@@ -544,7 +546,7 @@ window.RemoteTransport = {
             gpsLost, isobus, fieldData, sendCorrectedPosition, scanReplySubnet, ntripSession, simDrivesSteering, sprayer,
             lineTune, onTwoLinks, secondLinks, dataQuality, implementGps, simRealistic, implementSteer,
             controlLoopHz, controlLoopTargetHz, controlLoopWorstMs, controlLoopStalled, installerLock,
-            baseDistanceM, baseIsVirtual, baseByRadio,
+            baseDistanceM, baseIsVirtual, baseByRadio, receiverHold,
           });
           break;
         }

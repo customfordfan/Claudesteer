@@ -381,6 +381,15 @@ public sealed class RemoteServerHost
     }
     private Func<(int Work, double AppliedDeg)>? _steerTrimProvider;
 
+    /// <summary>Why work is held off without the implement's receiver (<c>ImplementReceiverHold</c>); null while it is
+    /// not.</summary>
+    public Func<string?>? ReceiverHoldProvider
+    {
+        get => _broadcaster?.Projector.ReceiverHoldProvider;
+        set { _receiverHoldProvider = value; if (_broadcaster is not null) _broadcaster.Projector.ReceiverHoldProvider = value; }
+    }
+    private Func<string?>? _receiverHoldProvider;
+
     /// <summary>The base of corrections that come by radio (fork only), for the distance to it; null while the radio is
     /// not heard.</summary>
     public Func<AgOpenWeb.Services.RtcmBasePosition?>? RadioBaseProvider
@@ -571,6 +580,7 @@ public sealed class RemoteServerHost
         _broadcaster.Projector.ImplementRollProvider = _implementRollProvider;
         _broadcaster.Projector.SteerTrimProvider = _steerTrimProvider;
         _broadcaster.Projector.RadioBaseProvider = _radioBaseProvider;
+        _broadcaster.Projector.ReceiverHoldProvider = _receiverHoldProvider;
         _broadcaster.Projector.TramPassesProvider = _tramPassesProvider;
         _broadcaster.Projector.MachinePictures = _machinePictures;
         _broadcaster.Projector.TractorRollTurnProvider = _tractorRollTurnProvider;

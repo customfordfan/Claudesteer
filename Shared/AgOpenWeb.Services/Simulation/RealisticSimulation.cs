@@ -79,9 +79,11 @@ public sealed class RealisticSimulation
     /// <paramref name="dtSeconds"/> of driving from where the last step left the tractor (or from
     /// <paramref name="pivot"/> and <paramref name="headingRadians"/> when it is to be placed), the wheels asked to
     /// <paramref name="steerCommandDeg"/>, at <paramref name="speedMs"/> (negative in reverse). Returns the implement
-    /// board's sentence when one is due (an implement with a receiver), else null.
+    /// board's sentence when one is due (an implement with a receiver), else null; one due with
+    /// <paramref name="maySend"/> false waits for the next step that may send.
     /// </summary>
-    public string? Step(Wgs84 pivot, double headingRadians, double steerCommandDeg, double speedMs, double dtSeconds)
+    public string? Step(Wgs84 pivot, double headingRadians, double steerCommandDeg, double speedMs, double dtSeconds,
+        bool maySend = true)
     {
         if (!double.IsFinite(speedMs)) speedMs = 0;
         if (!double.IsFinite(steerCommandDeg)) steerCommandDeg = 0;
@@ -125,7 +127,7 @@ public sealed class RealisticSimulation
 
         if (steps == 0) return null;
         _sinceImplementS += steps * PhysicsStep;
-        if (_sinceImplementS + 1e-9 < ImplementPeriodS) return null;
+        if (_sinceImplementS + 1e-9 < ImplementPeriodS || !maySend) return null;
         _sinceImplementS %= ImplementPeriodS;
         return ImplementSentence();
     }

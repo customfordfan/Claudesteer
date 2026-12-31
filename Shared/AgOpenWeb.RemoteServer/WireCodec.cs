@@ -1368,6 +1368,8 @@ public static class WireCodec
         w.Write((float)(s.BaseDistance?.Metres ?? double.NaN));
         w.Write((byte)(s.BaseDistance is { IsVirtual: true } ? 1 : 0));
         w.Write((byte)(s.BaseDistance is { ByRadio: true } ? 1 : 0));
+        // str: why work is held off without the implement's receiver, "" while it is not (the frame's tail, last).
+        WriteStr(w, s.ReceiverHold ?? "");
         return ms.ToArray();
     }
 

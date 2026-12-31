@@ -47,6 +47,7 @@ public class ImplementReceiverSensorTests
             Assert.That(_alarms, Is.EqualTo(1));
             Assert.That(_sensor.Describe(), Is.EqualTo("no position from it"));
             Assert.That(_sensor.Advice, Does.Contain("switch Implement GPS off"));
+            Assert.That(_sensor.Advice, Does.StartWith("AutoSteer and the sections stay off"));
         });
     }
 

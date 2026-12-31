@@ -155,9 +155,24 @@ implement letting go of the measures is not a drop-out.
 
 **The recording never changes source by itself** (T, 27 Dec 2026). With Implement GPS on for a trailed implement and the
 receiver not followed (lost, not RTK fixed, or never come up), nothing is painted and no SureTrack strips are recorded:
-neither is made from the tractor or from the calculated place instead. The sections keep switching as ever, by the
-calculated place. Ground worked then is not painted, so automatic sections will open over it if it is driven again. To
-record from the tractor, switch Implement GPS off.
+neither is made from the tractor or from the calculated place instead. To record
+from the tractor, switch Implement GPS off.
+
+**No work while the receiver is bad** (T, 30 Dec 2026: "we should not be allowed to continue until we either fix it or
+change back to Tractor only"). `ImplementReceiverHold` (`Services/Implement`, host loop, its own 10 Hz look) switches
+AutoSteer and every section off as soon as the receiver's position is not usable, by the look the sensor above judges by
+(`ImplementGpsService.ReceiverLook`), and off again whenever they are switched on. For a trailed implement usable means
+followed: RTK fixed, the tractor's receiver too, a fix of both at the same instant in the last second; for any other,
+heard and RTK fixed in the last second. With a field open a red box over the map (`#implhold`) says what is wrong and has
+*Use tractor only* (`implGps.tractorOnly`), which switches Implement GPS off and saves it. Work may go on once the position
+has been used again for 3 s without a break, or with Implement GPS off; nothing comes back on by itself, and Implement GPS
+is switched on again in Network IO only. The steer wizard and Free Drive are left alone (set-up, with no implement
+behind). Why it is held is the last string of the Status frame. Tests: `ImplementReceiverHoldTests`,
+`ImplementReceiverHoldPageTests`.
+In the simulator the implement's sentence and the tractor's fix of one step carry the simulator's own clock
+(`GpsData.SimulatorTimeCentiseconds`), so they are of the same instant and the implement is followed as a real one; at 10x
+it is sent only with a step that is a fix (`IGpsSimulationService.IsBetweenFixes`), and an antenna not measured (0 m behind
+the hitch) is simulated at the implement's axle.
 
 **The measures** (the three antenna measures are in Tool › Hitch › *Implement GPS antenna*, with the implement's other settings, shown with Implement GPS on, in the units the app is set to (only that system is shown: one box in metres, or a feet box and an inches box) and kept in metres; the rest are in Network IO › Implement GPS). Switching Implement GPS on in Network IO shows a reminder to set the antenna measures, with a button that opens Tool › Hitch:
 

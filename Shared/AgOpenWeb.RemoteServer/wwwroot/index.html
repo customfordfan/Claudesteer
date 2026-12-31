@@ -2607,6 +2607,9 @@
   <div id="linklost"><div class="gl-title">No connection to AgOpenWeb</div><div class="gl-body">This screen is out of date. Reconnecting…<br>If it had control, AutoSteer and the sections were turned off.</div></div>
   <div id="gpslost"><div class="gl-title">GPS data lost</div><div class="gl-body">Reconnect the GPS module, or start the simulator.<br>Autosteer and sections are off.</div></div>
   <div id="twolinks"><div class="gl-title">Connected to the modules twice</div><div class="gl-body"><span id="twolinks-who" translate="no"></span><br><span id="twolinks-fix" translate="no"></span><br>Autosteer and sections are off until then.</div></div>
+  <!-- The implement receiver's position can't be used: the host holds AutoSteer and the sections off until it is back
+       or the operator chooses the tractor only. -->
+  <div id="implhold"><div class="gl-title">Implement receiver problem</div><div class="gl-body"><span id="implhold-why"></span><br>AutoSteer and sections stay off until it is fixed, or you switch to tractor only.</div><button type="button" id="implhold-tractor">Use tractor only</button></div>
   <div id="hwmsg"></div>
   <div id="osk" hidden></div>
   <div id="dialoghost">

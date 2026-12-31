@@ -174,6 +174,12 @@ public sealed class WebBackend
         // beside and before the view model's own start, as when the view model's status tick did it.
         var implementGps = sp.GetRequiredService<Services.Implement.ImplementGpsService>();
         implementGps.Start();
+        if (sp.GetService<Services.Implement.ImplementReceiverHold>() is { } hold)
+        {   // AutoSteer and the sections off while its position cannot be used; after it, whose look it reads
+            JoinReceiverHold(hold, vm, sp.GetRequiredService<ISectionControlService>());
+            hold.Notice += vm.ReportFailure;
+            hold.Start();
+        }
         // The base of corrections that come by radio (fork only), for the distance to it: its 1 Hz look at where the
         // positions come from. A rig without it shows a dash.
         sp.GetService<Services.Gps.RadioCorrectionsService>()?.Start();
@@ -226,6 +232,27 @@ public sealed class WebBackend
         vm.Start(sp.GetRequiredService<IUdpCommunicationService>().StartAsync());
     }
 
+    /// <summary>What the hold on work without the implement's receiver looks at and switches off: AutoSteer, both section
+    /// masters and every section whose own button is not Off, by the commands a screen uses.</summary>
+    internal static void JoinReceiverHold(Services.Implement.ImplementReceiverHold hold, MainViewModel vm,
+        ISectionControlService sections)
+    {
+        bool AnySectionOn()
+        {
+            foreach (var s in sections.SectionStates)
+                if (s.ButtonState != SectionButtonState.Off) return true;
+            return false;
+        }
+        hold.IsWorking = () => vm.IsAutoSteerEngaged || vm.IsManualSectionMode || vm.IsSectionMasterOn || AnySectionOn();
+        hold.TurnOff = reason =>
+        {
+            if (vm.IsAutoSteerEngaged) vm.ToggleAutoSteerCommand?.Execute(reason);
+            if (vm.IsManualSectionMode) vm.ToggleManualModeCommand?.Execute(null);
+            if (vm.IsSectionMasterOn) vm.ToggleSectionMasterCommand?.Execute(null);
+            if (AnySectionOn()) sections.SetAllSections(SectionButtonState.Off);
+        };
+    }
+
     /// <summary>
     /// The backend's stop, when its web server stops: the reverse of <see cref="StartServices"/>.
     /// The view model's background loops end first (the module checks), then a roll zero by turning round under way (the
@@ -261,6 +288,13 @@ public sealed class WebBackend
         var implementGps = sp.GetRequiredService<Services.Implement.ImplementGpsService>();
         var simulator = sp.GetService<IGpsSimulationService>();
         if (simulator != null) simulator.ImplementSentence -= implementGps.TakeSimulated;
+        if (sp.GetService<Services.Implement.ImplementReceiverHold>() is { } hold)
+        {   // let go of this view model before the receiver it looks at stops
+            hold.Stop();
+            hold.Notice -= vm.ReportFailure;
+            hold.IsWorking = null;
+            hold.TurnOff = null;
+        }
         implementGps.Stop();
         sp.GetService<Services.Gps.RadioCorrectionsService>()?.Stop(); // its port let go (fork only)
         sp.GetService<Services.Fields.FieldProgressService>()?.Stop(); // its 1 s timer (fork only)

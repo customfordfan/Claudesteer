@@ -74,6 +74,17 @@
 #twolinks.show { display: block; }
 #twolinks .gl-title { font: 800 26px system-ui, sans-serif; letter-spacing: 0.02em; margin-bottom: 10px; }
 #twolinks .gl-body { font: 500 16px/1.4 system-ui, sans-serif; }
+/* The same box, with a button: it takes taps, and sits a little up so the tractor stays in sight. */
+#implhold { position: fixed; top: 34%; left: calc(50% + var(--map-dx)); transform: translate(-50%, -50%); z-index: 9;
+  width: min(420px, calc(100 * var(--vw) - var(--map-l) - var(--map-r) - 32px)); padding: 18px 22px; border-radius: 14px; display: none;
+  background: rgba(190,24,24,0.94); border: 2px solid #ff8a8a; color: #fff; text-align: center;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.6); }
+#implhold.show { display: block; }
+#implhold .gl-title { font: 800 24px system-ui, sans-serif; letter-spacing: 0.02em; margin-bottom: 8px; }
+#implhold .gl-body { font: 500 16px/1.4 system-ui, sans-serif; }
+#implhold button { margin-top: 14px; min-height: 48px; padding: 0 22px; border-radius: 10px; border: 2px solid #fff;
+  background: #fff; color: #8f1414; font: 700 17px system-ui, sans-serif; }
+#implhold button:disabled { opacity: 0.5; }
 #gpslost .gl-title { font: 800 28px system-ui, sans-serif; letter-spacing: 0.02em; margin-bottom: 10px; }
 #gpslost .gl-body { font: 500 16px/1.4 system-ui, sans-serif; }
 #hwmsg { position: fixed; top: calc(var(--bar-bottom) + 50px); left: calc(50% + var(--map-dx)); transform: translateX(-50%);

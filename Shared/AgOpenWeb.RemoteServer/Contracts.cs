@@ -434,7 +434,9 @@ public record StatusDto(
     // the control loop's fields.
     InstallerLockDto? InstallerLock = null,
     // The way to the corrections' base (fork only), by NTRIP or by radio; ends the frame's tail.
-    BaseDistanceDto? BaseDistance = null);
+    BaseDistanceDto? BaseDistance = null,
+    // Why AutoSteer and the sections are held off without the implement's receiver (ImplementReceiverHold); null: not.
+    string? ReceiverHold = null);
 
 /// <summary>The installer lock (fork only; File › Installer Lock, <c>InstallerLockService</c>): the Status frame's tail,
 /// last.</summary>

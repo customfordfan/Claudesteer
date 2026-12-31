@@ -759,6 +759,7 @@ conn.implementGpsEnabled
   app      ImplementGpsService.SectionsOn
   app      ImplementGpsService.SyncListener
   app      ImplementGpsStepViewModel.ShouldSkip
+  app      ImplementReceiverHold.UseTractorOnly
   app      ImplementSectionHeading.ReceiverMissing
   app      ImplementSteerService.Tick
   app      ProfileChain.WhyNot

@@ -165,6 +165,21 @@ public class ImplementGpsSectionsTests
         Assert.That(told, Is.EqualTo(new[] { "FaultBegan: a receiver is not RTK fixed" }));
     }
 
+    // T: "If the implement receiver is bad we should not be allowed to continue"; a mounted tool has no sections that
+    // follow its receiver, so its own fix is what is asked for (ImplementReceiverHold goes by this look).
+    [Test]
+    public void The_receiver_of_a_mounted_tool_is_usable_only_while_it_is_RTK_fixed()
+    {
+        _config.Tool.IsToolTrailing = false;
+        _config.Tool.IsToolRearFixed = true;
+        HearTheBoard(0, 0, 0, 1, Environment.TickCount64); _service.StatusTick();
+        Assert.That(_service.ReceiverLook().Usable, Is.False, "plain GPS");
+        HearTheBoard(1, 0, 0, 4, Environment.TickCount64); _service.StatusTick();
+        Assert.That(_service.ReceiverLook().Usable, Is.True, _service.ReceiverLook().Problem);
+        _config.Connections.ImplementGpsEnabled = false;
+        Assert.That(_service.ReceiverLook().Expected, Is.False);
+    }
+
     [Test]
     public void With_Implement_GPS_off_the_sections_stay_the_models()
     {
@@ -864,6 +879,47 @@ public class ImplementGpsSectionsTests
         _config.ActiveToolProfileName = "Another drill";
         _service.StatusTick();
         Assert.That(TurnDeg, Is.EqualTo(0), "another implement does not take this one's measures");
+    }
+
+    // As the simulator sends it: no time in it.
+    private static string SimulatedBoard(Wgs84 at)
+    {
+        double lat = at.Latitude, lon = -at.Longitude;
+        string body = string.Create(CultureInfo.InvariantCulture,
+            $"PANDA,,{(int)lat:00}{(lat - (int)lat) * 60:00.0000000},N,{(int)lon:000}{(lon - (int)lon) * 60:00.0000000},W,4,14,0.7,85.1,1.0,3.9,0,0,,,W1");
+        byte sum = 0;
+        foreach (char ch in body) sum ^= (byte)ch;
+        return "$" + body + "*" + sum.ToString("X2", CultureInfo.InvariantCulture) + "\r\n";
+    }
+
+    // The simulator's board sends no time, so no fix of it was of the same instant as the tractor's: with Implement GPS on
+    // the sections never followed it, nothing was painted in the simulator, and the work would be held for ever.
+    [Test]
+    public void The_simulators_implement_is_followed_and_its_receiver_is_usable()
+    {
+        const int start = (10 * 3600 + 15 * 60) * 100;
+        void Step(int tenths, bool timed)
+        {
+            double n = tenths * 0.2;
+            Thread.Sleep((int)ImplementGpsService.SimulatorSpacingMs + 20);
+            // the simulator's order: the board's sentence is sent before the cycle's result of its step comes back
+            var at = _plane.ConvertGeoCoordToWgs84(new GeoCoord(n - 2 - Behind, -0.08));
+            _service.TakeSimulated(SimulatedBoard(at),
+                timed ? start + tenths * 10 : -1);
+            _service.StatusTick();   // the 5 Hz look between the two waits for the tractor's fix
+            TractorFix(tenths, n, 2);
+        }
+
+        for (int t = 0; t < 4; t++) Step(t, timed: false);
+        Assert.That(_service.SectionsView.Following, Is.False, "no time: never known to be of the same instant");
+
+        for (int t = 4; t < 10; t++) Step(t, timed: true);
+        Assert.Multiple(() =>
+        {
+            Assert.That(_service.SectionsView.Following, Is.True);
+            Assert.That(TurnDeg, Is.EqualTo(LeftEightCmDeg).Within(0.02));
+            Assert.That(_service.ReceiverLook().Usable, Is.True, _service.ReceiverLook().Problem);
+        });
     }
 
     [Test]

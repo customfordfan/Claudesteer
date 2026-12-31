@@ -237,6 +237,11 @@ public static partial class RemoteServerWiring
                             // drawings off takes it no more, ForkExtras.OwnerOf)
                             switch (cmd)
                             {
+                                // the operator's own choice to work without the implement's receiver (the box over the map)
+                                case "implGps.tractorOnly":
+                                    services.GetService<AgOpenWeb.Services.Implement.ImplementReceiverHold>()?.UseTractorOnly();
+                                    server.ResendConfig();
+                                    return;
                                 case "machinePictures.delete":
                                     if (machinePictures is not null)
                                     {
@@ -1550,6 +1555,9 @@ public static partial class RemoteServerWiring
                     // The base of corrections that come by radio (fork only), for the distance to it.
                     if (services.GetService<AgOpenWeb.Services.Gps.RadioCorrectionsService>() is { } radio)
                         server.RadioBaseProvider = () => radio.Base;
+                    // Why work is held off without the implement's receiver, for the box over the map.
+                    if (services.GetService<AgOpenWeb.Services.Implement.ImplementReceiverHold>() is { } receiverHold)
+                        server.ReceiverHoldProvider = () => receiverHold.Problem;
                     // The tram passes highlighted near the pass shown (fork only): the last GPS cycle's, kept as each cycle
                     // ends (the cycle's thread) and read by the Scene's projector, not mirrored through the view model.
                     if (services.GetService<IGpsPipelineService>() is { } tramPipeline)

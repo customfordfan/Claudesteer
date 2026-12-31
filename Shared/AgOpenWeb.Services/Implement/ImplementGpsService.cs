@@ -156,6 +156,7 @@ public sealed class ImplementGpsService : IDisposable
     // the last fix heard and when (the calibration card's live checks: not the paired sample, which waits for the tractor)
     private ImplementGpsFix _liveFix;
     private long _liveFixMs;
+    private long _liveRtkMs;                      // ... and the newest one RTK fixed
     // What the roll zero by turning round is measured with, from its start: the board (the address followed when the
     // first way took its first fix), the vehicle and tool profiles in use (its calibration record goes to that vehicle),
     // the settings both ways are worked out with (Antenna right of centre, Invert roll) and the zero its end replaces:
@@ -500,9 +501,10 @@ public sealed class ImplementGpsService : IDisposable
     /// <summary>The sensors on the board's data, for the data quality monitor (silent, not judged, with no board heard).</summary>
     public IReadOnlyList<DataQuality.IDataSensor> DataSensors => _dataSensors;
 
-    // For the receiver sensor (host loop, once a second). A trailed implement's position is used when the sections follow
-    // it; with no plane or no tractor fix to pair it with there is nothing to follow, and only hearing it is judged.
-    private ImplementReceiverLook ReceiverLook()
+    /// <summary>Whether the implement's receiver can be used now, on the host loop: for the receiver sensor (once a
+    /// second) and the hold on work (<see cref="ImplementReceiverHold"/>, ten times a second).</summary>
+    // A trailed implement's position is used when the sections follow it, any other's while it is RTK fixed; with no plane or no tractor fix to pair it with there is nothing to follow, and only hearing it is judged.
+    public ImplementReceiverLook ReceiverLook()
     {
         long now = Environment.TickCount64;
         bool trailed = RigGeometry.Mount(_configStore.Tool) == ToolMount.Trailing;
@@ -514,10 +516,13 @@ public sealed class ImplementGpsService : IDisposable
         else if (SectionsOn() && now >= _receiverGraceUntilMs && _plane != null && _lastCycleMs != 0
             && now - _lastCycleMs < HeardForMs && !_sections.Following)
             problem = SectionsWhyText(SectionsWhyNow(true, false));
+        else if (!trailed && now >= _receiverGraceUntilMs && now - _liveRtkMs >= RtkForMs)
+            problem = "the implement's receiver is not RTK fixed";
         return new ImplementReceiverLook(true, problem == null, _receiverDrops, problem, trailed);
     }
 
     private const long HeardForMs = 2000;
+    private const long RtkForMs = 1000;   // a tool the sections do not follow: as long as the follower waits for a trailed one
 
     private void SoundReceiverAlarm()
     {
@@ -539,9 +544,11 @@ public sealed class ImplementGpsService : IDisposable
     /// port is closed meanwhile, so a real board is never mixed with it. Network IO › Implement GPS need not be on. The
     /// session ends <see cref="SimulatorHoldMs"/> after the simulator's last sentence, and at once when the simulator is
     /// no longer the GPS source; nothing of it is kept. Refused unless the simulator is the GPS source. On the host loop
-    /// (the simulator's thread).
+    /// (the simulator's thread). <paramref name="timeCs"/> is the simulator's clock, the same as on the tractor's fix of
+    /// that step: without it no simulated fix was of the same instant, so the sections never followed the implement, nothing
+    /// was painted and the work was held (<see cref="ImplementReceiverHold"/>).
     /// </summary>
-    public void TakeSimulated(string sentence)
+    public void TakeSimulated(string sentence, int timeCs = -1)
     {
         OwnerThread.Assert(_dispatcher, "The simulator's implement");
         if (_stopping || string.IsNullOrEmpty(sentence) || sentence.Length > _simulatorBytes.Length) return;
@@ -552,7 +559,7 @@ public sealed class ImplementGpsService : IDisposable
         if (!_simulatedSession) SyncListener();
         if (!_simulatedSession) return;
         int n = System.Text.Encoding.ASCII.GetBytes(sentence, _simulatorBytes);
-        _receiver?.Take(_simulatorBytes.AsSpan(0, n), now, System.Net.IPAddress.Loopback);
+        _receiver?.Take(_simulatorBytes.AsSpan(0, n), now, System.Net.IPAddress.Loopback, simulatorCs: timeCs);
     }
 
     /// <summary>Opens or closes UDP 9990 with the setting (looked at 5 times a second, so the setting's order of
@@ -1102,6 +1109,7 @@ public sealed class ImplementGpsService : IDisposable
             _tracker.AddImplement(fix, arrived, number);
             _lastFixMs = arrived;
             _liveFix = fix; _liveFixMs = arrived;
+            if (fix.FixQuality == 4) _liveRtkMs = arrived;
             _rateCount++;
             // the drive onto the spot a way with one antenna takes its heading from: every fix, measured or not
             _turnZero.Track(fix, arrived);

@@ -44,9 +44,8 @@ public sealed class ImplementReceiverSensor : IDataSensor
 
     public string Name => "Implement receiver";
 
-    public string Advice => _last.Trailed
-        ? "Until it is back nothing is painted and no SureTrack strips are recorded, and the sections go by the calculated implement position. To record from the tractor, switch Implement GPS off in Network IO"
-        : "Check the implement's board, its antenna and the network";
+    public string Advice =>
+        "AutoSteer and the sections stay off until it is back. To work without it, switch Implement GPS off in Network IO";
 
     public string Recovered => "its position is used again";
 

@@ -67,13 +67,13 @@ public sealed class SimulatorTimeLapse
         int fixes = 0;
         while (keepGoing() && motionNow - _reached >= fixTicks)
         {
-            IsStepBetweenFixes = true;
+            IsStepBetweenFixes = _sim.IsBetweenFixes = true;
             try
             {
                 for (int i = 0; i < StepsPerFix - 1; i++)
                     _sim.Tick(steerDegrees(), stepSeconds);
             }
-            finally { IsStepBetweenFixes = false; }
+            finally { IsStepBetweenFixes = _sim.IsBetweenFixes = false; }
 
             _reached += fixTicks;
             FixTimestamp = _reached;

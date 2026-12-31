@@ -82,6 +82,8 @@ public sealed class SceneProjector : System.IDisposable
     // The implement's own steer angle in work now (fork only): what the work switch says for the steering
     // (SteerWork) and the angle added. Host-supplied; none is "not told apart", nothing added.
     public System.Func<(int Work, double AppliedDeg)>? SteerTrimProvider { get; set; }
+    // Why work is held off without the implement's receiver; null while it is not. Host-supplied.
+    public System.Func<string?>? ReceiverHoldProvider { get; set; }
     // The base of corrections that come by radio (fork only), while the radio is heard. Host-supplied; none has none.
     public System.Func<RtcmBasePosition?>? RadioBaseProvider { get; set; }
     // The tram passes highlighted near the pass shown (fork only; Tool > Tram > Highlight tram passes): the last GPS
@@ -670,7 +672,8 @@ public sealed class SceneProjector : System.IDisposable
             // The control loop's delivered rate (dev overlay TICK, the dump).
             loopHz, loopTargetHz, loopWorstMs, loopStalled,
             InstallerLockProvider?.Invoke(),
-            BuildBaseDistance(rtcm, v));
+            BuildBaseDistance(rtcm, v),
+            ReceiverHoldProvider?.Invoke());
     }
 
     // What Smart WAS learned of the implement's angle in work, and what is added now (fork only).
