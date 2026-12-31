@@ -438,7 +438,8 @@ pulls the profiles' implement too (`SimulatedImplementGps`, `Services/Simulation
 every step) and sends its `$PANDA` ten times a second, as the realistic one does (`SimulatedImplementGps.Panda`, which both
 use). The realistic rig puts a trailed implement's antenna where Network IO says (it was at the implement's axle whatever
 the measure), and gives a mounted one a receiver with Implement GPS on. Tests: `ImplementSteerFullRigTests`
-(`Without_the_realistic_tick_box_...`: a 25 m bend 2.6 cm mean against tractor-only's 32.6).
+(`Without_the_realistic_tick_box_...`: a 25 m bend 2.6 cm mean against tractor-only's 32.6). Its plane is made again only
+3 km away, not at each 0.01° crossed, where the implement was put straight behind the tractor again.
 
 ### Steering the tractor for the implement
 Network IO › Implement GPS › *Steer the tractor for the implement* (`Connections.ImplementSteerEnabled`,
@@ -2298,7 +2299,8 @@ File / Application Menu › *Check for Updates* (fork only; T asked 17 Dec 2026;
 needed to change anything), tells each as newer, same, older, different or not published (GitHub's compare of the two commits),
 downloads the Windows zip of the one picked, checks its SHA-256 against the `digest` GitHub keeps (no digest, never offered),
 unpacks it safely and starts `apply-update.ps1` (`UpdateScript`), which waits for the program to end, backs the program folder
-up, lays the new files over it, starts the new version and puts the backup back if its page does not answer in 40 s. Only the
+up, makes it the new version's exactly (files not in the new version go; the backup has them), starts it as the normal user
+(through Explorer when the helper runs as administrator) and puts the backup back if its page does not answer in 40 s. Only the
 Windows launcher gives the service an exit (`WebViewLauncher.CloseForUpdateAsync`); refused with AutoSteer on. `publish = stable`
 in `build-deploy-bundles.yml` refreshes the rolling `stable` release. Docs/UPDATES.md. Tests: `UpdateRulesTests`, `UpdateServiceTests`.
 **Android** (T asked 18 Dec 2026): the same page and checks; with `UpdateService.DownloadOpener` set by the Android head
@@ -2368,7 +2370,7 @@ rather than ship an APK that would not install over the last one, and so does a 
 glance, "com o pino vermelho, escusa ter o trator"): the logo with its pin turned Case red (#a6192e), the fields, the sun
 and the white as they are, on every head. The official side is official PR #1112 (branch `fix/app-icon-official`, merged
 here: the logo on Android, macOS, Linux and the web app, made by `Tools/app-icons.py` from the iOS icon); the fork's own is
-`Tools/fork-app-icon.py`, which takes the official logo (the iOS icon on `origin/develop`), turns its pin red, writes the iOS
+`Tools/fork-app-icon.py` (the Windows one cut out of its white square since 31 Dec 2026), which takes the official logo (the iOS icon on `origin/develop`), turns its pin red, writes the iOS
 icon and Windows' `agopenweb.ico` (16 to 256 px) and runs `Tools/app-icons.py` for the rest. At a sync keep the fork's
 icon files and the fork's `AssertIsTheLogo` in `AppIconTests` (the official one asks for the green pin); if the official
 logo changes, run `Tools/fork-app-icon.py` again. The Android notification's small icon is left as official. Drawing only.

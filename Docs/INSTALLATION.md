@@ -253,7 +253,8 @@ The caster AgIO starts with (`NTRIP.itsware.net`, mount `SCSC`, never set up) is
 ## Troubleshooting
 
 **The screen doesn't open on Windows.** Make sure the **WebView2 Runtime** is installed (it ships
-with Windows 11). Download the free Evergreen runtime from Microsoft if needed.
+with Windows 11). Without it the app opens in your web browser instead and says so. Download the free Evergreen
+runtime from Microsoft if needed.
 
 **The window won't start on Linux.** You're most likely missing a prerequisite. Re-run the
 `apt-get install` line in the Linux section — `libicu-dev` in particular is required for the host
