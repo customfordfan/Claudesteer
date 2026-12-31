@@ -306,10 +306,12 @@ tractor's track. The steering for the implement reads the map (*The map preview*
   what the roll and pitch say, on passes side by side or where passes far apart cross a headland pass, the roll reading
   to neither side by more than 1°. Meanwhile such a point counts for its height alone, and only where the tractor stands
   about level. A roll the wrong way round or its zero 2.5° out is never proved.
-- **The simulator's ground stays out of the field's file.** Its fixes (`GpsCycleResult.Simulated`) make their map in
-  memory only: nothing driven in the simulator is logged or puts the field's ground right, and when it is switched on or
-  off the map is loaded again from the file. Points the simulator wrote before 23 Dec 2026 can't be told from real ones:
-  a field driven in it then may need its `elevation.bin` deleted once.
+- **The simulator neither reads nor writes the field's file.** Its hills are made up, so with it on the file is not opened:
+  the map starts empty and is made in memory from its own fixes (`GpsCycleResult.Simulated`). Until 31 Dec 2026 the
+  field's real map was loaded under it, and the steering looked ahead on ground the simulated tractor was not on.
+  Switched on or off, the other's ground is gone at once and its own is begun within a second. Points the
+  simulator wrote before 23 Dec 2026 can't be told from real ones: a field driven in it then may need its
+  `elevation.bin` deleted once.
 
 A field's older `elevation.csv` (AgOpenGPS's `Elevation.txt` too, imported as it) is taken into `elevation.bin` once, as
 the field opens, and kept zipped as `elevation-original.csv.gz`. On a slow host nothing is switched off: a build step over

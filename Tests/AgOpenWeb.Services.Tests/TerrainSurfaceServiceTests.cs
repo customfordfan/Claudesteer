@@ -36,6 +36,7 @@ public class TerrainSurfaceServiceTests
     private ManualUiTimer _timer = null!;
     private TerrainSurfaceService _service = null!;
     private double _now;
+    private bool _simulatorOn;
 
     private sealed class OneTimer(ManualUiTimer timer) : AgOpenWeb.Services.Interfaces.IUiTimerFactory
     {
@@ -51,10 +52,18 @@ public class TerrainSurfaceServiceTests
         _config = new ConfigurationStore();
         _config.Vehicle.AntennaHeight = 3.0;
         _timer = new ManualUiTimer();
-        _service = new TerrainSurfaceService(_field, _config, new InlineUiDispatcher(), new OneTimer(_timer),
+        _service = new TerrainSurfaceService(_field, () => _simulatorOn, _config, new InlineUiDispatcher(), new OneTimer(_timer),
             NullLogger<TerrainSurfaceService>.Instance) { BuildInline = true };
         _service.Now = () => _now;
         _now = 0;
+        _simulatorOn = false;
+    }
+
+    // the simulator switched on or off, seen at the next tick
+    private void Simulator(bool on)
+    {
+        _simulatorOn = on;
+        _timer.Fire();
     }
 
     [TearDown]
@@ -301,6 +310,7 @@ public class TerrainSurfaceServiceTests
         WriteElevation();
         Open();
         var before = Directory.GetFiles(_dir).ToDictionary(f => f, f => Convert.ToHexString(File.ReadAllBytes(f)));
+        Simulator(true);
         for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n, simulated: true));
         DriveChanged(30, simulated: true);
         Settle();
@@ -311,8 +321,7 @@ public class TerrainSurfaceServiceTests
         Unchanged("while it drives");
 
         // the receiver again: the field's own ground, nothing of the simulator's
-        _service.OnCycle(Fix(30, 60));
-        _timer.Fire();
+        Simulator(false);
         Assert.That(_service.Surface.TryAttitude(30, 60, 0, out var real), Is.True);
         Assert.That(real.RollDeg, Is.EqualTo(PlaneRollDeg).Within(0.2), "the simulator switched off");
         _service.Stop();
@@ -326,9 +335,49 @@ public class TerrainSurfaceServiceTests
         Open();
         for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n));
         DriveChanged(30);
+        Simulator(true);
         _service.OnCycle(Fix(30, 60, simulated: true));
         _timer.Fire();
         Assert.That(OldPointsAt(30, 60), Is.EqualTo(0));
+    }
+
+    [Test]
+    public void A_field_opened_with_the_simulator_on_does_not_touch_its_ground_file()
+    {
+        // T, 31 Dec 2026: the simulated tractor rolls on made-up hills, and the steering looked ahead on the field's real ones
+        WriteElevation();
+        _simulatorOn = true;
+        Open();
+        Assert.That(_service.Surface.DataCells, Is.EqualTo(0), "the field's own ground is not under a simulated tractor");
+        Assert.That(File.Exists(Path.Combine(_dir, GroundFile.FileName)), Is.False, "the older log is not taken in");
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n, rollDeg: -PlaneRollDeg, simulated: true));
+        Settle();
+        Assert.That(_service.Surface.TryAttitude(6, 60, 0, out var driven), Is.True, "what it drove is its map");
+        Assert.That(driven.RollDeg, Is.EqualTo(-PlaneRollDeg).Within(0.3));
+        Assert.That(_service.Surface.TryAttitude(36, 60, 0, out _), Is.False, "and nothing else");
+        Assert.That(_service.TakeOuts, Is.EqualTo(0), "no ground of the field's for its roll to disagree with");
+        _service.Stop();
+        Assert.That(Directory.GetFiles(_dir).Select(Path.GetFileName), Is.EquivalentTo(new[] { ElevationLogService.FileName }));
+    }
+
+    [Test]
+    public void The_simulator_switched_on_or_off_takes_the_other_ground_away_at_once()
+    {
+        WriteElevation();
+        Open();
+        Assert.That(_service.Surface.DataCells, Is.GreaterThan(1000));
+        _simulatorOn = true;
+        Assert.That(_service.Surface.DataCells, Is.EqualTo(0), "before the next tick too");
+        _timer.Fire();
+        Assert.That(_service.Surface.DataCells, Is.EqualTo(0));
+        for (double n = 0; n <= 116; n += 0.2, _now += 0.1) _service.OnCycle(Fix(6, n, rollDeg: -PlaneRollDeg, simulated: true));
+        Settle();
+        Assert.That(_service.Surface.DataCells, Is.GreaterThan(10));
+        _simulatorOn = false;
+        Assert.That(_service.Surface.DataCells, Is.EqualTo(0), "no made-up ground under a real tractor");
+        _timer.Fire();
+        Assert.That(_service.Surface.TryAttitude(21.5, 60.5, 0, out var real), Is.True);
+        Assert.That(real.RollDeg, Is.EqualTo(PlaneRollDeg).Within(0.2));
     }
 
     [Test]

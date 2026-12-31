@@ -171,6 +171,36 @@ public class BackendStartStopTests
         WebBackend.StopServices(sp, new MainViewModelBuilder().Build());
     }
 
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    public void The_field_s_ground_map_is_read_with_a_receiver_and_not_with_the_simulator(bool simulator, bool read)
+    {
+        string dir = Directory.CreateTempSubdirectory("aow-simground-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, AgOpenWeb.Services.ElevationLogService.FileName),
+                AgOpenWeb.Services.ElevationLogService.Header + "\n38.0,-8.0,100.0,4,0.0,0.0,0.0,1.0,0.0\n");
+            var timer = Substitute.For<IUiTimer>();
+            var timers = Substitute.For<IUiTimerFactory>();
+            timers.Create().Returns(timer);
+            var state = new AgOpenWeb.Models.State.ApplicationState();
+            _pipeline.IsSimulatorEnabled.Returns(simulator);
+            var sp = Services(more: s => s.AddSingleton(state).AddSingleton(timers)
+                .AddSingleton<IUiDispatcher>(new AgOpenWeb.Services.Threading.InlineUiDispatcher()).AddSingleton(ConfigurationStore.Instance).AddLogging());
+            var ground = BackendServices.Terrain(sp);
+            state.Field.ActiveField = new AgOpenWeb.Models.Field { Name = "F", DirectoryPath = dir };
+            ground.Tick();
+            ground.Stop();   // its worker is done
+            Assert.That(File.Exists(Path.Combine(dir, AgOpenWeb.Services.Fields.GroundFile.FileName)), Is.EqualTo(read),
+                "the older log is taken in when the field's file is opened");
+        }
+        finally
+        {
+            _pipeline.IsSimulatorEnabled.Returns(false);
+            Directory.Delete(dir, true);
+        }
+    }
+
     [Test]
     public void The_radios_corrections_are_listened_for_from_the_start_to_the_stop()
     {

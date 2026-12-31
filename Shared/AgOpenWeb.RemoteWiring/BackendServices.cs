@@ -323,10 +323,12 @@ public static class BackendServices
         return services;
     }
 
-    /// <summary>The ground under the tractor, given the open field only, not the whole state (ThreadingModelTests).</summary>
+    /// <summary>The ground under the tractor, given the open field only, not the whole state (ThreadingModelTests), and
+    /// whether the simulator drives.</summary>
     public static AgOpenWeb.Services.Fields.TerrainSurfaceService Terrain(System.IServiceProvider sp) =>
         ActivatorUtilities.CreateInstance<AgOpenWeb.Services.Fields.TerrainSurfaceService>(
-            sp, sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field);
+            sp, sp.GetRequiredService<AgOpenWeb.Models.State.ApplicationState>().Field,
+            new System.Func<bool>(() => sp.GetRequiredService<AgOpenWeb.Services.Interfaces.IGpsPipelineService>().IsSimulatorEnabled));
 
     /// <summary>The job strips service, given the field and the vehicle, not the whole state.</summary>
     public static AgOpenWeb.Services.Track.JobStripsService JobStrips(System.IServiceProvider sp)

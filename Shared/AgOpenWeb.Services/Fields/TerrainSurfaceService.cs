@@ -38,10 +38,11 @@ namespace AgOpenWeb.Services.Fields;
 /// tractor's readings are proved on this job (<see cref="MapHealing"/>); meanwhile it counts for its height alone, where
 /// the tractor stands about level and a wrong roll hardly moves it.</para>
 ///
-/// <para><b>The simulator's ground stays out of the file.</b> The simulator's own fixes
-/// (<see cref="GpsCycleResult.Simulated"/>) make their map in memory only: nothing driven in it is written to a field or
-/// puts its ground right, and when the simulator is switched on or off the field's map is loaded again from its file, so
-/// no made-up ground is left under a real tractor.</para>
+/// <para><b>The simulator and the field's file never meet.</b> Its hills are made up, so with it on the field's file is
+/// not opened: it is neither read (the steering would look ahead on ground the simulated tractor is not on) nor written.
+/// The map starts empty and is made in memory from the simulator's own fixes (<see cref="GpsCycleResult.Simulated"/>).
+/// Switched on or off, <see cref="Surface"/> is empty at once and the other map is begun at the next tick: no made-up
+/// ground is left under a real tractor, nor real ground under a simulated one.</para>
 ///
 /// <para><b>Thread.</b> Three threads, each with its own part. <see cref="OnCycle"/> runs on the GPS pipeline's worker
 /// (inline on the host loop in the simulator's time-lapse), once per fix, allocating nothing once warm: under
@@ -85,6 +86,7 @@ public sealed class TerrainSurfaceService
     private readonly IUiDispatcher _host;
     private readonly ILogger<TerrainSurfaceService> _logger;
     private readonly IUiTimer _timer;
+    private readonly Func<bool> _simulatorOn;
     private readonly object _gate = new();
 
     private readonly record struct LivePoint(TerrainPoint P, double T, bool Trusted);
@@ -102,8 +104,6 @@ public sealed class TerrainSurfaceService
     private bool _takeOutChanged;
     private int _takeOutsLogged;
     private bool _fieldOpen;
-    private bool? _simulated;        // whose ground this map is being driven on; null until the first fix
-    private bool _sourceChanged;     // the simulator switched on or off: the map is loaded again at the next tick
     private List<LivePoint> _ready = new();
 
     // host loop
@@ -122,19 +122,23 @@ public sealed class TerrainSurfaceService
         public readonly int Generation = generation;
         public readonly TerrainSurfaceBuilder Builder = new();
         public GroundRepair? Repair;    // null until loaded
-        public GroundFile? File;        // null: not read, so nothing is written to it
+        public GroundFile? File;        // null: not read (the simulator's, or one that does not read), so nothing is written to it
         public ushort Session = 1;
         public int ChangesLogged;
         public double FocusE = double.NaN, FocusN;
     }
 
     private volatile TerrainSurface _surface = TerrainSurface.Empty;
+    // whose ground the map is: the simulator's or the field's. Written by the host loop as a map is begun
+    private volatile bool _mapSimulated;
     private readonly Stopwatch _clock = Stopwatch.StartNew();
 
-    public TerrainSurfaceService(FieldState field, ConfigurationStore config, IUiDispatcher host,
+    /// <param name="simulatorOn">Whether the simulator is the GPS source now; asked from any thread.</param>
+    public TerrainSurfaceService(FieldState field, Func<bool> simulatorOn, ConfigurationStore config, IUiDispatcher host,
         IUiTimerFactory timers, ILogger<TerrainSurfaceService> logger)
     {
         _field = field;
+        _simulatorOn = simulatorOn;
         _config = config;
         _host = host;
         _logger = logger;
@@ -143,8 +147,9 @@ public sealed class TerrainSurfaceService
         _timer.Tick += (_, _) => Tick();
     }
 
-    /// <summary>The open field's ground map: empty with no field. One snapshot, replaced whole; read from any thread.</summary>
-    public TerrainSurface Surface => _surface;
+    /// <summary>The open field's ground map: empty with no field, and from the simulator being switched on or off until its
+    /// own map is begun. One snapshot, replaced whole; read from any thread.</summary>
+    public TerrainSurface Surface => _simulatorOn() == _mapSimulated ? _surface : TerrainSurface.Empty;
 
     /// <summary>Seconds on the service's clock; tests set their own.</summary>
     internal Func<double>? Now { get; set; }
@@ -182,7 +187,7 @@ public sealed class TerrainSurfaceService
             TakePending(double.PositiveInfinity);
             last = _ready;
             _ready = new List<LivePoint>();
-            real = _simulated == false;
+            real = !_mapSimulated;
         }
         bool log = _config.Display.ElevationLogEnabled;
         void Finish()
@@ -211,12 +216,7 @@ public sealed class TerrainSurfaceService
         double t = Seconds();
         lock (_gate)
         {
-            if (!_fieldOpen || _sourceChanged) return;
-            if (_simulated != r.Simulated)
-            {
-                if (_simulated != null) { _sourceChanged = true; return; }
-                _simulated = r.Simulated;
-            }
+            if (!_fieldOpen || r.Simulated != _mapSimulated) return;   // another source's ground: its map is begun at the next tick
             var (dE, dN, dUp) = GroundPoint.FromAntenna(headingRad, roll, pitch, _config.Vehicle.AntennaHeight);
             double ae = r.AntennaEasting - r.DriftEasting, an = r.AntennaNorthing - r.DriftNorthing;
             double up = r.Altitude + dUp;
@@ -297,15 +297,14 @@ public sealed class TerrainSurfaceService
     {
         OwnerThread.Assert(_host, "The ground map's field");
         var active = _field.ActiveField;
-        bool sourceChanged;
-        lock (_gate) sourceChanged = _sourceChanged;
-        if (sourceChanged || !ReferenceEquals(active, _followed)) { Follow(active); return; }
+        bool simulator = _simulatorOn();
+        if (simulator != _mapSimulated || !ReferenceEquals(active, _followed)) { Follow(active, simulator); return; }
         if (_ground is not { } ground || Volatile.Read(ref _building) != 0) return;
 
         double t = Seconds(), e, n;
         List<LivePoint>? batch = null;
         HashSet<long>? notUsed = null;
-        bool simulated;
+        bool simulated = _mapSimulated;
         lock (_gate)
         {
             TakePending(t - LiveDelaySeconds);
@@ -317,7 +316,7 @@ public sealed class TerrainSurfaceService
             }
             if (_takeOutChanged) notUsed = new HashSet<long>(_takeOut);
             _takeOutChanged = false;
-            (e, n, simulated) = (_lastE, _lastN, _simulated != false);
+            (e, n) = (_lastE, _lastN);
         }
         bool moved = Moved(e, n, _focusE, _focusN);
         if (moved) (_focusE, _focusN) = (e, n);
@@ -334,7 +333,7 @@ public sealed class TerrainSurfaceService
     private static bool Moved(double e, double n, double fromE, double fromN) =>
         double.IsFinite(e) && !((e - fromE) * (e - fromE) + (n - fromN) * (n - fromN) < RefocusM * RefocusM);
 
-    private void Follow(Field? active)
+    private void Follow(Field? active, bool simulator)
     {
         Leave(wait: false);   // the field left keeps what was driven in it
         _followed = active;
@@ -342,8 +341,8 @@ public sealed class TerrainSurfaceService
         lock (_gate)
         {
             _fieldOpen = active != null;
-            _simulated = null;
-            _sourceChanged = false;
+            _surface = TerrainSurface.Empty;
+            _mapSimulated = simulator;
             _track = new TractorTrack();
             _pendingCount = 0;
             _lastKeptE = _lastKeptN = _lastE = _lastN = double.NaN;
@@ -356,13 +355,12 @@ public sealed class TerrainSurfaceService
         }
         _lastLiveBuild = double.NegativeInfinity;
         _focusE = _focusN = double.NaN;
-        _surface = TerrainSurface.Empty;
         _ground = null;
         if (active == null) return;
         var ground = _ground = new Ground(active.DirectoryPath, gen);
         double antennaHeight = _config.Vehicle.AntennaHeight;
         Volatile.Write(ref _building, 1);
-        Run(() => Load(ground, antennaHeight));
+        Run(() => Load(ground, antennaHeight, simulator));
     }
 
     private void Run(Action work)
@@ -373,8 +371,14 @@ public sealed class TerrainSurfaceService
 
     private bool IsOpen(Ground ground) => ground.Generation == Volatile.Read(ref _generation);
 
-    private void Load(Ground ground, double antennaHeight)
+    private void Load(Ground ground, double antennaHeight, bool simulator)
     {
+        if (simulator)
+        {   // the field's file is not opened: with none, nothing is written either
+            ground.Repair = new GroundRepair(ground.Builder, ground.Session);
+            BuildOn(ground);
+            return;
+        }
         var watch = Stopwatch.StartNew();
         try
         {
@@ -450,8 +454,11 @@ public sealed class TerrainSurfaceService
                     ground.Builder.Focus(e, n, MapRadiusM);
                 }
                 var surface = ground.Builder.Build(notUsed, TilesAtOnce);
-                if (!IsOpen(ground)) return;
-                _surface = surface;
+                lock (_gate)
+                {
+                    if (!IsOpen(ground)) return;
+                    _surface = surface;
+                }
                 if (watch.Elapsed.TotalSeconds > SlowBuildSeconds)
                     _logger.LogWarning(
                         "[Terrain] A step of the ground map took {Seconds:F1} s: this host is slow for the ground map (it still runs)",
