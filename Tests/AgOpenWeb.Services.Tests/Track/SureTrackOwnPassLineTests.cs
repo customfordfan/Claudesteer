@@ -26,13 +26,13 @@ public class SureTrackOwnPassLineTests
     private const double Width = Rows * Spacing;
 
     /// <summary>The middle of a pass, N along it.</summary>
-    private delegate double Middle(double northing);
+    internal delegate double Middle(double northing);
 
     private static double SShape(double n) => 1.6 * Math.Sin(n / 18.0) + 0.5 * Math.Sin(n / 7.0);
     private static double Smooth(double n) => Width - 0.6 + 0.0004 * (n - 60) * (n - 60);
 
     /// <summary>The rows of a pass as the recorder leaves them: a point every 0.75 m, thinned to 2 cm.</summary>
-    private static List<TrackModel> Plant(string set, int pass, Middle middle, double from, double to,
+    internal static List<TrackModel> Plant(string set, int pass, Middle middle, double from, double to,
         Func<int, double, bool>? on = null, bool south = false, int rows = Rows, int rowsInPass = Rows, Func<int, double>? place = null)
     {
         var made = new List<TrackModel>();
@@ -63,7 +63,7 @@ public class SureTrackOwnPassLineTests
         return made;
     }
 
-    private static ConfigurationStore Tool(int rows, SureTrackAlignmentMode align = SureTrackAlignmentMode.OnRow, bool avoidGuess = false)
+    internal static ConfigurationStore Tool(int rows, SureTrackAlignmentMode align = SureTrackAlignmentMode.OnRow, bool avoidGuess = false)
     {
         var store = new ConfigurationStore { NumSections = rows };
         for (int i = 0; i < rows; i++) store.Tool.SetSectionWidth(i, Spacing * 100.0);
@@ -303,7 +303,7 @@ public class SureTrackOwnPassLineTests
     }
 
     /// <summary>The line some metres right of a middle, as the implement's row there ran.</summary>
-    private static Middle Beside(Middle middle, double right) => n =>
+    internal static Middle Beside(Middle middle, double right) => n =>
     {
         // The place on it at this northing: a step or two puts the slope at the right one.
         double at = n;

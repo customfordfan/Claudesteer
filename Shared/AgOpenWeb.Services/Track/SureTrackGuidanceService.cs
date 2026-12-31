@@ -395,7 +395,8 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
             (FollowsPlantedPasses(set, avoidGuessRows, phaseShift) ? asPlanted : across).Add(set);
         AddPlantedPasses(asPlanted, alignMode, allPasses);
         foreach (var set in across)
-            AddPassesAcross(set, alignMode, avoidGuessRows, phaseShift, allPasses);
+            if (set.Passes.Count > 0) AddPassesSideBySide(set, alignMode, phaseShift, allPasses);
+            else AddPassesAcross(set, alignMode, avoidGuessRows, phaseShift, allPasses);
         KeepUnchangedTracks(allPasses);
 
         _passTracks = new List<TrackModel>(allPasses.Count);
@@ -427,8 +428,7 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
     }
 
     /// <summary>
-    /// The rows of one set taken as one field of rows, whoever planted them: for an implement that reaches across two
-    /// planted passes.
+    /// The rows of one set taken as one field of rows, for rows that say nothing of the pass they were planted on.
     /// </summary>
     private static void AddPassesAcross(RowSet set, SureTrackAlignmentMode alignMode, bool avoidGuessRows, int phaseShift,
         List<SureTrackPass> allPasses)
@@ -436,11 +436,8 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
         double nominalSpacing = set.Spacing;
         int mRows = set.ImplementRows;
         // 1. Partition into longitudinal swath blocks so mid-field waterways keep separate finite passes, and
-        // 2. orient all rows in a block to one canonical forward direction with their cumulative rightward U: by the
-        //    passes they were planted on, or row by row where the rows are of no pass.
-        var blocks = set.Passes.Count > 0
-            ? PlacePasses(new List<RowSet> { set }).ConvertAll(RowsOf)
-            : PartitionSwathBlocks(set.Rows, Math.Max(8.0, 6.0 * nominalSpacing)).ConvertAll(OrientAndMeasureLateralOffsets);
+        // 2. orient all rows in a block to one canonical forward direction with their cumulative rightward U.
+        var blocks = PartitionSwathBlocks(set.Rows, Math.Max(8.0, 6.0 * nominalSpacing)).ConvertAll(OrientAndMeasureLateralOffsets);
 
         foreach (var oriented in blocks)
         {
@@ -1036,39 +1033,27 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
         var primaryCenters = new Vec3?[stCount];
         var evalCache = new Vec3?[count, stCount];
 
-        // The rows the line is taken from, where they were not recorded: where they would have run, as the rest of their
-        // own planted pass says. Taken from the nearest row there was instead, the line ran as the pass beside it.
         int firstCenter = betweenRows
             ? Math.Clamp((int)Math.Floor(targetPos), 0, Math.Max(0, count - 2))
             : Math.Clamp((int)Math.Round(targetPos), 0, count - 1);
         int lastCenter = betweenRows ? Math.Min(firstCenter + 1, count - 1) : firstCenter;
-        var asPlanted = new List<ProjectedSegment>[lastCenter - firstCenter + 1];
-        for (int j = firstCenter; j <= lastCenter; j++)
-            asPlanted[j - firstCenter] = ProjectRowAsPlanted(swathSlots[j], set, spine);
 
         for (int si = 0; si < stCount; si++)
         {
             double s = stations[si];
-            bool anyRow = false;
             for (int j = 0; j < count; j++)
             {
                 if (TryEvalProjectedSlot(projectedSlots[j], s, out Vec3 pt))
-                {
                     evalCache[j, si] = pt;
-                    anyRow = true;
-                }
             }
-            Vec3? Center(int j) => evalCache[j, si] is { } there ? there
-                : anyRow && TryEvalProjectedSlot(asPlanted[j - firstCenter], s, out Vec3 planted) ? planted : null;
-
             if (!betweenRows)
             {
-                if (Center(firstCenter) is { } cp)
+                if (evalCache[firstCenter, si] is { } cp)
                     primaryCenters[si] = cp;
             }
             else if (count >= 2)
             {
-                if (Center(firstCenter) is { } lp && Center(lastCenter) is { } rp)
+                if (evalCache[firstCenter, si] is { } lp && evalCache[lastCenter, si] is { } rp)
                 {
                     double h = AverageHeading(lp.Heading, rp.Heading);
                     primaryCenters[si] = new Vec3(
@@ -1199,7 +1184,7 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
             FlushRun();
     }
 
-    private static double ComputeTargetSlotPosition(int count, bool betweenRows, bool isLeftEdge, bool isRightEdge)
+    internal static double ComputeTargetSlotPosition(int count, bool betweenRows, bool isLeftEdge, bool isRightEdge)
     {
         double rawCenter = (count - 1) / 2.0;
         if (!betweenRows)
