@@ -47,6 +47,12 @@ public sealed record SureTrackPass(
     bool StraddlesGuessRow);
 
 /// <summary>
+/// Where a row broken by a stop (a clog cleared, the sections switched off) was healed back into one, in field metres:
+/// the mark the operator sees on the map, so a line that needed healing can be told from one recorded in a single go.
+/// </summary>
+public readonly record struct SureTrackSeam(double FromEasting, double FromNorthing, double ToEasting, double ToNorthing);
+
+/// <summary>
 /// Immutable snapshot of the active cross-width SureTrack downstream guidance state, safe for
 /// lock-free reads from the web scene broadcaster thread.
 /// </summary>
@@ -59,7 +65,8 @@ public sealed record SureTrackGuidanceSnapshot(
     SureTrackAlignmentMode AlignmentMode,
     bool AvoidGuessRows,
     int RowPhaseShift,
-    IReadOnlyList<SureTrackPass> Passes)
+    IReadOnlyList<SureTrackPass> Passes,
+    IReadOnlyList<SureTrackSeam> Seams)
 {
     public static readonly SureTrackGuidanceSnapshot Disabled = new(
         Version: 0,
@@ -70,5 +77,6 @@ public sealed record SureTrackGuidanceSnapshot(
         AlignmentMode: SureTrackAlignmentMode.Auto,
         AvoidGuessRows: false,
         RowPhaseShift: 0,
-        Passes: System.Array.Empty<SureTrackPass>());
+        Passes: System.Array.Empty<SureTrackPass>(),
+        Seams: System.Array.Empty<SureTrackSeam>());
 }

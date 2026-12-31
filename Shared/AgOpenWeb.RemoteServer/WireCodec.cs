@@ -854,6 +854,17 @@ public static class WireCodec
             WriteStr(w, job.WorkType);
             WriteStr(w, job.LastWorked);
         }
+        // Last: where a row broken by a stop was healed back together, for the map to mark (fork only; i32 count,
+        // then f64 easting and northing of each end). A page from before this does not read them.
+        var seams = s.SureTrackSeams ?? Array.Empty<AgOpenWeb.Models.Track.SureTrackSeam>();
+        w.Write(seams.Count);
+        foreach (var seam in seams)
+        {
+            w.Write(seam.FromEasting);
+            w.Write(seam.FromNorthing);
+            w.Write(seam.ToEasting);
+            w.Write(seam.ToNorthing);
+        }
 
         return ms.ToArray();
     }

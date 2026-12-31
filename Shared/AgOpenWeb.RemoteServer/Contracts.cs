@@ -29,7 +29,8 @@ public record SureTrackGuidanceSceneDto(
     int PassCount,
     int ActivePassNumber,
     IReadOnlyList<IReadOnlyList<Vec2Dto>> Passes,
-    IReadOnlyList<SureTrackJobDto> Jobs);
+    IReadOnlyList<SureTrackJobDto> Jobs,
+    IReadOnlyList<AgOpenWeb.Models.Track.SureTrackSeam>? Seams = null);
 
 /// <summary>One saved line for the "show all lines" view (fork only): its index in the field's track list (the
 /// one <c>track.select</c> takes), name, type, whether it is shown and in use, and its own points as recorded
@@ -97,7 +98,8 @@ public record SceneDto(
     int SureTrackPassCount = 0, // synthesized downstream pass count when on
     int SureTrackActivePassNumber = 0, // 1-based active synthesized pass, else 0
     IReadOnlyList<IReadOnlyList<Vec2Dto>>? SureTrackPasses = null, // inactive synthesized downstream passes
-    IReadOnlyList<SureTrackJobDto>? SureTrackJobs = null); // the field's jobs lines can be made from
+    IReadOnlyList<SureTrackJobDto>? SureTrackJobs = null, // the field's jobs lines can be made from
+    IReadOnlyList<AgOpenWeb.Models.Track.SureTrackSeam>? SureTrackSeams = null); // where a row broken by a stop was healed
 
 /// <summary>A field flag marker: field-local position (m) + display colour hex + name.</summary>
 public record FlagDto(double E, double N, string ColorHex, string Name);

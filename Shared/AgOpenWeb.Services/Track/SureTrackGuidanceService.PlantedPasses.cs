@@ -45,6 +45,8 @@ public sealed partial class SureTrackGuidanceService
         /// <summary>How many rows the implement that made them has; 0 with a row of no pass among them.</summary>
         public int RowsInPass { get; set; }
         public SortedDictionary<int, SureTrackPassLines> Passes { get; } = new();
+        /// <summary>Where a row broken by a stop was healed back together (<see cref="SureTrackHeal"/>).</summary>
+        public List<SureTrackSeam> Seams { get; } = new();
     }
 
     /// <summary>A stretch of a planted pass, and where it lies among the others.</summary>
@@ -130,21 +132,25 @@ public sealed partial class SureTrackGuidanceService
         foreach (var set in sets)
         {
             if (set.RowsInPass == 0) continue;
-            var byPass = new SortedDictionary<int, List<SourceRowEntry>>();
-            foreach (var row in set.Rows)
+            // A stop to clear a clog ends the recording and starts the next pass, so a row of one pass goes on in
+            // another: healed first, each piece belongs to the pass its row started in.
+            var broken = new List<SureTrackHeal.Piece>(set.Rows.Count);
+            foreach (var row in set.Rows) broken.Add(new(row.Points, row.RowIndexInPass, row.SourcePassIndex));
+            var whole = SureTrackHeal.Heal(broken, set.Seams);
+
+            var byPass = new SortedDictionary<int, List<SureTrackPassLines.RowPiece>>();
+            foreach (var piece in whole)
             {
-                if (!byPass.TryGetValue(row.SourcePassIndex, out var rows)) byPass[row.SourcePassIndex] = rows = new();
-                rows.Add(row);
+                if (!byPass.TryGetValue(piece.Pass, out var rows)) byPass[piece.Pass] = rows = new();
+                rows.Add(new(piece.Points, piece.Row));
             }
-            foreach (var (pass, rows) in byPass)
+            foreach (var (pass, pieces) in byPass)
             {
                 var key = (set.Id, pass);
                 used.Add(key);
-                long hash = HashOf(rows, set);
+                long hash = HashOf(pieces, set);
                 if (!_plantedPasses.TryGetValue(key, out var kept) || kept.Hash != hash)
                 {
-                    var pieces = new List<SureTrackPassLines.RowPiece>(rows.Count);
-                    foreach (var row in rows) pieces.Add(new(row.Points, row.RowIndexInPass));
                     kept = (hash, SureTrackPassLines.Build(pieces, set.RowsInPass, set.Spacing));
                     _plantedPasses[key] = kept;
                 }
@@ -156,13 +162,24 @@ public sealed partial class SureTrackGuidanceService
                 if (!used.Contains(key)) _plantedPasses.Remove(key);
     }
 
-    private static long HashOf(List<SourceRowEntry> rows, RowSet set)
+    /// <summary>The healed parts of every set, for the mark on the map.</summary>
+    private static IReadOnlyList<SureTrackSeam> SeamsOf(List<RowSet> sets)
+    {
+        int count = 0;
+        foreach (var set in sets) count += set.Seams.Count;
+        if (count == 0) return Array.Empty<SureTrackSeam>();
+        var seams = new List<SureTrackSeam>(count);
+        foreach (var set in sets) seams.AddRange(set.Seams);
+        return seams;
+    }
+
+    private static long HashOf(List<SureTrackPassLines.RowPiece> rows, RowSet set)
     {
         long h = 17 * 31 + set.RowsInPass;
         h = h * 31 + (long)Math.Round(set.Spacing * 1e6); // a mean over the set: its last digits change with each row
         foreach (var row in rows)
         {
-            h = h * 31 + row.RowIndexInPass;
+            h = h * 31 + row.RowIndex;
             foreach (var p in row.Points)
             {
                 h = h * 31 + BitConverter.DoubleToInt64Bits(p.Easting);

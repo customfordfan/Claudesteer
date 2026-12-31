@@ -421,7 +421,8 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
             AlignmentMode: alignMode,
             AvoidGuessRows: avoidGuessRows,
             RowPhaseShift: phaseShift,
-            Passes: allPasses);
+            Passes: allPasses,
+            Seams: SeamsOf(rowSets));
 
         Volatile.Write(ref _snapshot, built);
         return built;

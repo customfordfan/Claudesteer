@@ -352,7 +352,8 @@ public sealed class SceneProjector : System.IDisposable
             apg?.PassCount ?? 0,
             apg?.ActivePassNumber ?? 0,
             apg?.Passes,
-            apg?.Jobs);
+            apg?.Jobs,
+            apg?.Seams);
     }
 
     /// <summary>The simulator's wheel angle as it is driven: held to the tractor's lock (Vehicle &gt; Max Steer
