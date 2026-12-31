@@ -26,8 +26,9 @@ public sealed class SureTrackLineList
     /// <summary>One pass in the view. <paramref name="Index"/> is below 0, so it is never a place in the field's list.</summary>
     public sealed record Line(int Index, Track Track, bool Visible, bool Active);
 
-    /// <summary>The passes, and the places in the field's list of the rows they stand for.</summary>
-    public sealed record Lines(IReadOnlyList<Line> Passes, IReadOnlySet<int> RowsCovered);
+    /// <summary>The passes, and the places in the field's list of the rows they stand for. <paramref name="Only"/>:
+    /// the passes are steering, so the view shows no AB line or curve.</summary>
+    public sealed record Lines(IReadOnlyList<Line> Passes, IReadOnlySet<int> RowsCovered, bool Only);
 
     private sealed record Sent(Track Track, string RowSetId, bool Visible);
 
@@ -78,7 +79,7 @@ public sealed class SureTrackLineList
         }
         _preview.Reset();
         _sent = sent;
-        return new Lines(passes, covered);
+        return new Lines(passes, covered, _controller.OwnsSteering);
 
         void Add(SureTrackGuidanceSnapshot made, bool visible)
         {

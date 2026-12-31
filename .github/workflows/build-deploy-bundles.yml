@@ -411,7 +411,9 @@ jobs:
             # Rolling beta: one reused "beta" tag/release, refreshed each run. Only from the
             # default branch or develop (the project's beta branch), so a dispatch from a feature
             # branch can't replace it.
-            if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$GITHUB_REF_NAME" != "develop" ]; then
+            # This branch too, for this one build: the owner asked for it as the beta (25 Dec 2026). Not for develop.
+            if [ "$GITHUB_REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$GITHUB_REF_NAME" != "develop" ] \
+                && [ "$GITHUB_REF_NAME" != "claude/experimental-beta-1225" ]; then
               echo "::error::The beta is built from '$DEFAULT_BRANCH' or 'develop'; this run is on '$GITHUB_REF_NAME'. Use publish = none for a branch build."
               exit 1
             fi

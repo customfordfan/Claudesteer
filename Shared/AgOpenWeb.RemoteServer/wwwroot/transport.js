@@ -485,7 +485,7 @@ window.RemoteTransport = {
             const towBetween = !!u8(), antennaBehindHitch = f32();
             if (implementGps) { implementGps.towBetween = towBetween; implementGps.antennaBehindHitch = antennaBehindHitch; }
           }
-          // The sim bar's "Add realistic roll, pitch and side draft" is ticked (phase 7b).
+          // The simulator drives with realistic roll, pitch and side draft (phase 7b).
           const simRealistic = o < dv.byteLength && !!u8();
           // Steering the tractor for the implement (phase 8): null with it off.
           let implementSteer = null;

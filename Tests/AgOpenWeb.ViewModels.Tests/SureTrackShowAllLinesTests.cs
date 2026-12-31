@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 using System.Globalization;
+using AgOpenWeb.Models.Configuration;
 using AgOpenWeb.Models.Base;
 using AgOpenWeb.Models.Track;
 using AgOpenWeb.Services.Interfaces;
@@ -71,6 +72,7 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
             Assert.That(lines.Passes.All(l => l.Index < 0 && l.Visible && !l.Active), Is.True);
             Assert.That(lines.RowsCovered.OrderBy(i => i), Is.EqualTo(Enumerable.Range(1, 24)), "the row recorded by hand is a line of its own");
             Assert.That(Guidance.IsEnabled, Is.False, "looking turns nothing on");
+            Assert.That(lines.Only, Is.False, "AB lines and curves are still listed");
             Assert.That(_vm.SelectedTrack, Is.Null);
         });
     }
@@ -95,6 +97,7 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
         Press("suretrack.guideEnable");
         var lines = Build();
         Assert.That(lines.RowsCovered.OrderBy(i => i), Is.EqualTo(Enumerable.Range(1, 25)), "every row shown is guided over");
+        Assert.That(lines.Only, Is.True, "while the passes steer only SureTrack lines are listed");
         var far = At(lines, MiddleOfPass(2));
 
         Drive(MiddleOfPass(0));
@@ -104,6 +107,35 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
         Drive(MiddleOfPass(2));
         Drive(MiddleOfPass(1));
         Assert.That(_vm.SelectedTrack!.Points[0].Easting, Is.EqualTo(MiddleOfPass(1)).Within(0.05), "got there, the nearest is followed again");
+    }
+
+    [Test]
+    public void The_pass_the_tractor_is_heading_for_is_chosen_two_tractor_lengths_ahead_and_engaged()
+    {
+        var controller = _sp.GetRequiredService<SureTrackController>();
+        OnHost(controller.Start); // as the backend does: it looks after each fix
+        Press("suretrack.guideEnable");
+        Drive(MiddleOfPass(0));
+        Assert.That(_vm.SelectedTrack!.Points[0].Easting, Is.EqualTo(MiddleOfPass(0)).Within(0.05));
+
+        // Turned 25 degrees towards the next pass, 6 m over: 8.75 m on (two lengths of a 2.5 m wheelbase) it is 3.7 m over.
+        var vehicle = _sp.GetRequiredService<ConfigurationStore>().Vehicle;
+        double wheelbase = vehicle.Wheelbase;
+        try
+        {
+            vehicle.Wheelbase = 2.5;
+            Drive(MiddleOfPass(0), heading: 25);
+            Assert.That(_vm.SelectedTrack!.Points[0].Easting, Is.EqualTo(MiddleOfPass(1)).Within(0.05), "the pass ahead");
+            bool goes = false;
+            OnHost(() => goes = controller.PrepareEngage());
+            Assert.Multiple(() =>
+            {
+                Assert.That(goes, Is.True);
+                Assert.That(_vm.SelectedTrack!.Points[0].Easting, Is.EqualTo(MiddleOfPass(1)).Within(0.05),
+                    "AutoSteer takes the pass shown");
+            });
+        }
+        finally { vehicle.Wheelbase = wheelbase; }
     }
 
     [Test]
@@ -158,12 +190,52 @@ public class SureTrackShowAllLinesTests : SureTrackOnBackend
         });
     }
 
-    // The tractor at an easting, heading north, and the look the controller takes after a fix.
-    private void Drive(double e) => OnHost(() =>
+    [Test]
+    public void AutoSteer_goes_on_from_far_off_with_the_line_shown_kept()
+    {
+        var controller = _sp.GetRequiredService<SureTrackController>();
+        Press("suretrack.guideEnable");
+        Drive(MiddleOfPass(2));
+        var shown = _vm.SelectedTrack;
+        bool goes = false;
+        OnHost(() =>
+        {
+            _vm.State.Vehicle.Easting = -30; // far beyond the capture distance of every pass
+            goes = controller.PrepareEngage();
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(goes, Is.True);
+            Assert.That(_vm.SelectedTrack, Is.SameAs(shown));
+            Assert.That(_told, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void AutoSteer_goes_on_from_far_off_with_no_line_chosen()
+    {
+        var controller = _sp.GetRequiredService<SureTrackController>();
+        bool goes = false;
+        OnHost(() =>
+        {
+            _vm.State.Vehicle.Easting = 130; // 30 m beside the row recorded by hand
+            _vm.State.Vehicle.Northing = 100;
+            _vm.State.Vehicle.Heading = 0;
+            goes = controller.PrepareEngage();
+        });
+        Assert.Multiple(() =>
+        {
+            Assert.That(goes, Is.True);
+            Assert.That(_vm.SelectedTrack?.Name, Is.EqualTo("Row 1"));
+        });
+    }
+
+    // The tractor at an easting, heading north unless told, and the look the controller takes after a fix.
+    private void Drive(double e, double heading = 0) => OnHost(() =>
     {
         _vm.State.Vehicle.Easting = e;
         _vm.State.Vehicle.Northing = 100;
-        _vm.State.Vehicle.Heading = 0;
+        _vm.State.Vehicle.Heading = heading;
         typeof(SureTrackController).GetMethod("AfterCycle", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
             .Invoke(_sp.GetRequiredService<SureTrackController>(), null);
     });

@@ -10,8 +10,10 @@ buttons (`track.recordRow`) is a curve recording whose Finish makes one row (`tr
 implement while its sections are on (`SureTrackRecorderService`: one row per row of the implement, sampled
 after each GPS cycle). **Chosen**: with *auto-select row* on, the row nearest the tractor within the capture distance and
 heading (`RowSelectionService`, `track.selectNearestRow`), also as AutoSteer goes on (the screen's button,
-`SureTrackController.PrepareEngage`, and any engage by the view model's property change; none in reach takes AutoSteer
-off and says so). **Steered across the width** (`SureTrackGuidanceService`, Phase 4): the row sets are put side by side
+`SureTrackController.PrepareEngage`, and any engage by the view model's property change). **AutoSteer goes on from any
+distance** and steers onto the line, as on an AB line: with none in reach, the row or pass shown is kept, else the
+nearest one within 89° of the heading is taken; only with none at all does AutoSteer stay off and say so. It does not
+go off for being far from the line. **Steered across the width** (`SureTrackGuidanceService`, Phase 4): the row sets are put side by side
 across the field, the seams between two planter passes (the guess rows) are found, and passes centred for the implement
 in use are made (a 12-row combine over 24-row corn), with the alignment, a shift across and stepping pass by pass
 (`suretrack.*`, the lateral and cycle buttons while its passes steer, `OwnsSteering`), drawn on the map
@@ -20,6 +22,16 @@ model holds none of it: `SureTrackController` (`ViewModels/SureTrack`, registere
 by `WebBackend`) drives it through the view model's public members, and the finish command takes the row's maker as its
 parameter. GeminiSteer's own passive implement steering was not brought. Tests: `SureTrackGuidanceTests`,
 `SureTrackRecorderTests`, `FiniteRowPathTests`, `SureTrackFrameTests` (RemoteServer).
+
+**The next pass is looked for ahead of the tractor** (T, 26 Dec 2026: "a bit of look ahead when searching for new lines as
+I'm driving along. Maybe the tractor length times 2"). While the passes steer and AutoSteer is off, the pass nearest to a
+point two tractor lengths ahead of the rear axle is chosen, not the one nearest the tractor, and AutoSteer goes on onto
+that same pass. There is no setting for the tractor's length: it is taken as 1.75 times the wheelbase, the length the map
+draws it at (`VehicleConfig.ApproximateLength`), so a 3 m wheelbase looks 10.5 m ahead. A pass driven along is judged by
+how far beside it the tractor will be, following the pass's own shape, so the pass does not change to the one beside it
+round a bend or before its end (`RowSelectionService.FindNearestRow`). A pass picked by hand is still kept until the
+tractor itself is on it, and rows steered one by one (narrower than the look would tell apart) are still the one under the
+tractor. Tests: `FiniteRowPathTests`, `SureTrackShowAllLinesTests`.
 
 **Each planted pass has its own line** (T, 23 Dec 2026: "its making a clone beside the original line for me to drive on
 ... every line is its on unique path"). The lines across the width were made by moving the first row of the set sideways,
@@ -96,4 +108,5 @@ the guidance on if need be and chooses that pass, which is kept until the tracto
 (`SureTrackController.SelectPass`; the nearest took its place at the next fix); engaging AutoSteer still takes the pass
 under the tractor, so it never swings across to another. A hidden set comes grey, *Unhide* shows its rows. No *Delete
 line* on a pass: its rows are deleted on the Tracks screen. A SureTrack is drawn to where its rows end, not run on as an
-AB line. Tests: `SureTrackShowAllLinesTests` (ViewModels), `AllLinesTests` (RemoteServer).
+AB line. While the passes steer (`OwnsSteering`, *Guide With SureTrack*) the view has no AB line or curve, only
+SureTrack's lines (T, 25 Dec 2026). Tests: `SureTrackShowAllLinesTests` (ViewModels), `AllLinesTests` (RemoteServer).

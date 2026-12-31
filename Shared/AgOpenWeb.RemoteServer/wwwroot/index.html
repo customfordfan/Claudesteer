@@ -340,6 +340,8 @@
       </svg>
     </button>
   </div>
+  <!-- Folds the left bar away on a screen smaller than the app is laid out for (js/bar-folds.js). -->
+  <button id="fold-left" class="bar-fold" data-fold="left"></button>
   <!-- Screen & Alerts — non-modal flyout; display, units, alerts and the card layout
        (config.set|…). -->
   <div id="screenalerts" class="ln-panel sa-panel">
@@ -2331,6 +2333,7 @@
     <button id="rn-steer" class="rn-btn"><img id="rn-steer-i" class="rn-ic" alt="AutoSteer"></button>
     <div id="rn-readonly"></div>
   </div>
+  <button id="fold-right" class="bar-fold" data-fold="right" hidden></button>
   <!-- Lower-right: roll gauge (SVG) + camera pad (folded to − and + with Fork Extras › cameraPad, fork only). -->
   <div id="lowerright">
     <svg id="rollgauge" width="200" height="80" viewBox="0 0 200 80">
@@ -2383,14 +2386,9 @@
       <button id="sim-steerreset" class="sim-btn" data-cmd="sim.steerReset" title="Reset steering to 0">&gt;0&lt;</button>
       <span class="sim-sep"></span>
       <button id="sim-speeddown" class="sim-btn" data-cmd="sim.speedDown" title="Slower (−0.5 km/h)">▼</button>
-      <span id="sim-speedval" class="sim-speed" translate="no">0.0 km/h</span>
       <button id="sim-speedup" class="sim-btn" data-cmd="sim.speedUp" title="Faster (+0.5 km/h)">▲</button>
       <button id="sim-stop" class="sim-btn sim-stopbtn" data-cmd="sim.stop" title="Stop">Stop</button>
       <button id="sim-10x" class="sim-toggle" data-cmd="sim.toggle10x" title="10× time: the simulation runs ten times faster, at the speed shown">10x</button>
-      <!-- Realistic roll, pitch and side draft (phase 7b of the passive implement steering plan): the ground
-           rolls and pitches, the tyres slip and the implement is pulled to one side, as on an ordinary field.
-           One tick box, nothing to set; off at every start. -->
-      <label id="sim-real" class="sim-real" title="The ground rolls and pitches, the tyres slip and the implement is pulled to one side, as on an ordinary field"><input type="checkbox"><span>Add realistic roll, pitch and side draft</span></label>
       <!-- Bench test: on, AutoSteer on the simulator makes the steer module steer. Off (the
            default), the module is never asked to steer on the simulator. Shown only with the
            simulator on and a steer module answering; asked before it goes on. -->
@@ -2465,6 +2463,7 @@
           <input id="bn-snapdist" class="cfg-num" data-unit="cm" data-key="autosteer.nudgeDistance" type="number" step="1" min="1">
         </div>
       </div>
+      <button id="fold-bottom" class="bar-fold" data-fold="bottom"></button>
       <div class="bn-bar">
         <button class="bn-btn bn-abdep" id="bn-skipcycle" data-bb="skipRows" data-cmd="youturn.skipCycle" data-t2 title="U-Turn skip rows (tap to cycle 0–9)"><span id="bn-skipnum">0</span></button>
         <button class="bn-btn bn-abdep" id="bn-skiptoggle" data-bb="skipMode" data-cmd="youturn.skipToggle" data-t2 title="U-Turn skip mode: normal / alternative / skip worked tracks"><img class="bn-ic" id="bn-skip-ic" alt="Skip"></button>
@@ -2836,6 +2835,8 @@
   <script src="/js/wizards.js"></script>
   <script src="/js/control.js"></script>
   <script src="/js/projection.js"></script>
+  <script src="/js/bar-scroll.js"></script>
+  <script src="/js/bar-folds.js"></script>
   <script src="/js/overlays.js"></script>
   <script src="/js/xte-filter.js"></script>
   <script src="/js/hud-tools.js"></script>

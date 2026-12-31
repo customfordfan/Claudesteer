@@ -358,12 +358,8 @@ public sealed class SureTrackController
 
     // ---- Hooks -----------------------------------------------------------------------------
 
-    /// <summary>
-    /// Before AutoSteer goes on, with *Select the nearest row* on: the row (or pass) under the
-    /// tractor is chosen, and with none within the capture distance AutoSteer does not go on.
-    /// </summary>
     /// <summary>The screen's AutoSteer button, before the view model checks there is a line: with rows and
-    /// none chosen yet, the row under the tractor is chosen, or false once the operator is told why not.</summary>
+    /// none chosen yet, one is chosen, or false once the operator is told why not.</summary>
     public bool PrepareEngage() => BeforeEngage();
 
     private bool BeforeEngage()
@@ -374,10 +370,16 @@ public sealed class SureTrackController
             || (selected?.IsRow == true)
             || (selected == null && _vm.SavedTracks.Any(t => t.IsRow && t.IsVisible && t.Points.Count >= 2));
         if (!rowsSteer) return true;
+        // The row (or pass) under the tractor; from further off, the one shown, or else the nearest at any distance
+        // (T, 25 Dec 2026: it engages on the line from anywhere).
         if (!TryNearest(out var track, out _, out var what))
         {
-            _vm.ReportFailure($"AutoSteer not available - no {what} within capture distance");
-            return false;
+            if (selected?.IsRow == true) return true;
+            if (!TryNearest(out track, out _, out what, anywhere: true))
+            {
+                _vm.ReportFailure($"AutoSteer not available - no {what} to steer on");
+                return false;
+            }
         }
         if (!ReferenceEquals(selected, track)) _vm.SelectedTrack = track;
         return true;
@@ -390,16 +392,18 @@ public sealed class SureTrackController
         if (!_started) return;
         if (_recorder.IsRecording) Commit(_recorder.Sample());
 
-        // With the passes steering and AutoSteer off, the chosen pass follows the tractor (the
-        // nearest within the capture distance, or the implement's width if that is wider).
+        // With the passes steering and AutoSteer off, the chosen pass follows the tractor (the one nearest
+        // to where it is heading, PassLookAheadMeters on, within the capture distance, or the implement's width if that is wider).
         if (!_guidance.IsEnabled || _vm.IsAutoSteerEngaged || !_guidance.OwnsTrack(_vm.SelectedTrack)
             || !_store.Guidance.IsAutoSelectRowEnabled) return;
         if (_vm.IsAutoTrackEnabled) _vm.IsAutoTrackEnabled = false;
         var v = _vm.State.Vehicle;
+        // A pass picked by hand is waited for until the tractor itself is on it; else the look is ahead.
         var found = _guidance.FindNearestPass(_vm.SavedTracks, new Vec2(v.Easting, v.Northing),
             v.Heading * Math.PI / 180.0,
             Math.Max(_store.Guidance.RowCaptureDistance, _store.ActualToolWidth),
-            _store.Guidance.RowCaptureHeadingDegrees);
+            _store.Guidance.RowCaptureHeadingDegrees,
+            _pickedPass != null ? 0 : PassLookAheadMeters);
         if (_pickedPass != null)
         {
             bool waiting = ReferenceEquals(_pickedPass, _vm.SelectedTrack) && !ReferenceEquals(found?.Track, _pickedPass);
@@ -417,7 +421,7 @@ public sealed class SureTrackController
             // AutoSteer just went on (any door: a screen, the steer switch, a hotkey): the row under the tractor
             // is chosen now, before the view model tells the GPS cycle, or AutoSteer goes off again with why.
             _picking = true;
-            try { if (!BeforeEngage()) _vm.ToggleAutoSteerCommand?.Execute("SureTrack: no row within capture distance"); }
+            try { if (!BeforeEngage()) _vm.ToggleAutoSteerCommand?.Execute("SureTrack: no row to steer on"); }
             finally { _picking = false; }
             return;
         }
@@ -430,18 +434,30 @@ public sealed class SureTrackController
         _rows.Invalidate();
     }
 
+    /// <summary>How many tractor lengths ahead the passes are looked for as the tractor drives (T, 26 Dec 2026).</summary>
+    private const double LookAheadTractorLengths = 2;
+
+    /// <summary>How far ahead of the rear axle the next pass is looked for, metres.</summary>
+    private double PassLookAheadMeters => LookAheadTractorLengths * _store.Vehicle.ApproximateLength;
+
     // ---- Helpers ---------------------------------------------------------------------------
 
-    private bool TryNearest(out Track track, out double distance, out string what)
+    private bool TryNearest(out Track track, out double distance, out string what, bool anywhere = false)
     {
         var v = _vm.State.Vehicle;
         var pivot = new Vec2(v.Easting, v.Northing);
         double heading = v.Heading * Math.PI / 180.0;
+        // Anywhere: as far and at as wide an angle as EnableGuidance looks.
+        double headingWindow = anywhere ? 89.0 : _store.Guidance.RowCaptureHeadingDegrees;
         var match = _guidance.IsEnabled
             ? _guidance.FindNearestPass(_vm.SavedTracks, pivot, heading,
-                _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees)
+                // Passes lie an implement width apart, so a tractor between two can be further than the row
+                // capture distance from both; the pass-following look in AfterCycle uses the same reach.
+                anywhere ? 1000.0 : Math.Max(_store.Guidance.RowCaptureDistance, _store.ActualToolWidth),
+                // The one the look in AfterCycle shows, so AutoSteer takes the line on the screen.
+                headingWindow, anywhere ? 0 : PassLookAheadMeters)
             : _rows.FindNearestRow(_vm.SavedTracks, pivot, heading,
-                _store.Guidance.RowCaptureDistance, _store.Guidance.RowCaptureHeadingDegrees);
+                anywhere ? 1000.0 : _store.Guidance.RowCaptureDistance, headingWindow);
         what = _guidance.IsEnabled ? "SureTrack pass" : "row";
         track = match?.Track!;
         distance = match?.DistanceMeters ?? double.NaN;

@@ -226,7 +226,8 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
         Vec2 pivot,
         double headingRadians,
         double maxCaptureDistanceMeters,
-        double maxHeadingDiffDegrees)
+        double maxHeadingDiffDegrees,
+        double lookAheadMeters = 0)
     {
         lock (_lock)
         {
@@ -242,7 +243,8 @@ public sealed partial class SureTrackGuidanceService : ISureTrackGuidanceService
                 pivot,
                 headingRadians,
                 maxCaptureDistanceMeters,
-                maxHeadingDiffDegrees);
+                maxHeadingDiffDegrees,
+                lookAheadMeters);
         }
     }
 
