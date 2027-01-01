@@ -18,8 +18,8 @@ namespace AgOpenWeb.Services.Track;
 /// </summary>
 internal static class SureTrackHeal
 {
-    /// <summary>A break longer than this is not healed (T: 15 m).</summary>
-    internal const double MostGapM = 15.0;
+    /// <summary>A break longer than this is not healed (T: 25 m).</summary>
+    internal const double MostGapM = 25.0;
     /// <summary>The second piece must start this near the line the first was on.</summary>
     internal const double MostOffM = 0.15;
     /// <summary>And no further round than this: at the point of a V the two go their own ways.</summary>

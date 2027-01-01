@@ -83,9 +83,10 @@ public class SureTrackHealTests
     }
 
     [Test]
-    public void A_stop_longer_than_fifteen_metres_leaves_two_lines()
+    public void A_stop_longer_than_twenty_five_metres_leaves_two_lines()
     {
-        Assert.That(SureTrackHeal.Heal(Stop(20)), Has.Count.EqualTo(2));
+        Assert.That(SureTrackHeal.Heal(Stop(20)), Has.Count.EqualTo(1), "T, 31 Dec 2026: 25 m is the gap to heal over");
+        Assert.That(SureTrackHeal.Heal(Stop(30)), Has.Count.EqualTo(2));
     }
 
     [Test]

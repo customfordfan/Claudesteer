@@ -419,6 +419,7 @@ function drawSureTrackRowsSk(canvas) {
     lineCmds(r.pts, false, cmds);
   }
   strokeCmdsSk(canvas, cmds, SKP.sureTrackRow);
+  drawSureTrackSeamsSk(canvas);
 }
 // SureTrack's guidance passes across the width (Phase 4), in one path. Plain lines.
 function drawSureTrackGuidanceSk(canvas) {
@@ -431,10 +432,10 @@ function drawSureTrackGuidanceSk(canvas) {
     }
     if (pCmds.length) strokeCmdsSk(canvas, pCmds, [SKP.sureTrackPass]);
   }
-  drawSureTrackSeamsSk(canvas);
 }
-// Where a row broken by a stop was healed back together (fork only): the bridged part in pink, so the operator
-// can see what the app joined and tell it from ground recorded in one go. Drawing only.
+// Where a row broken by a stop was healed back together (fork only): the bridged part drawn as the row it is part
+// of, a line of the same width, in pink, so the operator can see what the app joined and tell it from ground
+// recorded in one go. Called from the rows' own draw, so it comes and goes with them. Drawing only.
 function drawSureTrackSeamsSk(canvas) {
   const seams = scene && scene.sureTrackSeams;
   if (!seams || !seams.length) return;
