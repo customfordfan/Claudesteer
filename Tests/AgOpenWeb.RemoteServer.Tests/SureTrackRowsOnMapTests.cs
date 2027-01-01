@@ -33,6 +33,8 @@ public class SureTrackRowsOnMapTests
         Assert.Multiple(() =>
         {
             Assert.That(Draw(rows, pxPerM: 20), Is.EqualTo("0 0.762 | one path, sureTrackRow"), "the two in view, not the one 900 m off");
+            Assert.That(Draw(rows, pxPerM: 6), Is.EqualTo("0 0.762 | one path, sureTrackRow"),
+                "T, 31 Dec 2026: the rows show sooner, 4 px apart");
             Assert.That(Draw(rows, pxPerM: 4), Is.EqualTo(" | nothing"), "3 px apart they would run together");
             Assert.That(Draw(rows + " setSureTrackRows({ spacing: 0.762, rows: [] });", pxPerM: 20), Is.EqualTo(" | nothing"));
             Assert.That(Draw("", pxPerM: 20), Is.EqualTo(" | nothing"), "no frame yet");
@@ -57,7 +59,7 @@ public class SureTrackRowsOnMapTests
         var part = Regex.Match(js, @"^const ROWS_APART_PX.*?(?=^// SureTrack's guidance passes)", RegexOptions.Multiline | RegexOptions.Singleline);
         Assert.That(part.Success, Is.True, "map-draw.js draws the rows");
         return Node($$"""
-            const scene = { hasField: true }, vw = 1280, vh = 800, camE = 0, camN = 50, pxPerM = {{pxPerM}}, canvas = {}, SKP = { sureTrackRow: 'sureTrackRow' };
+            const scene = { hasField: true, sureTrackSeams: [] }, vw = 1280, vh = 800, camE = 0, camN = 50, pxPerM = {{pxPerM}}, canvas = {}, SKP = { sureTrackRow: 'sureTrackRow' };
             const drawn = []; let how = 'nothing', paths = 0;
             function lineCmds(pts, close, cmds) { drawn.push(pts[0].e); cmds.push(1); }
             function strokeCmdsSk(c, cmds, paint) { if (cmds.length) how = (++paths === 1 ? 'one path, ' : 'more paths, ') + paint; }

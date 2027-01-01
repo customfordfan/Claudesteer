@@ -94,15 +94,26 @@ public class SureTrackHealTests
     {
         Assert.That(SureTrackHeal.Heal(Stop(8, right: 0.4)), Has.Count.EqualTo(2));
         Assert.That(SureTrackHeal.Heal(Stop(8, right: 0.10)), Has.Count.EqualTo(1), "a hand's width is still the same row");
+        Assert.That(SureTrackHeal.Heal(Stop(8, right: 0.22)), Has.Count.EqualTo(1),
+            "T, 31 Dec 2026: a break that does not quite line up is healed too");
+    }
+
+    [Test]
+    public void Close_rows_hold_the_sideways_limit_to_a_third_of_the_spacing()
+    {
+        // 15 inch rows: a piece 22 cm to the side is nearer the row beside than this one, so it is left as its own line.
+        Assert.That(SureTrackHeal.Heal(Stop(8, right: 0.22), null, 0.381), Has.Count.EqualTo(2));
+        Assert.That(SureTrackHeal.Heal(Stop(8, right: 0.10), null, 0.381), Has.Count.EqualTo(1));
     }
 
     [Test]
     public void At_the_point_of_a_V_where_the_two_pieces_go_their_own_ways_nothing_is_joined()
     {
         // The second piece leaves the point of the V at an angle: a seam to it would cut the corner off.
-        Assert.That(SureTrackHeal.Heal(Stop(8, turnDeg: 10)), Has.Count.EqualTo(2), "10 degrees round is another line");
-        Assert.That(SureTrackHeal.Heal(Stop(8, turnDeg: 3)), Has.Count.EqualTo(2), "and so is 3 degrees");
-        Assert.That(SureTrackHeal.Heal(Stop(8, turnDeg: 1)), Has.Count.EqualTo(1), "a degree is the same line driven on");
+        Assert.That(SureTrackHeal.Heal(Stop(8, turnDeg: 20)), Has.Count.EqualTo(2), "20 degrees round is another line");
+        Assert.That(SureTrackHeal.Heal(Stop(8, turnDeg: 10)), Has.Count.EqualTo(2), "and so is 10 degrees");
+        Assert.That(SureTrackHeal.Heal(Stop(8, turnDeg: 5)), Has.Count.EqualTo(1),
+            "T, 31 Dec 2026: a few degrees out is the same line driven on");
     }
 
     [Test]
