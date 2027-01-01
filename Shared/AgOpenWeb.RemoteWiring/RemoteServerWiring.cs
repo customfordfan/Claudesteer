@@ -1465,6 +1465,13 @@ public static partial class RemoteServerWiring
                         ? AgOpenWeb.Services.Fields.GroundExport.Csv(f.DirectoryPath, groundField.LocalPlane, groundConfig.Vehicle.AntennaHeight)
                         : null;
 
+                    // TEMPORARY (Docs/USB_IMPLEMENT_GPS.md)
+                    if (services.GetService<AgOpenWeb.Services.Implement.IUsbImplementGps>() is { } usbGps)
+                    {
+                        server.UsbGpsProvider = () => usbGps.Json;
+                        server.UsbGpsCommand = usbGps.Command;
+                    }
+
                     // TEMPORARY (Docs/TEMPORARY_TUNING.md)
                     if (services.GetService<AgOpenWeb.Services.Implement.TemporaryTuningService>() is { } temporaryTuning)
                     {

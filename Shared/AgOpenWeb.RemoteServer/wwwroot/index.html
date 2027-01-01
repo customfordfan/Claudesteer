@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="/css/tool-panels.css">
   <link rel="stylesheet" href="/css/fork-extras.css">
   <link rel="stylesheet" href="/css/temporary-tuning.css"> <!-- TEMPORARY -->
+  <link rel="stylesheet" href="/css/usb-implement-gps.css"> <!-- TEMPORARY -->
 </head>
 <body class="fs-no-vt fs-no-webcards fs-no-agshare fs-no-oldturn"><!-- features switched off (FeatureSwitches): cleared by the Hello frame (onHello) for those the host runs -->
   <!-- Contents, top to bottom (each panel's look is in css/, its code in js/):
@@ -1223,6 +1224,8 @@
     </label>
     <div id="nio-impl" hidden>
       <div class="nio-ntstatus" id="nio-impl-status"></div>
+      <!-- TEMPORARY (Docs/USB_IMPLEMENT_GPS.md) -->
+      <button id="usb-open" class="cfg-act">USB receivers (temporary test)…</button>
       <div class="nio-warn" id="nio-impl-why" hidden></div>
       <div class="sa-hint" id="nio-impl-lines" style="white-space:pre-line;overflow-wrap:anywhere;margin:4px 0 8px"></div>
       <!-- Steering the tractor for the implement (phase 8 of the passive implement steering plan; fork only). -->
@@ -2782,6 +2785,21 @@
   </div>
   <!-- CanvasKit (WASM Skia) — bundled locally, no CDN (offline in-cab). Defines
        CanvasKitInit, started at the end of js/frame.js. -->
+  <!-- TEMPORARY USB receivers as the implement's GPS (Docs/USB_IMPLEMENT_GPS.md) -->
+  <div id="usb-panel" hidden>
+    <div class="usb-box">
+      <div class="usb-head"><b>USB receivers (temporary test)</b><button id="usb-close" class="cfg-act">Close</button></div>
+      <div class="sa-hint">Plug plain u-blox F9P receivers into this computer's USB and use them as the implement's GPS. Nothing else to install. Not for steering: it is for testing the implement's position, heading and roll.</div>
+      <label class="nio-bcrow"><input type="radio" name="usb-mode" id="usb-one" checked><span class="nio-mod">One receiver (position only)</span></label>
+      <label class="nio-bcrow"><input type="radio" name="usb-mode" id="usb-two"><span class="nio-mod">Two receivers (position, heading and roll)</span></label>
+      <label class="usb-field"><span id="usb-alabel">Receiver</span> <select id="usb-a"></select></label>
+      <label class="usb-field" id="usb-brow" hidden><span>Second receiver (left of the first)</span> <select id="usb-b"></select></label>
+      <div class="sa-hint" id="usb-twohint" hidden>The first receiver is on the right of the implement and gets the app's corrections; the second is on the left, at least 1 m, best 2 to 3 m, away and at the same height. The first one's corrections for the second are passed on here.</div>
+      <div class="usb-btns"><button id="usb-refresh" class="cfg-act">Refresh</button><button id="usb-go" class="cfg-act">Connect</button></div>
+      <div class="nio-warn" id="usb-msg" hidden></div>
+      <div id="usb-status" class="sa-hint" style="white-space:pre-line"></div>
+    </div>
+  </div>
   <!-- TEMPORARY tuning page and live feed (Docs/TEMPORARY_TUNING.md) -->
   <div id="tt-panel" hidden>
     <div class="tt-box">
@@ -2847,6 +2865,7 @@
   <script src="/js/work-textures.js"></script>
   <script src="/js/map-layers.js"></script>
   <script src="/js/temporary-tuning.js"></script> <!-- TEMPORARY -->
+  <script src="/js/usb-implement-gps.js"></script> <!-- TEMPORARY -->
   <script src="/js/fps-test.js"></script>
   <script src="/js/frame.js"></script>
 </body>

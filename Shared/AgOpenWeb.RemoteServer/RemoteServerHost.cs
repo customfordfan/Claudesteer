@@ -753,6 +753,18 @@ public sealed class RemoteServerHost
             if (TuningPlace is { } place) await place(parts[0], parts.Length > 1 ? parts[1] : "");
             return SimpleWebServer.Response.Text("{}", "application/json", new[] { ("Cache-Control", "no-store") });
         });
+        // TEMPORARY (Docs/USB_IMPLEMENT_GPS.md): plain u-blox receivers on USB as the implement's GPS (desktop only).
+        server.MapGet("/usbgps/status", () => SimpleWebServer.Response.Text(UsbGpsProvider?.Invoke() ?? "{\"available\":false}",
+            "application/json", new[] { ("Cache-Control", "no-store") }));
+        server.MapPost("/usbgps/do", 1024, req =>
+        {
+            if (!req.Query.TryGetValue("client", out var client) || !Guid.TryParse(client, out var id) || !authority.HoldsFresh(id))
+                return Task.FromResult(new SimpleWebServer.Response(403, "text/plain", "view only"u8.ToArray()));
+            string cmd = req.Query.TryGetValue("cmd", out var c) ? c : "";
+            string msg = UsbGpsCommand?.Invoke(cmd, System.Text.Encoding.UTF8.GetString(req.Body)) ?? "Not available here.";
+            return Task.FromResult(SimpleWebServer.Response.Text(System.Text.Json.JsonSerializer.Serialize(new { message = msg }),
+                "application/json", new[] { ("Cache-Control", "no-store") }));
+        });
         // Machine pictures users draw themselves (fork only, MachinePictureService): a pack's .zip imported from the
         // screen holding control (the body is the file; observers change nothing, #397), and a pack's picture and .zip
         // served to every screen by the id the app gave it.
@@ -771,6 +783,10 @@ public sealed class RemoteServerHost
     internal SimpleWebServer.Response ElevationTable() => ElevationCsvProvider?.Invoke() is { } csv
         ? SimpleWebServer.Response.Text(csv, "text/csv", new[] { ("Content-Disposition", "attachment"), ("Cache-Control", "no-store") })
         : SimpleWebServer.Response.NotFound;
+
+    /// <summary>TEMPORARY (USB implement GPS).</summary>
+    public Func<string>? UsbGpsProvider { get; set; }
+    public Func<string, string, string>? UsbGpsCommand { get; set; }
 
     /// <summary>TEMPORARY (the tuning page).</summary>
     public Func<string>? TuningProvider { get; set; }

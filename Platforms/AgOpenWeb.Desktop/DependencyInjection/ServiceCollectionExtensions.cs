@@ -50,6 +50,9 @@ public static class ServiceCollectionExtensions
         // One watcher for network changes; UDP, NTRIP and the bug report outbox subscribe (#385).
         services.AddSingleton<AgOpenWeb.Services.Network.INetworkWatcher, AgOpenWeb.Services.Network.NetworkWatcher>();
 
+        // TEMPORARY (Docs/USB_IMPLEMENT_GPS.md): plain u-blox receivers on USB as the implement's GPS.
+        services.AddSingleton<AgOpenWeb.Services.Implement.IUsbImplementGps, UsbImplementGpsService>();
+
         // ISOBUS virtual terminal for the VT card; not registered while it is switched off
         // (FeatureSwitches): no terminal, no gateway browsing, and the cards never show.
         if (AgOpenWeb.Models.FeatureSwitches.VirtualTerminal)
