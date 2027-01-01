@@ -442,7 +442,7 @@ public sealed class DynamicRig : IRig
                 double c = Implement.MountedOpenerStiffness * soilR.Grip;
                 double most = c * World.OpenerGripAngleDeg * Math.PI / 180;
                 fM = most > 0 ? most * Math.Tanh(c * aM / most) : 0;
-                fM += Implement.MountedOpenerSidePull;
+                fM += Implement.MountedOpenerSidePull + soilR.OpenerPullEast * Implement.MountedMass * G * r.E;
             }
 
             double bias = soilR.BiasEast * r.E + soilR.BiasNorth * r.N;
@@ -525,7 +525,7 @@ public sealed class DynamicRig : IRig
                         * wheelLoad / 2 * soil.Grip;
                 }
             }
-            double sidePull = inWork ? s.OpenerSidePull : 0;
+            double sidePull = inWork ? s.OpenerSidePull + soil.OpenerPullEast * weight * r.E : 0;
             double fGrav = weight * (Math.Sin(roll * Math.PI / 180) + soil.BiasEast * r.E + soil.BiasNorth * r.N);
             double nextLat = _nextSideE[i] * r.E + _nextSideN[i] * r.N;
             double nextAlong = _nextSideE[i] * f.E + _nextSideN[i] * f.N;

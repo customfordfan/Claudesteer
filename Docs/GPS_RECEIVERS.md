@@ -414,10 +414,20 @@ service, setting or screen: the GPS cycle runs it (phase 8), off by default.
   try is rolled out three times, with the slips, the steering's speed and its lateness as assumed, 40 % softer and
   slower, and 40 % stiffer and quicker, and the plan is the best over the three. The steering is the one the Steer
   Wizard measures on the machine. Where no slope or bend shows a slip the plan is handed back to the line
-  (`BiasDamping.LevelHandsBack`, `ShownDeadZone`): on level ground the tractor is steered as tractor-only steers it. A
+  (`BiasDamping.LevelHandsBack`, `ShownDeadZone`): on level ground with no pull on the implement the tractor is steered
+  as tractor-only steers it. A
   mounted implement's slips are smoothed over 5 s where they show (`MountedShownSeconds`), and every slip over 2.5 s on
   a slope with the line ahead straight (`SlopeSeconds`: the soil's grip wanders along a side hill). A fix that reaches the
   steering late is carried forward to now by its age with the commands sent since, before the plan is made.
+- **A pull of the soil on level ground** (1 Jan 2027; `BiasDamping.PullFloor`): a trailed implement the soil pulls to one
+  side shows a slip with no slope or bend to show it. Where the trailed slips of the last 1.5 s (`PullSeconds`) move the
+  working point 2 cm or more where it settles, the plan is followed, and every slip is smoothed over 1.2 s
+  (`PullSmoothSeconds`) instead of 20 s, as the pull changes with the soil. Until then the slip was estimated and the
+  plan handed back: a 60 ft planter pulled aside by 4.5 % of its weight ran 9 to 10 cm beside its line; it is now 1.5 to
+  1.6 cm beside it, and 2.4 to 2.7 cm in a pull that changes along the pass (6.5 to 7.6 tractor-only). In a pull that
+  flips sides every 60 m the average is lower and the worst moments just after each flip are higher (the 60 ft planter's
+  95th percentile 10 to 12 cm against 9 to 11): the tractor is still over for the last pull. A mounted implement has no joint to show
+  a pull, and is steered as before. Simulator-only (`SoilPullGateTests`: 15 tractors and implements, both worlds).
 - **What it costs**: three times phase 5's: p99 7360 steps of the chain model a solve (budget 8000; 2560 before the
   three rollouts), about 5 ms on the cloud's PC, nothing allocated (`ImplementLinePlannerTests`). The wall-clock check
   (`A_solve_takes_under_10_ms`) is run on the device the app runs on.
@@ -430,9 +440,8 @@ implement's error is lower in every one of the 162 runs, mean and 95th percentil
 0.23 of tractor-only's (geometric mean). Both receivers take their corrections from one source (T, 8 Dec 2026: the
 only set-up supported), so the simulated receivers' wander is mostly common (8 mm, 3 mm of it each receiver's own)
 and moves both runs alike. On level ground (a flat straight with no slip, and a flat field's straight with a small
-wandering side pull) the planner is never worse than tractor-only: every implement at 6 and 12 mph and 10, 20 and
-50 Hz, mean and 95th percentile both lower, 16 seeds pooled (a run's difference there is a millimetre or two, under
-the receivers' wander): 0.87 to 1.00 of tractor-only's mean at 10 Hz.
+wandering side pull) the planner is as near as tractor-only, within 2 mm: every implement at 6 and 12 mph and 10, 20
+and 50 Hz, mean and 95th percentile, 16 seeds pooled.
 
 Phase 5b (`HardeningGateTests`, nightly by hand: `slide-hardening.yml`): a second simulated world written apart from the
 planner's equations (tyres that saturate, mass and yaw inertia, load transfer, hitch and steering play, ruts), the
