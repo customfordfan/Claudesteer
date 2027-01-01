@@ -401,8 +401,9 @@ function drawRowPathsSk(canvas) {
   if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.rowPath]);
 }
 // Every row of the job SureTrack steers along (fork only; the SureTrackRows frame, thinned by the host): thin and faint
-// under the passes, and only zoomed in far enough that rows side by side stand apart on the screen.
-const ROWS_APART_PX = 7;
+// under the passes, and only zoomed in far enough that rows side by side stand apart on the screen (T, 31 Dec
+// 2026: "make the individual rows show up a little sooner", so 4 px apart, not 7).
+const ROWS_APART_PX = 4;
 let sureTrackRows = null; // { spacing, rows: [{ pts, e0, e1, n0, n1 }] }
 function setSureTrackRows(r) {
   sureTrackRows = { spacing: r.spacing, rows: r.rows.filter(p => p.length >= 2).map(pts => {
@@ -419,6 +420,21 @@ function drawSureTrackRowsSk(canvas) {
     lineCmds(r.pts, false, cmds);
   }
   strokeCmdsSk(canvas, cmds, SKP.sureTrackRow);
+  drawSureTrackSeamsSk(canvas);
+}
+// Where a row broken by a stop was healed back together (fork only): the bridged part drawn as the row it is part
+// of, a line of the same width, in pink, so the operator can see what the app joined and tell it from ground
+// recorded in one go. Called from the rows' own draw, so it comes and goes with them. Drawing only.
+function drawSureTrackSeamsSk(canvas) {
+  const seams = scene && scene.sureTrackSeams;
+  if (!seams || !seams.length) return;
+  const cmds = [], reach = Math.hypot(vw, vh) / pxPerM;
+  for (const s of seams) {
+    if (Math.min(s.fromE, s.toE) > camE + reach || Math.max(s.fromE, s.toE) < camE - reach) continue;
+    if (Math.min(s.fromN, s.toN) > camN + reach || Math.max(s.fromN, s.toN) < camN - reach) continue;
+    lineCmds(drawnPts([{ e: s.fromE, n: s.fromN }, { e: s.toE, n: s.toN }]), false, cmds);
+  }
+  if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.sureTrackSeam]);
 }
 // SureTrack's guidance passes across the width (Phase 4), in one path. Plain lines.
 function drawSureTrackGuidanceSk(canvas) {
@@ -431,20 +447,6 @@ function drawSureTrackGuidanceSk(canvas) {
     }
     if (pCmds.length) strokeCmdsSk(canvas, pCmds, [SKP.sureTrackPass]);
   }
-  drawSureTrackSeamsSk(canvas);
-}
-// Where a row broken by a stop was healed back together (fork only): the bridged part in pink, so the operator
-// can see what the app joined and tell it from ground recorded in one go. Drawing only.
-function drawSureTrackSeamsSk(canvas) {
-  const seams = scene && scene.sureTrackSeams;
-  if (!seams || !seams.length) return;
-  const cmds = [], reach = Math.hypot(vw, vh) / pxPerM;
-  for (const s of seams) {
-    if (Math.min(s.fromE, s.toE) > camE + reach || Math.max(s.fromE, s.toE) < camE - reach) continue;
-    if (Math.min(s.fromN, s.toN) > camN + reach || Math.max(s.fromN, s.toN) < camN - reach) continue;
-    lineCmds(drawnPts([{ e: s.fromE, n: s.fromN }, { e: s.toE, n: s.toN }]), false, cmds);
-  }
-  if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.sureTrackSeam]);
 }
 // Live boundary draw-on-map preview — the polygon vertices tapped on the
 // satellite imagery so far. Closed white outline + outlined dots; client-side only.

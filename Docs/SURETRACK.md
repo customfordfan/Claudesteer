@@ -58,7 +58,8 @@ them, and on a field planted along the terraces (209 passes of 16 rows) ran acro
   only some of its rows were planted for less than 30 m it goes on over them; further, those have a line of their own, in
   their middle.
 
-On T's field: 12 rows make 438 lines, their middle half way between two planted rows to 0.1 cm (median). Tests:
+On T's field: 12 rows make 420 lines (438 before the breaks were healed), their middle half way between two
+planted rows to 0.1 cm (median). Tests:
 `SureTrackSideBySideTests`.
 
 **A row broken by a stop is healed, and the healed part is marked** (T, 31 Dec 2026: "sometimes when driving along a
@@ -67,13 +68,19 @@ gap there, which makes it a separate line ... our autosteer kicks out on that li
 off ends that pass of the job (`SureTrackRecorderService`), so the rows after the stop were another pass and the line
 ended at the break. `SureTrackHeal` (`Services/Track`, pure) joins the two pieces before the passes are grouped: the same
 row of the implement, two different passes of the job, each piece 10 m or more, the second starting no more than
-`MostGapM` (15 m, T's own figure) ahead of where the first left off, within 15 cm of where the first was heading, its own
-bend carried on over the break, and within 2 degrees of that way. Anything else is left as two lines: a longer break, the
+`MostGapM` (25 m, T's own figure) ahead of where the first left off, within `MostOffM` (25 cm, and never more than a
+third of the row spacing, so the row beside is never taken for this one) of where the first was heading, its own bend
+carried on over the break, and within `MostTurnDeg` (6 degrees) of that way (T, 31 Dec 2026: "can we make the heal a
+little more accepting of breaks that don't quite line up?"; it was 15 cm and 2 degrees). Anything else is left as two lines: a longer break, the
 point of a V, a row beside, a piece recorded the other way round, or a gap within one pass (that pass bridges its own).
 The break is filled with a curve that leaves each end the way it was going (`Between`), so the line runs through it where
 the implement would have gone. Each healed part is a `SureTrackSeam` on the snapshot (its two ends in field metres), ends
 the Scene frame and is drawn in pink on the map (`drawSureTrackSeamsSk`), so a line that needed healing can be told from
-one recorded in a single go. On T's field 149 breaks are healed. Tests: `SureTrackHealTests` (the rule),
+one recorded in a single go. It is drawn exactly as a row is, a line of the same width, and only at the zoom where the
+rows themselves are drawn (T, 31 Dec 2026: "when zoomed out, the pink should just be a line like everything else"):
+drawn thick and always, a block of breaks read as one pink rectangle before any row was on the screen. The rows (and so
+the pink) are drawn once they stand 4 px apart on the screen, not 7 (T, the same day: "make the individual rows show up
+a little sooner"). On T's field 278 breaks are healed, the longest 13.8 m. Tests: `SureTrackHealTests` (the rule),
 `SureTrackHealedRowTests` (through the service), `SureTrackSeamFrameTests` (the frame and the mark).
 
 **Every job keeps its strips, and any job can be steered along** (T, 26 Dec 2026: "instead of choosing to record SureTrack

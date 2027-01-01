@@ -61,9 +61,9 @@ public class SureTrackHealedRowTests
     }
 
     [Test]
-    public void A_break_longer_than_fifteen_metres_is_left_as_two_lines()
+    public void A_break_longer_than_twenty_five_metres_is_left_as_two_lines()
     {
-        var snap = new SureTrackGuidanceService(SureTrackOwnPassLineTests.Tool(Rows)).Enable(InTwoGoes(60, 80), null);
+        var snap = new SureTrackGuidanceService(SureTrackOwnPassLineTests.Tool(Rows)).Enable(InTwoGoes(60, 90), null);
 
         Assert.That(snap.Passes, Has.Count.EqualTo(2), "a break that long is two goes at the field, not one pass");
         Assert.That(snap.Seams, Is.Empty);

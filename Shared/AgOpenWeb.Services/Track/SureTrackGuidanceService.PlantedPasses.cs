@@ -136,7 +136,7 @@ public sealed partial class SureTrackGuidanceService
             // another: healed first, each piece belongs to the pass its row started in.
             var broken = new List<SureTrackHeal.Piece>(set.Rows.Count);
             foreach (var row in set.Rows) broken.Add(new(row.Points, row.RowIndexInPass, row.SourcePassIndex));
-            var whole = SureTrackHeal.Heal(broken, set.Seams);
+            var whole = SureTrackHeal.Heal(broken, set.Seams, set.Spacing);
 
             var byPass = new SortedDictionary<int, List<SureTrackPassLines.RowPiece>>();
             foreach (var piece in whole)

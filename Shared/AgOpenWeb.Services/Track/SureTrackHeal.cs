@@ -18,12 +18,18 @@ namespace AgOpenWeb.Services.Track;
 /// </summary>
 internal static class SureTrackHeal
 {
-    /// <summary>A break longer than this is not healed (T: 15 m).</summary>
-    internal const double MostGapM = 15.0;
-    /// <summary>The second piece must start this near the line the first was on.</summary>
-    internal const double MostOffM = 0.15;
+    /// <summary>A break longer than this is not healed (T: 25 m).</summary>
+    internal const double MostGapM = 25.0;
+    /// <summary>
+    /// The second piece must start this near the line the first was on (T, 31 Dec 2026: "a little more accepting of
+    /// breaks that don't quite line up"), and never further than a third of the row spacing, so the piece of the row
+    /// beside, a whole spacing away, is never taken for this one.
+    /// </summary>
+    internal const double MostOffM = 0.25;
     /// <summary>And no further round than this: at the point of a V the two go their own ways.</summary>
-    internal const double MostTurnDeg = 2.0;
+    internal const double MostTurnDeg = 6.0;
+    /// <summary>The share of the row spacing the sideways limit is held under.</summary>
+    internal const double OffOfSpacing = 1.0 / 3.0;
     /// <summary>A piece shorter than this does not say where it is heading well enough to be joined.</summary>
     internal const double LeastPieceM = 10.0;
     /// <summary>The way and the bend of each end are read over this much of it.</summary>
@@ -37,8 +43,11 @@ internal static class SureTrackHeal
     /// The pieces with each break healed: the later piece joined to the earlier one, in the earlier one's pass, with
     /// the seam drawn between them. The order of the pieces is kept; <paramref name="seams"/> takes what was healed.
     /// </summary>
-    internal static List<Piece> Heal(IReadOnlyList<Piece> pieces, List<SureTrackSeam>? seams = null)
+    internal static List<Piece> Heal(IReadOnlyList<Piece> pieces, List<SureTrackSeam>? seams = null,
+        double rowSpacingM = 0)
     {
+        double mostOff = rowSpacingM > 0 && double.IsFinite(rowSpacingM)
+            ? Math.Min(MostOffM, rowSpacingM * OffOfSpacing) : MostOffM;
         var healed = new List<Piece>(pieces.Count);
         foreach (var piece in pieces) healed.Add(piece);
 
@@ -77,7 +86,7 @@ internal static class SureTrackHeal
                 // Joined, the piece ends where the one it took up ends, so it is asked again from there.
                 while (true)
                 {
-                    int next = NextFrom(first, ends, starts, gone, near);
+                    int next = NextFrom(first, ends, starts, gone, near, mostOff);
                     if (next < 0) break;
                     var join = new Join(ends[first].At, ends[first].WayE, ends[first].WayN,
                         ends[next].Start, ends[next].StartE, ends[next].StartN);
@@ -98,7 +107,8 @@ internal static class SureTrackHeal
     }
 
     /// <summary>The piece that takes up where <paramref name="first"/> left off, or -1 with none.</summary>
-    private static int NextFrom(int first, End[] ends, Dictionary<(long, long), List<int>> starts, bool[] gone, List<int> near)
+    private static int NextFrom(int first, End[] ends, Dictionary<(long, long), List<int>> starts, bool[] gone,
+        List<int> near, double mostOff)
     {
         near.Clear();
         var (ce, cn) = CellOf(ends[first].At);
@@ -109,7 +119,7 @@ internal static class SureTrackHeal
         foreach (int next in near)
         {
             if (next == first || gone[next]) continue;
-            if (GoesOn(ends[first], ends[next], healedPass: ends[next].Pass, firstPass: ends[first].Pass)) return next;
+            if (GoesOn(ends[first], ends[next], ends[next].Pass, ends[first].Pass, mostOff)) return next;
         }
         return -1;
     }
@@ -128,7 +138,7 @@ internal static class SureTrackHeal
     }
 
     /// <summary>Whether <paramref name="next"/> takes up where <paramref name="first"/> left off.</summary>
-    private static bool GoesOn(End first, End next, int healedPass, int firstPass)
+    private static bool GoesOn(End first, End next, int healedPass, int firstPass, double mostOff)
     {
         if (firstPass == healedPass) return false; // one pass: a gap in it is the pass's own, left as it is
         Vec2 end = first.At, start = next.Start;
@@ -140,7 +150,7 @@ internal static class SureTrackHeal
         // Where the first piece was heading, its own bend carried on over the break: a bend is not read as a turn away.
         CarryOn(end, te, tn, bend, along, out Vec2 to, out double ce, out double cn);
         double right = (start.Easting - to.Easting) * cn - (start.Northing - to.Northing) * ce;
-        if (Math.Abs(right) > MostOffM) return false;
+        if (Math.Abs(right) > mostOff) return false;
         if (ce * se + cn * sn < Math.Cos(MostTurnDeg * Math.PI / 180.0)) return false;
         return true;
     }
