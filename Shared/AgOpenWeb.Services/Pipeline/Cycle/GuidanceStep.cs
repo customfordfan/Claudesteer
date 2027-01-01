@@ -550,6 +550,7 @@ internal sealed class GuidanceStep
         diagPathAnchorB = 0;
         diagTurnPathCount = 0;
         diagAntiTangentGuardFired = false;
+        bool onRecordedPath = false; // this cycle's distance is to a recorded route
 
         if (contourOn)
         {
@@ -582,6 +583,7 @@ internal sealed class GuidanceStep
             var cfgRp = _configStore.Vehicle;
             if (recordedPath.Follow(driftedEasting, driftedNorthing, headingRad, cfgRp.Wheelbase, cfgRp.MaxSteerAngle) is { } rp)
             {
+                onRecordedPath = true;
                 crossTrackError = rp.CrossTrackError;
                 goalE = rp.GoalE;
                 goalN = rp.GoalN;
@@ -721,18 +723,6 @@ internal sealed class GuidanceStep
                         : GpsPipelineService.PastEndOfCurveReason;
                     _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
                 }
-                else if (guidanceResult != null && autoSteerEngaged
-                    && track!.IsRow
-                    && _configStore.Guidance.IsAutoSelectRowEnabled
-                    && Math.Abs(guidanceResult.Value.xte) > _configStore.Guidance.RowCaptureDistance)
-                {
-                    // Nearest-row mode: the tractor further from the row than the capture distance
-                    // has lost the row, and AutoSteer goes off.
-                    autoSteerEngaged = false;
-                    autoSteerDisengaged = true;
-                    disengageReason = GpsPipelineService.RowCaptureLostReason;
-                    _autoSteerService.UpdateGuidanceResults(0, NoLineDistance);
-                }
                 else if (guidanceResult is { unfitAhead: true })
                 {
                     // A closed track's pass that does not fit ahead: AutoSteer off with the alarm
@@ -776,7 +766,8 @@ internal sealed class GuidanceStep
             // Stanley has no look-ahead target, so no goal marker (#99).
             hasGoal = hasGuidance && !LineStanley;
         }
-        if (!contourOn && !autoSteerEngaged && hasTrack && !noPassOffset)
+        // Not while a recorded route is followed: the light bar shows the distance to that, not to the nearest pass.
+        if (!contourOn && !onRecordedPath && !autoSteerEngaged && hasTrack && !noPassOffset)
         {
             // Display-only: auto-detect nearest pass and update visualization.
             // Phase D D3: write the detected pass directly into the cycle's
@@ -839,6 +830,19 @@ internal sealed class GuidanceStep
             }
             _guidanceWorking.HowManyPathsAway = nearestPass;
             passNumber = nearestPass;
+        }
+        else if (!contourOn && recordedPath == null && !autoSteerEngaged && noPassOffset && hasTrack
+            && displayTrack is { Points.Count: >= 2 })
+        {
+            // A line with no passes beside it (a SureTrack row or pass, a boundary-follow line): the light bar shows
+            // the distance to it with AutoSteer off too, as to any other line (fork only). No pass is picked.
+            double xte = CalculatePerpendicularDistance(displayTrack, driftedEasting, driftedNorthing);
+            if (!_guidanceWorking.IsHeadingSameWay) xte = -xte;
+            crossTrackError = xte;
+            _xteToPass = true;
+            _lastLineXte = xte;
+            _lastLineHeadingOffDeg = double.NaN;
+            _autoSteerService.UpdateGuidanceResults(0, xte);
         }
 
         // Phase D D2: write cycle-local guidance outputs into _guidanceWorking

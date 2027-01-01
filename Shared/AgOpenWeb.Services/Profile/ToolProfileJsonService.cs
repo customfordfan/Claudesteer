@@ -171,7 +171,6 @@ public static class ToolProfileJsonService
                 SureTrackAlignmentMode = store.Tool.SureTrackAlignmentMode,
                 SureTrackAvoidGuessRows = store.Tool.SureTrackAvoidGuessRows,
                 SureTrackRowPhaseShift = store.Tool.SureTrackRowPhaseShift,
-                SureTrackShowGuessRows = store.Tool.SureTrackShowGuessRows,
             },
             Sections = new SectionsDto
             {
@@ -300,7 +299,6 @@ public static class ToolProfileJsonService
         store.Tool.SureTrackAlignmentMode = dto.Tool?.SureTrackAlignmentMode ?? 0;
         store.Tool.SureTrackAvoidGuessRows = dto.Tool?.SureTrackAvoidGuessRows ?? false;
         store.Tool.SureTrackRowPhaseShift = dto.Tool?.SureTrackRowPhaseShift ?? 0;
-        store.Tool.SureTrackShowGuessRows = dto.Tool?.SureTrackShowGuessRows ?? true;
         // Overlay saved colors onto the full MaxSections-length array so older
         // 16-color profiles keep palette defaults for sections 17–64.
         if (dto.Tool?.SectionColors != null && dto.Tool.SectionColors.Length > 0)
@@ -464,7 +462,6 @@ public static class ToolProfileJsonService
         public int? SureTrackAlignmentMode { get; set; }
         public bool? SureTrackAvoidGuessRows { get; set; }
         public int? SureTrackRowPhaseShift { get; set; }
-        public bool? SureTrackShowGuessRows { get; set; }
     }
 
     internal class SectionsDto

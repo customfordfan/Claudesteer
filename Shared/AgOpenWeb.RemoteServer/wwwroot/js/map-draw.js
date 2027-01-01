@@ -400,17 +400,45 @@ function drawRowPathsSk(canvas) {
   }
   if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.rowPath]);
 }
-// Synthesized cross-width SureTrack guidance passes and guess-row seams (Phase 4), batched per style.
+// Every row of the job SureTrack steers along (fork only; the SureTrackRows frame, thinned by the host): thin and faint
+// under the passes, and only zoomed in far enough that rows side by side stand apart on the screen (T, 31 Dec
+// 2026: "make the individual rows show up a little sooner", so 4 px apart, not 7).
+const ROWS_APART_PX = 4;
+let sureTrackRows = null; // { spacing, rows: [{ pts, e0, e1, n0, n1 }] }
+function setSureTrackRows(r) {
+  sureTrackRows = { spacing: r.spacing, rows: r.rows.filter(p => p.length >= 2).map(pts => {
+    let e0 = Infinity, e1 = -Infinity, n0 = Infinity, n1 = -Infinity;
+    for (const p of pts) { e0 = Math.min(e0, p.e); e1 = Math.max(e1, p.e); n0 = Math.min(n0, p.n); n1 = Math.max(n1, p.n); }
+    return { pts, e0, e1, n0, n1 };
+  }) };
+}
+function drawSureTrackRowsSk(canvas) {
+  if (!sureTrackRows || !scene || !scene.hasField || sureTrackRows.spacing * pxPerM < ROWS_APART_PX) return;
+  const cmds = [], reach = Math.hypot(vw, vh) / pxPerM; // the screen seen from above, with room for a tilted view
+  for (const r of sureTrackRows.rows) {
+    if (r.e1 < camE - reach || r.e0 > camE + reach || r.n1 < camN - reach || r.n0 > camN + reach) continue;
+    lineCmds(r.pts, false, cmds);
+  }
+  strokeCmdsSk(canvas, cmds, SKP.sureTrackRow);
+  drawSureTrackSeamsSk(canvas);
+}
+// Where a row broken by a stop was healed back together (fork only): the bridged part drawn as the row it is part
+// of, a line of the same width, in pink, so the operator can see what the app joined and tell it from ground
+// recorded in one go. Called from the rows' own draw, so it comes and goes with them. Drawing only.
+function drawSureTrackSeamsSk(canvas) {
+  const seams = scene && scene.sureTrackSeams;
+  if (!seams || !seams.length) return;
+  const cmds = [], reach = Math.hypot(vw, vh) / pxPerM;
+  for (const s of seams) {
+    if (Math.min(s.fromE, s.toE) > camE + reach || Math.max(s.fromE, s.toE) < camE - reach) continue;
+    if (Math.min(s.fromN, s.toN) > camN + reach || Math.max(s.fromN, s.toN) < camN - reach) continue;
+    lineCmds(drawnPts([{ e: s.fromE, n: s.fromN }, { e: s.toE, n: s.toN }]), false, cmds);
+  }
+  if (cmds.length) strokeCmdsSk(canvas, cmds, [SKP.sureTrackSeam]);
+}
+// SureTrack's guidance passes across the width (Phase 4), in one path. Plain lines.
 function drawSureTrackGuidanceSk(canvas) {
   if (!scene) return;
-  const guess = scene.guessRowLines;
-  if (guess && guess.length) {
-    const gCmds = [];
-    for (const gl of guess) {
-      if (gl && gl.length >= 2) lineCmds(drawnPts(gl), false, gCmds);
-    }
-    if (gCmds.length) strokeCmdsSk(canvas, gCmds, [SKP.guessRow]);
-  }
   const passes = scene.sureTrackPasses;
   if (passes && passes.length) {
     const pCmds = [];
@@ -531,10 +559,18 @@ function toolBandEdges(c, w) {
   return _bandEdges = { L, R };
 }
 // The active line's A and B, as AgOpenGPS marks them: a red A and a cyan B at its ends (labels
-// in renderAbDotLabels), so you see which way A→B runs. Not while a line is being made.
+// in renderAbDotLabels), so you see which way A→B runs. Not while a line is being made, nor for a
+// SureTrack row or pass (fork only): recorded at planting and driven as it lies, it has no A and B.
+const TRACK_TYPE_ROW = 512; // Models TrackType.Row
 const ACTIVE_A_COLOR = 'rgb(242,0,0)', ACTIVE_B_COLOR = 'rgb(0,230,242)'; // CABLine pointARed / pointBCyan
+// The line in use is a SureTrack row or pass (fork only): drawn as a plain line in its own colour, with no dot,
+// number or letter on it and no pass number under the light bar (T, 25 Dec 2026).
+function sureTrackLine() {
+  return !!(scene && scene.tracks && scene.tracks.length && scene.tracks[0].type === TRACK_TYPE_ROW);
+}
 function activeAbPoints() {
   if (drawPts.length || abFlow || !scene || !scene.tracks || !scene.tracks.length) return null;
+  if (sureTrackLine()) return null;
   const p = scene.tracks[0].points;
   return p && p.length >= 2 ? [p[0], p[p.length - 1]] : null;
 }
@@ -696,7 +732,7 @@ function drawHitchSk(canvas) {
 // look-ahead shows as the marker sitting further out. Fixed screen size, drawn over the
 // vehicle so a short hold look-ahead under the sprite is still visible.
 function drawGoalSk(canvas) {
-  const g = renderGoal();
+  const g = sureTrackLine() ? null : renderGoal(); // no dot on a SureTrack line
   if (!g || pw(g.e, g.n) < 1.0) return; // none / behind the near plane
   if (!SKP.goalFill) {
     SKP.goalFill = new CK.Paint();
@@ -743,6 +779,7 @@ function updateLineWidths() {
   SKP.boundaryOut.setStrokeWidth(3 * 2 * k);  // out of bounds: AgOpenGPS ABLine.lineWidth × 3 (#494)
   SKP.headland.setStrokeWidth(w(3.0));   // headland 1 × 3
   SKP.guidance.setStrokeWidth(w(1.5));   // trackActive 0.5 × 3
+  SKP.sureTrackLine.setStrokeWidth(w(1.5)); // the line in use when it is a SureTrack one (fork only)
   SKP.guidanceOutline.setStrokeWidth(w(1.5) * 3); // AgOpenGPS draws the current line over black, 3 × its width
   SKP.reference.setStrokeWidth(w(0.9));  // trackBaseDash 0.3 × 3
   SKP.next.setStrokeWidth(w(1.2));       // trackNext 0.4 × 3
@@ -753,8 +790,7 @@ function updateLineWidths() {
   SKP.extraGuideShadow.setStrokeWidth(w(1.2));
   SKP.recPath.setStrokeWidth(2 * k); SKP.contourStrip.setStrokeWidth(2 * k);
   SKP.rowPath.setStrokeWidth(2 * k);
-  SKP.sureTrackPass.setStrokeWidth(2.5 * k);
-  SKP.guessRow.setStrokeWidth(2 * k);
+  SKP.sureTrackPass.setStrokeWidth(2 * k);
 }
 // Screen & Alerts › Smoothing (AgOpenGPS isLineSmooth → GL LineSmooth): anti-aliased
 // map lines, or crisp ones when off (#110).

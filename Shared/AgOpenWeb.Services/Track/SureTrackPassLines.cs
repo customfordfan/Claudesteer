@@ -25,8 +25,7 @@ internal sealed class SureTrackPassLines
     /// <summary>A stretch longer than this with no row is a gap in the pass: the path stops and starts again after it.</summary>
     internal const double MaxGapM = 3.5;
     internal const double MinLengthM = 5.0;
-    /// <summary>The recorded rows are thinned to 2 cm each; their mean is better than that, so it is thinned less.</summary>
-    private const double SimplifyM = 0.005;
+    private const double SimplifyM = SureTrackRecorderService.SimplifyToleranceMeters;
     /// <summary>A row is taken for this pass's only this near its place across the implement.</summary>
     private const double MostOffPlaceM = 1.5;
     /// <summary>The path is looked at this far past its ends for rows that reach further.</summary>
@@ -44,23 +43,13 @@ internal sealed class SureTrackPassLines
     private readonly List<Stretch> _stretches = new();
     private readonly Dictionary<(int Stretch, double Offset, int First, int Last), List<List<Vec3>>> _lines = new();
 
-    private readonly int[] _stretchOf;
-
-    private SureTrackPassLines(double[] offsets, int pieces)
-    {
-        _offsets = offsets;
-        _stretchOf = new int[pieces];
-        Array.Fill(_stretchOf, -1);
-    }
+    private SureTrackPassLines(double[] offsets) => _offsets = offsets;
 
     /// <summary>How many rows the implement that made the pass has.</summary>
     public int RowCount => _offsets.Length;
 
     /// <summary>The pieces the pass is in along its way: one, or more with a waterway across it.</summary>
     public int StretchCount => _stretches.Count;
-
-    /// <summary>The stretch a row piece lies on, by its place in the list the pass was built from; -1 for none.</summary>
-    public int StretchOf(int piece) => _stretchOf[piece];
 
     /// <summary>
     /// Builds the pass. Null when no row of it has a length.
@@ -76,11 +65,11 @@ internal sealed class SureTrackPassLines
             if (pieces[i].RowIndex < 0) continue;
             rowsInPass = Math.Max(rowsInPass, pieces[i].RowIndex + 1);
             var line = Line.Of(pieces[i].Points);
-            if (line.Length >= 0.5) rows.Add(new Row(line, pieces[i].RowIndex, i));
+            if (line.Length >= 0.5) rows.Add(new Row(line, pieces[i].RowIndex));
         }
         if (rows.Count == 0) return null;
 
-        var pass = new SureTrackPassLines(MeasureOffsets(rows, rowsInPass, rowSpacing), pieces.Count);
+        var pass = new SureTrackPassLines(MeasureOffsets(rows, rowsInPass, rowSpacing));
         rows.Sort((a, b) => b.Line.Length.CompareTo(a.Line.Length));
         while (rows.Count > 0)
         {
@@ -91,8 +80,6 @@ internal sealed class SureTrackPassLines
                 continue;
             }
             pass._stretches.Add(stretch);
-            foreach (var row in rows)
-                if (stretch.Holds(row)) pass._stretchOf[row.Piece] = pass._stretches.Count - 1;
             rows.RemoveAll(stretch.Holds);
         }
         return pass._stretches.Count > 0 ? pass : null;
@@ -128,6 +115,19 @@ internal sealed class SureTrackPassLines
         _lines[(stretch, offset, firstRow, lastRow)] = lines;
         return lines;
     }
+
+    /// <summary>A place along the pass: where the implement's middle was, and the unit way it went there.</summary>
+    internal readonly record struct Station(double S, Vec2 Middle, double East, double North)
+    {
+        /// <summary>The place <paramref name="metres"/> right of the middle.</summary>
+        public Vec2 Right(double metres) => new(Middle.Easting + metres * North, Middle.Northing - metres * East);
+    }
+
+    /// <summary>The runs of one stretch, gaps left out, a station every metre, from all the rows of the pass.</summary>
+    public List<List<Station>> StationsOf(int stretch) => _stretches[stretch].Walk(_offsets, 0, _offsets.Length - 1);
+
+    /// <summary>Says for each row and station whether the row was recorded there: [station * RowCount + row].</summary>
+    public bool[] RecordedAt(int stretch, List<Station> stations) => _stretches[stretch].RecordedAt(stations, _offsets.Length);
 
     // ── The rows' places across the implement ──────────────────────────────────
 
@@ -258,7 +258,7 @@ internal sealed class SureTrackPassLines
         return path;
     }
 
-    private sealed record Row(Line Line, int Index, int Piece);
+    private sealed record Row(Line Line, int Index);
 
     /// <summary>A path with stations to measure from, and the rows that lie along it.</summary>
     private sealed class Stretch
@@ -313,12 +313,30 @@ internal sealed class SureTrackPassLines
         }
 
         /// <summary>The runs, gaps left out, of the line <paramref name="offset"/> right of the middle.</summary>
-        public List<List<Vec3>> Evaluate(double[] offsets, double offset, int firstRow, int lastRow)
+        public List<List<Vec3>> Evaluate(double[] offsets, double offset, int firstRow, int lastRow) =>
+            Walk(offsets, firstRow, lastRow).ConvertAll(run => run.ConvertAll(st =>
+            {
+                var p = st.Right(offset);
+                return new Vec3(p.Easting, p.Northing, 0);
+            }));
+
+        public bool[] RecordedAt(List<Station> stations, int rowCount)
+        {
+            var on = new bool[stations.Count * rowCount];
+            foreach (var p in _rows)
+                for (int i = 0; i < stations.Count; i++)
+                    if (stations[i].S >= p.Start - SameEndM && stations[i].S <= p.End + SameEndM)
+                        on[i * rowCount + p.Row.Index] = true;
+            return on;
+        }
+
+        /// <summary>The runs, gaps left out, of the implement's middle as the rows asked for say it.</summary>
+        public List<List<Station>> Walk(double[] offsets, int firstRow, int lastRow)
         {
             var rows = new List<Placed>(_rows.Count);
             foreach (var p in _rows)
                 if (p.Row.Index >= firstRow && p.Row.Index <= lastRow) rows.Add(p);
-            var runs = new List<List<Vec3>>();
+            var runs = new List<List<Station>>();
             if (rows.Count == 0) return runs;
             rows.Sort((a, b) => a.Start.CompareTo(b.Start));
 
@@ -330,7 +348,7 @@ internal sealed class SureTrackPassLines
                 int to = from + 1;
                 while (to < rows.Count && rows[to].Start <= end + MaxGapM) end = Math.Max(end, rows[to++].End);
 
-                var run = new List<Vec3>((int)(end - start) + 3);
+                var run = new List<Station>((int)(end - start) + 3);
                 bool done = false;
                 for (double s = start; !done;)
                 {
@@ -344,14 +362,14 @@ internal sealed class SureTrackPassLines
                         double place = offsets[p.Row.Index];
                         if (!TryRowAt(_path, p.Row, s, place, ref segments[i], out double y)) continue;
                         double weight = Math.Clamp(Math.Min(s - p.Start, p.End - s) / FadeM, 0.02, 1.0);
-                        sum += weight * (y - (place - offset));
+                        sum += weight * (y - place);
                         weights += weight;
                     }
                     if (weights > 0)
                     {
                         var at = _path.At(s, out double te, out double tn);
                         double right = sum / weights;
-                        run.Add(new Vec3(at.Easting + right * tn, at.Northing - right * te, 0));
+                        run.Add(new Station(s, new Vec2(at.Easting + right * tn, at.Northing - right * te), te, tn));
                     }
                     double next = (Math.Floor(s / StationStepM + 1e-9) + 1) * StationStepM;
                     // no station within a hand of the end: two so near make a heading of nothing
@@ -373,7 +391,9 @@ internal sealed class SureTrackPassLines
             var at = path.At(s, out double te, out double tn);
             var pts = row.Line.Points;
             int first = Math.Max(0, segment - 3);
-            double stop = row.Line.Distances[segment] + EndReachM + 2 * MostOffPlaceM + 20.0;
+            // From the end of the piece it was last on: a straight one is as long as the row is straight, and the next
+            // was never looked at past one longer than this reach, so the path ended there.
+            double stop = row.Line.Distances[segment + 1] + EndReachM + 2 * MostOffPlaceM + 20.0;
             double e0 = pts[first].Easting - at.Easting, n0 = pts[first].Northing - at.Northing;
             double a0 = e0 * te + n0 * tn, y0 = e0 * tn - n0 * te;
             for (int g = first; g < pts.Count - 1 && row.Line.Distances[g] <= stop; g++)

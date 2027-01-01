@@ -3,8 +3,8 @@
 A standalone simulator of a tractor and its implement on ground that makes them slide, written to
 produce implement GPS logs in the app's own format before the app is asked to steer by them. It is
 not part of the app. Its physics (`IRig`, `DynamicRig`, `SlidingRig`, the machine, the terrain and the guide path)
-live in `Shared/AgOpenWeb.Models/SlideWorld` since phase 7b, so the app's own simulator drives the same machine when
-the sim bar's *Add realistic roll, pitch and side draft* is ticked (`RealisticSimulation`, on `AverageField`); the rest
+live in `Shared/AgOpenWeb.Models/SlideWorld` since phase 7b, so the app's own simulator drives the same machine
+(`RealisticSimulation`, on `AverageField`); the rest
 (the scenarios, the sensors, the logs, the command line) stays here.
 
 ## What slides
@@ -129,10 +129,15 @@ simulated receivers, IMU and wheel angle sensor.
 - **Beats tractor-only**: on the side hill, terrace curve, S-curve, slope that changes sides, sandy strip and the
   SW Iowa terraces, three implements, 6, 10 and 12 mph, 10, 20 and 50 Hz, the implement's mean and 95th percentile
   are both lower in every run, and no run stops.
-- **Never worse on level ground**: `Flat` (no slip) and `FlatField` (a small side pull that wanders along the pass,
+- **As good on level ground**: `Flat` (no slip) and `FlatField` (a small side pull that wanders along the pass,
   0.4 % of the weight, simulator-only), three implements, 6 and 12 mph, 10, 20 and 50 Hz: the implement's mean and
-  95th percentile both lower than tractor-only's, each case pooled over 16 seeds (8 left a case 5 % either side by
+  95th percentile no more than 2 mm over tractor-only's, each case pooled over 16 seeds (8 left a case 5 % either side by
   chance).
+- **Pulled aside on level ground** (`SoilPullGateTests`, 1 Jan 2027): fifteen tractors and implements, from a small
+  tractor with a light seeder to a 26 t one with a ripper or a 60 ft air drill, the soil pulling the openers alone
+  (`Soil.OpenerPullEast`): steadily, changing along the pass, flipping sides every 60 m, and not at all, in both worlds.
+  Two of them in every test run, all of them with the `Hardening` category; `Look` prints them (`FLOORS`, `ONLY`,
+  `WORLD`, `SET=hills`).
 - **The solve's cost**: five of the slowest runs (a flat field at 2 mph too, where the plan's slips settle longest),
   p99 of the chain model's steps a solve runs (the same on any machine): 7360 since phase 5b's plan for a softer and a
   stiffer machine (budget 8000; 2560 before). `A_solve_takes_under_10_ms` (explicit) times it on the machine at hand:
@@ -170,7 +175,7 @@ the engine's revs). `LAT`, `JIT`: fixes that reach the steering late and unevenl
   with it 0.65 of tractor-only's. It costs three times the model's steps.
 - **Level ground is handed back** (`BiasDamping.LevelHandsBack`, `ShownDeadZone` 0.25): where no slope or bend ahead
   shows a slip, the plan is followed only as far as one shows, so on a level straight the tractor is steered as
-  tractor-only steers it (equal to the millimetre on 8 seeds, both worlds).
+  tractor-only steers it. Since 1 Jan 2027 a trailed implement the soil pulls aside shows one too (`PullFloor`).
 - **A mounted implement's slips smoothed over 5 s** where they show (`MountedShownSeconds`, was 20 s).
 - **On a slope with a straight line ahead every slip is smoothed over 2.5 s** (`BiasDamping.SlopeSeconds`): the soil's
   grip wanders along the pass and the 20 s mean lagged it (the tow-between on the second world's side hill drifted 10 cm

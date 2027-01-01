@@ -9,7 +9,7 @@ GitHub Actions workflows, split by purpose:
   found by the compiler; it fails when the map is out of date or a setting is read by nothing
   (`dotnet run --project Tools/settings-readers -- --write` updates it).
 - **`build-deploy-bundles.yml`** — the single packaging + release publisher. Runs the
-  `deploy/{linux,windows,macos}/package.sh` scripts + builds the signed Android APK on clean runners:
+  `deploy/{linux,windows,macos}/package.sh` scripts + builds the signed Android APKs (one for 64-bit ARM devices, one for any device) on clean runners:
   - on a **`v*` tag** (or manual dispatch with a tag) → publishes one complete Release, marked
     prerelease so it never shows as "Latest" (the beta is the build users run), with every
     artifact: Linux daemon (x64/arm64) + desktop launcher (x64/arm64) tarballs, Windows zip

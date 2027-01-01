@@ -34,10 +34,10 @@ public class AndroidBarsButtonTests
             """);
         Assert.That(r.Split('|'), Is.EqualTo(new[]
         {
-            "start drawn:exit bars=false asked= fs=0 html=",       // full screen as the app opens: the icon to leave it
-            "first tap drawn:exit bars=false asked= fs=0 html=",
-            "press drawn:enter bars=true asked=true fs=0 html=android-bars", // the bars shown, the page between them
-            "again drawn:exit bars=false asked=true,false fs=0 html=",
+            "start drawn:exit bars=false asked= fs=0 html=android-app",       // full screen as the app opens: the icon to leave it
+            "first tap drawn:exit bars=false asked= fs=0 html=android-app",
+            "press drawn:enter bars=true asked=true fs=0 html=android-app,android-bars", // the bars shown, the page between them
+            "again drawn:exit bars=false asked=true,false fs=0 html=android-app",
         }));
     }
 
@@ -149,7 +149,7 @@ public class AndroidBarsButtonTests
         File.WriteAllText(path, script);
         try
         {
-            var start = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
             start.ArgumentList.Add(path);
             Process p;
             try { p = Process.Start(start)!; }

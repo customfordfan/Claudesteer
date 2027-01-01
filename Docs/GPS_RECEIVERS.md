@@ -146,6 +146,34 @@ position times* (is each newer than the last), *Implement GPS position rate* (as
 second at most) and *Implement GPS sentences* (do they arrive whole). A fault is told once, is in System Data, the log
 (`[Data] ...`) and a bug report. They only warn: what the steering can't use stops it by its own rules (below).
 
+**A receiver that drops out is never passed over** (T, 27 Dec 2026). With Implement GPS on, a fifth sensor, *Implement
+receiver* (`ImplementReceiverSensor`), asks whether the board's position is heard and, for a trailed implement in an open
+field, followed. When it stops (silent for 2 s, not RTK fixed, no fix at the tractor's instant, the port not open) the
+operator is told why, once, with the RTK lost alarm, and told again when it has been back for 3 s. A drop-out that
+ends before anyone looks is told too, and so is a receiver not usable 10 s after it was meant to be. Another field or
+implement letting go of the measures is not a drop-out.
+
+**The recording never changes source by itself** (T, 27 Dec 2026). With Implement GPS on for a trailed implement and the
+receiver not followed (lost, not RTK fixed, or never come up), nothing is painted and no SureTrack strips are recorded:
+neither is made from the tractor or from the calculated place instead. To record
+from the tractor, switch Implement GPS off.
+
+**No work while the receiver is bad** (T, 30 Dec 2026: "we should not be allowed to continue until we either fix it or
+change back to Tractor only"). `ImplementReceiverHold` (`Services/Implement`, host loop, its own 10 Hz look) switches
+AutoSteer and every section off as soon as the receiver's position is not usable, by the look the sensor above judges by
+(`ImplementGpsService.ReceiverLook`), and off again whenever they are switched on. For a trailed implement usable means
+followed: RTK fixed, the tractor's receiver too, a fix of both at the same instant in the last second; for any other,
+heard and RTK fixed in the last second. With a field open a red box over the map (`#implhold`) says what is wrong and has
+*Use tractor only* (`implGps.tractorOnly`), which switches Implement GPS off and saves it. Work may go on once the position
+has been used again for 3 s without a break, or with Implement GPS off; nothing comes back on by itself, and Implement GPS
+is switched on again in Network IO only. The steer wizard and Free Drive are left alone (set-up, with no implement
+behind). Why it is held is the last string of the Status frame. Tests: `ImplementReceiverHoldTests`,
+`ImplementReceiverHoldPageTests`.
+In the simulator the implement's sentence and the tractor's fix of one step carry the simulator's own clock
+(`GpsData.SimulatorTimeCentiseconds`), so they are of the same instant and the implement is followed as a real one; at 10x
+it is sent only with a step that is a fix (`IGpsSimulationService.IsBetweenFixes`), and an antenna not measured (0 m behind
+the hitch) is simulated at the implement's axle.
+
 **The measures** (the three antenna measures are in Tool › Hitch › *Implement GPS antenna*, with the implement's other settings, shown with Implement GPS on, in the units the app is set to (only that system is shown: one box in metres, or a feet box and an inches box) and kept in metres; the rest are in Network IO › Implement GPS). Switching Implement GPS on in Network IO shows a reminder to set the antenna measures, with a button that opens Tool › Hitch:
 
 | Setting | What |
@@ -278,10 +306,12 @@ tractor's track. The steering for the implement reads the map (*The map preview*
   what the roll and pitch say, on passes side by side or where passes far apart cross a headland pass, the roll reading
   to neither side by more than 1°. Meanwhile such a point counts for its height alone, and only where the tractor stands
   about level. A roll the wrong way round or its zero 2.5° out is never proved.
-- **The simulator's ground stays out of the field's file.** Its fixes (`GpsCycleResult.Simulated`) make their map in
-  memory only: nothing driven in the simulator is logged or puts the field's ground right, and when it is switched on or
-  off the map is loaded again from the file. Points the simulator wrote before 23 Dec 2026 can't be told from real ones:
-  a field driven in it then may need its `elevation.bin` deleted once.
+- **The simulator neither reads nor writes the field's file.** Its hills are made up, so with it on the file is not opened:
+  the map starts empty and is made in memory from its own fixes (`GpsCycleResult.Simulated`). Until 31 Dec 2026 the
+  field's real map was loaded under it, and the steering looked ahead on ground the simulated tractor was not on.
+  Switched on or off, the other's ground is gone at once and its own is begun within a second. Points the
+  simulator wrote before 23 Dec 2026 can't be told from real ones: a field driven in it then may need its
+  `elevation.bin` deleted once.
 
 A field's older `elevation.csv` (AgOpenGPS's `Elevation.txt` too, imported as it) is taken into `elevation.bin` once, as
 the field opens, and kept zipped as `elevation-original.csv.gz`. On a slow host nothing is switched off: a build step over
@@ -384,10 +414,20 @@ service, setting or screen: the GPS cycle runs it (phase 8), off by default.
   try is rolled out three times, with the slips, the steering's speed and its lateness as assumed, 40 % softer and
   slower, and 40 % stiffer and quicker, and the plan is the best over the three. The steering is the one the Steer
   Wizard measures on the machine. Where no slope or bend shows a slip the plan is handed back to the line
-  (`BiasDamping.LevelHandsBack`, `ShownDeadZone`): on level ground the tractor is steered as tractor-only steers it. A
+  (`BiasDamping.LevelHandsBack`, `ShownDeadZone`): on level ground with no pull on the implement the tractor is steered
+  as tractor-only steers it. A
   mounted implement's slips are smoothed over 5 s where they show (`MountedShownSeconds`), and every slip over 2.5 s on
   a slope with the line ahead straight (`SlopeSeconds`: the soil's grip wanders along a side hill). A fix that reaches the
   steering late is carried forward to now by its age with the commands sent since, before the plan is made.
+- **A pull of the soil on level ground** (1 Jan 2027; `BiasDamping.PullFloor`): a trailed implement the soil pulls to one
+  side shows a slip with no slope or bend to show it. Where the trailed slips of the last 1.5 s (`PullSeconds`) move the
+  working point 2 cm or more where it settles, the plan is followed, and every slip is smoothed over 1.2 s
+  (`PullSmoothSeconds`) instead of 20 s, as the pull changes with the soil. Until then the slip was estimated and the
+  plan handed back: a 60 ft planter pulled aside by 4.5 % of its weight ran 9 to 10 cm beside its line; it is now 1.5 to
+  1.6 cm beside it, and 2.4 to 2.7 cm in a pull that changes along the pass (6.5 to 7.6 tractor-only). In a pull that
+  flips sides every 60 m the average is lower and the worst moments just after each flip are higher (the 60 ft planter's
+  95th percentile 10 to 12 cm against 9 to 11): the tractor is still over for the last pull. A mounted implement has no joint to show
+  a pull, and is steered as before. Simulator-only (`SoilPullGateTests`: 15 tractors and implements, both worlds).
 - **What it costs**: three times phase 5's: p99 7360 steps of the chain model a solve (budget 8000; 2560 before the
   three rollouts), about 5 ms on the cloud's PC, nothing allocated (`ImplementLinePlannerTests`). The wall-clock check
   (`A_solve_takes_under_10_ms`) is run on the device the app runs on.
@@ -400,9 +440,8 @@ implement's error is lower in every one of the 162 runs, mean and 95th percentil
 0.23 of tractor-only's (geometric mean). Both receivers take their corrections from one source (T, 8 Dec 2026: the
 only set-up supported), so the simulated receivers' wander is mostly common (8 mm, 3 mm of it each receiver's own)
 and moves both runs alike. On level ground (a flat straight with no slip, and a flat field's straight with a small
-wandering side pull) the planner is never worse than tractor-only: every implement at 6 and 12 mph and 10, 20 and
-50 Hz, mean and 95th percentile both lower, 16 seeds pooled (a run's difference there is a millimetre or two, under
-the receivers' wander): 0.87 to 1.00 of tractor-only's mean at 10 Hz.
+wandering side pull) the planner is as near as tractor-only, within 2 mm: every implement at 6 and 12 mph and 10, 20
+and 50 Hz, mean and 95th percentile, 16 seeds pooled.
 
 Phase 5b (`HardeningGateTests`, nightly by hand: `slide-hardening.yml`): a second simulated world written apart from the
 planner's equations (tyres that saturate, mass and yaw inertia, load transfer, hitch and steering play, ruts), the

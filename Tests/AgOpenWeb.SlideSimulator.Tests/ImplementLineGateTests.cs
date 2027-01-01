@@ -91,12 +91,12 @@ public class ImplementLineGateTests
     }
 
     internal static Score RunTractorOnly(Course course, ImplementSpec implement, double mph, double hz, double from = 40,
-        SensorSpec? sensors = null, Conditions? world = null, ISimObserver? also = null)
+        SensorSpec? sensors = null, Conditions? world = null, ISimObserver? also = null, TractorSpec? tractor = null)
     {
         var w = world ?? Conditions.FromEnv;
         var sim = Sim.On(course, implement.PhysicsOff(w.Off), Units.Mph(mph), sensors ?? Sensors(hz),
-            tractor: TractorSpec.RowCrop.PhysicsOff(w.Off),
-            steerer: new TractorOnlySteerer(TractorSpec.RowCrop, course.Path, Tuning), world: w.World);
+            tractor: (tractor ?? TractorSpec.RowCrop).PhysicsOff(w.Off),
+            steerer: new TractorOnlySteerer(tractor ?? TractorSpec.RowCrop, course.Path, Tuning), world: w.World);
         var scorer = new Scorer(from);
         sim.Run(900, also is null ? scorer : new Both(scorer, also));
         return scorer.Score();
@@ -114,12 +114,12 @@ public class ImplementLineGateTests
 
     internal static (Score Score, ImplementLineSteerer Steerer) RunPlanner(Course course, ImplementSpec implement, double mph,
         double hz, double from = 40, PlannerWeights? weights = null, SensorSpec? sensors = null, BiasDamping? biases = null,
-        Conditions? world = null, ISimObserver? also = null, GroundLearning? ground = null, bool learns = true)
+        Conditions? world = null, ISimObserver? also = null, GroundLearning? ground = null, bool learns = true, TractorSpec? tractor = null)
     {
         var w = world ?? Conditions.FromEnv;
         // the planner is given the steering as the Steer Wizard measures it on the machine (its wheel speed, how late it
         // answers), or that wrong; the tyres, the weight and the implement stay as the planner assumes
-        var known = TractorSpec.RowCrop with { Steering = TractorSpec.RowCrop.PhysicsOff((1 + w.Off) * (1 + w.SteeringWrong) - 1).Steering };
+        var known = (tractor ?? TractorSpec.RowCrop) with { Steering = (tractor ?? TractorSpec.RowCrop).PhysicsOff((1 + w.Off) * (1 + w.SteeringWrong) - 1).Steering };
         var steerer = new ImplementLineSteerer(known, implement, course.Path, Tuning, weights, biases,
             sendsWheelAngles: Environment.GetEnvironmentVariable("DIRECT") == "1", effort: EnvEffort.Effort, knots: EnvEffort.Knots,
             machine: EnvMachine)
@@ -128,7 +128,7 @@ public class ImplementLineGateTests
             Ground = learns ? ground ?? new GroundLearning() : null,
         };
         var sim = Sim.On(course, implement.PhysicsOff(w.Off), Units.Mph(mph), sensors ?? Sensors(hz),
-            tractor: TractorSpec.RowCrop.PhysicsOff(w.Off), steerer: steerer, world: w.World);
+            tractor: (tractor ?? TractorSpec.RowCrop).PhysicsOff(w.Off), steerer: steerer, world: w.World);
         var scorer = new Scorer(from);
         sim.Run(900, also is null ? scorer : new Both(scorer, also));
         return (scorer.Score(), steerer);
@@ -204,18 +204,21 @@ public class ImplementLineGateTests
     internal const int LevelSeeds = 16;
 
     /// <summary>
-    /// On level ground the implement follows the tractor's line by itself, and the planner must still never be worse
-    /// than the tractor steered alone (T, 7 Dec 2026: "unacceptable that it's worse than tractor only"). Most of either
-    /// run's error is the receivers' wander, the same on both receivers and in both runs (one correction source), so one
-    /// run's difference is a millimetre or two, and 8 seeds still left a case 5 % either side by chance: each case is
-    /// pooled over <see cref="LevelSeeds"/> receivers' noises, its mean and p95 neither over tractor-only's. Since phase 5b
-    /// (8 Dec 2026) the plan is handed back whole where no slope or bend shows a slip (<see
-    /// cref="BiasDamping.LevelHandsBack"/>), so on level ground the two are equal: equal passes, and a difference under
-    /// <see cref="SameWithin"/> is equal (the flat field at 50 Hz differs by under a nanometre, the order the same sums
-    /// are added in).
+    /// On level ground with hardly any pull the implement follows the tractor's line by itself, and the planner must still
+    /// not be worse than the tractor steered alone (T, 7 Dec 2026: "unacceptable that it's worse than tractor only"). Most
+    /// of either run's error is the receivers' wander, the same on both receivers and in both runs (one correction
+    /// source), so one run's difference is a millimetre or two, and 8 seeds still left a case 5 % either side by chance:
+    /// each case is pooled over <see cref="LevelSeeds"/> receivers' noises. From 8 Dec 2026 the plan was handed back whole
+    /// where no slope or bend shows a slip (<see cref="BiasDamping.LevelHandsBack"/>) and the two were equal; since 1 Jan
+    /// 2027 a pull to one side shows one too (<see cref="BiasDamping.PullFloor"/>, <c>SoilPullGateTests</c>), and the
+    /// receivers' wander is now and then taken for a little of one: a difference under <see cref="LevelWithin"/>.
     /// </summary>
     /// <summary>Metres: a mean or p95 within this of tractor-only's is the same (a micrometre: rounding, not steering).</summary>
     internal const double SameWithin = 1e-6;
+
+    /// <summary>Metres: on level ground with hardly any pull a mean or p95 within this of tractor-only's is as good (T, 1
+    /// Jan 2027: a couple of millimetres are not chased).</summary>
+    internal const double LevelWithin = 0.002;
 
     [TestCase(10.0)]
     [TestCase(20.0)]
@@ -245,7 +248,7 @@ public class ImplementLineGateTests
             for (int k = 0; k < seeds; k++) { bm += b[j, k].Mean; bp += b[j, k].P95; pm += p[j, k].Mean; pp += p[j, k].P95; }
             TestContext.Out.WriteLine($"{jobs[j]}: tractor-only mean {bm / seeds * 100,5:0.00} p95 {bp / seeds * 100,5:0.00} cm | " +
                 $"planner mean {pm / seeds * 100,5:0.00} p95 {pp / seeds * 100,5:0.00} cm ({pm / bm:0.000} {pp / bp:0.000}) stops {stops[j]}");
-            if ((pm - bm) / seeds > SameWithin || (pp - bp) / seeds > SameWithin || stops[j] > 0) notBetter.Add(jobs[j].ToString());
+            if ((pm - bm) / seeds > LevelWithin || (pp - bp) / seeds > LevelWithin || stops[j] > 0) notBetter.Add(jobs[j].ToString());
         }
         Assert.That(notBetter, Is.Empty, "worse than tractor-only on level ground, or AutoSteer would have stopped");
     }

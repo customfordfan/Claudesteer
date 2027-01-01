@@ -144,7 +144,10 @@ preserved across updates (unless you `--purge`).
 
 AgOpenWeb runs entirely on the tablet — host and screen together — as an all-in-one app.
 
-1. Download `agopenweb-android.apk` from the beta release page to the tablet.
+1. Download `agopenweb-android-small.apk` from the beta release page to the tablet. It works on almost every phone and
+   tablet from the last 8 years or so (64-bit ARM). If Android says the app isn't compatible, take
+   `agopenweb-android.apk` instead: the same app for any device, three times the size. Either installs over the other.
+   If Android says *There's a problem with the app file*, the download stopped part way: delete it and download again.
 2. Open it. Android will ask you to allow installing apps from this source — approve it (this is
    normal for apps installed outside the Play Store, known as *sideloading*).
 3. Launch **AgOpenWeb**. The guidance screen fills the display.
@@ -250,7 +253,8 @@ The caster AgIO starts with (`NTRIP.itsware.net`, mount `SCSC`, never set up) is
 ## Troubleshooting
 
 **The screen doesn't open on Windows.** Make sure the **WebView2 Runtime** is installed (it ships
-with Windows 11). Download the free Evergreen runtime from Microsoft if needed.
+with Windows 11). Without it the app opens in your web browser instead and says so. Download the free Evergreen
+runtime from Microsoft if needed.
 
 **The window won't start on Linux.** You're most likely missing a prerequisite. Re-run the
 `apt-get install` line in the Linux section — `libicu-dev` in particular is required for the host

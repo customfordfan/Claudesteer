@@ -36,7 +36,8 @@ function renderSkia(canvas, rp) {
     drawExtraGuidelinesSk(canvas); // faint adjacent passes (under the bold lines)
     drawTramPassesSk(canvas); // the tram passes highlighted, orange (fork only)
     drawRowPathsSk(canvas);        // visible inactive individual finite rows (#292 / #954)
-    drawSureTrackGuidanceSk(canvas); // cross-width SureTrack passes & guess-row seams (Phase 4)
+    drawSureTrackRowsSk(canvas);     // zoomed in, every row of the job steered along (fork only)
+    drawSureTrackGuidanceSk(canvas); // cross-width SureTrack passes (Phase 4)
     for (const l of scene.recordedPaths || []) strokeFixedPtsSk(canvas, l, false, SKP.recPath);   // #110
     for (const l of scene.contourStrips || []) strokeFixedPtsSk(canvas, l, false, SKP.contourStrip);
     drawContourRefSk(canvas);
@@ -53,14 +54,16 @@ function renderSkia(canvas, rp) {
     // line shows. Matches the host's baseTrack = (display track is the reference) ? null : track.
     drawToolBandSk(canvas); // where the tool will land, under the lines
     const _onRef = scene.guidanceLine && scene.tracks.some(t => onPolyline(scene.guidanceLine, t.points));
-    if (!_onRef) for (const tr of scene.tracks)
+    const _st = sureTrackLine(); // a SureTrack row or pass: one plain line, not extended (fork only)
+    if (!_onRef && !_st) for (const tr of scene.tracks)
       strokeFixedPtsSk(canvas, extendAbLine(tr.points), false, SKP.reference);
     // Magenta current pass, extended across the field. The host's DisplayLine is only ~track
     // length (a 2-point offset AB); extendAbLine spans it full-field, so an offset pass isn't a
     // short stub. Curves are >2 points and already host-extended, so they pass through unchanged.
     drawTramPassShownSk(canvas); // the line followed is a tram pass: an orange glow under it (fork only)
     if (scene.guidanceLine)
-      strokeFixedPtsSk(canvas, extendAbLine(scene.guidanceLine), false, [SKP.guidanceOutline, SKP.guidance]);
+      strokeFixedPtsSk(canvas, _st ? scene.guidanceLine : extendAbLine(scene.guidanceLine), false,
+        [SKP.guidanceOutline, _st ? SKP.sureTrackLine : SKP.guidance]);
     drawActiveAbPointsSk(canvas);
     drawFlagsSk(canvas, scene.flags);
   }
@@ -238,7 +241,4 @@ if (typeof CanvasKitInit === 'function') {
 // then every minute, so a reconnected or long-running page is current too.
 setTimeout(sendClientDiag, 10000);
 setInterval(sendClientDiag, 60000);
-// A newer beta (update-check.js; fork only): a look every 6 hours, which the function itself keeps to.
-setTimeout(UpdateCheck.look, 10000);
-setInterval(UpdateCheck.look, 60000);
 skFrame();

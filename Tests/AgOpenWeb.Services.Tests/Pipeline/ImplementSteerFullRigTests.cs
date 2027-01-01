@@ -177,7 +177,7 @@ public class ImplementSteerFullRigTests
         sim.SetHeading(startHeading);
         sim.StepDistance = Kmh / 40.0;
         sim.GpsDataUpdated += (_, e) => Feed(e.Data);
-        sim.ImplementSentence += s =>
+        sim.ImplementSentence += (s, _) =>
         {
             if (ImplementGpsSentence.TryParse(Encoding.ASCII.GetBytes(s), out var fix)) _link.Heard(fix, simulated: true);
         };

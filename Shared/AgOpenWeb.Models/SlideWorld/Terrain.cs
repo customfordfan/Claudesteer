@@ -12,6 +12,10 @@ namespace AgOpenWeb.SlideSimulator;
 /// <param name="BiasNorth">... north.</param>
 public readonly record struct Soil(double Grip, double BiasEast, double BiasNorth)
 {
+    /// <summary>A side pull on the implement alone, where its openers work, east, as a share of its weight: firmer soil,
+    /// a dead furrow or more residue on one side. The tractor feels it only through the hitch.</summary>
+    public double OpenerPullEast { get; init; }
+
     public static readonly Soil Firm = new(1, 0, 0);
 }
 

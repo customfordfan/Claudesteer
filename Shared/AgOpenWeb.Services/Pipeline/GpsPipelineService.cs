@@ -3068,7 +3068,7 @@ public sealed class GpsPipelineService : IGpsPipelineService
             SlowDownNotice = _guidance.TakeSlowDownNotice(autoSteerEngaged && IsAutoSteerEngaged),
             RtkHoldNotice = rtkHoldNotice,
             RtkHoldM = _poseStep.RtkHold.OffsetM,
-            FixTimeCentiseconds = data.FixTimeCentiseconds,
+            FixTimeCentiseconds = data.FixTimeCentiseconds >= 0 ? data.FixTimeCentiseconds : data.SimulatorTimeCentiseconds,
             AntennaEasting = antennaE,
             AntennaNorthing = antennaN,
             RollValid = data.ImuValid || data.HasDualHeading,
@@ -3403,7 +3403,6 @@ public sealed class GpsPipelineService : IGpsPipelineService
     /// <summary>Why AutoSteer went off at the end of an open curve (AgOpenGPS gsGuidanceStopped, gsPastEndOfCurve).</summary>
     public const string PastEndOfCurveReason = "AutoSteer disengaged - past end of curve";
     public const string RowEndReason = "AutoSteer disengaged - end of row";
-    public const string RowCaptureLostReason = "AutoSteer disengaged - lost row capture";
     public const string RowReverseReason = "AutoSteer disengaged - reversing on row";
     public const string RecordedPathEndReason = "AutoSteer disengaged - end of the recorded path";
     /// <summary>Why AutoSteer went off before a stretch of a closed track's pass that does not fit

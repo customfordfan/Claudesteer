@@ -91,4 +91,46 @@ public class PlannedSlipBiasesTests
         Assert.That(roundTheBend, Is.EqualTo(Mean).Within(0.2 * Mean), "it moves with the bend: that is no noise");
         Assert.That(onTheStraight, Is.LessThan(0.5 * Mean));
     }
+
+    /// <summary>A level, straight pass driven for 30 s with the implement's slip estimated as given; the plan's share then
+    /// and the slip planned with.</summary>
+    private static (double Share, double Bias) PulledAside(double implementBias, ChainKind kind = ChainKind.Trailed, BiasDamping? damping = null)
+    {
+        var biases = new PlannedSlipBiases(new ChainGeometry
+        {
+            Wheelbase = 3, AntennaAhead = 1.5, AntennaHeight = 3, Kind = kind, PinBehind = 1.3, ToolToAxle = 5, ToolToWork = 4,
+            ImplementAntenna = new AntennaPlace(4.5, 0, 2),
+        }, NoSlip, damping ?? BiasDamping.Default);
+        var line = Line(0);
+        var now = new ChainState();
+        for (int i = 0; i < 300; i++)
+        {
+            now = new ChainState { Speed = 2, Eta = 1, ImplementBias = implementBias };
+            biases.Apply(ref now, i > 0, Dt, line);
+        }
+        return (biases.PlanShare, now.ImplementBias);
+    }
+
+    /// <summary>A 60 ft planter the soil pulls sideways runs 9 cm beside its line on level ground: the slip was estimated
+    /// and the plan handed back all the same.</summary>
+    [TestCase(0.02)]
+    [TestCase(-0.02)]
+    public void A_trailed_implement_pulled_aside_on_level_ground_is_planned_for(double bias)
+    {
+        var (share, planned) = PulledAside(bias);
+        Assert.That(share, Is.GreaterThan(0.95));
+        Assert.That(planned, Is.EqualTo(bias).Within(0.1 * Math.Abs(bias)));
+    }
+
+    [Test]
+    public void A_slip_as_small_as_the_receivers_wander_leaves_level_ground_to_the_tractors_own_steering() =>
+        Assert.That(PulledAside(0.001).Share, Is.LessThan(0.05));
+
+    [Test]
+    public void A_mounted_implement_on_level_ground_is_left_to_the_tractors_own_steering() =>
+        Assert.That(PulledAside(0.02, ChainKind.RearMounted).Share, Is.Zero);
+
+    [Test]
+    public void With_no_pull_floor_level_ground_is_handed_back_whatever_pulls_the_implement() =>
+        Assert.That(PulledAside(0.02, damping: BiasDamping.Default with { PullFloor = 0 }).Share, Is.Zero);
 }

@@ -28,8 +28,9 @@ and reopen themselves, so the page says to update by hand).
   `Documents\AgOpenWeb\Updates\`. After the download matches its fingerprint and unpacks, it writes the helper and
   starts it, then asks the window to close (`ExitHandler`, set by `WebViewLauncher`).
 - `UpdateScript` (PowerShell, which Windows 10 and 11 have): waits for the program to end; copies the program's whole folder to
-  `<program folder>.previous`; lays the new files over it (nothing else in the folder is deleted); starts the new
-  program and waits up to 40 s for its page on the web port; if anything fails it puts the backup back
+  `<program folder>.previous`; makes the program folder the new version's exactly (a file of yours put in
+  there goes too, and is in the backup); starts the new program, as the normal user even when the helper runs as
+  administrator, and waits up to 40 s for its page on the web port; if anything fails it puts the backup back
   (`robocopy /MIR`) and starts the old program. Its log is `Documents\AgOpenWeb\Updates\update.log`.
 - Fields, jobs, vehicles, tools and settings live in `Documents\AgOpenWeb`, outside the program folder, so they are
   not touched.
@@ -53,7 +54,7 @@ and reopen themselves, so the page says to update by hand).
 
 ## Android
 
-On the Android app the check works the same, but the app installs nothing itself: **Update** opens the GitHub release page of the chosen channel in the phone's browser. The person downloads `agopenweb-android.apk` from that page, then taps the file and Install.
+On the Android app the check works the same, but the app installs nothing itself: **Update** opens the GitHub release page of the chosen channel in the phone's browser. The person downloads `agopenweb-android-small.apk` (or `agopenweb-android.apk`, any device) from that page, then taps the file and Install.
 The first time, Android asks to allow the browser to install apps. The new version must be signed with the same
 key as the one installed, which the release builds are. The app asks for no permission to install apps: an
 earlier build that did (and installed the file itself) made Google's Play Protect warn "this app may be harmful"

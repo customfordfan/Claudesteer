@@ -250,24 +250,6 @@ public class SureTrackGuidanceTests
     }
 
     [Test]
-    public void GuessRowSeams_ReportsDeviationWhenAdjacentPassesDriftWide()
-    {
-        // Two 4-row passes where guess-row gap is 0.92 m instead of 0.762 m (+0.158 m wide).
-        var planted = BuildStraightPlantedPasses(
-            "ap-guess", "GuessTest", planterRows: 4, numPasses: 2, spacing: Spacing30In, guessRowGap: 0.920);
-
-        var store = new ConfigurationStore();
-        SetToolRows(store, 4, Spacing30In);
-
-        var svc = new SureTrackGuidanceService(store);
-        var snap = svc.Enable(planted, "ap-guess");
-
-        Assert.That(snap.GuessRowSeams, Has.Count.EqualTo(1));
-        Assert.That(snap.GuessRowSeams[0].MeanSpacingMeters, Is.EqualTo(0.920).Within(1e-2));
-        Assert.That(snap.GuessRowSeams[0].MaxDeviationMeters, Is.EqualTo(0.920 - Spacing30In).Within(1e-2));
-    }
-
-    [Test]
     public void AlignmentModesAndNearestPassStepping_WorkBidirectionally()
     {
         // 6 planted rows at E = 0, 1, 2, 3, 4, 5 m (1.0 m spacing for easy mental math).
@@ -318,7 +300,6 @@ public class SureTrackGuidanceTests
             src.Tool.SureTrackAlignmentMode = (int)SureTrackAlignmentMode.BetweenRows;
             src.Tool.SureTrackAvoidGuessRows = true;
             src.Tool.SureTrackRowPhaseShift = 4;
-            src.Tool.SureTrackShowGuessRows = false;
 
             ToolProfileJsonService.Save(dir, "12R_CornHead", src);
 
@@ -331,7 +312,6 @@ public class SureTrackGuidanceTests
             Assert.That(dst.Tool.SureTrackAlignmentMode, Is.EqualTo((int)SureTrackAlignmentMode.BetweenRows));
             Assert.That(dst.Tool.SureTrackAvoidGuessRows, Is.True);
             Assert.That(dst.Tool.SureTrackRowPhaseShift, Is.EqualTo(4));
-            Assert.That(dst.Tool.SureTrackShowGuessRows, Is.False);
         }
         finally
         {

@@ -26,13 +26,13 @@ public class SureTrackOwnPassLineTests
     private const double Width = Rows * Spacing;
 
     /// <summary>The middle of a pass, N along it.</summary>
-    private delegate double Middle(double northing);
+    internal delegate double Middle(double northing);
 
     private static double SShape(double n) => 1.6 * Math.Sin(n / 18.0) + 0.5 * Math.Sin(n / 7.0);
     private static double Smooth(double n) => Width - 0.6 + 0.0004 * (n - 60) * (n - 60);
 
     /// <summary>The rows of a pass as the recorder leaves them: a point every 0.75 m, thinned to 2 cm.</summary>
-    private static List<TrackModel> Plant(string set, int pass, Middle middle, double from, double to,
+    internal static List<TrackModel> Plant(string set, int pass, Middle middle, double from, double to,
         Func<int, double, bool>? on = null, bool south = false, int rows = Rows, int rowsInPass = Rows, Func<int, double>? place = null)
     {
         var made = new List<TrackModel>();
@@ -63,7 +63,7 @@ public class SureTrackOwnPassLineTests
         return made;
     }
 
-    private static ConfigurationStore Tool(int rows, SureTrackAlignmentMode align = SureTrackAlignmentMode.OnRow, bool avoidGuess = false)
+    internal static ConfigurationStore Tool(int rows, SureTrackAlignmentMode align = SureTrackAlignmentMode.OnRow, bool avoidGuess = false)
     {
         var store = new ConfigurationStore { NumSections = rows };
         for (int i = 0; i < rows; i++) store.Tool.SetSectionWidth(i, Spacing * 100.0);
@@ -116,6 +116,27 @@ public class SureTrackOwnPassLineTests
         var left = Nearest(svc, field, SShape(70), 70);
         Assert.That(MostOff(left!, SShape, 0, 130), Is.LessThan(0.03), "and so is the left pass's");
         Assert.That(svc.CurrentSnapshot.Passes, Has.Count.EqualTo(2));
+    }
+
+    [TestCase(0.0)] // dead straight: thinned to its ends and a point on the way
+    [TestCase(0.0005)] // and with a gentle bend in its second half
+    public void A_line_runs_to_the_end_of_rows_with_long_straight_pieces(double bend)
+    {
+        double E(double n) => n <= 100 ? 0 : bend * (n - 100) * (n - 100);
+        var field = new List<TrackModel>();
+        for (int r = 0; r < Rows; r++)
+        {
+            double across = (r - (Rows - 1) / 2.0) * Spacing;
+            var points = new[] { 0, 100, 150, 200, 300 }.Select(n => new Vec3(E(n) + across, n, 0)).ToList();
+            field.Add(TrackModel.FromRow($"P1 R{r + 1}", points, new RowMetadata("corn", "corn", Spacing, 1, r, Rows)));
+        }
+        var svc = new SureTrackGuidanceService(Tool(Rows));
+        var passes = svc.Enable(field, null).Passes;
+
+        Assert.That(passes, Has.Count.EqualTo(1));
+        Assert.That(passes[0].Track.Points.Min(p => p.Northing), Is.EqualTo(0).Within(0.5));
+        // The bent rows end side by side across the field, not square to the pass: 11 degrees over half the implement.
+        Assert.That(passes[0].Track.Points.Max(p => p.Northing), Is.EqualTo(300).Within(bend == 0 ? 0.5 : 1.2));
     }
 
     [Test]
@@ -282,7 +303,7 @@ public class SureTrackOwnPassLineTests
     }
 
     /// <summary>The line some metres right of a middle, as the implement's row there ran.</summary>
-    private static Middle Beside(Middle middle, double right) => n =>
+    internal static Middle Beside(Middle middle, double right) => n =>
     {
         // The place on it at this northing: a step or two puts the slope at the right one.
         double at = n;

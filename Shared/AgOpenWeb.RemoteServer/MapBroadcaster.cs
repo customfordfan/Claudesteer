@@ -78,6 +78,9 @@ public sealed class MapBroadcaster : IAsyncDisposable
     // The restore points (fork only): as the hand tests, a version and the state as JSON made on the host loop.
     public Func<(long Version, string Json)?>? RestorePointsProvider { get; set; }
     private long _lastRestorePointsVersion = long.MinValue;
+    // Every row of the job SureTrack steers along (fork only): a version that changes with the job, and its rows.
+    public Func<(long Version, double Spacing, IReadOnlyList<IReadOnlyList<AgOpenWeb.Models.Base.Vec2>> Rows)?>? SureTrackRowsProvider { get; set; }
+    private long _lastSureTrackRowsVersion = long.MinValue;
     private long _lastBoundaryFp = long.MinValue;
     // Host-supplied persisted web-camera view (pitch radians, zoom px/m). Read once
     // per connection and sent in the seed so the client restores its last tilt+zoom.
@@ -137,6 +140,8 @@ public sealed class MapBroadcaster : IAsyncDisposable
             frames.Add(WireCodec.EncodeGpsOut(go.Json));
         if (RestorePointsProvider?.Invoke() is { } rp)
             frames.Add(WireCodec.EncodeRestorePoints(rp.Json));
+        if (SureTrackRowsProvider?.Invoke() is { } str)
+            frames.Add(WireCodec.EncodeSureTrackRows(str.Spacing, str.Rows));
         if (HeldToastsProvider?.Invoke() is { } held)
             frames.AddRange(held);
         if (ViewPrefsProvider?.Invoke() is { } vp)
@@ -319,6 +324,13 @@ public sealed class MapBroadcaster : IAsyncDisposable
         {
             _lastRestorePointsVersion = rps.Version;
             await _ws.BroadcastAsync(WireCodec.EncodeRestorePoints(rps.Json), ct).ConfigureAwait(false);
+        }
+
+        // The rows of the job SureTrack steers along (fork only): a job chosen, let go, its field closed.
+        if (SureTrackRowsProvider?.Invoke() is { } strs && strs.Version != _lastSureTrackRowsVersion)
+        {
+            _lastSureTrackRowsVersion = strs.Version;
+            await _ws.BroadcastAsync(WireCodec.EncodeSureTrackRows(strs.Spacing, strs.Rows), ct).ConfigureAwait(false);
         }
 
         // Field Operations read-frame: field/job add / delete / open.

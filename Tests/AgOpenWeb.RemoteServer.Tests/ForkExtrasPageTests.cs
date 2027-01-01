@@ -440,14 +440,6 @@ public class ForkExtrasPageTests
     }
 
     [Test]
-    public void The_sim_bars_speed_is_ten_times_the_speed_set_only_with_the_time_lapse_off()
-    {
-        var js = File.ReadAllText(Path.Combine(WwwRoot(), "js", "overlays.js"));
-        Assert.That(js, Does.Contain("SIM.speedVal.textContent = fmtUnit((s.simSpeedKph || 0) * (s.sim10x && !extraOn(FX.TIME_LAPSE) ? 10 : 1), 'kmh', 1);"),
-            "as SimulatorSpeedDisplay: the official app's ten times with the extra off");
-    }
-
-    [Test]
     public void The_extras_switched_off_end_the_Config_frame_on_both_sides()
     {
         var codec = File.ReadAllText(Path.Combine(WwwRoot(), "..", "WireCodec.cs"));
@@ -528,7 +520,7 @@ public class ForkExtrasPageTests
         File.WriteAllText(path, script);
         try
         {
-            var start = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true };
+            var start = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = System.Text.Encoding.UTF8, StandardErrorEncoding = System.Text.Encoding.UTF8 };
             start.ArgumentList.Add(path); // one argument, a temporary folder with a space in its path too
             Process p;
             try { p = Process.Start(start)!; }

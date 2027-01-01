@@ -408,9 +408,10 @@ the wheels shown start straight when the simulator is turned on again (`State.Si
 `SimulatorTests` (ViewModels).
 
 ### Realistic roll, pitch and side draft in the simulator
-The sim bar's tick box *Add realistic roll, pitch and side draft* (`sim.realistic|1|0`, `IGpsSimulationService.IsRealistic`,
-`SimulatorState.IsRealistic`, the Status frame's last byte; not saved, no settings; fork only, phase 7b of the passive implement
-steering plan, T asked it be one tick box and average conditions only, 8 Dec 2026). Ticked, `GpsSimulationService.Tick` runs
+Always on in the app (`IGpsSimulationService.IsRealistic`, set by `WebBackend.StartServices`; T, 26 Dec 2026: "should always be
+used". It was a tick box on the sim bar, `sim.realistic`; `SimulatorState.IsRealistic` stays a byte of the Status frame, always 1,
+for a page from before). Off only in a test's own rig. No settings; fork only, phase 7b of the passive implement
+steering plan, average conditions only (T, 8 Dec 2026). `GpsSimulationService.Tick` runs
 `RealisticSimulation` (`Services/Simulation`) instead of CSim: phase 5b's `DynamicRig` (the slide simulator's physics, moved to
 `Models/SlideWorld` with their namespace `AgOpenWeb.SlideSimulator`) built from the vehicle and tool profiles, on an
 `AverageField` (gentle side hills, swells and bumps, 2 to 3° of roll, seeded by the field's place to 0.01°, so the same place has
@@ -418,17 +419,18 @@ the same ground), at 2 ms steps with the time owed carried from tick to tick. Th
 following the ground's height; the IMU roll and pitch are the rig's. A trailed or TBT implement sends its own `$PANDA` (no time,
 `W1`) ten times a second through `ImplementSentence` to `ImplementGpsService.TakeSimulated`, as a board on UDP 9990 from the
 loopback: that opens the listener without Network IO's setting and lets it go 2 s after the last one, and at 10x the sentences
-are spaced 25 ms. Unticked, or with no profile, the simulator is CSim as before. Tests: `RealisticSimulatorTests`,
+are spaced 25 ms. With no profile the simulator is CSim as before. Tests: `RealisticSimulatorTests`,
+`BackendStartStopTests` (`The_simulator_always_drives_...`),
 `ImplementGpsServiceTests` (`The_simulators_implement_...`), `AverageFieldSignatureTests` (SlideSimulator), the frame tests.
 **The simulator's turn and its wheels** (10 Dec 2026): each simulator fix carries the tractor's yaw rate
-(`SimulatedGpsData.YawRateDegS`, the heading's own turn over the step; the rig's with the tick box) as the IMU's
+(`SimulatedGpsData.YawRateDegS`, the heading's own turn over the step; the rig's when realistic) as the IMU's
 (`GpsData.ImuYawRate`), and its front wheels as `GpsData.SimulatorWheelDeg`, which the steering for the implement takes in
 place of the steer module's wheel angle (`GpsPipelineService`, step 10b; a module answering with the simulator on reads a
 parked tractor's wheels). It had a yaw rate of 0 and no wheels, and the implement's model drove every bend as a straight:
 T saw the simulator miss the precision reported, a 6 m drill 15 cm off a 60 m bend against tractor-only's 6, 29 against
 19 on a 25 m one; with both, 0.9 and 3.3 cm. Tests: `ImplementSteerFullRigTests` (`Round_a_bend_...`),
 `RealisticSimulatorTests` (`Each_fix_says_how_fast_the_tractor_turns_...`).
-**The implement's GPS without the tick box** (11 Dec 2026; T: "it says no implement GPS when I try to engage AutoSteer in
+**The implement's GPS with the realistic simulation off** (a test rig's now; 11 Dec 2026; T: "it says no implement GPS when I try to engage AutoSteer in
 the simulator"): only the realistic simulation sent the implement board's sentences, so unticked, steering for the
 implement had no implement fix and took AutoSteer off as it went on. With Network IO › Implement GPS on, CSim's tractor now
 pulls the profiles' implement too (`SimulatedImplementGps`, `Services/Simulation`: the app's own chain, `ChainModel` from
@@ -436,7 +438,8 @@ pulls the profiles' implement too (`SimulatedImplementGps`, `Services/Simulation
 every step) and sends its `$PANDA` ten times a second, as the realistic one does (`SimulatedImplementGps.Panda`, which both
 use). The realistic rig puts a trailed implement's antenna where Network IO says (it was at the implement's axle whatever
 the measure), and gives a mounted one a receiver with Implement GPS on. Tests: `ImplementSteerFullRigTests`
-(`Without_the_realistic_tick_box_...`: a 25 m bend 2.6 cm mean against tractor-only's 32.6).
+(`Without_the_realistic_tick_box_...`: a 25 m bend 2.6 cm mean against tractor-only's 32.6). Its plane is made again only
+3 km away, not at each 0.01° crossed, where the implement was put straight behind the tractor again.
 
 ### Steering the tractor for the implement
 Network IO › Implement GPS › *Steer the tractor for the implement* (`Connections.ImplementSteerEnabled`,
@@ -2296,7 +2299,8 @@ File / Application Menu › *Check for Updates* (fork only; T asked 17 Dec 2026;
 needed to change anything), tells each as newer, same, older, different or not published (GitHub's compare of the two commits),
 downloads the Windows zip of the one picked, checks its SHA-256 against the `digest` GitHub keeps (no digest, never offered),
 unpacks it safely and starts `apply-update.ps1` (`UpdateScript`), which waits for the program to end, backs the program folder
-up, lays the new files over it, starts the new version and puts the backup back if its page does not answer in 40 s. Only the
+up, makes it the new version's exactly (files not in the new version go; the backup has them), starts it as the normal user
+(through Explorer when the helper runs as administrator) and puts the backup back if its page does not answer in 40 s. Only the
 Windows launcher gives the service an exit (`WebViewLauncher.CloseForUpdateAsync`); refused with AutoSteer on. `publish = stable`
 in `build-deploy-bundles.yml` refreshes the rolling `stable` release. Docs/UPDATES.md. Tests: `UpdateRulesTests`, `UpdateServiceTests`.
 **Android** (T asked 18 Dec 2026): the same page and checks; with `UpdateService.DownloadOpener` set by the Android head
@@ -2323,24 +2327,11 @@ notification and its channel (`BackendService`), the iOS app's name
 (`manifest.webmanifest`, read as JSON by the test). It has no Fork Extras switch:
 it says which build this is, whatever is switched off. At a sync keep the fork's on those lines. Tests: `ForkNameTests`.
 
-**Check for Updates** (Help; 24 Dec 2026, an installer's ask: he could not tell whether his build was the newest, and the
-button opened the official releases, whose app is another one). On the press the page asks GitHub
-(`js/update-check.js`, `UpdateCheck`) for the fork's `beta` release and how the host's commit stands to it (the `compare`
-answer's `status`, its second page, which leaves the files out), waits 10 s at most and says so under the button: the
-latest beta, a newer one, a build newer than it, or one that can't be compared (a build of one's own). *Download* opens
-the beta's file in the system's browser for Android and Windows, only with a newer beta or a build that can't be compared,
-and only on the device the host runs on (the page on localhost): the host tells its system in the App Info frame's tail
-(`AppInfoDto.Platform`), which `transport.js` reads only when the frame has it. *Beta Page* opens the release anywhere.
-Nothing is installed by the app. Nothing of the host or the operator is sent but the commit asked about. Help › *GitHub
-Repository* opens the fork's too. At a sync keep the fork's buttons. Tests: `UpdateCheckTests`, `ForkNameTests`.
-**It also asks by itself** (Renato, 24 Dec 2026: told as the module pages tell a newer firmware): 10 s after the page loads
-and then every 6 hours (`UpdateCheck.look`, called every minute from `js/frame.js`, two questions each; GitHub answers 60 an
-hour to one address, so the answer is kept in the browser with the build's commit and used over a page load), and half an
-hour after a look that got no answer. A newer beta puts a green dot on the File menu's button, on Help and on Check for
-Updates (`body.beta-newer`, `css/fork-extras.css`), and Help opens with it said and its *Download*. No sound and no message
-over the map, and no internet says nothing. The dots go once the host runs that beta (another commit: the answer kept is not
-its own). Never for a build of one's own (`-dirty`, no commit) nor in a browser a program drives (`navigator.webdriver`: the
-scenario harnesses open more pages an hour than GitHub answers).
+**Help has no Check for Updates** (31 Dec 2026, T's ask: two buttons of one name did two different jobs). It asked GitHub
+for the fork's `beta` only, never installed, and put a green dot on the menus. Gone with `js/update-check.js`, its
+styles and tests. The one updater is the File menu's (`js/updates.js`, `UpdateService`): beta or stable, Claudesteer or
+GeminiSteer, installs on Windows, opens the download page on Android. Help › *GitHub Repository* opens the fork's.
+Test: `ForkNameTests`.
 
 **About's version on Android and iOS** (19 Dec 2026; Renato's tablet: "Version" with nothing after it): About read the
 version from the process's entry assembly, which an Android app does not have (no managed `Main`), and the Android and iOS
@@ -2366,7 +2357,7 @@ rather than ship an APK that would not install over the last one, and so does a 
 glance, "com o pino vermelho, escusa ter o trator"): the logo with its pin turned Case red (#a6192e), the fields, the sun
 and the white as they are, on every head. The official side is official PR #1112 (branch `fix/app-icon-official`, merged
 here: the logo on Android, macOS, Linux and the web app, made by `Tools/app-icons.py` from the iOS icon); the fork's own is
-`Tools/fork-app-icon.py`, which takes the official logo (the iOS icon on `origin/develop`), turns its pin red, writes the iOS
+`Tools/fork-app-icon.py` (the Windows one cut out of its white square since 31 Dec 2026), which takes the official logo (the iOS icon on `origin/develop`), turns its pin red, writes the iOS
 icon and Windows' `agopenweb.ico` (16 to 256 px) and runs `Tools/app-icons.py` for the rest. At a sync keep the fork's
 icon files and the fork's `AssertIsTheLogo` in `AppIconTests` (the official one asks for the green pin); if the official
 logo changes, run `Tools/fork-app-icon.py` again. The Android notification's small icon is left as official. Drawing only.

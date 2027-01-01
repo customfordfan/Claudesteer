@@ -47,14 +47,10 @@ public sealed record SureTrackPass(
     bool StraddlesGuessRow);
 
 /// <summary>
-/// Seam between two adjacent source passes (guess row) with its measured spacing statistics.
+/// Where a row broken by a stop (a clog cleared, the sections switched off) was healed back into one, in field metres:
+/// the mark the operator sees on the map, so a line that needed healing can be told from one recorded in a single go.
 /// </summary>
-public sealed record GuessRowSeam(
-    int LeftSourcePassIndex,
-    int RightSourcePassIndex,
-    IReadOnlyList<Vec2> Points,
-    double MeanSpacingMeters,
-    double MaxDeviationMeters);
+public readonly record struct SureTrackSeam(double FromEasting, double FromNorthing, double ToEasting, double ToNorthing);
 
 /// <summary>
 /// Immutable snapshot of the active cross-width SureTrack downstream guidance state, safe for
@@ -68,10 +64,9 @@ public sealed record SureTrackGuidanceSnapshot(
     int GuidanceRowCount,
     SureTrackAlignmentMode AlignmentMode,
     bool AvoidGuessRows,
-    bool ShowGuessRows,
     int RowPhaseShift,
     IReadOnlyList<SureTrackPass> Passes,
-    IReadOnlyList<GuessRowSeam> GuessRowSeams)
+    IReadOnlyList<SureTrackSeam> Seams)
 {
     public static readonly SureTrackGuidanceSnapshot Disabled = new(
         Version: 0,
@@ -81,8 +76,7 @@ public sealed record SureTrackGuidanceSnapshot(
         GuidanceRowCount: 0,
         AlignmentMode: SureTrackAlignmentMode.Auto,
         AvoidGuessRows: false,
-        ShowGuessRows: true,
         RowPhaseShift: 0,
         Passes: System.Array.Empty<SureTrackPass>(),
-        GuessRowSeams: System.Array.Empty<GuessRowSeam>());
+        Seams: System.Array.Empty<SureTrackSeam>());
 }

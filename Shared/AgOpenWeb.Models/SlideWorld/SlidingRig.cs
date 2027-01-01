@@ -348,7 +348,7 @@ public sealed class SlidingRig : IRig
             if (mM > 0 && InWork)
             {
                 cM = Implement.MountedOpenerStiffness * soilR.Grip;
-                bM = Implement.MountedOpenerSidePull;
+                bM = Implement.MountedOpenerSidePull + soilR.OpenerPullEast * mM * G * Rgt(Heading).E;
             }
             double xPin = -PinBehind;
             double tongue = _specs.Length > 0 ? (1 - _specs[0].WheelShare) * _specs[0].Mass * G : 0;
@@ -420,7 +420,7 @@ public sealed class SlidingRig : IRig
             bool inWork = InWork && s.OpenerStiffness + Math.Abs(s.OpenerSidePull) + s.Draft > 0;
             double cT = s.Cornering * wheelLoad * soil.Grip;
             double cO = inWork ? s.OpenerStiffness * soil.Grip : 0;
-            double sidePull = inWork ? s.OpenerSidePull : 0;
+            double sidePull = inWork ? s.OpenerSidePull + soil.OpenerPullEast * weight * r.E : 0;
             double b = s.ToAxle, o = s.ToOpeners, c = s.ToCg, hr = s.ToRearHitch;
             double fExt = weight * (Math.Sin(roll * Math.PI / 180) + soil.BiasEast * r.E + soil.BiasNorth * r.N);
             double sideE = _sideFromNextE[i], sideN = _sideFromNextN[i];
